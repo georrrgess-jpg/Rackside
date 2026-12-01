@@ -1,4 +1,4 @@
-import { ECONOMY, VENUES, GOALS, goal, item, lesson, cup, BANK_BADGES, BRASS_RAIL_RACKS, rival, Venue, Slot } from './data';
+import { ECONOMY, VENUES, GOALS, LESSONS, RIVALS, TRACKS, DECOR_SETS, LEVELS, goal, item, lesson, cup, rival, venue, BRASS_RAIL_RACKS, Venue, Slot, Track } from './data';
 import type { SaveData, LiveMatch, ResultSummary } from './save';
 import type { Judgement } from '../core/rules';
 
@@ -6,6 +6,7 @@ export function clone<T>(x: T): T {
   return JSON.parse(JSON.stringify(x));
 }
 
+// ---------------------------------------------------------------- levels and venues
 export function openVenues(xp: number): Venue[] {
   return VENUES.filter((v) => xp >= v.xp);
 }
@@ -17,6 +18,75 @@ export function nextVenue(xp: number): Venue | null {
   return VENUES.find((v) => v.xp > xp) ?? null;
 }
 
+export interface LevelInfo {
+  level: number;
+  start: number;
+  next: number | null;
+  /** named unlock at the next venue gate */
+  nextVenue: Venue | null;
+}
+export function levelOf(xp: number): number {
+  let lv = 1;
+  for (let i = 0; i < LEVELS.length; i++) if (xp >= LEVELS[i]) lv = i + 1;
+  return lv;
+}
+export function levelInfo(xp: number): LevelInfo {
+  const level = levelOf(xp);
+  return { level, start: LEVELS[level - 1], next: level < LEVELS.length ? LEVELS[level] : null, nextVenue: nextVenue(xp) };
+}
+
+// ---------------------------------------------------------------- techniques
+export function trackValue(s: SaveData, t: Track): number {
+  return t.id === 'banks' ? Math.max(s.calledBanks, s.mastery.banks ?? 0) : s.mastery[t.id] ?? 0;
+}
+export function trackTier(t: Track, v: number): number {
+  return t.tiers.filter((x) => v >= x).length;
+}
+export const TIER_NAMES = ['', 'Bronze', 'Silver', 'Gold'];
+
+// ---------------------------------------------------------------- venue ledgers
+export interface LedgerItem {
+  label: string;
+  done: boolean;
+  act: string;
+}
+export interface Ledger {
+  venue: Venue;
+  items: LedgerItem[];
+  done: number;
+  total: number;
+  complete: boolean;
+}
+export function venueLedger(s: SaveData, venueId: string): Ledger {
+  const v = venue(venueId);
+  const items: LedgerItem[] = [];
+  for (const rid of v.rivals) items.push({ label: `Beat ${rival(rid).name}`, done: (s.rivalWins[rid] ?? 0) > 0, act: `rival:${rid}` });
+  if (v.cup) {
+    const c = cup(v.cup)!;
+    items.push({ label: `Win the ${c.name}`, done: s.cupsWon.includes(c.id) || s.trophies.includes(c.trophy), act: `cup:${c.id}` });
+  }
+  for (const l of LESSONS.filter((x) => x.venue === v.id)) items.push({ label: `Clear ${l.name}`, done: !!s.lessons[l.id]?.cleared, act: `lesson:${l.id}` });
+  const done = items.filter((i) => i.done).length;
+  return { venue: v, items, done, total: items.length, complete: done === items.length };
+}
+
+/** Grant any decor set whose venue ledger is complete. Returns granted item ids. */
+function grantLedgers(s: SaveData): { earned: string[]; set: string | null } {
+  const earned: string[] = [];
+  let set: string | null = null;
+  for (const d of DECOR_SETS) {
+    if (s.owned.includes(d.felt) && s.owned.includes(d.prop)) continue;
+    if (!venueLedger(s, d.venue).complete) continue;
+    for (const id of [d.felt, d.prop]) if (!s.owned.includes(id)) {
+      s.owned.push(id);
+      earned.push(id);
+    }
+    set = d.id;
+  }
+  return { earned, set };
+}
+
+// ---------------------------------------------------------------- goals
 export interface GoalView {
   id: string;
   name: string;
@@ -55,17 +125,23 @@ export function goalView(s: SaveData, id: string): GoalView | null {
       label = done ? 'Set complete' : `${value} / 3 parts · rail ${racks}/${BRASS_RAIL_RACKS} racks`;
       break;
     }
-    case 'badge': {
-      const nextBadge = BANK_BADGES.find((b) => !s.badges.includes(b.id));
-      if (!nextBadge) {
-        done = true;
-        value = need = BANK_BADGES[BANK_BADGES.length - 1].need;
-        label = 'All bank badges earned';
-      } else {
-        need = nextBadge.need;
-        value = Math.min(need, s.calledBanks);
-        label = `${nextBadge.name}: ${value} / ${need} called banks`;
-      }
+    case 'badge':
+    case 'track': {
+      const t = TRACKS.find((x) => (g.kind === 'badge' ? x.id === 'banks' : `track-${x.id}` === id))!;
+      const v = trackValue(s, t);
+      const tier = trackTier(t, v);
+      done = tier >= 3;
+      need = done ? t.tiers[2] : t.tiers[tier];
+      value = Math.min(need, v);
+      label = done ? 'Gold earned' : `${TIER_NAMES[tier + 1]}: ${value} / ${need}`;
+      break;
+    }
+    case 'ledger': {
+      const L = venueLedger(s, g.venue);
+      value = L.done;
+      need = L.total;
+      done = L.complete;
+      label = done ? 'Venue complete' : `${L.done} / ${L.total} complete`;
       break;
     }
   }
@@ -83,6 +159,7 @@ export function pin(s: SaveData, id: string | null): SaveData {
   return n;
 }
 
+// ---------------------------------------------------------------- racks
 export interface Eligibility {
   eligible: boolean;
   win: boolean;
@@ -98,8 +175,7 @@ export function rackEligibility(live: LiveMatch): Eligibility {
   if (r.winner === 0) return { eligible: true, win: true, reason: 'Completed win.' };
   if (!r.selfInflicted) return { eligible: true, win: false, reason: 'Completed rack.' };
   const st = live.core.stats;
-  if (st.playerTurnsCompleted >= ECONOMY.cutoffTurns || st.playerLegalStrokes >= ECONOMY.cutoffStrokes)
-    return { eligible: true, win: false, reason: 'Completed rack.' };
+  if (st.playerTurnsCompleted >= ECONOMY.cutoffTurns || st.playerLegalStrokes >= ECONOMY.cutoffStrokes) return { eligible: true, win: false, reason: 'Completed rack.' };
   return {
     eligible: false,
     win: false,
@@ -114,20 +190,19 @@ function tipFor(j: Judgement | null, live: LiveMatch, win: boolean): string {
   if (r?.reason === 'wrong-pocket') return win ? 'Your rival sank the 8 in the wrong pocket.' : 'The 8 must drop in the called pocket. Tap a pocket to change the call.';
   if (r?.reason === '8-on-foul') return win ? 'Your rival fouled on the 8.' : 'A foul on the 8 loses the rack. Soften the stroke to keep the cue ball up.';
   if (win) return live.core.stats.fouls === 0 ? 'Clean rack: no fouls.' : 'Nice finish. Fewer fouls means fewer ball-in-hand chances for your rival.';
-  if (j && j.banks.length) return 'Banks counted this rack. Call them for Bank Mastery.';
-  return 'Losses still pay. Try the Academy to sharpen the shot that cost you.';
+  if (j && j.banks.length) return 'Banks counted this rack. Call them for Called Banks progress.';
+  return 'Losses still pay and still move your career. The Academy can sharpen the shot that cost you.';
 }
 
 /**
- * Settle a finished rack exactly once: result, coins, XP, pin progress, badges, stats,
- * cup state and clearing the live match all happen in one new save object.
+ * Settle a finished rack exactly once: result, coins, XP, pin progress, technique tracks,
+ * rival wins, signature cues, ledgers, cup state and clearing the live match all happen in one
+ * new save object.
  */
 export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { save: SaveData; summary: ResultSummary; duplicate: boolean } {
   const core = live.core;
   const id = `${core.id}:${core.rackNo}`;
-  if (s0.processed.includes(id) && s0.lastResult?.id === id) {
-    return { save: s0, summary: s0.lastResult, duplicate: true };
-  }
+  if (s0.processed.includes(id) && s0.lastResult?.id === id) return { save: s0, summary: s0.lastResult, duplicate: true };
   const s = clone(s0);
   const el = rackEligibility(live);
   const xpBefore = s.xp;
@@ -136,6 +211,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
   s.coins += coins;
   s.xp += xp;
   const earned: string[] = [];
+  const records: string[] = [];
 
   // pinned project, using the pin recorded at rack start
   const pinId = live.pinAtStart;
@@ -158,15 +234,66 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     }
   }
 
-  // mastery: confirmed only when an eligible rack finishes
+  // technique tracks: confirmed only when an eligible rack finishes
   let badge: string | null = null;
-  if (el.eligible && core.stats.calledBanks > 0) {
-    s.calledBanks += core.stats.calledBanks;
-    for (const b of BANK_BADGES) {
-      if (!s.badges.includes(b.id) && s.calledBanks >= b.need) {
-        s.badges.push(b.id);
-        badge = b.id;
+  const tracks: NonNullable<ResultSummary['tracks']> = [];
+  if (el.eligible) {
+    const st = core.stats;
+    const add: Record<string, number> = {
+      banks: st.calledBanks,
+      safety: st.safeties ?? 0,
+      escape: st.escapes ?? 0,
+      combo: st.comboPots ?? 0,
+      closeout: el.win && st.eightWin && core.result?.reason === '8-win' ? 1 : 0,
+    };
+    for (const t of TRACKS) {
+      const before = trackValue(s, t);
+      let after = before;
+      if (t.id === 'clean-run') after = Math.max(before, st.bestRun ?? 0);
+      else after = before + (add[t.id] ?? 0);
+      if (after === before) continue;
+      if (t.id === 'banks') s.calledBanks = after;
+      s.mastery[t.id] = after;
+      const tb = trackTier(t, before);
+      const ta = trackTier(t, after);
+      let tierName: string | undefined;
+      for (let k = tb; k < ta; k++) {
+        const b = t.badges[k];
+        if (!s.badges.includes(b)) {
+          s.badges.push(b);
+          badge = b;
+        }
+        tierName = TIER_NAMES[k + 1];
       }
+      if (ta >= 3 && !s.owned.includes(t.cue)) {
+        s.owned.push(t.cue);
+        earned.push(t.cue);
+      }
+      tracks.push({ id: t.id, before, after, tier: tierName });
+    }
+    if ((st.bestRun ?? 0) > s.records.bestRun) {
+      s.records.bestRun = st.bestRun;
+      records.push(`Best run: ${st.bestRun} in a row`);
+    }
+    if (el.win && core.result?.reason === '8-win') {
+      const shots = st.playerStrokes;
+      if (!s.records.fastestWin || shots < s.records.fastestWin) {
+        if (s.records.fastestWin) records.push(`Fastest win: ${shots} shots`);
+        s.records.fastestWin = shots;
+      }
+    }
+  }
+
+  // rival wins and signature cues
+  let rivalFirstWin = false;
+  if (el.eligible && el.win) {
+    const prev = s.rivalWins[live.rivalId] ?? 0;
+    s.rivalWins[live.rivalId] = prev + 1;
+    rivalFirstWin = prev === 0;
+    const sig = rival(live.rivalId).reward;
+    if (sig && !s.owned.includes(sig)) {
+      s.owned.push(sig);
+      earned.push(sig);
     }
   }
 
@@ -183,24 +310,42 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     if (core.result?.reason === 'golden-break' && core.result.winner === 0) s.stats.goldenBreaks++;
   }
 
-  // cups: ordinary awards per rack plus a one-time first-win bonus per venue cup
+  // cups: ordinary awards per rack plus a one-time first-title bonus
   let cupInfo: ResultSummary['cup'] = null;
   let trophy: string | null = null;
   let cupBonus = 0;
   if (live.mode === 'cup' && live.cupId && s.cupRun && s.cupRun.cupId === live.cupId) {
     const c = cup(live.cupId)!;
     const run = s.cupRun;
-    const won = core.result?.winner === 0 && core.result.reason !== 'conceded';
-    if (core.result?.reason === 'conceded') {
-      cupInfo = { id: c.id, wins: run.wins, losses: run.losses, over: true, won: false };
+    const conceded = core.result?.reason === 'conceded';
+    const won = core.result?.winner === 0 && !conceded;
+    if (conceded) {
+      cupInfo = { id: c.id, wins: run.wins, losses: run.losses, over: true, won: false, stage: run.stage };
       s.cupRun = null;
     } else {
       if (won) run.wins++;
       else run.losses++;
       run.rackNo++;
-      const over = run.wins >= c.winsNeeded || run.losses >= c.winsNeeded;
-      const cupWon = run.wins >= c.winsNeeded;
-      cupInfo = { id: c.id, wins: run.wins, losses: run.losses, over, won: cupWon };
+      const need = c.stages[run.stage].wins;
+      let over = false;
+      let cupWon = false;
+      let advanced = false;
+      const stageAt = run.stage;
+      const w = run.wins;
+      const l = run.losses;
+      if (run.losses >= need) over = true;
+      else if (run.wins >= need) {
+        if (run.stage + 1 < c.stages.length) {
+          run.stage++;
+          run.wins = 0;
+          run.losses = 0;
+          advanced = true;
+        } else {
+          over = true;
+          cupWon = true;
+        }
+      }
+      cupInfo = { id: c.id, wins: w, losses: l, over, won: cupWon, stage: stageAt, advanced };
       if (cupWon) {
         if (!s.trophies.includes(c.trophy)) {
           s.trophies.push(c.trophy);
@@ -218,6 +363,9 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     s.nextBreaker = core.breaker === 0 ? 1 : 0;
   }
 
+  const led = grantLedgers(s);
+  earned.push(...led.earned);
+
   const before = nextVenue(xpBefore);
   const venueOpened = before && s.xp >= before.xp ? before.id : null;
   const pv1 = pinId ? goalView(s, pinId) : null;
@@ -230,7 +378,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     mode: live.mode,
     outcome: reasonConceded ? 'conceded' : win ? 'win' : 'loss',
     title: reasonConceded ? 'Rack conceded' : win ? 'Rack won' : 'Rack complete',
-    detail: reasonConceded ? 'No award for a conceded rack.' : el.eligible ? (win ? `You beat ${rv.name}.` : `${rv.name} took this one.`) : el.reason,
+    detail: reasonConceded ? 'No award for a conceded rack.' : el.eligible ? (win ? `You beat ${rv.name}.` : `${rv.name} took this one. Your career still moves.`) : el.reason,
     eligible: el.eligible,
     coins: coins + cupBonus,
     xp,
@@ -250,8 +398,13 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     tip: tipFor(core.lastJudgement, live, win),
     rivalId: live.rivalId,
     lessonId: null,
+    levelBefore: levelOf(xpBefore),
+    levelAfter: levelOf(s.xp),
+    tracks,
+    records,
+    rivalFirstWin,
+    decor: led.set,
   };
-  // unpin a finished project so Home can suggest the next one
   if (pinId && pv1?.done) s.pin = null;
   s.processed.push(id);
   if (s.processed.length > 300) s.processed = s.processed.slice(-300);
@@ -291,14 +444,16 @@ export function settleLesson(s0: SaveData, lessonId: string, success: boolean, a
   const xpBefore = s.xp;
   s.coins += coins;
   s.xp += xp;
+  const led = grantLedgers(s);
+  earned.push(...led.earned);
   const before = nextVenue(xpBefore);
   const summary: ResultSummary = {
     id,
     kind: 'lesson',
     mode: 'academy',
     outcome: success ? 'cleared' : 'missed',
-    title: success ? (first ? 'Lesson cleared' : 'Cleared again') : 'Not yet',
-    detail: success ? (first ? 'First clear pays once.' : 'Repeat clears improve your record. No coins for repeats.') : 'Try again. Retries are free.',
+    title: success ? (first ? 'Drill cleared' : 'Cleared again') : 'Not yet',
+    detail: success ? (first ? 'First clear pays once. Retries are always free.' : 'Repeat clears improve your record. No coins for repeats.') : 'Try again. Retries are free.',
     eligible: first,
     coins,
     xp,
@@ -318,18 +473,22 @@ export function settleLesson(s0: SaveData, lessonId: string, success: boolean, a
     tip: l.hint,
     rivalId: null,
     lessonId,
+    levelBefore: levelOf(xpBefore),
+    levelAfter: levelOf(s.xp),
+    decor: led.set,
   };
   return { save: s, summary };
 }
 
+// ---------------------------------------------------------------- club
 export type BuyResult = { ok: true; save: SaveData } | { ok: false; reason: string };
 
 export function buy(s0: SaveData, itemId: string): BuyResult {
   const it = item(itemId);
   if (!it) return { ok: false, reason: 'Unknown item.' };
   if (s0.owned.includes(itemId)) return { ok: false, reason: 'Already owned.' };
-  if (it.price <= 0) return { ok: false, reason: 'This one is earned, not bought.' };
-  if (!isVenueOpen(s0, it.venue)) return { ok: false, reason: `Opens with ${VENUES.find((v) => v.id === it.venue)?.name}.` };
+  if (it.price <= 0) return { ok: false, reason: it.earn ? it.earn.text + '.' : 'This one is earned, not bought.' };
+  if (!isVenueOpen(s0, it.venue)) return { ok: false, reason: `Opens with ${venue(it.venue).name}.` };
   if (s0.coins < it.price) return { ok: false, reason: `Needs ${it.price - s0.coins} more coins.` };
   const s = clone(s0);
   s.coins -= it.price;
@@ -352,7 +511,7 @@ export function unequip(s0: SaveData, slot: Slot): SaveData {
   return s;
 }
 
-/** The one current target shown on Home and Results. */
+// ---------------------------------------------------------------- guidance
 export function currentTarget(s: SaveData): GoalView | null {
   if (s.pin) {
     const v = goalView(s, s.pin);
@@ -362,7 +521,9 @@ export function currentTarget(s: SaveData): GoalView | null {
 }
 
 export function suggestedGoal(s: SaveData): string | null {
-  for (const g of GOALS) if (canPin(s, g.id)) return g.id;
+  for (const g of GOALS) if (canPin(s, g.id) && g.kind !== 'ledger' && g.kind !== 'track') return g.id;
+  const open = openVenues(s.xp);
+  for (const v of [...open].reverse()) if (canPin(s, `ledger-${v.id}`)) return `ledger-${v.id}`;
   return null;
 }
 
@@ -371,3 +532,27 @@ export function nextUnlockText(s: SaveData): string {
   if (!v) return 'Every venue is open.';
   return `${v.name} opens at ${v.xp} XP · ${v.xp - s.xp} to go`;
 }
+
+/** The highest-value next action, without forcing it. */
+export interface Recommendation {
+  title: string;
+  detail: string;
+  act: string;
+}
+export function recommendation(s: SaveData): Recommendation | null {
+  // an untried open rival in the newest open venue
+  const open = openVenues(s.xp);
+  for (const v of [...open].reverse()) {
+    const fresh = v.rivals.find((r) => !(s.rivalWins[r] ?? 0));
+    if (fresh && v.id !== 'neighborhood') return { title: `Take on ${rival(fresh).name}`, detail: `${v.name} · ${rival(fresh).traits?.[0] ?? rival(fresh).tag}`, act: `career-rival:${fresh}` };
+  }
+  // an affordable cue
+  const cueBuy = s.coins >= 200 && !s.owned.includes('cue-club-colors');
+  if (cueBuy) return { title: 'Club Colors is affordable', detail: '200 coins in the Club', act: 'nav:club' };
+  // an uncleared open drill
+  const drill = LESSONS.find((l) => isVenueOpen(s, l.venue) && !s.lessons[l.id]?.cleared);
+  if (drill) return { title: `Drill: ${drill.name}`, detail: `+${ECONOMY.academyFirst.coins} coins on first clear`, act: `lesson:${drill.id}` };
+  return null;
+}
+
+export { RIVALS };

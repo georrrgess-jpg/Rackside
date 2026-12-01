@@ -35,6 +35,8 @@ export interface DrawState {
   callKind: '8' | 'bank' | null;
   bih: 'none' | 'kitchen' | 'anywhere';
   bihActive: boolean;
+  /** requested but illegal ball-in-hand spot */
+  bihGhost?: { x: number; y: number } | null;
   zones: Zone[];
   targetPocket: number;
   time: number;
@@ -272,6 +274,17 @@ export class Scene {
 
     if (st.guide) this.drawGuide(st);
 
+    if (st.bihGhost) {
+      ctx.strokeStyle = 'rgba(255,107,107,0.95)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(st.bihGhost.x, st.bihGhost.y, R, 0, Math.PI * 2);
+      ctx.moveTo(st.bihGhost.x - 7, st.bihGhost.y - 7);
+      ctx.lineTo(st.bihGhost.x + 7, st.bihGhost.y + 7);
+      ctx.moveTo(st.bihGhost.x + 7, st.bihGhost.y - 7);
+      ctx.lineTo(st.bihGhost.x - 7, st.bihGhost.y + 7);
+      ctx.stroke();
+    }
     // ball in hand halo
     if (st.bihActive && st.balls[0].on) {
       ctx.strokeStyle = 'rgba(255,242,216,0.85)';

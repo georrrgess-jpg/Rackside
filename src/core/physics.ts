@@ -20,7 +20,7 @@ export interface Ball {
 
 export type SimEvent =
   | { t: 'bb'; a: number; b: number; s: number; time: number; k: number }
-  | { t: 'cu'; a: number; s: number; j: boolean; time: number; k: number }
+  | { t: 'cu'; a: number; s: number; j: boolean; time: number; k: number; w: number }
   | { t: 'pk'; a: number; p: number; rec: boolean; time: number; k: number };
 
 export interface Sim {
@@ -256,7 +256,11 @@ function cushions(sim: Sim): void {
           b.ux -= nx * un * 1.4;
           b.uy -= ny * un * 1.4;
         }
-        if (into > 2) sim.events.push({ t: 'cu', a: b.n, s: into, j: s.jaw, time: sim.time, k: sim.seq++ });
+        if (into > 2) {
+          // wall: 0 top, 1 bottom, 2 left, 3 right, -1 jaw
+          const w = s.jaw ? -1 : s.ny > 0.5 ? 0 : s.ny < -0.5 ? 1 : s.nx > 0.5 ? 2 : 3;
+          sim.events.push({ t: 'cu', a: b.n, s: into, j: s.jaw, time: sim.time, k: sim.seq++, w });
+        }
       }
     }
   }

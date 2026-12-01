@@ -1,0 +1,279 @@
+{
+ "straight-in": {
+  "witness": [
+   {
+    "ang": 0.58541,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "the-cut": {
+  "witness": [
+   {
+    "ang": -0.88717,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "draw-back": {
+  "witness": [
+   {
+    "ang": 0.52546,
+    "pow": 0.5,
+    "a": 0,
+    "b": -0.6
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "follow-through": {
+  "witness": [
+   {
+    "ang": 2.88276,
+    "pow": 0.62,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "one-rail-bank": {
+  "witness": [
+   {
+    "ang": -1.32254,
+    "pow": 0.32,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "safety-leave": {
+  "witness": [
+   {
+    "ang": -0.38467,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "kick-around": {
+  "witness": [
+   {
+    "ang": 0.816,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "combination": {
+  "witness": [
+   {
+    "ang": -0.6381,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "pace-check": {
+  "witness": [
+   {
+    "ang": 0.46077,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "cushion-first": {
+  "witness": [
+   {
+    "ang": -0.867,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "pocket-choice": {
+  "witness": [
+   {
+    "ang": -0.58541,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0,
+    "call": 2
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "corner-cut": {
+  "witness": [
+   {
+    "ang": -2.621,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "double-tap": {
+  "witness": [
+   {
+    "ang": -0.46504,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "stop-line": {
+  "witness": [
+   {
+    "ang": 0.54536,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "kitchen-start": {
+  "witness": [
+   {
+    "ang": 1.11915,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0,
+    "place": [
+     200,
+     40
+    ]
+   }
+  ],
+  "precision": "precise"
+ },
+ "long-bank": {
+  "witness": [
+   {
+    "ang": -2.59042,
+    "pow": 0.5,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "hide-behind": {
+  "witness": [
+   {
+    "ang": -0.24839,
+    "pow": 0.32,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "draw-window": {
+  "witness": [
+   {
+    "ang": -0.40944,
+    "pow": 0.5,
+    "a": 0,
+    "b": -0.6
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "follow-window": {
+  "witness": [
+   {
+    "ang": -2.70791,
+    "pow": 0.18,
+    "a": 0,
+    "b": 0.6
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "two-rail-route": {
+  "witness": [
+   {
+    "ang": 0.63354,
+    "pow": 0.9,
+    "a": -0.8,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "english-exit": {
+  "witness": [
+   {
+    "ang": 0.80746,
+    "pow": 0.75,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "kick-and-leave": {
+  "witness": [
+   {
+    "ang": 0.843,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "two-ball-pattern": {
+  "witness": [
+   {
+    "ang": 0.46077,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -2.44077,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0,
+    "call": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "pressure-finish": {
+  "witness": [
+   {
+    "ang": 0.35299,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0,
+    "call": 5
+   }
+  ],
+  "precision": "relaxed"
+ }
+}

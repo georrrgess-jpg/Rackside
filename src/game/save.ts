@@ -1,8 +1,8 @@
 import type { MatchCore } from '../core/match';
 import { ENGINE_VERSION } from '../core/table';
-import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, item } from './data';
+import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, RIVALS, TRACKS, item } from './data';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const SAVE_KEY = 'rackside.save';
 export const BACKUP_KEY = 'rackside.save.bak';
 
@@ -19,6 +19,8 @@ export interface Settings {
   quality: 'auto' | 'high' | 'low';
   haptics: boolean;
   showStats: boolean;
+  /** quick = minimal rival thinking pause; normal = short telegraph */
+  rivalPace: 'quick' | 'normal';
 }
 
 export interface LiveMatch {
@@ -34,6 +36,8 @@ export interface LiveMatch {
 
 export interface CupRun {
   cupId: string;
+  /** stage index (semifinal 0, final 1) */
+  stage: number;
   wins: number;
   losses: number;
   rackNo: number;
@@ -63,7 +67,14 @@ export interface ResultSummary {
   badge: string | null;
   trophy: string | null;
   cupBonus: number;
-  cup: { id: string; wins: number; losses: number; over: boolean; won: boolean } | null;
+  cup: { id: string; wins: number; losses: number; over: boolean; won: boolean; stage?: number; advanced?: boolean } | null;
+  levelBefore?: number;
+  levelAfter?: number;
+  /** technique tracks that moved this rack: id, before, after */
+  tracks?: { id: string; before: number; after: number; tier?: string }[];
+  records?: string[];
+  rivalFirstWin?: boolean;
+  decor?: string | null;
   tip: string;
   rivalId: string | null;
   lessonId: string | null;
@@ -84,6 +95,11 @@ export interface SaveData {
   badges: string[];
   trophies: string[];
   calledBanks: number;
+  /** eligible rack wins per rival (prospective from v3) */
+  rivalWins: Record<string, number>;
+  /** technique track progress: counts, clean-run = best */
+  mastery: Record<string, number>;
+  records: { bestRun: number; fastestWin: number };
   cupsWon: string[];
   cupRun: CupRun | null;
   stats: { racks: number; wins: number; losses: number; pots: number; banks: number; combos: number; breakAndRuns: number; goldenBreaks: number; fouls: number };
@@ -98,7 +114,7 @@ export interface SaveData {
 }
 
 export function defaultSettings(): Settings {
-  return { sfx: 0.8, ambience: 0.35, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false };
+  return { sfx: 0.8, ambience: 0.35, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal' };
 }
 
 export function newSave(now = Date.now()): SaveData {
@@ -116,6 +132,9 @@ export function newSave(now = Date.now()): SaveData {
     badges: [],
     trophies: [],
     calledBanks: 0,
+    rivalWins: {},
+    mastery: {},
+    records: { bestRun: 0, fastestWin: 0 },
     cupsWon: [],
     cupRun: null,
     stats: { racks: 0, wins: 0, losses: 0, pots: 0, banks: 0, combos: 0, breakAndRuns: 0, goldenBreaks: 0, fouls: 0 },
@@ -166,6 +185,10 @@ export function liveOk(l: unknown): l is LiveMatch {
     if (!p.call || typeof p.call.pocket8 !== 'number') return false;
   }
   if (!c.stats || typeof c.stats.playerTurnsCompleted !== 'number') return false;
+  // v2 in-flight racks: add the v3 technique counters (prospective only)
+  const st = c.stats as unknown as Record<string, unknown>;
+  for (const k of ['curRun', 'bestRun', 'escapes', 'comboPots', 'safeties']) if (typeof st[k] !== 'number') st[k] = 0;
+  for (const k of ['pendingSafety', 'eightWin']) if (typeof st[k] !== 'boolean') st[k] = false;
   return true;
 }
 
@@ -206,11 +229,21 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
   s.badges = strArr(o.badges);
   s.trophies = strArr(o.trophies);
   s.calledBanks = int(o.calledBanks, 0);
+  s.rivalWins = {};
+  if (o.rivalWins && typeof o.rivalWins === 'object')
+    for (const [k, v] of Object.entries(o.rivalWins as Record<string, unknown>)) if (RIVALS.some((r) => r.id === k)) s.rivalWins[k] = int(v, 0);
+  s.mastery = {};
+  if (o.mastery && typeof o.mastery === 'object')
+    for (const [k, v] of Object.entries(o.mastery as Record<string, unknown>)) if (TRACKS.some((t) => t.id === k)) s.mastery[k] = int(v, 0);
+  // Called Banks continues the legacy bank counter
+  s.mastery.banks = Math.max(s.mastery.banks ?? 0, s.calledBanks);
+  const rec = (o.records ?? {}) as Record<string, unknown>;
+  s.records = { bestRun: int(rec.bestRun, 0), fastestWin: int(rec.fastestWin, 0) };
   s.cupsWon = strArr(o.cupsWon);
   const cr = o.cupRun as Record<string, unknown> | null;
   s.cupRun =
     cr && typeof cr === 'object' && CUPS.some((c) => c.id === cr.cupId)
-      ? { cupId: cr.cupId as string, wins: int(cr.wins, 0, 0, 2), losses: int(cr.losses, 0, 0, 2), rackNo: int(cr.rackNo, 0, 0, 9), matchId: str(cr.matchId, 'cup'), seed: int(cr.seed, 1, 0, 2 ** 32) }
+      ? { cupId: cr.cupId as string, stage: int(cr.stage, 0, 0, 3), wins: int(cr.wins, 0, 0, 3), losses: int(cr.losses, 0, 0, 3), rackNo: int(cr.rackNo, 0, 0, 20), matchId: str(cr.matchId, 'cup'), seed: int(cr.seed, 1, 0, 2 ** 32) }
       : null;
   const st = (o.stats ?? {}) as Record<string, unknown>;
   (Object.keys(d.stats) as (keyof SaveData['stats'])[]).forEach((k) => (s.stats[k] = int(st[k], 0)));
@@ -230,6 +263,7 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     quality: oneOf(se.quality, ['auto', 'high', 'low'] as const, ds.quality),
     haptics: bool(se.haptics, ds.haptics),
     showStats: bool(se.showStats, ds.showStats),
+    rivalPace: oneOf(se.rivalPace, ['quick', 'normal'] as const, ds.rivalPace),
   };
   if (o.live !== undefined && o.live !== null) {
     if (liveOk(o.live)) s.live = o.live as LiveMatch;
@@ -241,6 +275,8 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
   s.log = strArr(o.log).slice(-30);
   // migrate v1 (prototype) saves: they used `wallet` for coins
   if (version < 2 && typeof o.wallet === 'number' && !('coins' in o)) s.coins = int(o.wallet, 0);
+  // v3 migration grants, idempotent: a recorded Gold bank badge already earns its gold finish
+  if (s.badges.includes('badge-bank-gold') && !s.owned.includes('cue-brass-angle')) s.owned.push('cue-brass-angle');
   if (version !== SAVE_VERSION) repaired = true;
   s.v = SAVE_VERSION;
   // never keep equipped items that are not owned

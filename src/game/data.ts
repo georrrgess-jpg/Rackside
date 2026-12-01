@@ -4,18 +4,22 @@
  */
 import type { AiProfile } from '../core/ai';
 import { POCKETS, PHY } from '../core/table';
+import WITNESSES from './witnesses.json';
+import { CHAPTER_VENUES, CHAPTER_RIVALS, CHAPTER_ITEMS, CHAPTER_LESSONS, CHAPTER_CUPS, TRACKS, DECOR_SETS, LEVELS } from './chapters';
+export { TRACKS, DECOR_SETS, LEVELS };
+export type { Track, DecorSet } from './chapters';
 
 export const ECONOMY = {
-  win: { coins: 100, xp: 60 },
-  loss: { coins: 60, xp: 40 },
-  academyFirst: { coins: 40, xp: 20 },
-  cupFirstBonus: 120,
+  win: { coins: 125, xp: 60 },
+  loss: { coins: 75, xp: 40 },
+  academyFirst: { coins: 50, xp: 25 },
+  cupFirstBonus: 180,
   /** a self-inflicted early loss pays only after this much participation */
   cutoffTurns: 2,
   cutoffStrokes: 4,
 } as const;
 
-export type VenueId = 'neighborhood' | 'rooftop' | 'harbor' | 'championship';
+export type VenueId = string;
 
 export interface Venue {
   id: VenueId;
@@ -26,9 +30,12 @@ export interface Venue {
   art: string;
   rivals: string[];
   cup: string | null;
+  accent?: string;
+  /** decor set earned by completing this venue's ledger */
+  decor?: string;
 }
 
-export const VENUES: Venue[] = [
+const LEGACY_VENUES: Venue[] = [
   {
     id: 'neighborhood',
     name: 'Neighborhood',
@@ -80,9 +87,13 @@ export interface Rival {
   portrait: string;
   color: string;
   ai: AiProfile;
+  /** one or two tendencies shown on the rival card */
+  traits?: string[];
+  /** signature cue earned by the first eligible win over this rival */
+  reward?: string;
 }
 
-export const RIVALS: Rival[] = [
+const LEGACY_RIVALS: Rival[] = [
   {
     id: 'mia',
     name: 'Mia',
@@ -155,6 +166,9 @@ export const RIVALS: Rival[] = [
   },
 ];
 
+export const VENUES: Venue[] = [...LEGACY_VENUES, ...CHAPTER_VENUES];
+export const RIVALS: Rival[] = [...LEGACY_RIVALS, ...CHAPTER_RIVALS];
+
 export function rival(id: string): Rival {
   return RIVALS.find((r) => r.id === id) ?? RIVALS[0];
 }
@@ -164,13 +178,17 @@ export function venue(id: string): Venue {
 
 // ---------- Academy ----------
 
+export type Wall = 'top' | 'bottom' | 'left' | 'right';
 export type LessonGoal =
-  | { kind: 'pot'; ball: number; pocket: number }
-  | { kind: 'pot-zone'; ball: number; pocket: number; zone: Zone }
+  | { kind: 'pot'; ball: number; pocket: number; avoid?: Zone }
+  | { kind: 'pot-zone'; ball: number; pocket: number; zone: Zone; cueRail?: boolean }
   | { kind: 'bank'; ball: number; pocket: number }
-  | { kind: 'safety'; ball: number; zone: Zone }
-  | { kind: 'kick'; ball: number }
-  | { kind: 'combo'; first: number; ball: number; pocket: number };
+  | { kind: 'safety'; ball: number; zone: Zone; hideFrom?: number }
+  | { kind: 'kick'; ball: number; wall?: Wall; zone?: Zone }
+  | { kind: 'combo'; first: number; ball: number; pocket: number }
+  | { kind: 'route'; ball: number; pocket: number; rails: number; zone: Zone }
+  | { kind: 'call8'; pocket?: number }
+  | { kind: 'pattern'; ball: number };
 
 export interface Zone {
   x: number;
@@ -189,6 +207,16 @@ export interface Lesson {
   balls: [number, number, number][];
   /** practice drills tie into the matching Practice setup */
   grantsPart?: string;
+  /** Academy grouping: cue skills, position, defense, patterns */
+  cat?: 'cue' | 'position' | 'defense' | 'patterns';
+  /** optional expert restriction on the aim guide */
+  guideMax?: 'full' | 'short' | 'pro';
+  /** the cue ball starts in hand (kitchen = behind the head string) */
+  place?: 'kitchen' | 'anywhere';
+  /** verified solution: one stroke per required shot */
+  witness?: { ang: number; pow: number; a: number; b: number; place?: [number, number]; call?: number }[];
+  /** touch-friendly or a clear precision label */
+  precision?: 'relaxed' | 'precise';
 }
 
 /** Put a cue ball `dist` behind object ball (ox,oy) on the line to pocket p (straight-in setups). */
@@ -206,7 +234,7 @@ const L1cue = lineUp(700, 320, 5, 190);
 const L3cue = lineUp(640, 300, 5, 170);
 const L4cue = lineUp(300, 320, 3, 170);
 
-export const LESSONS: Lesson[] = [
+const LEGACY_LESSONS: Lesson[] = [
   {
     id: 'straight-in',
     name: 'Straight In',
@@ -329,7 +357,41 @@ export const LESSONS: Lesson[] = [
   },
 ];
 // draw-back ring sits behind the cue ball's start
-(LESSONS[2].goal as { zone: Zone }).zone = { x: L3cue[0] - 60, y: L3cue[1] - 40, r: 75 };
+(LEGACY_LESSONS[2].goal as { zone: Zone }).zone = { x: L3cue[0] - 60, y: L3cue[1] - 40, r: 75 };
+
+const LEGACY_CATS: Record<string, Lesson['cat']> = {
+  'straight-in': 'cue',
+  'the-cut': 'cue',
+  'draw-back': 'position',
+  'follow-through': 'position',
+  'one-rail-bank': 'cue',
+  'safety-leave': 'defense',
+  'kick-around': 'defense',
+  combination: 'cue',
+};
+for (const l of LEGACY_LESSONS) l.cat = LEGACY_CATS[l.id];
+export const LESSONS: Lesson[] = [...LEGACY_LESSONS, ...CHAPTER_LESSONS];
+// verified solutions written by scripts/solve-drills.ts
+for (const l of LESSONS) {
+  const w = (WITNESSES as unknown as Record<string, { witness: Lesson['witness']; precision: Lesson['precision'] }>)[l.id];
+  if (w) {
+    l.witness = w.witness;
+    l.precision = w.precision;
+  }
+}
+
+/** the ball a drill wants contacted first on its opening shot */
+export function lessonTarget(l: Lesson, step = 0): number {
+  const g = l.goal;
+  if (g.kind === 'combo') return g.first;
+  if (g.kind === 'call8') return 8;
+  if (g.kind === 'pattern') return step === 0 ? g.ball : 8;
+  return g.ball;
+}
+/** shots a drill needs */
+export function lessonSteps(l: Lesson): number {
+  return l.goal.kind === 'pattern' ? 2 : 1;
+}
 
 export function lesson(id: string): Lesson | undefined {
   return LESSONS.find((l) => l.id === id);
@@ -337,7 +399,7 @@ export function lesson(id: string): Lesson | undefined {
 
 // ---------- Items ----------
 
-export type Slot = 'cue' | 'felt' | 'ferrule' | 'chalk' | 'rail' | 'sign' | 'shelf';
+export type Slot = 'cue' | 'felt' | 'ferrule' | 'chalk' | 'rail' | 'sign' | 'shelf' | 'prop';
 
 export interface Item {
   id: string;
@@ -349,9 +411,15 @@ export interface Item {
   set?: string;
   desc: string;
   colors?: Record<string, string>;
+  /** cue inlay pattern drawn in code */
+  pattern?: string;
+  /** art file for room props */
+  art?: string;
+  /** earned (not bought): rival win, technique track gold, or venue ledger */
+  earn?: { kind: 'rival' | 'track' | 'ledger'; id: string; text: string };
 }
 
-export const ITEMS: Item[] = [
+const LEGACY_ITEMS: Item[] = [
   { id: 'cue-house', name: 'House Maple', slot: 'cue', price: 0, venue: 'neighborhood', desc: 'The trusty bar cue.', colors: { butt: '#5a3420', wrap: '#2a1810', shaft: '#e9c98f', accent: '#c48a4a' } },
   { id: 'cue-club-colors', name: 'Club Colors', slot: 'cue', price: 200, venue: 'neighborhood', desc: 'Plum and turquoise club finish.', colors: { butt: '#4f3b72', wrap: '#171127', shaft: '#f0d9a8', accent: '#49e4d2' } },
   { id: 'cue-dusk-stripe', name: 'Dusk Stripe', slot: 'cue', price: 350, venue: 'rooftop', desc: 'Sunset gradient with amber bands.', colors: { butt: '#c2457a', wrap: '#2e214b', shaft: '#f4dcb0', accent: '#ffc45f' } },
@@ -368,8 +436,11 @@ export const ITEMS: Item[] = [
   { id: 'trophy-shelf', name: 'Trophy Shelf', slot: 'shelf', price: 300, venue: 'neighborhood', desc: 'Shows your trophies and badges in the club.' },
 ];
 
+export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS];
+const ITEM_MAP = new Map(ITEMS.map((i) => [i.id, i]));
+
 export function item(id: string): Item | undefined {
-  return ITEMS.find((i) => i.id === id);
+  return ITEM_MAP.get(id);
 }
 
 export const DEFAULT_OWNED = ['cue-house', 'felt-teal'];
@@ -381,11 +452,12 @@ export const DEFAULT_EQUIPPED: Record<Slot, string | null> = {
   rail: null,
   sign: null,
   shelf: null,
+  prop: null,
 };
 
 // ---------- Goals (one can be pinned) ----------
 
-export type GoalKind = 'racks' | 'coins' | 'set' | 'badge';
+export type GoalKind = 'racks' | 'coins' | 'set' | 'badge' | 'ledger' | 'track';
 export interface Goal {
   id: string;
   name: string;
@@ -396,12 +468,18 @@ export interface Goal {
   desc: string;
 }
 
-export const GOALS: Goal[] = [
+const LEGACY_GOALS: Goal[] = [
   { id: 'wall-sign', name: 'Wall Sign', kind: 'racks', need: 2, venue: 'neighborhood', reward: 'wall-sign', desc: 'Complete two eligible racks while pinned. Wins or losses both count.' },
   { id: 'club-colors', name: 'Club Colors Cue', kind: 'coins', need: 200, venue: 'neighborhood', reward: 'cue-club-colors', desc: 'Save 200 coins, then buy and equip it in the Club.' },
   { id: 'trophy-shelf', name: 'Trophy Shelf', kind: 'coins', need: 300, venue: 'neighborhood', reward: 'trophy-shelf', desc: 'Save 300 coins for a shelf that shows trophies and badges.' },
   { id: 'rooftop-brass', name: 'Rooftop Brass', kind: 'set', need: 3, venue: 'rooftop', reward: 'brass-rail', desc: 'Ferrule: 240 coins. Chalk: clear Bank Shot. Rail: three eligible racks while pinned.' },
   { id: 'bank-mastery', name: 'Bank Mastery', kind: 'badge', need: 2, venue: 'neighborhood', reward: 'badge-bank-bronze', desc: 'Call a bank and pot it legally in Career, Quick Rack or Cup play.' },
+];
+
+export const GOALS: Goal[] = [
+  ...LEGACY_GOALS,
+  ...TRACKS.filter((t) => t.id !== 'banks').map((t): Goal => ({ id: `track-${t.id}`, name: t.name, kind: 'track', need: t.tiers[2], venue: 'neighborhood', reward: t.cue, desc: t.desc })),
+  ...[...LEGACY_VENUES, ...CHAPTER_VENUES].map((v): Goal => ({ id: `ledger-${v.id}`, name: `Complete ${v.name}`, kind: 'ledger', need: 0, venue: v.id, reward: v.decor ?? '', desc: 'Beat each rival once, win the venue cup and clear its drills.' })),
 ];
 
 export function goal(id: string): Goal | undefined {
@@ -425,26 +503,31 @@ export const BANK_BADGES: Badge[] = [
 
 // ---------- Cups ----------
 
+export interface CupStage {
+  rival: string;
+  /** rack wins needed to take this stage (first to N) */
+  wins: number;
+}
 export interface Cup {
   id: string;
   name: string;
   venue: VenueId;
-  rival: string;
-  winsNeeded: number;
+  stages: CupStage[];
   guideMax: 'full' | 'short' | 'pro';
   clock: number;
   winnerBreaks: boolean;
   trophy: string;
+  trophyName: string;
   conditions: string;
 }
 
-export const CUPS: Cup[] = [
+const LEGACY_CUPS: Cup[] = [
   {
     id: 'harbor-cup',
     name: 'Harbor Cup',
     venue: 'harbor',
-    rival: 'ines',
-    winsNeeded: 2,
+    stages: [{ rival: 'ines', wins: 2 }],
+    trophyName: 'Harbor Cup',
     guideMax: 'full',
     clock: 0,
     winnerBreaks: false,
@@ -455,8 +538,8 @@ export const CUPS: Cup[] = [
     id: 'championship-cup',
     name: 'Championship Invitational',
     venue: 'championship',
-    rival: 'rook',
-    winsNeeded: 2,
+    stages: [{ rival: 'rook', wins: 2 }],
+    trophyName: 'Championship Trophy',
     guideMax: 'short',
     clock: 45,
     winnerBreaks: false,
@@ -464,6 +547,13 @@ export const CUPS: Cup[] = [
     conditions: 'Best of three racks against Rook. Alternating break. Short guide at most and a 45 second shot clock.',
   },
 ];
+export const CUPS: Cup[] = [...LEGACY_CUPS, ...CHAPTER_CUPS];
+
+/** the rival faced at a cup stage */
+export function cupRival(c: Cup, stage: number): string {
+  return c.stages[Math.min(stage, c.stages.length - 1)].rival;
+}
+
 export function cup(id: string): Cup | undefined {
   return CUPS.find((c) => c.id === id);
 }

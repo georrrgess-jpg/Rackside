@@ -6,7 +6,7 @@ import { PHY } from '../src/core/table';
 const NOCALL: ShotCall = { pocket8: -1, safety: false, bankPocket: -1 };
 let k = 0;
 const bb = (a: number, b: number): SimEvent => ({ t: 'bb', a, b, s: 500, time: 0, k: k++ });
-const cu = (a: number, j = false): SimEvent => ({ t: 'cu', a, s: 300, j, time: 0, k: k++ });
+const cu = (a: number, j = false): SimEvent => ({ t: 'cu', a, s: 300, j, time: 0, k: k++, w: j ? -1 : 0 });
 const pk = (a: number, p: number): SimEvent => ({ t: 'pk', a, p, rec: false, time: 0, k: k++ });
 
 function table(nums: number[]): Ball[] {

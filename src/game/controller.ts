@@ -4,9 +4,10 @@ import { legalTargets, onEight, ShotCall, Judgement } from '../core/rules';
 import { MatchCore, newRack, beginShot, resolveShot, abortPending, finishPending, placeCueBall, timeoutFoul } from '../core/match';
 import { think, thinkSync, Decision, AiProfile } from '../core/ai';
 import { guideGeometry, suggestPocket, castRail, nearestPocket, GuideGeom } from '../core/geometry';
+import type { Zone as LZone } from './data';
 import { mixSeed } from '../core/rng';
 import { Scene, CueLook, DrawState, Zone } from '../render/scene';
-import { rival, lesson as getLesson, item, cup as getCup, Lesson } from './data';
+import { rival, lesson as getLesson, item, cup as getCup, cupRival, lessonTarget, lessonSteps, Lesson } from './data';
 import { lessonBalls, judgeLesson } from './lessons';
 import type { SaveData, LiveMatch, GuideMode, Mode } from './save';
 import { sfx } from '../audio/sfx';
@@ -97,6 +98,11 @@ export class MatchController {
   private practiceShots = 0;
   private practicePots = 0;
   private lessonAttempt = 0;
+  lessonStep = 0;
+  /** requested ball-in-hand spot when it had to be snapped elsewhere */
+  private bihWant: { x: number; y: number } | null = null;
+  private announceTimer = 0;
+  private announcing = false;
   private guideCache: { key: string; g: GuideGeom } | null = null;
   private els: Record<string, HTMLElement> = {};
   private paused = false;
@@ -129,10 +135,13 @@ export class MatchController {
       const id = cupRun ? cupRun.matchId : `r${seed.toString(36)}`;
       const rackNo = cupRun ? cupRun.rackNo : 0;
       const breaker = cupRun ? ((cupRun.rackNo % 2) as 0 | 1) : s.nextBreaker;
+      // a cup rack id is unique per rack number, so re-entry never reuses a rack
       this.core = newRack(id, cupRun ? cupRun.seed : seed, rackNo, breaker);
+      const cupDefStart = opts.cupId ? getCup(opts.cupId) : null;
+      const stageRival = cupDefStart && cupRun ? cupRival(cupDefStart, cupRun.stage) : null;
       this.live = {
         mode: opts.mode,
-        rivalId: opts.rivalId ?? s.lastRival,
+        rivalId: stageRival ?? opts.rivalId ?? s.lastRival,
         venueId: opts.venueId ?? rival(opts.rivalId ?? s.lastRival).venue,
         cupId: opts.cupId ?? null,
         pinAtStart: s.pin,
@@ -157,6 +166,8 @@ export class MatchController {
     let g = this.settings().guide;
     const c = this.live?.cupId ? getCup(this.live.cupId) : null;
     if (c && GUIDE_ORDER.indexOf(g) < GUIDE_ORDER.indexOf(c.guideMax)) g = c.guideMax;
+    const lm = this.lesson?.guideMax;
+    if (lm && GUIDE_ORDER.indexOf(g) < GUIDE_ORDER.indexOf(lm)) g = lm;
     return g;
   }
 
@@ -207,11 +218,11 @@ export class MatchController {
       ? `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${isLesson ? 'Academy' : 'Practice'}</div><div class="muted small">${isLesson ? this.lesson!.skill : 'Free table · no awards'}</div></div></div></div>`
       : `<div class="scoreboard">
           <div class="sb-side me"><div class="avatar" style="background-image:url('${art('avatar_player')}')"></div><div class="sb-info"><div class="nm">You</div><div class="mini-balls mine"></div></div></div>
-          <div class="sb-mid"><span class="vs">VS</span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>
+          <div class="sb-mid"><span class="turn-badge">Your turn</span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>
           <div class="sb-side r them"><div class="avatar" style="background-image:url('${art(rv!.portrait)}')"></div><div class="sb-info"><div class="nm">${rv!.name} <small>AI</small></div><div class="mini-balls theirs"></div></div></div>
         </div>`;
     const lessonCard = isLesson
-      ? `<div class="card lesson-card hud"><div class="lesson-row" style="grid-template-columns:44px 1fr"><div class="badge" style="width:44px;height:44px"><b>${this.lesson!.goal.kind === 'combo' ? this.lesson!.goal.ball : this.lesson!.goal.ball}</b></div><div><div class="kicker">Skill lesson · ${this.lesson!.skill}</div><div class="t">${this.lesson!.name}</div><div class="muted small">${this.lesson!.text}</div></div></div></div>`
+      ? `<div class="card lesson-card hud"><div class="lesson-row" style="grid-template-columns:44px 1fr"><div class="badge" style="width:44px;height:44px"><b>${lessonTarget(this.lesson!)}</b></div><div><div class="kicker">Drill · ${this.lesson!.skill}${this.lesson!.precision === 'precise' ? ' · precise' : ''}</div><div class="t">${this.lesson!.name}</div><div class="muted small">${this.lesson!.text}</div></div></div></div>`
       : '';
     const toggles = isPractice
       ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="rerack">Re-rack</button><button class="tg" data-act="undo">Undo shot</button>`
@@ -354,7 +365,7 @@ export class MatchController {
     }
     let targets: number[];
     if (this.core) targets = legalTargets(this.core.rules, this.balls, this.core.rules.turn);
-    else if (this.lesson) targets = [this.lesson.goal.kind === 'combo' ? this.lesson.goal.first : this.lesson.goal.ball];
+    else if (this.lesson) targets = [lessonTarget(this.lesson, this.lessonStep)];
     else targets = this.balls.filter((b) => b.on && b.n !== 0).map((b) => b.n);
     let best = -1;
     let bd = 1e18;
@@ -373,6 +384,7 @@ export class MatchController {
   private bihActive(): boolean {
     if (this.phase !== 'aim') return false;
     if (this.mode === 'practice') return true;
+    if (this.lesson) return !!this.lesson.place && this.lessonStep === 0;
     if (this.core) return this.core.rules.turn === 0 && this.core.rules.bih !== 'none';
     return false;
   }
@@ -436,12 +448,21 @@ export class MatchController {
         this.phase = 'pace';
         this.pace = { t: 0, dur: 1.1, next: () => this.endRack() };
       } else {
-        const dur = j.foul ? 1.0 : j.continueTurn ? 0.45 : 0.55;
+        const dur = j.foul ? 0.8 : j.continueTurn ? 0.28 : 0.4;
         this.phase = 'pace';
         this.pace = { t: 0, dur, next: () => this.beginTurn() };
       }
     } else if (this.lesson) {
-      const out = judgeLesson(this.lesson, sim.events, this.balls);
+      const out = judgeLesson(this.lesson, sim.events, this.balls, { step: this.lessonStep, call: this.pocket8 });
+      if (out.success && out.next) {
+        this.lessonStep++;
+        sfx.chime();
+        this.announce(out.message, 'good');
+        this.phase = 'pace';
+        this.pace = { t: 0, dur: 0.35, next: () => this.beginTurn() };
+        this.updateHud();
+        return;
+      }
       this.lessonAttempt++;
       this.phase = 'lesson-end';
       if (out.success) {
@@ -507,7 +528,8 @@ export class MatchController {
     const token = ++this.aiToken;
     const seed = mixSeed(c.seed, c.rackNo, c.shotNo, 0xa1);
     const prof = rival(this.live!.rivalId).ai;
-    this.ai = { gen: think(c.balls, c.rules, 1, prof, seed), token, t: 0, min: 0.55 + (seed % 100) / 250, decision: null, skip: false };
+    const quick = this.settings().rivalPace === 'quick';
+    this.ai = { gen: think(c.balls, c.rules, 1, prof, seed), token, t: 0, min: quick ? 0.12 : 0.45 + (seed % 100) / 400, decision: null, skip: false };
     this.updateHud();
   }
 
@@ -533,7 +555,8 @@ export class MatchController {
       while (diff > Math.PI) diff -= 2 * Math.PI;
       while (diff < -Math.PI) diff += 2 * Math.PI;
       from = target - diff;
-      this.aiMove = { t: 0, dur: a.skip || this.host.reducedMotion() ? 0.12 : 0.45, from, to: target, place: d.place, decision: d };
+      const fast = a.skip || this.host.reducedMotion() || this.settings().rivalPace === 'quick';
+      this.aiMove = { t: 0, dur: fast ? 0.14 : 0.38, from, to: target, place: d.place, decision: d };
       if (d.place && this.core) placeCueBall(this.core, d.place.x, d.place.y);
       this.phase = 'ai-move';
     }
@@ -682,8 +705,7 @@ export class MatchController {
       let legal = true;
       if (this.core && g.hit.kind === 'ball') legal = legalTargets(this.core.rules, this.balls, 0).includes(g.hit.ball);
       if (this.lesson && g.hit.kind === 'ball') {
-        const want = this.lesson.goal.kind === 'combo' ? this.lesson.goal.first : this.lesson.goal.ball;
-        legal = g.hit.ball === want;
+        legal = g.hit.ball === lessonTarget(this.lesson, this.lessonStep);
       }
       guide = { g, mode: this.guideMode(), legal };
       if (this.core && !this.core.rules.open) {
@@ -695,8 +717,12 @@ export class MatchController {
     let targetPocket = -1;
     if (this.lesson) {
       const g = this.lesson.goal;
-      if ('zone' in g) zones.push({ ...g.zone, color: 'rgba(73,228,210,1)' });
-      if ('pocket' in g) targetPocket = g.pocket;
+      const z = (g as { zone?: LZone }).zone;
+      if (z) zones.push({ ...z, color: 'rgba(73,228,210,1)' });
+      const av = (g as { avoid?: LZone }).avoid;
+      if (av) zones.push({ ...av, color: 'rgba(255,107,107,1)' });
+      const gp = (g as { pocket?: number }).pocket;
+      if (gp !== undefined && g.kind !== 'call8') targetPocket = gp;
     }
     const callKind: DrawState['callKind'] = this.pocket8 >= 0 && this.isOn8() ? '8' : this.bankOn && this.bankPocket >= 0 ? 'bank' : null;
     const showCall = callKind && (playerAim || this.phase === 'stroke' || this.phase === 'roll');
@@ -709,7 +735,8 @@ export class MatchController {
       ownBalls: own,
       callPocket: showCall ? (callKind === '8' ? this.pocket8 : this.bankPocket) : -1,
       callKind: showCall ? callKind : null,
-      bih: this.core ? this.core.rules.bih : 'anywhere',
+      bih: this.core ? this.core.rules.bih : this.lesson?.place === 'kitchen' ? 'kitchen' : 'anywhere',
+      bihGhost: this.drag?.kind === 'cue' ? this.bihWant : null,
       bihActive: this.bihActive(),
       zones,
       targetPocket,
@@ -728,11 +755,20 @@ export class MatchController {
   }
 
   private isOn8(): boolean {
+    if (this.lesson) return this.phase !== 'ai' && (this.lesson.goal.kind === 'call8' || (this.lesson.goal.kind === 'pattern' && this.lessonStep === 1));
     return !!this.core && this.core.rules.turn === 0 && onEight(this.core.rules, this.balls, 0);
   }
 
   /** auto-suggest the 8 call or bank pocket from geometry unless the player overrode it */
   private updateCall(): void {
+    if (this.lesson && this.isOn8()) {
+      if (!this.pocket8Manual) {
+        const g = this.guide();
+        const b8 = this.balls[8];
+        this.pocket8 = g.hit.kind === 'ball' && g.hit.ball === 8 ? suggestPocket(b8.x, b8.y, g.ox, g.oy) : nearestPocket(b8.x, b8.y);
+      }
+      return;
+    }
     if (!this.core || this.core.rules.turn !== 0) return;
     const g = this.guide();
     if (this.isOn8()) {
@@ -965,6 +1001,7 @@ export class MatchController {
   resetLesson(): void {
     if (!this.lesson || this.phase === 'roll' || this.phase === 'stroke') return;
     this.balls = lessonBalls(this.lesson);
+    this.lessonStep = 0;
     this.scene.clearFx();
     this.scene.painter.markAll();
     this.beginTurn();
@@ -1130,6 +1167,7 @@ export class MatchController {
   private onTableUp(e: PointerEvent): void {
     if (!this.drag || this.drag.id !== e.pointerId) return;
     if (this.drag.kind === 'cue' || this.drag.kind === 'aim') this.drag = null;
+    this.bihWant = null;
   }
 
   private pocketAt(x: number, y: number): number {
@@ -1141,13 +1179,17 @@ export class MatchController {
   }
 
   private moveCueBall(x: number, y: number): void {
+    let p: { x: number; y: number };
     if (this.core) {
-      placeCueBall(this.core, x, y);
+      p = placeCueBall(this.core, x, y);
     } else {
+      const kitchen = this.lesson?.place === 'kitchen';
       const others = this.balls.map((b) => (b.n === 0 ? { ...b, on: false } : b));
-      const p = canPlace(others, x, y, false) ? { x, y } : nearestFree(others, x, y, false);
+      p = canPlace(others, x, y, kitchen) ? { x, y } : nearestFree(others, x, y, kitchen);
       Object.assign(this.balls[0], { x: p.x, y: p.y, on: true, pk: -1, vx: 0, vy: 0, ux: 0, uy: 0, es: 0 });
     }
+    // show where the finger is when that spot is illegal, so the snap is obvious and recoverable
+    this.bihWant = Math.hypot(p.x - x, p.y - y) > 6 ? { x, y } : null;
     this.guideCache = null;
     this.updateCall();
   }
@@ -1376,12 +1418,24 @@ export class MatchController {
         this.els.cupscore.textContent = run ? `${run.wins} – ${run.losses}` : '';
       }
     } else if (this.lesson) {
-      text = this.phase === 'aim' ? this.lesson.text : 'Watching the shot…';
+      if (this.phase !== 'aim') text = 'Watching the shot…';
+      else if (this.isOn8()) text = `Called pocket ${this.pocket8 + 1} · tap a pocket to change`;
+      else if (this.bihActive()) text = 'Ball in hand: drag the cue ball behind the line';
+      else text = lessonSteps(this.lesson) > 1 ? `Shot ${this.lessonStep + 1} of ${lessonSteps(this.lesson)} · ${this.lesson.text}` : this.lesson.text;
     } else {
       text = this.phase === 'aim' ? 'Practice · drag the cue ball anywhere' : 'Rolling…';
     }
-    st.textContent = text;
-    st.classList.toggle('foul', foul);
+    if (!this.announcing) {
+      st.textContent = text;
+      st.classList.toggle('foul', foul);
+    }
+    const tb = this.root.querySelector('.turn-badge') as HTMLElement | null;
+    if (tb && c) {
+      const mine = c.rules.turn === 0;
+      const t = this.phase === 'done' ? 'Rack over' : mine ? 'Your turn' : `${this.rivalName}'s turn`;
+      if (tb.textContent !== t) tb.textContent = t;
+      tb.classList.toggle('them', !mine);
+    }
     // toggles
     this.root.querySelector('[data-act="safety"]')?.classList.toggle('on', this.safety);
     this.root.querySelector('[data-act="bank"]')?.classList.toggle('on', this.bankOn);
@@ -1408,7 +1462,8 @@ export class MatchController {
       else {
         const nums = g === 'solid' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15];
         for (const n of nums) html += `<i class="mb${this.balls[n].on ? '' : ' down'}" style="${ballCss(n)}"></i>`;
-        html += `<i class="mb${this.balls[8].on ? '' : ' down'}" style="${ballCss(8)}"></i>`;
+        const left = nums.filter((n) => this.balls[n].on).length;
+        html += `<b class="left tnum" aria-label="${left} ${g === 'solid' ? 'solids' : 'stripes'} left">${left === 0 ? '8' : left}</b>`;
       }
       if (el.innerHTML !== html) el.innerHTML = html;
     };
@@ -1448,12 +1503,23 @@ export class MatchController {
 
   private toastTimer = 0;
   toast(msg: string, kind: 'foul' | 'good' = 'good'): void {
-    const t = this.els.toast;
-    if (!t) return;
-    t.textContent = msg;
-    t.className = `toast show ${kind}`;
-    clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => t.classList.remove('show'), kind === 'foul' ? 3200 : 2400);
+    this.announce(msg, kind);
+  }
+  /** One-line explanations live in the reserved status slot outside the felt. */
+  announce(msg: string, kind: 'foul' | 'good' = 'good'): void {
+    const st = this.els.status;
+    if (!st) return;
+    this.announcing = true;
+    st.textContent = msg;
+    st.classList.toggle('foul', kind === 'foul');
+    st.classList.toggle('good', kind === 'good');
+    st.classList.add('announce');
+    clearTimeout(this.announceTimer);
+    this.announceTimer = window.setTimeout(() => {
+      this.announcing = false;
+      st.classList.remove('announce', 'foul', 'good');
+      this.updateHud();
+    }, kind === 'foul' ? 3400 : 2600);
   }
 
   private haptic(ms: number): void {

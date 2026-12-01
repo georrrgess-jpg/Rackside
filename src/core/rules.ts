@@ -45,6 +45,8 @@ export interface Judgement {
   combos: number[];
   calledBank: boolean;
   safetyCalled: boolean;
+  /** the cue ball touched a real cushion before its first ball contact */
+  cueRailFirst: boolean;
   next: RulesState;
   /** ordered outcome events for feedback and stats */
   outcome: string[];
@@ -130,6 +132,7 @@ export function judge(state: RulesState, pre: Ball[], events: SimEvent[], post: 
     combos,
     calledBank: false,
     safetyCalled: call.safety,
+    cueRailFirst: !!firstHit && events.some((e) => e.t === 'cu' && e.a === 0 && !e.j && e.k < firstHit.k),
     next,
     outcome,
   };

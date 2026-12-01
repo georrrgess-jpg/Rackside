@@ -16,6 +16,14 @@ export interface RackStats {
   fouls: number;
   rivalHadTurn: boolean;
   playerHadTurn: boolean;
+  /** technique tracking (player shots only; committed at an eligible settlement) */
+  curRun: number;
+  bestRun: number;
+  escapes: number;
+  comboPots: number;
+  safeties: number;
+  pendingSafety: boolean;
+  eightWin: boolean;
 }
 
 export interface PendingShot {
@@ -68,6 +76,13 @@ export function newStats(): RackStats {
     fouls: 0,
     rivalHadTurn: false,
     playerHadTurn: false,
+    curRun: 0,
+    bestRun: 0,
+    escapes: 0,
+    comboPots: 0,
+    safeties: 0,
+    pendingSafety: false,
+    eightWin: false,
   };
 }
 
@@ -145,9 +160,21 @@ export function resolveShot(m: MatchCore, sim: Sim, clockFoul = false): Judgemen
     if (j.calledBank) st.calledBanks++;
     st.banks += j.banks.length;
     st.combos += j.combos.length;
+    if (!p.rules.isBreak) {
+      const scoring = !j.foul && (j.pottedOwn.length > 0 || j.shooterWins);
+      st.curRun = scoring ? st.curRun + 1 : 0;
+      st.bestRun = Math.max(st.bestRun, st.curRun);
+      if (!j.foul && !j.shooterLoses && j.cueRailFirst) st.escapes++;
+      if (!j.foul && j.combos.some((n) => j.pottedOwn.includes(n) || (n === 8 && j.shooterWins))) st.comboPots++;
+      st.pendingSafety = j.safetyCalled && !j.foul && j.potted.length === 0;
+    }
+    if (j.shooterWins && !j.goldenBreak) st.eightWin = true;
   } else {
     st.rivalStrokes++;
     st.rivalHadTurn = true;
+    if (st.pendingSafety && (j.foul || j.cueRailFirst)) st.safeties++;
+    st.pendingSafety = false;
+    st.curRun = 0;
   }
   if (j.foul) st.fouls += playerShot ? 1 : 0;
   if (j.next.turn !== p.side) {

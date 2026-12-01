@@ -28,6 +28,10 @@ export interface AiProfile {
   spin: boolean;
   /** power scale (>1 hits too hard, <1 soft) */
   power: number;
+  /** 0..1 dislike of thin cuts (scales chance down as the cut gets thinner) */
+  thin?: number;
+  /** looks for two-ball combinations */
+  combo?: boolean;
 }
 
 export interface Candidate {
@@ -38,6 +42,8 @@ export interface Candidate {
   chance: number;
   bank: boolean;
   cut: number;
+  /** combination: the ball meant to drop */
+  combo?: number;
 }
 
 export interface Decision {
@@ -116,7 +122,56 @@ export function candidates(balls: Ball[], state: RulesState, side: Side, prof: A
     if (hit.kind !== 'ball' || hit.ball !== ob.n) return;
     const slack = P.corner ? 9 : 7;
     const chance = potChance(dcg, dob, cosCut, slack, prof.aim);
-    out.push({ target: ob.n, pocket: p, ang: Math.atan2(vy, vx), pow: estimatePower(dcg, dob, cosCut, prof.power), chance, bank: false, cut: cosCut });
+    const thinK = prof.thin ? 1 - prof.thin * (1 - cosCut) : 1;
+    out.push({ target: ob.n, pocket: p, ang: Math.atan2(vy, vx), pow: estimatePower(dcg, dob, cosCut, prof.power), chance: chance * thinK, bank: false, cut: cosCut });
+  }
+  // two-ball combinations: hit a legal ball into another ball that drops
+  if (prof.combo) {
+    const own = state.open ? null : state.groups[side];
+    for (const t of targets) {
+      const tb = balls[t];
+      for (const o of balls) {
+        if (!o.on || o.n === 0 || o.n === t || o.n === 8) continue;
+        if (own && ((own === 'solid' && o.n > 8) || (own === 'stripe' && o.n < 8))) continue;
+        if (Math.hypot(o.x - tb.x, o.y - tb.y) > 260) continue;
+        for (let p = 0; p < POCKETS.length; p++) {
+          const P = POCKETS[p];
+          let ux = P.ax - o.x;
+          let uy = P.ay - o.y;
+          const dop = Math.hypot(ux, uy);
+          ux /= dop;
+          uy /= dop;
+          if (!P.corner && Math.abs(uy) < 0.42) continue;
+          const g1x = o.x - ux * 2 * R;
+          const g1y = o.y - uy * 2 * R;
+          let tx = g1x - tb.x;
+          let ty = g1y - tb.y;
+          const dt = Math.hypot(tx, ty);
+          if (dt < 1) continue;
+          tx /= dt;
+          ty /= dt;
+          const cos2 = tx * ux + ty * uy;
+          if (cos2 < 0.8) continue;
+          const g0x = tb.x - tx * 2 * R;
+          const g0y = tb.y - ty * 2 * R;
+          let vx = g0x - c.x;
+          let vy = g0y - c.y;
+          const dcg = Math.hypot(vx, vy);
+          if (dcg < 1) continue;
+          vx /= dcg;
+          vy /= dcg;
+          const cos1 = vx * tx + vy * ty;
+          if (cos1 < 0.5) continue;
+          if (!pathClear(balls, o.x, o.y, P.ax, P.ay, [o.n, 0, t])) continue;
+          if (!pathClear(balls, tb.x, tb.y, g1x, g1y, [t, o.n, 0])) continue;
+          if (!pathClear(balls, c.x, c.y, g0x, g0y, [0, t])) continue;
+          const hit = castCue(balls, c.x, c.y, vx, vy);
+          if (hit.kind !== 'ball' || hit.ball !== t) continue;
+          const chance = potChance(dcg, dt + dop, cos1, P.corner ? 9 : 7, prof.aim * 1.6) * cos2 * 0.8;
+          out.push({ target: t, pocket: p, ang: Math.atan2(vy, vx), pow: estimatePower(dcg, dt + dop + 60, cos1, prof.power), chance, bank: false, cut: cos1, combo: o.n });
+        }
+      }
+    }
   }
   function bank(ob: Ball, P: (typeof POCKETS)[number], p: number) {
     // mirror the pocket aim point across each rail's ball-centre line
@@ -277,8 +332,9 @@ export function* think(input: Ball[], state: RulesState, side: Side, prof: AiPro
         sims++;
         const j = judge(state, balls, sim.events, B, call);
         if (j.foul || j.shooterLoses || sim.timedOut) continue;
-        if (!j.potted.includes(cand.target)) continue;
-        if (!B.some((x) => x.pk === cand.pocket && x.n === cand.target)) continue;
+        const want = cand.combo ?? cand.target;
+        if (!j.potted.includes(want)) continue;
+        if (!B.some((x) => x.pk === cand.pocket && x.n === want)) continue;
         let score = cand.chance;
         if (j.shooterWins) score += 1;
         else if (j.continueTurn) score += prof.pos * bestChance(B, j.next, side, prof);

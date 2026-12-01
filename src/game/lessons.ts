@@ -1,5 +1,6 @@
 import { Ball, makeBall, SimEvent } from '../core/physics';
-import type { Lesson } from './data';
+import { pathClear } from '../core/geometry';
+import { lessonTarget, type Lesson, type Zone } from './data';
 
 export function lessonBalls(l: Lesson): Ball[] {
   const B: Ball[] = [];
@@ -14,55 +15,106 @@ export function lessonBalls(l: Lesson): Ball[] {
 
 export interface LessonOutcome {
   success: boolean;
+  /** the drill continues with another shot (multi-shot patterns) */
+  next?: boolean;
   message: string;
 }
 
-/** Judge a lesson attempt from the same physics events used by real racks. */
-export function judgeLesson(l: Lesson, events: SimEvent[], post: Ball[]): LessonOutcome {
+export interface LessonCtx {
+  /** shot index within the drill */
+  step: number;
+  /** called pocket for the 8 (-1 when none) */
+  call: number;
+}
+
+const WALLS = ['top', 'bottom', 'left', 'right'];
+const inZone = (b: Ball, z: Zone) => b.on && Math.hypot(b.x - z.x, b.y - z.y) <= z.r;
+
+/**
+ * Judge a drill attempt from the same physics events used by real racks.
+ * Pure: the same events and table always produce the same verdict.
+ */
+export function judgeLesson(l: Lesson, events: SimEvent[], post: Ball[], ctx: LessonCtx = { step: 0, call: -1 }): LessonOutcome {
   const g = l.goal;
   const pks = events.filter((e) => e.t === 'pk') as Extract<SimEvent, { t: 'pk' }>[];
+  const cus = events.filter((e) => e.t === 'cu') as Extract<SimEvent, { t: 'cu' }>[];
   const scratched = pks.some((e) => e.a === 0) || !post[0].on;
   const first = events.find((e) => e.t === 'bb' && (e.a === 0 || e.b === 0)) as Extract<SimEvent, { t: 'bb' }> | undefined;
   const firstBall = first ? (first.a === 0 ? first.b : first.a) : -1;
-  if (scratched) return { success: false, message: 'The cue ball dropped. Try a softer stroke.' };
-  const want = g.kind === 'combo' ? g.first : g.ball;
+  const want = lessonTarget(l, ctx.step);
+  if (scratched) return { success: false, message: 'Scratch. The cue ball dropped: try a softer stroke.' };
   if (firstBall < 0) return { success: false, message: `No contact. Aim at the ${want}.` };
   if (firstBall !== want) return { success: false, message: `Hit the ${want} first.` };
   const potIn = (n: number, p: number) => pks.some((e) => e.a === n && e.p === p);
+  const railAfter = pks.length > 0 || cus.some((e) => first && e.k > first.k);
+  const cueRailAfter = cus.some((e) => e.a === 0 && !e.j && first && e.k > first.k);
+  const eightResult = (fixed?: number): LessonOutcome => {
+    const pe = pks.find((e) => e.a === 8);
+    if (ctx.call < 0) return { success: false, message: 'Call a pocket first: tap the pocket you want.' };
+    if (fixed !== undefined && ctx.call !== fixed) return { success: false, message: 'Wrong call. This drill wants the marked pocket.' };
+    if (!pe) return { success: false, message: 'The 8 stayed up. Check the angle into your called pocket.' };
+    if (pe.p !== ctx.call) return { success: false, message: 'The 8 dropped in the wrong pocket. In a rack that loses.' };
+    if (pks.some((e) => e.a !== 8)) return { success: false, message: 'Pot only the 8 on this shot.' };
+    return { success: true, message: 'Called and potted. Drill cleared.' };
+  };
   switch (g.kind) {
     case 'pot':
-      if (potIn(g.ball, g.pocket)) return { success: true, message: 'Clean pot. Lesson cleared.' };
-      return { success: false, message: pks.some((e) => e.a === g.ball) ? 'Right ball, wrong pocket.' : 'Close. Adjust the aim and try again.' };
+      if (!potIn(g.ball, g.pocket)) return { success: false, message: pks.some((e) => e.a === g.ball) ? 'Right ball, wrong pocket.' : 'Close. Adjust the aim and try again.' };
+      if (g.avoid && inZone(post[0], g.avoid)) return { success: false, message: 'Potted, but the cue ball ran into the red ring. Add a little draw.' };
+      return { success: true, message: 'Clean pot. Drill cleared.' };
     case 'pot-zone': {
       if (!potIn(g.ball, g.pocket)) return { success: false, message: 'Pot the ball first, then worry about position.' };
-      const c = post[0];
-      if (Math.hypot(c.x - g.zone.x, c.y - g.zone.y) <= g.zone.r) return { success: true, message: 'Pot and position. Lesson cleared.' };
+      if (g.cueRail && !cueRailAfter) return { success: false, message: 'Potted, but the cue ball must use a cushion first.' };
+      if (inZone(post[0], g.zone)) return { success: true, message: 'Pot and position. Drill cleared.' };
       return { success: false, message: 'Potted, but the cue ball missed the ring. Adjust spin or power.' };
+    }
+    case 'route': {
+      if (!potIn(g.ball, g.pocket)) return { success: false, message: 'Pot the ball first.' };
+      const walls = new Set(cus.filter((e) => e.a === 0 && !e.j && first && e.k > first.k).map((e) => e.w));
+      if (walls.size < g.rails) return { success: false, message: `The cue ball touched ${walls.size} cushion${walls.size === 1 ? '' : 's'}. It needs ${g.rails} different ones.` };
+      if (!inZone(post[0], g.zone)) return { success: false, message: 'Good route, but it stopped outside the ring.' };
+      return { success: true, message: 'Two-rail route. Drill cleared.' };
     }
     case 'bank': {
       const pe = pks.find((e) => e.a === g.ball);
       const touch = events.find((e) => e.t === 'bb' && (e.a === g.ball || e.b === g.ball));
-      const rail = !!pe && !!touch && events.some((e) => e.t === 'cu' && e.a === g.ball && !e.j && e.k > touch.k && e.k < pe.k);
-      if (pe && pe.p === g.pocket && rail) return { success: true, message: 'Banked it. Lesson cleared.' };
-      if (pe && !rail) return { success: false, message: 'It dropped without a rail. Banks need a rail first.' };
-      return { success: false, message: 'Watch where the 5 meets the rail and adjust.' };
+      const rail = !!pe && !!touch && cus.some((e) => e.a === g.ball && !e.j && e.k > touch.k && e.k < pe.k);
+      if (pe && pe.p === g.pocket && rail) return { success: true, message: 'Banked it. Drill cleared.' };
+      if (pe && !rail) return { success: false, message: 'It dropped without a real rail. Jaws do not count.' };
+      return { success: false, message: `Watch where the ${g.ball} meets the cushion and adjust.` };
     }
     case 'safety': {
       if (pks.length) return { success: false, message: 'Something dropped. A safety pots nothing.' };
-      const railAfter = events.some((e) => e.t === 'cu' && first && e.k > first.k);
       if (!railAfter) return { success: false, message: 'Foul: a ball must reach a cushion after contact.' };
-      const c = post[0];
-      if (Math.hypot(c.x - g.zone.x, c.y - g.zone.y) <= g.zone.r) return { success: true, message: 'Locked up. Lesson cleared.' };
-      return { success: false, message: 'Legal, but the cue ball is not hidden. Aim for the ring.' };
+      if (!inZone(post[0], g.zone)) return { success: false, message: 'Legal, but the cue ball is not hidden. Aim for the ring.' };
+      if (g.hideFrom !== undefined) {
+        const h = post[g.hideFrom];
+        if (h.on && pathClear(post, post[0].x, post[0].y, h.x, h.y, [0, g.hideFrom])) return { success: false, message: `In the ring, but there is still a straight line to the ${g.hideFrom}.` };
+      }
+      return { success: true, message: 'Locked up. Drill cleared.' };
     }
     case 'kick': {
-      const railFirst = events.some((e) => e.t === 'cu' && e.a === 0 && first && e.k < first.k);
-      const railAfter = pks.length > 0 || events.some((e) => e.t === 'cu' && first && e.k > first.k);
-      if (railFirst && railAfter) return { success: true, message: 'Great kick. Lesson cleared.' };
-      return { success: false, message: railFirst ? 'Contact, but nothing reached a rail.' : 'Go off a rail before the 7.' };
+      const firstCue = cus.find((e) => e.a === 0 && first && e.k < first.k);
+      if (!firstCue) return { success: false, message: `Go off a cushion before the ${g.ball}.` };
+      if (g.wall && WALLS[firstCue.w] !== g.wall) return { success: false, message: `Use the ${g.wall} cushion first.` };
+      if (!railAfter) return { success: false, message: 'Contact, but nothing reached a cushion after it.' };
+      if (g.zone && !inZone(post[0], g.zone)) return { success: false, message: 'Legal kick, but the cue ball finished outside the ring.' };
+      return { success: true, message: 'Great kick. Drill cleared.' };
     }
-    case 'combo':
-      if (potIn(g.ball, g.pocket)) return { success: true, message: 'Combination made. Lesson cleared.' };
+    case 'combo': {
+      const transfer = events.some((e) => e.t === 'bb' && ((e.a === g.first && e.b === g.ball) || (e.b === g.first && e.a === g.ball)));
+      if (potIn(g.ball, g.pocket) && transfer) return { success: true, message: 'Combination made. Drill cleared.' };
       return { success: false, message: 'Line the two balls up with the pocket.' };
+    }
+    case 'call8':
+      return eightResult(g.pocket);
+    case 'pattern':
+      if (ctx.step === 0) {
+        if (pks.some((e) => e.a === 8)) return { success: false, message: 'The 8 went down early. That loses a rack.' };
+        if (!pks.some((e) => e.a === g.ball)) return { success: false, message: `Pot the ${g.ball} first.` };
+        return { success: true, next: true, message: `Nice. Now call a pocket and pot the 8.` };
+      }
+      return eightResult();
   }
+  return { success: false, message: 'Try again.' };
 }
