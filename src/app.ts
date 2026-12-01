@@ -30,6 +30,8 @@ export class App implements Host {
   private toastTimer = 0;
   /** last player stroke for Shot Review (memory only) */
   lastShot: ReviewShot | null = null;
+  /** audio files cached for offline play (hosted build) */
+  offlineAudio = 0;
   /** free preview of one Night encounter: no stars, no rewards */
   nightPreview: { nightId: string; index: number } | null = null;
 
@@ -166,7 +168,8 @@ export class App implements Host {
         return 'Paused while the game is in the background.';
     }
     const np = audio.nowPlaying;
-    return np ? `Playing: ${np.title}` : 'Sound on.';
+    const off = this.offlineAudio ? ' · Music saved for offline play.' : '';
+    return (np ? `Playing: ${np.title}` : 'Sound on.') + off;
   }
   private openNowPlaying(): void {
     audio.unlock();

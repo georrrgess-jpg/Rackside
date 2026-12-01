@@ -2900,7 +2900,7 @@ textarea {
 }
 .night-row .meta,
 .drill .meta {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .enc-list {
   margin: 4px 0;
@@ -2919,7 +2919,7 @@ textarea {
   border-radius: 14px;
   background: var(--surface-2);
   border: 1px solid var(--line);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .btn.btn-sm {
   min-height: 40px;
@@ -3011,7 +3011,10 @@ textarea {
 /* long names and larger text sizes never push content off-screen */
 .screen,
 .sheet {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+.wallet {
+  flex-wrap: wrap;
 }
 .item .nm,
 .rival-card b,
@@ -3030,4 +3033,52 @@ textarea {
 }
 .item-hero .trim-sw {
   background-size: 200% auto;
+}
+/* v3 text-scaling pass: settings rows wrap instead of overflowing; wordmark and versus names shrink to fit */
+.set-row {
+  flex-wrap: wrap;
+}
+.set-row .seg {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.home-band-top .wordmark {
+  min-width: 0;
+  max-width: 100%;
+}
+.home-band-top .wordmark .wm {
+  font-size: clamp(30px, 11vw, 64px);
+}
+.versus .side {
+  min-width: 0;
+}
+.versus .name {
+  min-width: 0;
+  font-size: clamp(15px, 5vw, 20px);
+}
+.versus .name {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+/* enlarged text: tabs scroll sideways instead of squeezing */
+.tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  white-space: nowrap;
+}
+.play-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.tile,
+.tile > span {
+  min-width: 0;
+}
+.wordmark .wm {
+  white-space: nowrap;
+}
+.home-band-top .wordmark .wm {
+  font-size: clamp(30px, 11vw, 64px) !important;
 }

@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "music": [
+    {
+      "id": "after-the-break",
+      "title": "After the Break",
+      "context": "Menus: Play, Career, Club, Settings (main theme)",
+      "bpm": 82,
+      "loopSeconds": 93.658526,
+      "markerSilence": 0.25,
+      "file": "music/after-the-break.mp3",
+      "bytes": 853455,
+      "lufs": -16.0,
+      "truePeak": -2.9,
+      "seamCheck": "pass"
+    },
+    {
+      "id": "chalk-lines",
+      "title": "Chalk Lines",
+      "context": "Standard racks: Neighborhood, Rooftop, Harbor, Championship, Corner Diner",
+      "bpm": 78,
+      "loopSeconds": 86.153855,
+      "markerSilence": 0.25,
+      "file": "music/chalk-lines.mp3",
+      "bytes": 793735,
+      "lufs": -16.0,
+      "truePeak": -2.0,
+      "seamCheck": "pass"
+    },
+    {
+      "id": "side-a-at-sunset",
+      "title": "Side A at Sunset",
+      "context": "Racks: Night Market, Skyline Arcade, Rainline Station, Glasshouse, Vinyl Room, Ember Theater",
+      "bpm": 86,
+      "loopSeconds": 89.302336,
+      "markerSilence": 0.25,
+      "file": "music/side-a-at-sunset.mp3",
+      "bytes": 816881,
+      "lufs": -16.0,
+      "truePeak": -3.1,
+      "seamCheck": "pass"
+    },
+    {
+      "id": "last-table-lit",
+      "title": "Last Table Lit",
+      "context": "Racks: Meridian Hall, Crown Room, Aurora Club",
+      "bpm": 76,
+      "loopSeconds": 88.421043,
+      "markerSilence": 0.25,
+      "file": "music/last-table-lit.mp3",
+      "bytes": 814715,
+      "lufs": -16.0,
+      "truePeak": -2.0,
+      "seamCheck": "pass"
+    },
+    {
+      "id": "find-the-angle",
+      "title": "Find the Angle",
+      "context": "Academy, Practice and Club Nights",
+      "bpm": 74,
+      "loopSeconds": 77.837846,
+      "markerSilence": 0.25,
+      "file": "music/find-the-angle.mp3",
+      "bytes": 721790,
+      "lufs": -16.0,
+      "truePeak": -3.4,
+      "seamCheck": "pass"
+    },
+    {
+      "id": "on-the-hill",
+      "title": "On the Hill",
+      "context": "Cups in every venue",
+      "bpm": 92,
+      "loopSeconds": 93.913039,
+      "markerSilence": 0.25,
+      "file": "music/on-the-hill.mp3",
+      "bytes": 876248,
+      "lufs": -16.0,
+      "truePeak": -4.0,
+      "seamCheck": "pass"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "cue-soft",
+      "file": "sfx/cue-soft.mp3",
+      "bytes": 1715,
+      "peakDb": -12.0,
+      "gain": 1.0
+    },
+    {
+      "id": "cue-medium",
+      "file": "sfx/cue-medium.mp3",
+      "bytes": 1715,
+      "peakDb": -8.0,
+      "gain": 1.0
+    },
+    {
+      "id": "cue-firm",
+      "file": "sfx/cue-firm.mp3",
+      "bytes": 1715,
+      "peakDb": -5.0,
+      "gain": 1.0
+    },
+    {
+      "id": "ball-soft",
+      "file": "sfx/ball-soft.mp3",
+      "bytes": 1924,
+      "peakDb": -10.0,
+      "gain": 1.0
+    },
+    {
+      "id": "ball-medium-a",
+      "file": "sfx/ball-medium-a.mp3",
+      "bytes": 1924,
+      "peakDb": -6.0,
+      "gain": 1.0
+    },
+    {
+      "id": "ball-medium-b",
+      "file": "sfx/ball-medium-b.mp3",
+      "bytes": 1924,
+      "peakDb": -6.5,
+      "gain": 1.0
+    },
+    {
+      "id": "ball-hard-a",
+      "file": "sfx/ball-hard-a.mp3",
+      "bytes": 1924,
+      "peakDb": -3.0,
+      "gain": 1.0
+    },
+    {
+      "id": "ball-hard-b",
+      "file": "sfx/ball-hard-b.mp3",
+      "bytes": 1924,
+      "peakDb": -3.3,
+      "gain": 1.0
+    },
+    {
+      "id": "cushion-a",
+      "file": "sfx/cushion-a.mp3",
+      "bytes": 2342,
+      "peakDb": -8.0,
+      "gain": 1.0
+    },
+    {
+      "id": "cushion-b",
+      "file": "sfx/cushion-b.mp3",
+      "bytes": 2342,
+      "peakDb": -8.5,
+      "gain": 1.0
+    },
+    {
+      "id": "cushion-light",
+      "file": "sfx/cushion-light.mp3",
+      "bytes": 2342,
+      "peakDb": -14.0,
+      "gain": 1.0
+    },
+    {
+      "id": "jaw",
+      "file": "sfx/jaw.mp3",
+      "bytes": 3387,
+      "peakDb": -7.0,
+      "gain": 1.0
+    },
+    {
+      "id": "pocket-drop",
+      "file": "sfx/pocket-drop.mp3",
+      "bytes": 5059,
+      "peakDb": -8.0,
+      "gain": 1.0
+    },
+    {
+      "id": "pocket-short",
+      "file": "sfx/pocket-short.mp3",
+      "bytes": 2969,
+      "peakDb": -10.0,
+      "gain": 1.0
+    },
+    {
+      "id": "pocket-eight",
+      "file": "sfx/pocket-eight.mp3",
+      "bytes": 5059,
+      "peakDb": -6.0,
+      "gain": 1.0
+    },
+    {
+      "id": "ui-select",
+      "file": "sfx/ui-select.mp3",
+      "bytes": 1088,
+      "peakDb": -18.0,
+      "gain": 1.0
+    },
+    {
+      "id": "ui-confirm",
+      "file": "sfx/ui-confirm.mp3",
+      "bytes": 2133,
+      "peakDb": -16.0,
+      "gain": 1.0
+    },
+    {
+      "id": "ui-back",
+      "file": "sfx/ui-back.mp3",
+      "bytes": 1715,
+      "peakDb": -18.0,
+      "gain": 1.0
+    },
+    {
+      "id": "ui-toggle",
+      "file": "sfx/ui-toggle.mp3",
+      "bytes": 879,
+      "peakDb": -19.0,
+      "gain": 1.0
+    },
+    {
+      "id": "foul",
+      "file": "sfx/foul.mp3",
+      "bytes": 4014,
+      "peakDb": -11.0,
+      "gain": 1.0
+    },
+    {
+      "id": "clock",
+      "file": "sfx/clock.mp3",
+      "bytes": 1297,
+      "peakDb": -15.0,
+      "gain": 1.0
+    },
+    {
+      "id": "invalid",
+      "file": "sfx/invalid.mp3",
+      "bytes": 1924,
+      "peakDb": -15.0,
+      "gain": 1.0
+    },
+    {
+      "id": "win",
+      "file": "sfx/win.mp3",
+      "bytes": 19688,
+      "peakDb": -6.0,
+      "gain": 1.0
+    },
+    {
+      "id": "loss",
+      "file": "sfx/loss.mp3",
+      "bytes": 16553,
+      "peakDb": -9.0,
+      "gain": 1.0
+    },
+    {
+      "id": "unlock",
+      "file": "sfx/unlock.mp3",
+      "bytes": 13418,
+      "peakDb": -8.0,
+      "gain": 1.0
+    },
+    {
+      "id": "cup-title",
+      "file": "sfx/cup-title.mp3",
+      "bytes": 27838,
+      "peakDb": -5.0,
+      "gain": 1.0
+    }
+  ],
+  "credits": "Original score and sound design composed and synthesized in code for Rackside (scripts/audio). No samples or third-party recordings."
+}

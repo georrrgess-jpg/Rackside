@@ -238,6 +238,11 @@ export class AudioEngine {
     }
     const loopStart = mi / buf.sampleRate + (t.markerSilence ?? 0.25);
     const loopEnd = Math.min(buf.duration, loopStart + t.loopSeconds);
+    // seam repair: MP3 cannot code the jump out of the marker silence cleanly, so the first 1024 samples
+    // of the loop body are replaced by the identical music from the post-roll (same audio, clean edge)
+    const ls = Math.round(loopStart * buf.sampleRate);
+    const le = Math.round(loopEnd * buf.sampleRate);
+    if (le + 1024 <= buf.length) for (let ch = 0; ch < buf.numberOfChannels; ch++) buf.getChannelData(ch).copyWithin(ls, le, le + 1024);
     const entry = { buf, loopStart, loopEnd };
     this.musicBuf.set(id, entry);
     // keep at most two decoded tracks (the current one and the one we are moving to)
@@ -415,6 +420,15 @@ export class AudioEngine {
   }
   outcome(kind: 'win' | 'loss' | 'unlock' | 'cup-title'): void {
     this.play(kind, kind === 'loss' ? 0.65 : 0.9, 1, 1);
+    // dip the music under the stinger, then return to the screen's own level
+    const c = this.ctx;
+    const b = this.buffers.get(kind);
+    if (!c || !b || !this.duckBus) return;
+    const base = this.context === 'results' ? 0.35 : 1;
+    const t = c.currentTime;
+    this.duckBus.gain.cancelScheduledValues(t);
+    this.duckBus.gain.setTargetAtTime(base * 0.45, t, 0.04);
+    this.duckBus.gain.setTargetAtTime(base, t + b.duration * 0.85, 0.4);
   }
 
   // ------------------------------------------------------------ ambience

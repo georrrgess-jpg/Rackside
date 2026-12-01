@@ -1,5 +1,6 @@
 import './styles.css';
 import { App, debugApi } from './app';
+import { audio } from './audio/engine';
 
 declare const __BUILD_TARGET__: string;
 
@@ -10,8 +11,16 @@ const app = new App(root);
 // Hosted build: register the offline worker. The single-file artifact skips it.
 if (__BUILD_TARGET__ === 'hosted' && 'serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      /* offline support is optional */
-    });
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then(() => {
+        // once the worker controls the page, fetch every audio file in idle time so music plays offline
+        const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 3000));
+        idle(() => void audio.warmCache().then((n) => (app.offlineAudio = n)));
+      })
+      .catch(() => {
+        /* offline support is optional */
+      });
   });
 }

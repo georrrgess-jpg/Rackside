@@ -1,7 +1,7 @@
 /* Rackside offline worker.
  * The page shell is network-first so a new deploy is picked up on the next load;
  * hashed build assets are cache-first (their names change when their content does). */
-const CACHE = 'rackside-v2';
+const CACHE = 'rackside-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icon-192.png'])).then(() => self.skipWaiting()));
