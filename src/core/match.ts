@@ -140,7 +140,7 @@ export function resolveShot(m: MatchCore, sim: Sim, clockFoul = false): Judgemen
   if (playerShot) {
     st.playerStrokes++;
     st.playerHadTurn = true;
-    if (!j.foul && !p.rules.isBreak) st.playerLegalStrokes++;
+    if (!j.foul && !p.rules.isBreak && !j.shooterLoses) st.playerLegalStrokes++;
     st.playerPots += j.pottedOwn.length;
     if (j.calledBank) st.calledBanks++;
     st.banks += j.banks.length;

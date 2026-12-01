@@ -1,0 +1,1536 @@
+import { PHY, POCKETS, HEAD_STRING, groupOf, FOOT_SPOT } from '../core/table';
+import { Ball, Sim, Strike, newSim, step, cloneBalls, applyStrike, strikeVec, rack, canPlace, nearestFree } from '../core/physics';
+import { legalTargets, onEight, ShotCall, Judgement } from '../core/rules';
+import { MatchCore, newRack, beginShot, resolveShot, abortPending, finishPending, placeCueBall, timeoutFoul } from '../core/match';
+import { think, thinkSync, Decision, AiProfile } from '../core/ai';
+import { guideGeometry, suggestPocket, castRail, nearestPocket, GuideGeom } from '../core/geometry';
+import { mixSeed } from '../core/rng';
+import { Scene, CueLook, DrawState, Zone } from '../render/scene';
+import { rival, lesson as getLesson, item, cup as getCup, Lesson } from './data';
+import { lessonBalls, judgeLesson } from './lessons';
+import type { SaveData, LiveMatch, GuideMode, Mode } from './save';
+import { sfx } from '../audio/sfx';
+import { art } from '../art';
+import { icon } from '../ui/icons';
+
+const { R, W, H } = PHY;
+
+export interface Host {
+  save(): SaveData;
+  setLive(l: LiveMatch | null): void;
+  finishRack(l: LiveMatch): void;
+  finishLesson(lessonId: string, success: boolean, message: string): void;
+  recordPractice(shots: number, pots: number): void;
+  leaveMatch(): void;
+  openRules(): void;
+  setSetting<K extends keyof SaveData['settings']>(k: K, v: SaveData['settings'][K]): void;
+  reducedMotion(): boolean;
+}
+
+export interface StartOpts {
+  mode: Mode;
+  rivalId?: string;
+  venueId?: string;
+  cupId?: string | null;
+  live?: LiveMatch;
+  lessonId?: string;
+  seed?: number;
+}
+
+type Phase = 'aim' | 'stroke' | 'roll' | 'pace' | 'ai' | 'ai-move' | 'done' | 'lesson-end';
+
+const FOUL_TEXT: Record<string, string> = {
+  scratch: 'the cue ball dropped',
+  'no-contact': 'the cue ball hit nothing',
+  'wrong-first': 'the wrong ball was hit first',
+  'no-rail': 'no ball reached a cushion after contact',
+  clock: 'the shot clock ran out',
+  'illegal-break': 'fewer than four balls reached a cushion',
+};
+
+const GUIDE_ORDER: GuideMode[] = ['full', 'short', 'pro'];
+
+export class MatchController {
+  host: Host;
+  mode: Mode;
+  root!: HTMLElement;
+  scene!: Scene;
+  live: LiveMatch | null = null;
+  core: MatchCore | null = null;
+  lesson: Lesson | null = null;
+  balls: Ball[] = [];
+  phase: Phase = 'aim';
+  // aim state
+  ang = 0;
+  aimMoved = false;
+  spinA = 0;
+  spinB = 0;
+  power = 0.55;
+  pocket8 = -1;
+  pocket8Manual = false;
+  bankOn = false;
+  bankPocket = -1;
+  bankManual = false;
+  safety = false;
+  // simulation
+  sim: Sim | null = null;
+  acc = 0;
+  evIdx = 0;
+  prevX = new Float64Array(16);
+  prevY = new Float64Array(16);
+  ix = new Float64Array(16);
+  iy = new Float64Array(16);
+  private stroke: { t: number; dur: number; strike: Strike; call: ShotCall; ai: boolean; pull: number } | null = null;
+  private pace: { t: number; dur: number; next: () => void } | null = null;
+  private ai: { gen: Generator<void, Decision>; token: number; t: number; min: number; decision: Decision | null; skip: boolean } | null = null;
+  private aiMove: { t: number; dur: number; from: number; to: number; place: { x: number; y: number } | null; decision: Decision } | null = null;
+  private aiToken = 0;
+  private drag: { kind: 'aim' | 'cue' | 'power' | 'spin'; id: number; x0: number; y0: number; last: number; cancel?: boolean; fine?: boolean } | null = null;
+  private fineTimer = 0;
+  private fineDelay = 0;
+  private fineDir = 0;
+  ff = false;
+  private clock = -1;
+  private time = 0;
+  private suspended = false;
+  private lastShotPre: Ball[] | null = null;
+  private practiceShots = 0;
+  private practicePots = 0;
+  private lessonAttempt = 0;
+  private guideCache: { key: string; g: GuideGeom } | null = null;
+  private els: Record<string, HTMLElement> = {};
+  private paused = false;
+  private frameTimes: number[] = [];
+  private longFrames = 0;
+  private statsT = 0;
+  rackOverAt = 0;
+
+  constructor(host: Host, opts: StartOpts) {
+    this.host = host;
+    this.mode = opts.mode;
+    if (opts.mode === 'academy') {
+      this.lesson = getLesson(opts.lessonId!) ?? null;
+      this.balls = lessonBalls(this.lesson!);
+    } else if (opts.mode === 'practice') {
+      const pl = opts.lessonId ? getLesson(opts.lessonId) : undefined;
+      if (pl) this.balls = lessonBalls(pl);
+      else {
+        this.balls = rack(opts.seed ?? (Date.now() & 0xffffff));
+        this.balls[0].x = HEAD_STRING - 40;
+      }
+    } else if (opts.live) {
+      this.live = opts.live;
+      this.core = opts.live.core;
+      this.balls = this.core.balls;
+    } else {
+      const s = host.save();
+      const seed = opts.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+      const cupRun = opts.mode === 'cup' && s.cupRun ? s.cupRun : null;
+      const id = cupRun ? cupRun.matchId : `r${seed.toString(36)}`;
+      const rackNo = cupRun ? cupRun.rackNo : 0;
+      const breaker = cupRun ? ((cupRun.rackNo % 2) as 0 | 1) : s.nextBreaker;
+      this.core = newRack(id, cupRun ? cupRun.seed : seed, rackNo, breaker);
+      this.live = {
+        mode: opts.mode,
+        rivalId: opts.rivalId ?? s.lastRival,
+        venueId: opts.venueId ?? rival(opts.rivalId ?? s.lastRival).venue,
+        cupId: opts.cupId ?? null,
+        pinAtStart: s.pin,
+        core: this.core,
+        startedAt: Date.now(),
+      };
+      this.balls = this.core.balls;
+      host.setLive(this.live);
+    }
+  }
+
+  get isRack(): boolean {
+    return !!this.core;
+  }
+  get rivalName(): string {
+    return this.live ? rival(this.live.rivalId).name : '';
+  }
+  private settings() {
+    return this.host.save().settings;
+  }
+  private guideMode(): GuideMode {
+    let g = this.settings().guide;
+    const c = this.live?.cupId ? getCup(this.live.cupId) : null;
+    if (c && GUIDE_ORDER.indexOf(g) < GUIDE_ORDER.indexOf(c.guideMax)) g = c.guideMax;
+    return g;
+  }
+
+  // ---------------------------------------------------------------- mount
+  mount(root: HTMLElement): void {
+    this.root = root;
+    const s = this.host.save();
+    root.innerHTML = this.hudHtml();
+    root.style.background = `url('${art('match_backdrop')}') center/cover no-repeat, #1b1330`;
+    const q = (sel: string) => root.querySelector(sel) as HTMLElement;
+    this.els = {
+      canvas: q('.match-canvas'),
+      slot: q('.table-slot'),
+      status: q('.status-chip'),
+      strip: q('.strip'),
+      fill: q('.strip .fill'),
+      handle: q('.strip .handle'),
+      pval: q('.pval'),
+      spin: q('.spin'),
+      dot: q('.spin .dot'),
+      me: q('.sb-side.me'),
+      them: q('.sb-side.them'),
+      myBalls: q('.mini-balls.mine'),
+      theirBalls: q('.mini-balls.theirs'),
+      clock: q('.clock'),
+      ff: q('.ff'),
+      toast: q('.toast'),
+      stats: q('.stats-overlay'),
+      cupscore: q('.cupscore'),
+    };
+    this.scene = new Scene(this.els.canvas as HTMLCanvasElement);
+    const felt = item(s.equipped.felt ?? 'felt-teal')?.colors ?? { felt: '#137d73', dark: '#0d5c55' };
+    this.scene.setLook({ felt: felt.felt, feltDark: felt.dark, brass: s.equipped.rail === 'brass-rail' });
+    this.bind();
+    this.layout();
+    this.start();
+  }
+
+  private hudHtml(): string {
+    const s = this.host.save();
+    const hand = s.settings.hand;
+    const rv = this.live ? rival(this.live.rivalId) : null;
+    const isLesson = this.mode === 'academy';
+    const isPractice = this.mode === 'practice';
+    const shootBtn = s.settings.input === 'shoot' ? `<button class="btn btn-primary shoot" data-act="shoot">Shoot</button>` : '';
+    const top = isLesson || isPractice
+      ? `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${isLesson ? 'Academy' : 'Practice'}</div><div class="muted small">${isLesson ? this.lesson!.skill : 'Free table · no awards'}</div></div></div></div>`
+      : `<div class="scoreboard">
+          <div class="sb-side me"><div class="avatar" style="background-image:url('${art('avatar_player')}')"></div><div class="sb-info"><div class="nm">You</div><div class="mini-balls mine"></div></div></div>
+          <div class="sb-mid"><span class="vs">VS</span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>
+          <div class="sb-side r them"><div class="avatar" style="background-image:url('${art(rv!.portrait)}')"></div><div class="sb-info"><div class="nm">${rv!.name} <small>AI</small></div><div class="mini-balls theirs"></div></div></div>
+        </div>`;
+    const lessonCard = isLesson
+      ? `<div class="card lesson-card hud"><div class="lesson-row" style="grid-template-columns:44px 1fr"><div class="badge" style="width:44px;height:44px"><b>${this.lesson!.goal.kind === 'combo' ? this.lesson!.goal.ball : this.lesson!.goal.ball}</b></div><div><div class="kicker">Skill lesson · ${this.lesson!.skill}</div><div class="t">${this.lesson!.name}</div><div class="muted small">${this.lesson!.text}</div></div></div></div>`
+      : '';
+    const toggles = isPractice
+      ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="rerack">Re-rack</button><button class="tg" data-act="undo">Undo shot</button>`
+      : isLesson
+        ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="hint">Hint</button><button class="tg" data-act="retry">Retry</button>`
+        : `<button class="tg" data-act="safety">Safety</button><button class="tg" data-act="bank">Call bank</button><button class="tg" data-act="guide">Guide</button>`;
+    return `
+      <canvas class="match-canvas" aria-label="Pool table. Drag on the table to aim."></canvas>
+      <header class="mt-top hud">
+        <button class="icon-btn" data-act="pause" aria-label="Pause">${icon('pause')}</button>
+        ${top}
+        <button class="icon-btn" data-act="rules" aria-label="Rules">${icon('info')}</button>
+      </header>
+      ${lessonCard}
+      <div class="mt-status hud"><div class="status-chip">Your turn</div></div>
+      <div class="table-slot"></div>
+      <div class="ctrl hud">
+        <div class="power" aria-label="Power">
+          <span class="plabel">Power</span>
+          <div class="strip" role="slider" aria-label="Power strip: pull down and release to shoot" aria-valuemin="0" aria-valuemax="100" tabindex="0"><div class="fill"></div><div class="ticks"></div><div class="handle"></div></div>
+          <span class="pval tnum"></span>
+        </div>
+        <div class="ctrl-main">
+          <div class="controls">
+            <button class="fine" data-fine="-1" aria-label="Fine aim left">${icon('left')}</button>
+            <div class="spin" role="group" aria-label="Spin: drag to set where the cue hits"><div class="cb"><div class="dot"></div></div><span class="slbl">Spin</span></div>
+            <button class="fine" data-fine="1" aria-label="Fine aim right">${icon('right')}</button>
+          </div>
+          <div class="toggles">${toggles}</div>
+          ${shootBtn}
+        </div>
+      </div>
+      <button class="ff hud" aria-label="Hold to speed up">Hold to speed up ⏩</button>
+      <div class="toast" role="status" aria-live="polite"></div>
+      <div class="stats-overlay" style="display:${s.settings.showStats ? 'block' : 'none'}"></div>
+    `.replace('<div class="ctrl hud">', `<div class="ctrl hud ${hand}">`);
+  }
+
+  layout(): void {
+    if (!this.root) return;
+    const r = this.root.getBoundingClientRect();
+    const portrait = r.height >= r.width;
+    const hand = this.settings().hand;
+    this.root.classList.toggle('portrait', portrait);
+    this.root.classList.toggle('landscape', !portrait);
+    this.root.classList.toggle('left', hand === 'left');
+    // controls stack: in portrait, the power strip sits in its own grid column
+    const ctrl = this.root.querySelector('.ctrl') as HTMLElement;
+    const power = this.root.querySelector('.power') as HTMLElement;
+    if (portrait) {
+      if (power.parentElement !== this.root) this.root.insertBefore(power, ctrl);
+      power.classList.add('hud');
+    } else if (power.parentElement !== ctrl) ctrl.insertBefore(power, ctrl.firstChild);
+    const slot = this.els.slot.getBoundingClientRect();
+    const q = this.settings().quality;
+    const dprMax = q === 'low' ? 1.25 : q === 'high' ? 2.5 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, dprMax);
+    this.scene.layout(r.width, r.height, { x: slot.left - r.left, y: slot.top - r.top, w: slot.width, h: slot.height }, portrait, dpr);
+    // any held aim or power gesture is cancelled by a layout change; nothing fires
+    this.cancelGestures('Layout changed. Shot cancelled.');
+    this.guideCache = null;
+    this.updateHud();
+  }
+
+  // ---------------------------------------------------------------- flow
+  private start(): void {
+    if (this.core) {
+      if (this.core.pending) {
+        // reloaded mid-roll: finish the committed stroke silently, exactly once
+        const j = finishPending(this.core);
+        this.host.setLive(this.live);
+        if (j) this.feedback(j, true);
+      }
+      if (this.core.result) {
+        this.endRack();
+        return;
+      }
+      this.beginTurn();
+    } else {
+      this.beginTurn();
+    }
+  }
+
+  private beginTurn(): void {
+    this.sim = null;
+    this.stroke = null;
+    this.pace = null;
+    this.guideCache = null;
+    this.spinA = this.spinB = 0;
+    this.safety = false;
+    this.bankOn = false;
+    this.bankPocket = -1;
+    this.bankManual = false;
+    this.pocket8 = -1;
+    this.pocket8Manual = false;
+    this.aimMoved = false;
+    this.ff = false;
+    for (const b of this.balls) {
+      this.prevX[b.n] = b.x;
+      this.prevY[b.n] = b.y;
+    }
+    if (this.core) {
+      const c = this.core;
+      if (!c.balls[0].on || c.rules.bih !== 'none') {
+        if (!c.balls[0].on) {
+          const kitchen = c.rules.bih === 'kitchen';
+          placeCueBall(c, kitchen ? HEAD_STRING - 60 : W / 4, H / 2);
+        }
+      }
+      this.power = c.rules.isBreak ? 0.8 : 0.55;
+      this.defaultAim();
+      this.host.setLive(this.live);
+      if (c.rules.turn === 0) {
+        this.phase = 'aim';
+        const cupDef = this.live?.cupId ? getCup(this.live.cupId) : null;
+        this.clock = cupDef && cupDef.clock > 0 ? cupDef.clock : -1;
+        this.updateCall();
+      } else {
+        this.startAi();
+      }
+    } else {
+      if (!this.balls[0].on) {
+        const p = nearestFree(this.balls, HEAD_STRING - 40, H / 2, false);
+        Object.assign(this.balls[0], { on: true, pk: -1, x: p.x, y: p.y });
+      }
+      this.power = 0.45;
+      this.defaultAim();
+      this.phase = 'aim';
+      this.clock = -1;
+    }
+    this.updateHud();
+  }
+
+  private defaultAim(): void {
+    const c = this.balls[0];
+    if (this.core?.rules.isBreak) {
+      this.ang = Math.atan2(FOOT_SPOT.y - c.y, FOOT_SPOT.x - c.x);
+      return;
+    }
+    let targets: number[];
+    if (this.core) targets = legalTargets(this.core.rules, this.balls, this.core.rules.turn);
+    else if (this.lesson) targets = [this.lesson.goal.kind === 'combo' ? this.lesson.goal.first : this.lesson.goal.ball];
+    else targets = this.balls.filter((b) => b.on && b.n !== 0).map((b) => b.n);
+    let best = -1;
+    let bd = 1e18;
+    for (const n of targets) {
+      const b = this.balls[n];
+      if (!b.on) continue;
+      const d = (b.x - c.x) ** 2 + (b.y - c.y) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = n;
+      }
+    }
+    if (best >= 0) this.ang = Math.atan2(this.balls[best].y - c.y, this.balls[best].x - c.x);
+  }
+
+  private bihActive(): boolean {
+    if (this.phase !== 'aim') return false;
+    if (this.mode === 'practice') return true;
+    if (this.core) return this.core.rules.turn === 0 && this.core.rules.bih !== 'none';
+    return false;
+  }
+
+  /** player shot */
+  shoot(power: number): void {
+    if (this.phase !== 'aim' || this.paused || this.suspended) return;
+    if (!this.balls[0].on) return;
+    const pow = Math.max(0.02, Math.min(1, power));
+    const call: ShotCall = { pocket8: this.pocket8, safety: this.safety, bankPocket: this.bankOn ? this.bankPocket : -1 };
+    this.stroke = { t: 0, dur: 0.15 - 0.075 * pow, strike: { ang: this.ang, pow, a: this.spinA, b: this.spinB }, call, ai: false, pull: 20 + 70 * pow };
+    this.phase = 'stroke';
+    this.clock = -1;
+    this.updateHud();
+  }
+
+  private contact(): void {
+    const st = this.stroke!;
+    this.stroke = null;
+    sfx.strike(st.strike.pow);
+    this.haptic(12);
+    if (this.core) {
+      beginShot(this.core, st.strike, st.call);
+      // persist the pre-shot snapshot and stroke at cue contact, before advancing
+      this.host.setLive(this.live);
+    } else {
+      this.lastShotPre = cloneBalls(this.balls);
+      applyStrike(this.balls, strikeVec(st.strike));
+    }
+    this.sim = newSim(this.balls);
+    this.acc = 0;
+    this.evIdx = 0;
+    for (const b of this.balls) {
+      this.prevX[b.n] = b.x;
+      this.prevY[b.n] = b.y;
+    }
+    this.phase = 'roll';
+    this.spinA = this.spinB = 0;
+    this.updateHud();
+  }
+
+  private onRollEnd(): void {
+    const sim = this.sim!;
+    this.ff = false;
+    if (this.core) {
+      const c = this.core;
+      if (sim.timedOut) {
+        console.warn('[rackside] shot hit the 16 s safety bound; restoring the pre-shot table', c.id, c.shotNo);
+        abortPending(c);
+        this.balls = c.balls;
+        this.host.setLive(this.live);
+        this.toast('That shot ran too long and was reset. Take it again.', 'foul');
+        this.beginTurn();
+        return;
+      }
+      const j = resolveShot(c, sim);
+      this.balls = c.balls;
+      this.host.setLive(this.live);
+      this.feedback(j, false);
+      if (c.result) {
+        this.phase = 'pace';
+        this.pace = { t: 0, dur: 1.1, next: () => this.endRack() };
+      } else {
+        const dur = j.foul ? 1.0 : j.continueTurn ? 0.45 : 0.55;
+        this.phase = 'pace';
+        this.pace = { t: 0, dur, next: () => this.beginTurn() };
+      }
+    } else if (this.lesson) {
+      const out = judgeLesson(this.lesson, sim.events, this.balls);
+      this.lessonAttempt++;
+      this.phase = 'lesson-end';
+      if (out.success) {
+        sfx.chime();
+        this.scene.addFloat('CLEARED!', W / 2, H / 2, '#49e4d2');
+      } else sfx.foul();
+      const msg = out.message;
+      setTimeout(() => this.host.finishLesson(this.lesson!.id, out.success, msg), out.success ? 700 : 350);
+    } else {
+      // practice
+      const pots = sim.events.filter((e) => e.t === 'pk' && e.a !== 0).length;
+      this.practiceShots++;
+      this.practicePots += pots;
+      if (pots) this.scene.addFloat(pots > 1 ? `${pots} DOWN!` : 'IN!', this.balls[0].x, this.balls[0].y, '#49e4d2');
+      this.phase = 'pace';
+      this.pace = { t: 0, dur: 0.3, next: () => this.beginTurn() };
+    }
+    this.updateHud();
+  }
+
+  private feedback(j: Judgement, silent: boolean): void {
+    const c = this.core!;
+    const shooter = c.rules.winner >= 0 ? (j.shooterWins ? c.rules.winner : 1 - c.rules.winner) : j.continueTurn ? c.rules.turn : 1 - c.rules.turn;
+    const who = shooter === 0 ? 'You' : this.rivalName;
+    const other = shooter === 0 ? this.rivalName : 'You';
+    if (!silent) {
+      const cb = this.balls[0];
+      const fx = cb.on ? cb.x : W / 2;
+      const fy = cb.on ? cb.y : H / 2;
+      if (j.banks.length) this.scene.addFloat('BANK!', fx, fy);
+      if (j.combos.length) this.scene.addFloat('COMBO!', fx, fy, '#b68cff');
+      if (j.potted.length >= 2) this.scene.addFloat(`${j.potted.length} DOWN!`, fx, fy, '#49e4d2');
+      if (j.calledBank) this.scene.addFloat('CALLED BANK ✓', fx, fy, '#ffc45f');
+      if (j.goldenBreak) this.scene.addFloat('GOLDEN BREAK!', W / 2, H / 2);
+    }
+    if (j.foul && j.foulReason) {
+      const t = FOUL_TEXT[j.foulReason];
+      const bih = c.rules.bih === 'kitchen' ? 'ball in hand behind the line' : 'ball in hand';
+      const msg = shooter === 0 ? `Foul: ${t}. ${other} ${other === 'You' ? 'have' : 'has'} ${bih}.` : `${who} fouled: ${t}. You have ${bih}.`;
+      this.toast(msg, 'foul');
+      if (!silent) sfx.foul();
+    } else if (j.assigned) {
+      const mine = c.rules.groups[0];
+      this.toast(`You are ${mine === 'solid' ? 'solids (1-7)' : 'stripes (9-15)'}. ${this.rivalName} is ${mine === 'solid' ? 'stripes' : 'solids'}.`, 'good');
+    } else if (j.respot8) {
+      this.toast('The 8 dropped with a scratch on the break, so it goes back on the spot.', 'foul');
+    } else if (j.safetyCalled && shooter === 0) {
+      this.toast('Safety played. Your turn ends.', 'good');
+    }
+  }
+
+  private endRack(): void {
+    if (!this.live || !this.core) return;
+    this.phase = 'done';
+    this.rackOverAt = performance.now();
+    this.host.finishRack(this.live);
+  }
+
+  // ---------------------------------------------------------------- AI
+  private startAi(): void {
+    const c = this.core!;
+    this.phase = 'ai';
+    const token = ++this.aiToken;
+    const seed = mixSeed(c.seed, c.rackNo, c.shotNo, 0xa1);
+    const prof = rival(this.live!.rivalId).ai;
+    this.ai = { gen: think(c.balls, c.rules, 1, prof, seed), token, t: 0, min: 0.55 + (seed % 100) / 250, decision: null, skip: false };
+    this.updateHud();
+  }
+
+  private stepAi(dt: number): void {
+    const a = this.ai!;
+    a.t += dt * (this.ff ? 3 : 1);
+    if (!a.decision) {
+      const t0 = performance.now();
+      while (performance.now() - t0 < 5) {
+        const r = a.gen.next();
+        if (r.done) {
+          if (a.token === this.aiToken) a.decision = r.value;
+          break;
+        }
+      }
+    }
+    if (a.decision && (a.t >= a.min || a.skip)) {
+      const d = a.decision;
+      this.ai = null;
+      const target = d.strike.ang;
+      let from = this.ang;
+      let diff = target - from;
+      while (diff > Math.PI) diff -= 2 * Math.PI;
+      while (diff < -Math.PI) diff += 2 * Math.PI;
+      from = target - diff;
+      this.aiMove = { t: 0, dur: a.skip || this.host.reducedMotion() ? 0.12 : 0.45, from, to: target, place: d.place, decision: d };
+      if (d.place && this.core) placeCueBall(this.core, d.place.x, d.place.y);
+      this.phase = 'ai-move';
+    }
+  }
+
+  // ---------------------------------------------------------------- frame
+  frame(dtRaw: number): void {
+    if (this.suspended || !this.scene) return;
+    const t0 = performance.now();
+    const dt = Math.min(0.1, dtRaw);
+    this.time += dt;
+    let rolledDt = 0;
+    switch (this.phase) {
+      case 'aim':
+        if (this.clock > 0 && !this.paused) {
+          this.clock -= dt;
+          if (this.clock <= 0) this.onClock();
+        }
+        break;
+      case 'stroke': {
+        const s = this.stroke!;
+        s.t += dt * (s.ai ? 0.9 : 1);
+        if (s.t >= s.dur) this.contact();
+        break;
+      }
+      case 'roll': {
+        const sim = this.sim!;
+        this.acc += dt * (this.ff ? 3 : 1);
+        const maxSteps = this.ff ? 60 : 28;
+        let n = 0;
+        while (this.acc >= PHY.DT && n < maxSteps) {
+          for (const b of this.balls) {
+            this.prevX[b.n] = b.x;
+            this.prevY[b.n] = b.y;
+          }
+          const moving = step(sim);
+          this.processEvents();
+          this.acc -= PHY.DT;
+          n++;
+          rolledDt += PHY.DT;
+          if (!moving) {
+            this.acc = 0;
+            this.onRollEnd();
+            break;
+          }
+        }
+        if (n >= maxSteps) this.acc = Math.min(this.acc, PHY.DT);
+        break;
+      }
+      case 'pace':
+        this.pace!.t += dt * (this.ff ? 3 : 1);
+        if (this.pace!.t >= this.pace!.dur) {
+          const next = this.pace!.next;
+          this.pace = null;
+          next();
+        }
+        break;
+      case 'ai':
+        this.stepAi(dt);
+        break;
+      case 'ai-move': {
+        const m = this.aiMove!;
+        m.t += dt;
+        const k = Math.min(1, m.t / m.dur);
+        const e = k * k * (3 - 2 * k);
+        this.ang = m.from + (m.to - m.from) * e;
+        if (k >= 1) {
+          const d = m.decision;
+          this.aiMove = null;
+          this.ang = d.strike.ang;
+          this.stroke = { t: 0, dur: (0.15 - 0.075 * d.strike.pow) * 1.1, strike: d.strike, call: d.call, ai: true, pull: 20 + 70 * d.strike.pow };
+          this.phase = 'stroke';
+        }
+        break;
+      }
+    }
+    // rolling presentation
+    if (rolledDt > 0) {
+      const v = this.scene.view;
+      for (const b of this.balls) {
+        if (!b.on) continue;
+        if (b.ux === 0 && b.uy === 0 && b.es === 0 && this.prevX[b.n] === b.x && this.prevY[b.n] === b.y) continue;
+        const sd = v.dirToScreen(b.ux, b.uy);
+        this.scene.painter.roll(b.n, sd.x, sd.y, b.es, rolledDt, R);
+      }
+    }
+    this.scene.update(dt);
+    this.draw();
+    this.trackFrame(performance.now() - t0, dtRaw);
+  }
+
+  private processEvents(): void {
+    const sim = this.sim!;
+    const ev = sim.events;
+    const breakShot = !!this.core?.pending?.rules.isBreak;
+    for (; this.evIdx < ev.length; this.evIdx++) {
+      const e = ev[this.evIdx];
+      if (e.t === 'bb') {
+        sfx.ball(e.s);
+        const a = this.balls[e.a];
+        const b = this.balls[e.b];
+        this.scene.addSpark((a.x + b.x) / 2, (a.y + b.y) / 2, e.s);
+        if (breakShot && e.s > 900 && (e.a === 0 || e.b === 0) && !this.host.reducedMotion()) this.scene.addShake(0.6);
+      } else if (e.t === 'cu') {
+        sfx.cushion(e.s);
+      } else if (e.t === 'pk') {
+        sfx.pocket();
+        this.haptic(8);
+        this.scene.addPocket(e.a, this.prevX[e.a], this.prevY[e.a], e.p);
+      }
+    }
+  }
+
+  private draw(): void {
+    const live = this.phase === 'roll';
+    const alpha = live ? Math.min(1, this.acc / PHY.DT) : 1;
+    for (const b of this.balls) {
+      this.ix[b.n] = live ? this.prevX[b.n] + (b.x - this.prevX[b.n]) * alpha : b.x;
+      this.iy[b.n] = live ? this.prevY[b.n] + (b.y - this.prevY[b.n]) * alpha : b.y;
+    }
+    const s = this.host.save();
+    const cueItem = item(s.equipped.cue ?? 'cue-house')?.colors ?? {};
+    const look: CueLook = {
+      butt: cueItem.butt ?? '#5a3420',
+      wrap: cueItem.wrap ?? '#2a1810',
+      shaft: cueItem.shaft ?? '#e9c98f',
+      accent: cueItem.accent ?? '#c48a4a',
+      ferrule: s.equipped.ferrule === 'brass-ferrule' ? '#d9b36a' : '#f4efe4',
+    };
+    let pull = 0;
+    let showCue = false;
+    if (this.phase === 'aim' || this.phase === 'ai' || this.phase === 'ai-move') {
+      showCue = true;
+      if (this.drag?.kind === 'power' && !this.drag.cancel) pull = 6 + 70 * this.dragPower();
+    } else if (this.phase === 'stroke' && this.stroke) {
+      showCue = true;
+      const k = this.stroke.t / this.stroke.dur;
+      pull = this.stroke.pull * (1 - k) - 4 * k;
+    }
+    const playerAim = this.phase === 'aim' && (!this.core || this.core.rules.turn === 0);
+    let guide: DrawState['guide'] = null;
+    let own: number[] = [];
+    if (playerAim && this.balls[0].on) {
+      const g = this.guide();
+      let legal = true;
+      if (this.core && g.hit.kind === 'ball') legal = legalTargets(this.core.rules, this.balls, 0).includes(g.hit.ball);
+      if (this.lesson && g.hit.kind === 'ball') {
+        const want = this.lesson.goal.kind === 'combo' ? this.lesson.goal.first : this.lesson.goal.ball;
+        legal = g.hit.ball === want;
+      }
+      guide = { g, mode: this.guideMode(), legal };
+      if (this.core && !this.core.rules.open) {
+        const grp = this.core.rules.groups[0];
+        own = this.balls.filter((b) => b.on && groupOf(b.n) === grp).map((b) => b.n);
+      }
+    }
+    const zones: Zone[] = [];
+    let targetPocket = -1;
+    if (this.lesson) {
+      const g = this.lesson.goal;
+      if ('zone' in g) zones.push({ ...g.zone, color: 'rgba(73,228,210,1)' });
+      if ('pocket' in g) targetPocket = g.pocket;
+    }
+    const callKind: DrawState['callKind'] = this.pocket8 >= 0 && this.isOn8() ? '8' : this.bankOn && this.bankPocket >= 0 ? 'bank' : null;
+    const showCall = callKind && (playerAim || this.phase === 'stroke' || this.phase === 'roll');
+    this.scene.draw({
+      balls: this.balls,
+      px: this.ix,
+      py: this.iy,
+      cue: showCue ? { show: true, ang: this.ang, pull, alpha: 1, look } : null,
+      guide,
+      ownBalls: own,
+      callPocket: showCall ? (callKind === '8' ? this.pocket8 : this.bankPocket) : -1,
+      callKind: showCall ? callKind : null,
+      bih: this.core ? this.core.rules.bih : 'anywhere',
+      bihActive: this.bihActive(),
+      zones,
+      targetPocket,
+      time: this.time,
+      reducedMotion: this.host.reducedMotion(),
+    });
+  }
+
+  private guide(): GuideGeom {
+    const c = this.balls[0];
+    const key = `${this.ang.toFixed(5)}|${c.x.toFixed(2)},${c.y.toFixed(2)}|${this.spinB.toFixed(2)}`;
+    if (this.guideCache && this.guideCache.key === key) return this.guideCache.g;
+    const g = guideGeometry(this.balls, this.ang, this.spinB);
+    this.guideCache = { key, g };
+    return g;
+  }
+
+  private isOn8(): boolean {
+    return !!this.core && this.core.rules.turn === 0 && onEight(this.core.rules, this.balls, 0);
+  }
+
+  /** auto-suggest the 8 call or bank pocket from geometry unless the player overrode it */
+  private updateCall(): void {
+    if (!this.core || this.core.rules.turn !== 0) return;
+    const g = this.guide();
+    if (this.isOn8()) {
+      if (!this.pocket8Manual) {
+        const b8 = this.balls[8];
+        if (g.hit.kind === 'ball' && g.hit.ball === 8) this.pocket8 = suggestPocket(b8.x, b8.y, g.ox, g.oy);
+        else this.pocket8 = nearestPocket(b8.x, b8.y);
+      }
+    } else this.pocket8 = -1;
+    if (this.bankOn && !this.bankManual && g.hit.kind === 'ball') {
+      const ob = this.balls[g.hit.ball];
+      const r = castRail(ob.x, ob.y, g.ox, g.oy);
+      const rx = r.nx !== 0 ? -g.ox : g.ox;
+      const ry = r.ny !== 0 ? -g.oy : g.oy;
+      this.bankPocket = suggestPocket(r.x, r.y, rx, ry);
+    }
+  }
+
+  private onClock(): void {
+    if (!this.core) return;
+    this.cancelGestures();
+    timeoutFoul(this.core);
+    this.host.setLive(this.live);
+    this.toast(`Foul: the shot clock ran out. ${this.rivalName} has ball in hand.`, 'foul');
+    sfx.foul();
+    this.phase = 'pace';
+    this.pace = { t: 0, dur: 1.0, next: () => this.beginTurn() };
+  }
+
+  // ---------------------------------------------------------------- input
+  private bind(): void {
+    this.bindCanvas();
+    this.bindHud();
+    this.root.addEventListener('click', (e) => {
+      const t = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
+      if (!t) return;
+      sfx.unlock();
+      sfx.tap();
+      this.action(t.dataset.act!);
+    });
+  }
+
+  private bindCanvas(): void {
+    const cv = this.els.canvas;
+    cv.addEventListener('pointerdown', (e) => this.onTableDown(e));
+    cv.addEventListener('pointermove', (e) => this.onTableMove(e));
+    cv.addEventListener('pointerup', (e) => this.onTableUp(e));
+    cv.addEventListener('pointercancel', () => this.cancelGestures());
+    cv.addEventListener('lostpointercapture', (e) => {
+      if (this.drag && this.drag.id === e.pointerId && (this.drag.kind === 'aim' || this.drag.kind === 'cue')) this.drag = null;
+    });
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    cv.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.phase !== 'aim' || !this.playerTurn()) return;
+        e.preventDefault();
+        this.nudge(Math.sign(e.deltaY) * (e.shiftKey ? 0.00087 : 0.0044));
+      },
+      { passive: false },
+    );
+  }
+
+  private bindHud(): void {
+    // power strip
+    const strip = this.els.strip;
+    strip.addEventListener('pointerdown', (e) => this.onPowerDown(e));
+    strip.addEventListener('pointermove', (e) => this.onPowerMove(e));
+    strip.addEventListener('pointerup', (e) => this.onPowerUp(e));
+    strip.addEventListener('pointercancel', () => this.cancelPower('Shot cancelled.'));
+    strip.addEventListener('lostpointercapture', (e) => {
+      if (this.drag?.kind === 'power' && this.drag.id === e.pointerId) this.cancelPower('Shot cancelled.');
+    });
+    // spin
+    const spin = this.els.spin;
+    let lastTap = 0;
+    spin.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      sfx.unlock();
+      const now = performance.now();
+      if (now - lastTap < 300) {
+        this.setSpin(0, 0);
+        lastTap = 0;
+        return;
+      }
+      lastTap = now;
+      spin.setPointerCapture(e.pointerId);
+      this.drag = { kind: 'spin', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: 0 };
+      this.spinFromEvent(e);
+    });
+    spin.addEventListener('pointermove', (e) => {
+      if (this.drag?.kind === 'spin' && this.drag.id === e.pointerId) this.spinFromEvent(e);
+    });
+    const endSpin = (e: PointerEvent) => {
+      if (this.drag?.kind === 'spin' && this.drag.id === e.pointerId) this.drag = null;
+    };
+    spin.addEventListener('pointerup', endSpin);
+    spin.addEventListener('pointercancel', endSpin);
+    // fine aim with hold-to-repeat
+    this.root.querySelectorAll<HTMLElement>('[data-fine]').forEach((b) => {
+      const dir = Number(b.dataset.fine);
+      const stop = () => {
+        this.fineDir = 0;
+      };
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        sfx.unlock();
+        this.nudge(dir * 0.0017);
+        this.fineDir = dir;
+        this.fineDelay = 0.35;
+        this.fineTimer = 0;
+      });
+      b.addEventListener('pointerup', stop);
+      b.addEventListener('pointercancel', stop);
+      b.addEventListener('pointerleave', stop);
+    });
+    // hold to speed up
+    const ff = this.els.ff;
+    ff.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.ff = true;
+      if (this.ai) this.ai.skip = true;
+    });
+    const ffOff = () => (this.ff = false);
+    ff.addEventListener('pointerup', ffOff);
+    ff.addEventListener('pointercancel', ffOff);
+    ff.addEventListener('pointerleave', ffOff);
+  }
+
+  tickFine(dt: number): void {
+    if (!this.fineDir) return;
+    this.fineDelay -= dt;
+    if (this.fineDelay > 0) return;
+    this.fineTimer += dt;
+    while (this.fineTimer >= 0.06) {
+      this.fineTimer -= 0.06;
+      this.nudge(this.fineDir * 0.0017);
+    }
+  }
+
+  action(act: string): void {
+    switch (act) {
+      case 'pause':
+        this.openPause();
+        break;
+      case 'rules':
+        this.paused = true;
+        this.host.openRules();
+        break;
+      case 'shoot':
+        this.shoot(this.power);
+        break;
+      case 'safety':
+        if (this.phase === 'aim' && this.playerTurn() && !this.core?.rules.isBreak) {
+          this.safety = !this.safety;
+          this.toast(this.safety ? 'Safety called: your turn ends after this shot, even if you pot.' : 'Safety cancelled.', 'good');
+          this.updateHud();
+        }
+        break;
+      case 'bank':
+        if (this.phase === 'aim' && this.playerTurn() && !this.core?.rules.isBreak && !this.isOn8()) {
+          this.bankOn = !this.bankOn;
+          this.bankManual = false;
+          this.updateCall();
+          this.toast(this.bankOn ? 'Bank called. Tap a pocket to change it. The ball must hit a rail before it drops.' : 'Bank call off.', 'good');
+          this.updateHud();
+        }
+        break;
+      case 'guide': {
+        const i = GUIDE_ORDER.indexOf(this.settings().guide);
+        const next = GUIDE_ORDER[(i + 1) % 3];
+        this.host.setSetting('guide', next);
+        const eff = this.guideMode();
+        this.toast(eff !== next ? `Guide: ${cap(next)}. This cup allows ${cap(eff)} at most.` : `Guide: ${cap(next)}`, 'good');
+        this.updateHud();
+        break;
+      }
+      case 'hint':
+        if (this.lesson) this.toast(this.lesson.hint, 'good');
+        break;
+      case 'retry':
+        this.resetLesson();
+        break;
+      case 'rerack':
+        if (this.phase === 'aim' || this.phase === 'pace') {
+          this.balls = rack((Date.now() & 0xffffff) >>> 0);
+          this.balls[0].x = HEAD_STRING - 40;
+          this.lastShotPre = null;
+          this.beginTurn();
+        }
+        break;
+      case 'undo':
+        if (this.lastShotPre && (this.phase === 'aim' || this.phase === 'pace')) {
+          this.balls = cloneBalls(this.lastShotPre);
+          this.lastShotPre = null;
+          this.scene.painter.markAll();
+          this.beginTurn();
+        }
+        break;
+      case 'resume':
+        this.closeSheet();
+        break;
+      case 'concede':
+        this.closeSheet();
+        this.concede();
+        break;
+      case 'leave':
+        this.closeSheet();
+        this.host.leaveMatch();
+        break;
+      case 'pause-rules':
+        this.closeSheet();
+        this.paused = true;
+        this.host.openRules();
+        break;
+      case 'set-input-pull':
+      case 'set-input-shoot':
+        this.host.setSetting('input', act === 'set-input-pull' ? 'pull' : 'shoot');
+        this.remount();
+        break;
+      case 'set-hand':
+        this.host.setSetting('hand', this.settings().hand === 'right' ? 'left' : 'right');
+        this.closeSheet();
+        this.layout();
+        this.openPause();
+        break;
+    }
+  }
+
+  resetLesson(): void {
+    if (!this.lesson || this.phase === 'roll' || this.phase === 'stroke') return;
+    this.balls = lessonBalls(this.lesson);
+    this.scene.clearFx();
+    this.scene.painter.markAll();
+    this.beginTurn();
+  }
+
+  private remount(): void {
+    const sheetOpen = !!this.root.querySelector('.sheet-wrap');
+    const keep = { ang: this.ang, spinA: this.spinA, spinB: this.spinB };
+    this.root.innerHTML = '';
+    const root = this.root;
+    root.innerHTML = this.hudHtml();
+    const q = (sel: string) => root.querySelector(sel) as HTMLElement;
+    const canvas = this.scene.canvas;
+    q('.match-canvas').replaceWith(canvas);
+    this.els = {
+      canvas,
+      slot: q('.table-slot'),
+      status: q('.status-chip'),
+      strip: q('.strip'),
+      fill: q('.strip .fill'),
+      handle: q('.strip .handle'),
+      pval: q('.pval'),
+      spin: q('.spin'),
+      dot: q('.spin .dot'),
+      me: q('.sb-side.me'),
+      them: q('.sb-side.them'),
+      myBalls: q('.mini-balls.mine'),
+      theirBalls: q('.mini-balls.theirs'),
+      clock: q('.clock'),
+      ff: q('.ff'),
+      toast: q('.toast'),
+      stats: q('.stats-overlay'),
+      cupscore: q('.cupscore'),
+    };
+    this.bindHud();
+    Object.assign(this, keep);
+    this.layout();
+    if (sheetOpen) this.openPause();
+  }
+
+  private openPause(): void {
+    if (this.root.querySelector('.sheet-wrap')) return;
+    this.paused = true;
+    this.cancelGestures();
+    const s = this.settings();
+    const isRack = !!this.core;
+    const wrap = document.createElement('div');
+    wrap.className = 'sheet-wrap hud';
+    wrap.innerHTML = `<div class="card sheet" role="dialog" aria-modal="true" aria-label="Paused">
+      <h2>Paused</h2>
+      <button class="btn btn-primary" data-act="resume">Resume</button>
+      <button class="btn btn-secondary" data-act="pause-rules">Rules</button>
+      <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Pull strip</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
+      <div class="set-row"><label>Controls side</label><button class="tg on" data-act="set-hand">${s.hand === 'right' ? 'Right hand' : 'Left hand'}</button></div>
+      ${isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost" data-act="concede" style="border-color:#7a3a4a;color:#ffb3b3">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : 'Leave practice'}</button>`}
+    </div>`;
+    wrap.addEventListener('click', (e) => {
+      if (e.target === wrap) this.closeSheet();
+    });
+    this.root.appendChild(wrap);
+    (wrap.querySelector('[data-act="resume"]') as HTMLElement).focus();
+  }
+
+  closeSheet(): void {
+    this.root.querySelector('.sheet-wrap')?.remove();
+    this.paused = false;
+  }
+
+  resumeFromOverlay(): void {
+    this.paused = false;
+  }
+
+  private concede(): void {
+    if (!this.core || !this.live) return;
+    if (this.phase === 'roll' || this.phase === 'stroke') return;
+    this.core.result = { winner: 1, reason: 'conceded', selfInflicted: true, breakAndRun: false };
+    this.ai = null;
+    this.aiToken++;
+    this.endRack();
+  }
+
+  private playerTurn(): boolean {
+    return !this.core || this.core.rules.turn === 0;
+  }
+
+  private toTable(e: PointerEvent): { x: number; y: number; inside: boolean } {
+    const r = this.els.canvas.getBoundingClientRect();
+    const X = e.clientX - r.left;
+    const Y = e.clientY - r.top;
+    const o = this.scene.view.outer();
+    const m = 24;
+    const inside = X >= o.x - m && X <= o.x + o.w + m && Y >= o.y - m && Y <= o.y + o.h + m;
+    const p = this.scene.view.toTable(X, Y);
+    return { ...p, inside };
+  }
+
+  private onTableDown(e: PointerEvent): void {
+    sfx.unlock();
+    if (this.paused) return;
+    if (this.phase === 'ai' && this.ai) {
+      this.ai.skip = true;
+      return;
+    }
+    if (this.phase === 'pace' && this.pace) {
+      this.pace.t = Math.max(this.pace.t, this.pace.dur - 0.05);
+      return;
+    }
+    if (this.phase !== 'aim' || !this.playerTurn() || this.drag) return;
+    const p = this.toTable(e);
+    if (!p.inside) return;
+    // pocket call has priority when a call is active
+    if (this.isOn8() || this.bankOn) {
+      const pk = this.pocketAt(p.x, p.y);
+      if (pk >= 0) {
+        if (this.isOn8()) {
+          this.pocket8 = pk;
+          this.pocket8Manual = true;
+        } else {
+          this.bankPocket = pk;
+          this.bankManual = true;
+        }
+        sfx.tap();
+        this.updateHud();
+        return;
+      }
+    }
+    const c = this.balls[0];
+    const s = this.scene.view.s;
+    if (this.bihActive() && Math.hypot(p.x - c.x, p.y - c.y) < Math.max(2.4 * R, 30 / s)) {
+      this.els.canvas.setPointerCapture(e.pointerId);
+      this.drag = { kind: 'cue', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: 0 };
+      return;
+    }
+    this.els.canvas.setPointerCapture(e.pointerId);
+    const fine = e.pointerType === 'mouse' && (e.shiftKey || e.button === 2);
+    const a = Math.atan2(p.y - c.y, p.x - c.x);
+    this.drag = { kind: 'aim', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: a, fine };
+    if (!fine && Math.hypot(p.x - c.x, p.y - c.y) > Math.max(20, 26 / s)) this.setAim(a);
+  }
+
+  private onTableMove(e: PointerEvent): void {
+    if (!this.drag || this.drag.id !== e.pointerId) return;
+    const p = this.toTable(e);
+    if (this.drag.kind === 'cue') {
+      this.moveCueBall(p.x, p.y);
+      return;
+    }
+    if (this.drag.kind === 'aim') {
+      const c = this.balls[0];
+      const a = Math.atan2(p.y - c.y, p.x - c.x);
+      const fine = this.drag.fine || (e.pointerType === 'mouse' && e.shiftKey);
+      if (fine) {
+        let d = a - this.drag.last;
+        while (d > Math.PI) d -= 2 * Math.PI;
+        while (d < -Math.PI) d += 2 * Math.PI;
+        this.setAim(this.ang + d * 0.15);
+      } else if (Math.hypot(p.x - c.x, p.y - c.y) > Math.max(20, 26 / this.scene.view.s)) this.setAim(a);
+      this.drag.last = a;
+    }
+  }
+
+  private onTableUp(e: PointerEvent): void {
+    if (!this.drag || this.drag.id !== e.pointerId) return;
+    if (this.drag.kind === 'cue' || this.drag.kind === 'aim') this.drag = null;
+  }
+
+  private pocketAt(x: number, y: number): number {
+    for (let i = 0; i < POCKETS.length; i++) {
+      const P = POCKETS[i];
+      if (Math.hypot(x - P.x, y - P.y) < 44 || Math.hypot(x - P.mx, y - P.my) < 34) return i;
+    }
+    return -1;
+  }
+
+  private moveCueBall(x: number, y: number): void {
+    if (this.core) {
+      placeCueBall(this.core, x, y);
+    } else {
+      const others = this.balls.map((b) => (b.n === 0 ? { ...b, on: false } : b));
+      const p = canPlace(others, x, y, false) ? { x, y } : nearestFree(others, x, y, false);
+      Object.assign(this.balls[0], { x: p.x, y: p.y, on: true, pk: -1, vx: 0, vy: 0, ux: 0, uy: 0, es: 0 });
+    }
+    this.guideCache = null;
+    this.updateCall();
+  }
+
+  setAim(a: number): void {
+    this.ang = a;
+    this.aimMoved = true;
+    this.guideCache = null;
+    this.updateCall();
+    this.updateCallHud();
+  }
+
+  nudge(d: number): void {
+    if (this.phase !== 'aim' || !this.playerTurn() || this.paused) return;
+    this.setAim(this.ang + d);
+  }
+
+  private onPowerDown(e: PointerEvent): void {
+    e.preventDefault();
+    sfx.unlock();
+    if (this.phase !== 'aim' || !this.playerTurn() || this.paused || this.drag) return;
+    this.els.strip.setPointerCapture(e.pointerId);
+    this.drag = { kind: 'power', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: e.clientY };
+    if (this.settings().input === 'shoot') this.setPowerFromY(e.clientY);
+    this.updatePower();
+  }
+
+  private onPowerMove(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d || d.kind !== 'power' || d.id !== e.pointerId) return;
+    d.last = e.clientY;
+    if (this.settings().input === 'shoot') {
+      this.setPowerFromY(e.clientY);
+    } else {
+      // wrong-axis gestures and backing off to the top cancel the pull
+      const side = Math.abs(e.clientX - d.x0);
+      d.cancel = side > 70 || this.dragPower() < 0.03;
+    }
+    this.updatePower();
+  }
+
+  private onPowerUp(e: PointerEvent): void {
+    const d = this.drag;
+    if (!d || d.kind !== 'power' || d.id !== e.pointerId) return;
+    this.drag = null;
+    if (this.settings().input === 'pull') {
+      const p = this.pullPower(e.clientY, d);
+      const side = Math.abs(e.clientX - d.x0);
+      if (!d.cancel && side <= 70 && p >= 0.03) {
+        this.power = p;
+        this.shoot(p);
+      } else if (p > 0.005) this.toast('Pull cancelled. Pull down and release to shoot.', 'good');
+    }
+    this.updatePower();
+  }
+
+  private stripLen(): number {
+    const r = this.els.strip.getBoundingClientRect();
+    return Math.max(60, r.height - 22);
+  }
+  private pullPower(clientY: number, from?: { y0: number }): number {
+    const d = from ?? this.drag;
+    const y0 = d ? d.y0 : clientY;
+    return Math.max(0, Math.min(1, (clientY - y0) / this.stripLen()));
+  }
+  private dragPower(): number {
+    const d = this.drag;
+    if (!d || d.kind !== 'power') return 0;
+    if (this.settings().input === 'shoot') return this.power;
+    return this.pullPower(d.last);
+  }
+  private setPowerFromY(clientY: number): void {
+    const r = this.els.strip.getBoundingClientRect();
+    this.power = Math.max(0.02, Math.min(1, (clientY - r.top - 11) / this.stripLen()));
+  }
+
+  private cancelPower(msg?: string): void {
+    if (this.drag?.kind === 'power') {
+      const had = this.settings().input === 'pull' && this.dragPower() > 0.03;
+      this.drag = null;
+      if (had && msg) this.toast(msg, 'good');
+      this.updatePower();
+    }
+  }
+
+  /** Cancel uncommitted aim, power and placement gestures. Never fires a shot. */
+  cancelGestures(msg?: string): void {
+    this.cancelPower(msg);
+    this.drag = null;
+    this.fineDir = 0;
+    this.ff = false;
+  }
+
+  private spinFromEvent(e: PointerEvent): void {
+    const r = this.els.spin.getBoundingClientRect();
+    const rad = r.width * 0.38;
+    let a = (e.clientX - (r.left + r.width / 2)) / rad;
+    let b = -(e.clientY - (r.top + r.height / 2)) / rad;
+    const l = Math.hypot(a, b);
+    if (l > 1) {
+      a /= l;
+      b /= l;
+    }
+    this.setSpin(Math.round(a * 20) / 20, Math.round(b * 20) / 20);
+  }
+
+  setSpin(a: number, b: number): void {
+    this.spinA = Math.max(-1, Math.min(1, a));
+    this.spinB = Math.max(-1, Math.min(1, b));
+    this.guideCache = null;
+    this.updateSpinHud();
+  }
+
+  // ---------------------------------------------------------------- keys
+  onKey(e: KeyboardEvent, down: boolean): boolean {
+    if (this.paused) return false;
+    const k = e.key;
+    if (!down) {
+      if (k === ' ' || k === 'Enter') this.ff = false;
+      return false;
+    }
+    const aim = this.phase === 'aim' && this.playerTurn();
+    if (k === ' ' || k === 'Enter') {
+      if (e.repeat) {
+        if (!aim) this.ff = true;
+        return true;
+      }
+      if (aim) {
+        if (this.aimMoved) this.shoot(this.power);
+        else this.toast('Aim first: drag on the table or use the arrow keys.', 'good');
+      } else {
+        this.ff = true;
+        if (this.ai) this.ai.skip = true;
+      }
+      return true;
+    }
+    if (k === 'Escape') {
+      if (this.root.querySelector('.sheet-wrap')) this.closeSheet();
+      else this.openPause();
+      return true;
+    }
+    if (!aim) return false;
+    const fine = e.shiftKey;
+    switch (k) {
+      case 'ArrowLeft':
+        this.nudge(-(fine ? 0.00035 : 0.00175));
+        return true;
+      case 'ArrowRight':
+        this.nudge(fine ? 0.00035 : 0.00175);
+        return true;
+      case 'ArrowUp':
+        this.power = Math.min(1, this.power + 0.05);
+        this.updatePower();
+        return true;
+      case 'ArrowDown':
+        this.power = Math.max(0.05, this.power - 0.05);
+        this.updatePower();
+        return true;
+      case 'w':
+      case 'W':
+        this.setSpin(this.spinA, this.spinB + 0.15);
+        return true;
+      case 's':
+      case 'S':
+        this.setSpin(this.spinA, this.spinB - 0.15);
+        return true;
+      case 'a':
+      case 'A':
+        this.setSpin(this.spinA - 0.15, this.spinB);
+        return true;
+      case 'd':
+      case 'D':
+        this.setSpin(this.spinA + 0.15, this.spinB);
+        return true;
+      case 'r':
+      case 'R':
+        this.setSpin(0, 0);
+        return true;
+      case 'g':
+      case 'G':
+        this.action('guide');
+        return true;
+    }
+    if (/^[1-6]$/.test(k) && (this.isOn8() || this.bankOn)) {
+      const pk = Number(k) - 1;
+      if (this.isOn8()) {
+        this.pocket8 = pk;
+        this.pocket8Manual = true;
+      } else {
+        this.bankPocket = pk;
+        this.bankManual = true;
+      }
+      this.updateHud();
+      return true;
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------- hud
+  updateHud(): void {
+    if (!this.root || !this.els.status) return;
+    const c = this.core;
+    const st = this.els.status;
+    let text = '';
+    let foul = false;
+    const playerAim = this.phase === 'aim' && this.playerTurn();
+    if (c) {
+      const g = c.rules.groups[0];
+      const grp = g ? (g === 'solid' ? 'Solids' : 'Stripes') : 'Open table';
+      if (this.phase === 'ai' || this.phase === 'ai-move' || (this.phase === 'stroke' && this.stroke?.ai)) text = `${this.rivalName} is thinking · tap to skip`;
+      else if (this.phase === 'roll' || this.phase === 'pace') text = c.rules.turn === 0 ? `${grp} · your shot` : `${this.rivalName}'s shot`;
+      else if (playerAim) {
+        if (c.rules.isBreak) text = 'Your break · drag the cue ball behind the line';
+        else if (c.rules.bih !== 'none') text = `${grp} · ball in hand: drag the cue ball`;
+        else if (this.isOn8()) text = `On the 8 · called pocket ${this.pocket8 + 1} · tap a pocket to change`;
+        else if (this.bankOn) text = `${grp} · bank called to pocket ${this.bankPocket + 1}`;
+        else if (this.safety) text = `${grp} · safety called`;
+        else text = `${grp} · find your next shot`;
+      }
+      if (this.phase === 'done') text = c.result?.winner === 0 ? 'Rack won!' : `${this.rivalName} wins the rack`;
+      this.els.me?.classList.toggle('active', c.rules.turn === 0 && this.phase !== 'done');
+      this.els.them?.classList.toggle('active', c.rules.turn === 1 && this.phase !== 'done');
+      this.renderMiniBalls();
+      if (this.els.cupscore && this.live?.cupId) {
+        const run = this.host.save().cupRun;
+        this.els.cupscore.textContent = run ? `${run.wins} – ${run.losses}` : '';
+      }
+    } else if (this.lesson) {
+      text = this.phase === 'aim' ? this.lesson.text : 'Watching the shot…';
+    } else {
+      text = this.phase === 'aim' ? 'Practice · drag the cue ball anywhere' : 'Rolling…';
+    }
+    st.textContent = text;
+    st.classList.toggle('foul', foul);
+    // toggles
+    this.root.querySelector('[data-act="safety"]')?.classList.toggle('on', this.safety);
+    this.root.querySelector('[data-act="bank"]')?.classList.toggle('on', this.bankOn);
+    const gb = this.root.querySelector('[data-act="guide"]');
+    if (gb) gb.textContent = `Guide: ${cap(this.guideMode())}`;
+    this.els.ff.classList.toggle('show', this.phase === 'roll' || this.phase === 'ai' || this.phase === 'pace');
+    const shootBtn = this.root.querySelector('[data-act="shoot"]') as HTMLButtonElement | null;
+    if (shootBtn) shootBtn.disabled = !playerAim;
+    this.updatePower();
+    this.updateSpinHud();
+  }
+
+  private updateCallHud(): void {
+    if (this.isOn8() || this.bankOn) this.updateHud();
+  }
+
+  private renderMiniBalls(): void {
+    const c = this.core;
+    if (!c || !this.els.myBalls) return;
+    const draw = (el: HTMLElement, side: 0 | 1) => {
+      const g = c.rules.groups[side];
+      let html = '';
+      if (!g) for (let i = 0; i < 7; i++) html += `<i class="mb"></i>`;
+      else {
+        const nums = g === 'solid' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15];
+        for (const n of nums) html += `<i class="mb${this.balls[n].on ? '' : ' down'}" style="${ballCss(n)}"></i>`;
+        html += `<i class="mb${this.balls[8].on ? '' : ' down'}" style="${ballCss(8)}"></i>`;
+      }
+      if (el.innerHTML !== html) el.innerHTML = html;
+    };
+    draw(this.els.myBalls, 0);
+    draw(this.els.theirBalls, 1);
+  }
+
+  private updatePower(): void {
+    const fill = this.els.fill;
+    if (!fill) return;
+    const pull = this.settings().input === 'pull';
+    const d = this.drag?.kind === 'power' ? this.drag : null;
+    const p = pull ? (d ? this.dragPower() : 0) : this.power;
+    const len = this.stripLen();
+    fill.style.height = `${Math.round(p * len)}px`;
+    this.els.handle.style.transform = `translateY(${Math.round(p * len)}px)`;
+    this.els.strip.classList.toggle('cancel', !!d?.cancel && pull);
+    this.els.strip.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+    this.els.pval.textContent = d && pull ? (d.cancel ? 'Cancel' : `${Math.round(p * 100)}%`) : pull ? 'Pull' : `${Math.round(this.power * 100)}%`;
+  }
+
+  private updateSpinHud(): void {
+    const dot = this.els.dot;
+    if (!dot) return;
+    const r = 26;
+    dot.style.transform = `translate(${this.spinA * r}px, ${-this.spinB * r}px)`;
+    const lbl = this.root.querySelector('.slbl');
+    if (lbl) {
+      const parts: string[] = [];
+      if (this.spinB > 0.05) parts.push('Follow');
+      if (this.spinB < -0.05) parts.push('Draw');
+      if (this.spinA > 0.05) parts.push('Right');
+      if (this.spinA < -0.05) parts.push('Left');
+      lbl.textContent = parts.length ? parts.join(' + ') : 'Spin';
+    }
+  }
+
+  private toastTimer = 0;
+  toast(msg: string, kind: 'foul' | 'good' = 'good'): void {
+    const t = this.els.toast;
+    if (!t) return;
+    t.textContent = msg;
+    t.className = `toast show ${kind}`;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => t.classList.remove('show'), kind === 'foul' ? 3200 : 2400);
+  }
+
+  private haptic(ms: number): void {
+    if (this.settings().haptics && navigator.vibrate) {
+      try {
+        navigator.vibrate(ms);
+      } catch {
+        /* unsupported */
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+  suspend(on: boolean): void {
+    if (on) this.cancelGestures();
+    this.suspended = on;
+  }
+
+  /** Clock text and performance overlay are refreshed a few times a second, not every frame. */
+  slowTick(dt: number): void {
+    this.tickFine(dt);
+    this.statsT += dt;
+    if (this.statsT < 0.25) return;
+    this.statsT = 0;
+    if (this.els.clock) {
+      if (this.clock > 0 && this.phase === 'aim') {
+        this.els.clock.textContent = `${Math.ceil(this.clock)}s`;
+        this.els.clock.classList.toggle('low', this.clock < 10);
+      } else this.els.clock.textContent = '';
+    }
+    if (this.settings().showStats && this.els.stats) {
+      const f = [...this.frameTimes].sort((a, b) => a - b);
+      const med = f[Math.floor(f.length / 2)] ?? 0;
+      const p95 = f[Math.floor(f.length * 0.95)] ?? 0;
+      this.els.stats.textContent = `frame ${med.toFixed(1)} / p95 ${p95.toFixed(1)} ms\nlong>50ms ${this.longFrames}\n${this.phase} dpr ${this.scene.dpr.toFixed(2)}`;
+    }
+  }
+
+  private trackFrame(work: number, interval: number): void {
+    this.frameTimes.push(interval * 1000);
+    if (this.frameTimes.length > 240) this.frameTimes.shift();
+    if (work > 50) this.longFrames++;
+  }
+
+  frameStats(): { median: number; p95: number; long: number; n: number } {
+    const f = [...this.frameTimes].sort((a, b) => a - b);
+    return { median: f[Math.floor(f.length / 2)] ?? 0, p95: f[Math.floor(f.length * 0.95)] ?? 0, long: this.longFrames, n: f.length };
+  }
+
+  /** Test hook: let a rival profile choose the player's stroke, then play it through the normal pipeline. */
+  debugAutoShot(prof: AiProfile = rival('vale').ai): boolean {
+    if (this.phase !== 'aim' || !this.playerTurn() || !this.core) return false;
+    const c = this.core;
+    const d = thinkSync(c.balls, c.rules, 0, prof, mixSeed(c.seed, c.shotNo, 0x51));
+    if (d.place) placeCueBall(c, d.place.x, d.place.y);
+    this.setAim(d.strike.ang);
+    this.setSpin(d.strike.a, d.strike.b);
+    if (d.call.pocket8 >= 0) {
+      this.pocket8 = d.call.pocket8;
+      this.pocket8Manual = true;
+    }
+    this.safety = d.call.safety;
+    this.shoot(d.strike.pow);
+    return true;
+  }
+
+  destroy(): void {
+    this.aiToken++;
+    this.ai = null;
+    if (this.mode === 'practice' && this.practiceShots) this.host.recordPractice(this.practiceShots, this.practicePots);
+    clearTimeout(this.toastTimer);
+  }
+}
+
+function cap(s: string): string {
+  return s[0].toUpperCase() + s.slice(1);
+}
+
+const MB: Record<number, string> = { 1: '#f5c400', 2: '#1f4fc8', 3: '#e0302a', 4: '#7a2fb5', 5: '#f26a1b', 6: '#13914b', 7: '#8a2a1c', 8: '#151319' };
+export function ballCss(n: number): string {
+  const c = MB[n > 8 ? n - 8 : n];
+  if (n > 8) return `background:linear-gradient(180deg,#f7f3e8 0 28%,${c} 28% 72%,#f7f3e8 72%)`;
+  return `background:${c}`;
+}

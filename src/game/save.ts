@@ -1,0 +1,374 @@
+import type { MatchCore } from '../core/match';
+import { ENGINE_VERSION } from '../core/table';
+import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, item } from './data';
+
+export const SAVE_VERSION = 2;
+export const SAVE_KEY = 'rackside.save';
+export const BACKUP_KEY = 'rackside.save.bak';
+
+export type GuideMode = 'full' | 'short' | 'pro';
+export type Mode = 'career' | 'quick' | 'cup' | 'academy' | 'practice';
+
+export interface Settings {
+  sfx: number;
+  ambience: number;
+  guide: GuideMode;
+  hand: 'right' | 'left';
+  input: 'pull' | 'shoot';
+  motion: 'system' | 'reduced' | 'full';
+  quality: 'auto' | 'high' | 'low';
+  haptics: boolean;
+  showStats: boolean;
+}
+
+export interface LiveMatch {
+  mode: Mode;
+  rivalId: string;
+  venueId: string;
+  cupId: string | null;
+  /** project pinned at rack start: rack-count goals use this */
+  pinAtStart: string | null;
+  core: MatchCore;
+  startedAt: number;
+}
+
+export interface CupRun {
+  cupId: string;
+  wins: number;
+  losses: number;
+  rackNo: number;
+  matchId: string;
+  seed: number;
+}
+
+export interface ResultSummary {
+  id: string;
+  kind: 'rack' | 'lesson';
+  mode: Mode;
+  outcome: 'win' | 'loss' | 'cleared' | 'missed' | 'conceded' | 'restart';
+  title: string;
+  detail: string;
+  eligible: boolean;
+  coins: number;
+  xp: number;
+  xpBefore: number;
+  xpAfter: number;
+  venueOpened: string | null;
+  goalId: string | null;
+  goalBefore: number;
+  goalAfter: number;
+  goalNeed: number;
+  goalDone: boolean;
+  earned: string[];
+  badge: string | null;
+  trophy: string | null;
+  cupBonus: number;
+  cup: { id: string; wins: number; losses: number; over: boolean; won: boolean } | null;
+  tip: string;
+  rivalId: string | null;
+  lessonId: string | null;
+}
+
+export interface SaveData {
+  v: number;
+  created: number;
+  coins: number;
+  xp: number;
+  owned: string[];
+  equipped: Record<Slot, string | null>;
+  pin: string | null;
+  /** rack counts per project id, kept across pin switches */
+  projects: Record<string, number>;
+  lessons: Record<string, { cleared: boolean; tries: number; clears: number }>;
+  practice: { shots: number; pots: number; bestRun: number };
+  badges: string[];
+  trophies: string[];
+  calledBanks: number;
+  cupsWon: string[];
+  cupRun: CupRun | null;
+  stats: { racks: number; wins: number; losses: number; pots: number; banks: number; combos: number; breakAndRuns: number; goldenBreaks: number; fouls: number };
+  processed: string[];
+  lastRival: string;
+  nextBreaker: 0 | 1;
+  settings: Settings;
+  live: LiveMatch | null;
+  lastResult: ResultSummary | null;
+  seen: Record<string, boolean>;
+  log: string[];
+}
+
+export function defaultSettings(): Settings {
+  return { sfx: 0.8, ambience: 0.35, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false };
+}
+
+export function newSave(now = Date.now()): SaveData {
+  return {
+    v: SAVE_VERSION,
+    created: now,
+    coins: 0,
+    xp: 0,
+    owned: [...DEFAULT_OWNED],
+    equipped: { ...DEFAULT_EQUIPPED },
+    pin: null,
+    projects: {},
+    lessons: {},
+    practice: { shots: 0, pots: 0, bestRun: 0 },
+    badges: [],
+    trophies: [],
+    calledBanks: 0,
+    cupsWon: [],
+    cupRun: null,
+    stats: { racks: 0, wins: 0, losses: 0, pots: 0, banks: 0, combos: 0, breakAndRuns: 0, goldenBreaks: 0, fouls: 0 },
+    processed: [],
+    lastRival: 'mia',
+    nextBreaker: 0,
+    settings: defaultSettings(),
+    live: null,
+    lastResult: null,
+    seen: {},
+    log: [],
+  };
+}
+
+const num = (v: unknown, d: number, min = -Infinity, max = Infinity) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : d);
+const int = (v: unknown, d: number, min = 0, max = 1e9) => Math.round(num(v, d, min, max));
+const str = (v: unknown, d: string) => (typeof v === 'string' ? v : d);
+const oneOf = <T extends string>(v: unknown, opts: readonly T[], d: T): T => (opts.includes(v as T) ? (v as T) : d);
+const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
+const strArr = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+
+function ballOk(b: unknown, n: number): boolean {
+  if (!b || typeof b !== 'object') return false;
+  const o = b as Record<string, unknown>;
+  return o.n === n && ['x', 'y', 'vx', 'vy', 'ux', 'uy', 'es', 'pk'].every((k) => typeof o[k] === 'number' && Number.isFinite(o[k] as number)) && typeof o.on === 'boolean';
+}
+
+function ballsOk(B: unknown): boolean {
+  return Array.isArray(B) && B.length === 16 && B.every((b, i) => ballOk(b, i));
+}
+
+/** Validate every number in a saved match before it is trusted. */
+export function liveOk(l: unknown): l is LiveMatch {
+  if (!l || typeof l !== 'object') return false;
+  const o = l as LiveMatch;
+  if (!['career', 'quick', 'cup'].includes(o.mode)) return false;
+  if (typeof o.rivalId !== 'string' || typeof o.venueId !== 'string') return false;
+  const c = o.core as MatchCore;
+  if (!c || typeof c !== 'object' || c.engine !== ENGINE_VERSION) return false;
+  if (typeof c.id !== 'string' || !Number.isFinite(c.seed) || !Number.isFinite(c.shotNo)) return false;
+  if (!ballsOk(c.balls)) return false;
+  const r = c.rules;
+  if (!r || ![0, 1].includes(r.turn) || !['none', 'kitchen', 'anywhere'].includes(r.bih) || typeof r.open !== 'boolean' || typeof r.isBreak !== 'boolean') return false;
+  if (!Array.isArray(r.groups) || r.groups.length !== 2 || !r.groups.every((g) => g === null || g === 'solid' || g === 'stripe')) return false;
+  if (c.pending) {
+    const p = c.pending;
+    if (!ballsOk(p.pre) || !p.vec || !['vx', 'vy', 'ux', 'uy', 'es'].every((k) => Number.isFinite((p.vec as unknown as Record<string, number>)[k]))) return false;
+    if (!p.call || typeof p.call.pocket8 !== 'number') return false;
+  }
+  if (!c.stats || typeof c.stats.playerTurnsCompleted !== 'number') return false;
+  return true;
+}
+
+/** Repair a save on read: wrong or missing fields get defaults, unknown items fall back. */
+export function repair(raw: unknown, now = Date.now()): { save: SaveData; repaired: boolean } {
+  const d = newSave(now);
+  if (!raw || typeof raw !== 'object') return { save: d, repaired: raw !== null && raw !== undefined };
+  const o = raw as Record<string, unknown>;
+  let repaired = false;
+  const version = int(o.v, 0);
+  if (version > SAVE_VERSION) repaired = true;
+  const s: SaveData = { ...d };
+  s.created = num(o.created, now);
+  s.coins = int(o.coins, 0);
+  s.xp = int(o.xp, 0);
+  const owned = new Set([...DEFAULT_OWNED, ...strArr(o.owned).filter((id) => !!item(id))]);
+  s.owned = [...owned];
+  const eq = (o.equipped && typeof o.equipped === 'object' ? o.equipped : {}) as Record<string, unknown>;
+  s.equipped = { ...DEFAULT_EQUIPPED };
+  (Object.keys(DEFAULT_EQUIPPED) as Slot[]).forEach((slot) => {
+    const id = eq[slot];
+    if (typeof id === 'string' && owned.has(id) && item(id)?.slot === slot) s.equipped[slot] = id;
+    else if (id !== undefined && id !== null && id !== DEFAULT_EQUIPPED[slot]) repaired = true;
+  });
+  s.pin = typeof o.pin === 'string' && GOALS.some((g) => g.id === o.pin) ? (o.pin as string) : null;
+  s.projects = {};
+  if (o.projects && typeof o.projects === 'object')
+    for (const [k, v] of Object.entries(o.projects as Record<string, unknown>)) if (GOALS.some((g) => g.id === k)) s.projects[k] = int(v, 0, 0, 999);
+  s.lessons = {};
+  if (o.lessons && typeof o.lessons === 'object')
+    for (const [k, v] of Object.entries(o.lessons as Record<string, unknown>)) {
+      if (!LESSONS.some((l) => l.id === k) || !v || typeof v !== 'object') continue;
+      const lv = v as Record<string, unknown>;
+      s.lessons[k] = { cleared: bool(lv.cleared, false), tries: int(lv.tries, 0), clears: int(lv.clears, 0) };
+    }
+  const pr = (o.practice ?? {}) as Record<string, unknown>;
+  s.practice = { shots: int(pr.shots, 0), pots: int(pr.pots, 0), bestRun: int(pr.bestRun, 0) };
+  s.badges = strArr(o.badges);
+  s.trophies = strArr(o.trophies);
+  s.calledBanks = int(o.calledBanks, 0);
+  s.cupsWon = strArr(o.cupsWon);
+  const cr = o.cupRun as Record<string, unknown> | null;
+  s.cupRun =
+    cr && typeof cr === 'object' && CUPS.some((c) => c.id === cr.cupId)
+      ? { cupId: cr.cupId as string, wins: int(cr.wins, 0, 0, 2), losses: int(cr.losses, 0, 0, 2), rackNo: int(cr.rackNo, 0, 0, 9), matchId: str(cr.matchId, 'cup'), seed: int(cr.seed, 1, 0, 2 ** 32) }
+      : null;
+  const st = (o.stats ?? {}) as Record<string, unknown>;
+  (Object.keys(d.stats) as (keyof SaveData['stats'])[]).forEach((k) => (s.stats[k] = int(st[k], 0)));
+  s.stats = { ...s.stats };
+  s.processed = strArr(o.processed).slice(-300);
+  s.lastRival = str(o.lastRival, 'mia');
+  s.nextBreaker = o.nextBreaker === 1 ? 1 : 0;
+  const se = (o.settings ?? {}) as Record<string, unknown>;
+  const ds = defaultSettings();
+  s.settings = {
+    sfx: num(se.sfx, ds.sfx, 0, 1),
+    ambience: num(se.ambience, ds.ambience, 0, 1),
+    guide: oneOf(se.guide, ['full', 'short', 'pro'] as const, ds.guide),
+    hand: oneOf(se.hand, ['right', 'left'] as const, ds.hand),
+    input: oneOf(se.input, ['pull', 'shoot'] as const, ds.input),
+    motion: oneOf(se.motion, ['system', 'reduced', 'full'] as const, ds.motion),
+    quality: oneOf(se.quality, ['auto', 'high', 'low'] as const, ds.quality),
+    haptics: bool(se.haptics, ds.haptics),
+    showStats: bool(se.showStats, ds.showStats),
+  };
+  if (o.live !== undefined && o.live !== null) {
+    if (liveOk(o.live)) s.live = o.live as LiveMatch;
+    else repaired = true;
+  }
+  s.lastResult = o.lastResult && typeof o.lastResult === 'object' && typeof (o.lastResult as ResultSummary).id === 'string' ? (o.lastResult as ResultSummary) : null;
+  s.seen = {};
+  if (o.seen && typeof o.seen === 'object') for (const [k, v] of Object.entries(o.seen as Record<string, unknown>)) if (v === true) s.seen[k] = true;
+  s.log = strArr(o.log).slice(-30);
+  // migrate v1 (prototype) saves: they used `wallet` for coins
+  if (version < 2 && typeof o.wallet === 'number' && !('coins' in o)) s.coins = int(o.wallet, 0);
+  if (version !== SAVE_VERSION) repaired = true;
+  s.v = SAVE_VERSION;
+  // never keep equipped items that are not owned
+  for (const it of ITEMS) if (s.equipped[it.slot] === it.id && !s.owned.includes(it.id)) s.equipped[it.slot] = DEFAULT_EQUIPPED[it.slot];
+  return { save: s, repaired };
+}
+
+// ---------- storage ----------
+
+export interface Store {
+  available: boolean;
+  read(key: string): string | null;
+  write(key: string, value: string): boolean;
+  remove(key: string): void;
+}
+
+export function makeStore(): Store {
+  let ls: Storage | null = null;
+  try {
+    ls = window.localStorage;
+    const k = '__rackside_probe__';
+    ls.setItem(k, '1');
+    ls.removeItem(k);
+  } catch {
+    ls = null;
+  }
+  const mem = new Map<string, string>();
+  return {
+    available: !!ls,
+    read(key) {
+      try {
+        return ls ? ls.getItem(key) : mem.get(key) ?? null;
+      } catch {
+        return mem.get(key) ?? null;
+      }
+    },
+    write(key, value) {
+      mem.set(key, value);
+      try {
+        if (ls) ls.setItem(key, value);
+        return !!ls;
+      } catch {
+        return false;
+      }
+    },
+    remove(key) {
+      mem.delete(key);
+      try {
+        ls?.removeItem(key);
+      } catch {
+        /* ignore */
+      }
+    },
+  };
+}
+
+export function memoryStore(): Store {
+  const mem = new Map<string, string>();
+  return {
+    available: true,
+    read: (k) => mem.get(k) ?? null,
+    write: (k, v) => {
+      mem.set(k, v);
+      return true;
+    },
+    remove: (k) => void mem.delete(k),
+  };
+}
+
+export interface LoadResult {
+  save: SaveData;
+  status: 'new' | 'ok' | 'repaired' | 'recovered-backup' | 'reset-corrupt';
+}
+
+/** Load the canonical save; fall back to the last known good backup when it is unreadable. */
+export function load(store: Store): LoadResult {
+  const raw = store.read(SAVE_KEY);
+  if (raw === null) {
+    const bak = store.read(BACKUP_KEY);
+    if (bak) {
+      try {
+        return { save: repair(JSON.parse(bak)).save, status: 'recovered-backup' };
+      } catch {
+        /* fall through */
+      }
+    }
+    return { save: newSave(), status: 'new' };
+  }
+  try {
+    const { save, repaired } = repair(JSON.parse(raw));
+    return { save, status: repaired ? 'repaired' : 'ok' };
+  } catch {
+    const bak = store.read(BACKUP_KEY);
+    if (bak) {
+      try {
+        return { save: repair(JSON.parse(bak)).save, status: 'recovered-backup' };
+      } catch {
+        /* ignore */
+      }
+    }
+    return { save: newSave(), status: 'reset-corrupt' };
+  }
+}
+
+/** Atomic single-key write. The previous good save becomes the backup. */
+export function persist(store: Store, s: SaveData): boolean {
+  const json = JSON.stringify(s);
+  const prev = store.read(SAVE_KEY);
+  if (prev && prev !== json) {
+    try {
+      JSON.parse(prev);
+      store.write(BACKUP_KEY, prev);
+    } catch {
+      /* do not back up a corrupt save */
+    }
+  }
+  return store.write(SAVE_KEY, json);
+}
+
+export function exportSave(s: SaveData): string {
+  return btoa(unescape(encodeURIComponent(JSON.stringify({ ...s, live: null }))));
+}
+
+export function importSave(text: string): SaveData | null {
+  try {
+    const json = decodeURIComponent(escape(atob(text.trim())));
+    return repair(JSON.parse(json)).save;
+  } catch {
+    return null;
+  }
+}
