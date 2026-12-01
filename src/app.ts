@@ -101,7 +101,9 @@ export class App implements Host {
     const host = this.ctl ? this.ctl.root : this.root;
     if (host.querySelector('[data-sheet="rules"]')) return;
     host.insertAdjacentHTML('beforeend', rulesSheet());
-    (host.querySelector('[data-sheet="rules"] [data-act="close-sheet"]') as HTMLElement)?.focus();
+    (host.querySelector('[data-sheet="rules"] [data-act="close-sheet"]') as HTMLElement)?.focus({ preventScroll: true });
+    const sh = host.querySelector('[data-sheet="rules"] .sheet');
+    if (sh) sh.scrollTop = 0;
   }
   setSetting<K extends keyof SaveData['settings']>(k: K, v: SaveData['settings'][K]): void {
     this.data.settings[k] = v;

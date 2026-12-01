@@ -2,6 +2,8 @@
 
 Rackside is a finished, playable mobile-first 2D 8-ball pool game for the web. It is written in TypeScript with Vite, draws the table on an HTML canvas, and builds its menus in plain HTML/CSS. It has no runtime dependencies or server. Repository: `georrrgess-jpg/Rackside`, branch `claude/magical-dirac-de545t`.
 
+Screenshots from the current build are in the `screenshots/` folder next to this file. They are listed at the end of this brief with what each one shows.
+
 ## How it ships
 - **Hosted web build** (`npm run build` → `dist/`) with a PWA manifest, icons and an offline service worker. A GitHub Actions workflow builds, tests and deploys to GitHub Pages; Pages still has to be enabled in the repo settings.
 - **Single-file mobile build** (`npm run build:artifact` → `release/rackside-mobile.html`, about 695 KB). Everything is inlined (code, art, fonts) and it runs offline from a file.
@@ -105,3 +107,27 @@ The AI:
 
 ## Adding content
 All content (rivals, venues, lessons, items, goals, cups, prices) lives in `src/game/data.ts` with stable IDs. New entries don't need physics changes or save migrations.
+
+## Screenshots
+All captured from the live game in Chromium. Phone shots are 390×844 portrait or 844×390 landscape at 2× pixel density.
+
+| File | What it shows |
+| --- | --- |
+| `01_home_first_launch.jpg` | Home on first launch: room art, 0 coins / 0 XP, the "New here?" lesson prompt, the Wall Sign goal to pin, Play Rack, Career, Academy, Club, Settings |
+| `02_home_progressed.jpg` | Home later on: Wall Sign hung in the room, pinned Rooftop Brass goal with progress, quick rack against the last rival |
+| `03_career.jpg` | Career: venue cards (open, XP progress), Harbor expanded with rivals Dex and Ines, the Harbor Cup entry |
+| `04_cup_entry.jpg` | Harbor Cup sheet: you vs Ines, posted conditions, free entry, one-time bonus |
+| `05_academy.jpg` | Academy: practice table, lessons grouped by venue, cleared lessons, first-clear rewards |
+| `06_club_cues.jpg` | Club, Cues tab: owned, equipped, priced and locked cues, buy bar for the selected cue, trophy shelf in the room |
+| `06b_club_goals.jpg` | Club, Goals tab: pinnable goals with progress bars |
+| `06c_club_trophies.jpg` | Club, Trophies tab: cup trophies and bank mastery badges |
+| `07_academy_lesson_pulling_power.jpg` | Lesson "Straight In": target pocket marked, aim guide, power strip being pulled (32%) |
+| `08_lesson_cleared.jpg` | Lesson cleared: +40 coins, +20 XP, Next Lesson |
+| `09_match_portrait_break.jpg` | Portrait rack at the break: table vertical, scoreboard with portraits, power strip, fine aim, spin, Safety / Call bank / Guide |
+| `10_match_portrait_midrack.jpg` | Portrait mid-rack: player on solids, group balls in the scoreboard, draw spin set, aim guide with ghost ball |
+| `11_match_landscape.jpg` | Same rack rotated to landscape: table horizontal, controls in a side column |
+| `12_settings.jpg` | Settings: sound, guide, shot control, handedness, haptics, motion, quality, performance stats, save export/import |
+| `13_rules_card.jpg` | In-game rules card over a landscape rack |
+| `14_results_wall_sign.jpg` | Results after a won rack: +100 coins, +60 XP, next venue progress, Wall Sign earned, Play Again and Apply Sign |
+| `15_desktop_home.jpg` | Desktop: Home as a centered portrait column |
+| `16_desktop_match.jpg` | Desktop: landscape rack at the break |

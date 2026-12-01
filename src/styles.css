@@ -1774,3 +1774,17 @@ textarea {
     height: 36px;
   }
 }
+
+.chip svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.sheet {
+  max-height: calc(var(--vh) * 100 - var(--sat) - var(--sab) - 24px);
+}
+.goal-card .reward-sign {
+  width: 100%;
+  max-width: 140px;
+  justify-self: center;
+}
