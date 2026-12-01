@@ -1,0 +1,471 @@
+/**
+ * Rackside content. Every venue, rival, lesson, item, goal and cup has a stable ID.
+ * Add content by extending these tables; saves store IDs only.
+ */
+import type { AiProfile } from '../core/ai';
+import { POCKETS, PHY } from '../core/table';
+
+export const ECONOMY = {
+  win: { coins: 100, xp: 60 },
+  loss: { coins: 60, xp: 40 },
+  academyFirst: { coins: 40, xp: 20 },
+  cupFirstBonus: 120,
+  /** a self-inflicted early loss pays only after this much participation */
+  cutoffTurns: 2,
+  cutoffStrokes: 4,
+} as const;
+
+export type VenueId = 'neighborhood' | 'rooftop' | 'harbor' | 'championship';
+
+export interface Venue {
+  id: VenueId;
+  name: string;
+  xp: number;
+  blurb: string;
+  opens: string;
+  art: string;
+  rivals: string[];
+  cup: string | null;
+}
+
+export const VENUES: Venue[] = [
+  {
+    id: 'neighborhood',
+    name: 'Neighborhood',
+    xp: 0,
+    blurb: 'The corner bar where everyone learned. Friendly tables, honest rails.',
+    opens: 'Quick Rack, the straight-shot lessons, Mia and Jay, and the Wall Sign project.',
+    art: 'venue_neighborhood',
+    rivals: ['mia', 'jay'],
+    cup: null,
+  },
+  {
+    id: 'rooftop',
+    name: 'Rooftop',
+    xp: 160,
+    blurb: 'String lights over the skyline. The players here leave you nothing.',
+    opens: 'Noor the safety player, position and bank lessons, and the Rooftop Brass set.',
+    art: 'venue_rooftop',
+    rivals: ['noor'],
+    cup: null,
+  },
+  {
+    id: 'harbor',
+    name: 'Harbor',
+    xp: 420,
+    blurb: 'Salt air, long tables and sharp bankers on the boardwalk.',
+    opens: 'Dex and Ines, advanced lessons and the Harbor Cup.',
+    art: 'venue_harbor',
+    rivals: ['dex', 'ines'],
+    cup: 'harbor-cup',
+  },
+  {
+    id: 'championship',
+    name: 'Championship',
+    xp: 900,
+    blurb: 'One spotlit table and the best players in the city.',
+    opens: 'Vale and Rook, the Championship Invitational and the expanded trophy wall.',
+    art: 'venue_championship',
+    rivals: ['vale', 'rook'],
+    cup: 'championship-cup',
+  },
+];
+
+export interface Rival {
+  id: string;
+  name: string;
+  venue: VenueId;
+  style: string;
+  tag: string;
+  portrait: string;
+  color: string;
+  ai: AiProfile;
+}
+
+export const RIVALS: Rival[] = [
+  {
+    id: 'mia',
+    name: 'Mia',
+    venue: 'neighborhood',
+    tag: 'Steady',
+    style: 'Plays simple position and leaves you conservative tables.',
+    portrait: 'rival_mia',
+    color: '#d94fbf',
+    ai: { aim: 0.34, psig: 0.08, brk: 1.2, look: 3, pos: 0.5, safe: 0.1, sTry: 4, bank: 0.3, spin: false, power: 0.95 },
+  },
+  {
+    id: 'jay',
+    name: 'Jay',
+    venue: 'neighborhood',
+    tag: 'Gambler',
+    style: 'Loves a bank shot and hits a little hard. Misses leave chances.',
+    portrait: 'rival_jay',
+    color: '#ff9f43',
+    ai: { aim: 0.31, psig: 0.12, brk: 1.0, look: 3, pos: 0.25, safe: 0.04, sTry: 2, bank: 1.4, spin: false, power: 1.15 },
+  },
+  {
+    id: 'noor',
+    name: 'Noor',
+    venue: 'rooftop',
+    tag: 'Defender',
+    style: 'Plays safe whenever a pot is doubtful. Hides the cue ball well.',
+    portrait: 'rival_noor',
+    color: '#7f8cff',
+    ai: { aim: 0.25, psig: 0.07, brk: 0.9, look: 5, pos: 0.6, safe: 0.33, sTry: 10, bank: 0.6, spin: true, power: 0.95 },
+  },
+  {
+    id: 'dex',
+    name: 'Dex',
+    venue: 'harbor',
+    tag: 'Banker',
+    style: 'Reads every rail on the table. Expect banks from anywhere.',
+    portrait: 'rival_dex',
+    color: '#49e4d2',
+    ai: { aim: 0.19, psig: 0.06, brk: 0.8, look: 5, pos: 0.65, safe: 0.18, sTry: 6, bank: 1.6, spin: true, power: 1 },
+  },
+  {
+    id: 'ines',
+    name: 'Ines',
+    venue: 'harbor',
+    tag: 'Tactician',
+    style: 'Patient safety play and tidy position. Punishes loose leaves.',
+    portrait: 'rival_ines',
+    color: '#5fd38d',
+    ai: { aim: 0.17, psig: 0.05, brk: 0.8, look: 6, pos: 0.75, safe: 0.38, sTry: 12, bank: 0.8, spin: true, power: 0.95 },
+  },
+  {
+    id: 'vale',
+    name: 'Vale',
+    venue: 'championship',
+    tag: 'Shotmaker',
+    style: 'Smooth stroke, long runs, rarely leaves a second chance.',
+    portrait: 'rival_vale',
+    color: '#ffc45f',
+    ai: { aim: 0.12, psig: 0.04, brk: 0.6, look: 7, pos: 0.85, safe: 0.25, sTry: 10, bank: 1, spin: true, power: 1 },
+  },
+  {
+    id: 'rook',
+    name: 'Rook',
+    venue: 'championship',
+    tag: 'Champion',
+    style: 'The city champion. Complete game, cold safeties.',
+    portrait: 'rival_rook',
+    color: '#c9c3ff',
+    ai: { aim: 0.09, psig: 0.035, brk: 0.5, look: 8, pos: 0.95, safe: 0.3, sTry: 12, bank: 1.1, spin: true, power: 1 },
+  },
+];
+
+export function rival(id: string): Rival {
+  return RIVALS.find((r) => r.id === id) ?? RIVALS[0];
+}
+export function venue(id: string): Venue {
+  return VENUES.find((v) => v.id === id) ?? VENUES[0];
+}
+
+// ---------- Academy ----------
+
+export type LessonGoal =
+  | { kind: 'pot'; ball: number; pocket: number }
+  | { kind: 'pot-zone'; ball: number; pocket: number; zone: Zone }
+  | { kind: 'bank'; ball: number; pocket: number }
+  | { kind: 'safety'; ball: number; zone: Zone }
+  | { kind: 'kick'; ball: number }
+  | { kind: 'combo'; first: number; ball: number; pocket: number };
+
+export interface Zone {
+  x: number;
+  y: number;
+  r: number;
+}
+
+export interface Lesson {
+  id: string;
+  name: string;
+  skill: string;
+  venue: VenueId;
+  goal: LessonGoal;
+  text: string;
+  hint: string;
+  balls: [number, number, number][];
+  /** practice drills tie into the matching Practice setup */
+  grantsPart?: string;
+}
+
+/** Put a cue ball `dist` behind object ball (ox,oy) on the line to pocket p (straight-in setups). */
+function lineUp(ox: number, oy: number, p: number, dist: number, offset = 0): [number, number] {
+  const P = POCKETS[p];
+  const dx = P.ax - ox;
+  const dy = P.ay - oy;
+  const d = Math.hypot(dx, dy);
+  const ux = dx / d;
+  const uy = dy / d;
+  return [ox - ux * dist - uy * offset, oy - uy * dist + ux * offset];
+}
+
+const L1cue = lineUp(700, 320, 5, 190);
+const L3cue = lineUp(640, 300, 5, 170);
+const L4cue = lineUp(300, 320, 3, 170);
+
+export const LESSONS: Lesson[] = [
+  {
+    id: 'straight-in',
+    name: 'Straight In',
+    skill: 'Aim and power',
+    venue: 'neighborhood',
+    goal: { kind: 'pot', ball: 1, pocket: 5 },
+    text: 'Pot the 1 ball in the marked corner.',
+    hint: 'Drag on the table to aim through the 1. Pull the power strip down about a third and let go.',
+    balls: [
+      [0, L1cue[0], L1cue[1]],
+      [1, 700, 320],
+      [9, 380, 90],
+      [8, 250, 360],
+    ],
+  },
+  {
+    id: 'the-cut',
+    name: 'The Cut',
+    skill: 'Cut angles',
+    venue: 'neighborhood',
+    goal: { kind: 'pot', ball: 2, pocket: 1 },
+    text: 'Cut the 2 into the top side pocket.',
+    hint: 'Aim the ghost ball, not the object ball. The guide shows where the 2 will travel.',
+    balls: [
+      [0, 300, 300],
+      [2, 440, 110],
+      [12, 640, 260],
+    ],
+  },
+  {
+    id: 'draw-back',
+    name: 'Draw Back',
+    skill: 'Position play',
+    venue: 'rooftop',
+    goal: { kind: 'pot-zone', ball: 3, pocket: 5, zone: { x: 0, y: 0, r: 70 } },
+    text: 'Pot the 3 and draw the cue ball back into the ring.',
+    hint: 'Set spin low on the cue ball for draw. A medium stroke brings it back.',
+    balls: [
+      [0, L3cue[0], L3cue[1]],
+      [3, 640, 300],
+      [11, 300, 80],
+    ],
+  },
+  {
+    id: 'follow-through',
+    name: 'Follow Through',
+    skill: 'Position play',
+    venue: 'rooftop',
+    goal: { kind: 'pot-zone', ball: 4, pocket: 3, zone: { x: 150, y: 360, r: 75 } },
+    text: 'Pot the 4 and roll the cue ball on into the ring.',
+    hint: 'Set spin high for follow. The cue ball keeps rolling after contact.',
+    balls: [
+      [0, L4cue[0], L4cue[1]],
+      [4, 300, 320],
+      [14, 700, 120],
+    ],
+  },
+  {
+    id: 'one-rail-bank',
+    name: 'Bank Shot',
+    skill: 'Banks',
+    venue: 'rooftop',
+    goal: { kind: 'bank', ball: 5, pocket: 4 },
+    text: 'Bank the 5 off the top rail into the bottom side pocket.',
+    hint: 'Angle in equals angle out. Aim the 5 at the mirror image of the pocket.',
+    grantsPart: 'brass-chalk',
+    balls: [
+      [0, 360, 330],
+      [5, 420, 110],
+      [8, 700, 330],
+    ],
+  },
+  {
+    id: 'safety-leave',
+    name: 'Safety Leave',
+    skill: 'Safeties',
+    venue: 'harbor',
+    goal: { kind: 'safety', ball: 6, zone: { x: 760, y: 80, r: 70 } },
+    text: 'Touch the 6 first, pot nothing, and leave the cue ball in the ring behind the blockers.',
+    hint: 'Soft and thin. You only need a cushion after contact, not a pot.',
+    balls: [
+      [0, 420, 220],
+      [6, 620, 150],
+      [10, 700, 120],
+      [13, 690, 160],
+      [8, 300, 380],
+    ],
+  },
+  {
+    id: 'kick-around',
+    name: 'Kick Around',
+    skill: 'Kicks',
+    venue: 'harbor',
+    goal: { kind: 'kick', ball: 7 },
+    text: 'The 7 is hidden. Go off a rail first and contact the 7 cleanly.',
+    hint: 'Pick a rail, find the mirror image of the 7 and aim there.',
+    balls: [
+      [0, 200, 220],
+      [7, 640, 220],
+      [9, 420, 205],
+      [10, 420, 235],
+      [11, 450, 190],
+      [12, 450, 250],
+    ],
+  },
+  {
+    id: 'combination',
+    name: 'Combination',
+    skill: 'Combos',
+    venue: 'championship',
+    goal: { kind: 'combo', first: 1, ball: 9, pocket: 2 },
+    text: 'Hit the 1 first and drive it into the 9 to pot the 9 in the top-right corner.',
+    hint: 'Line the two balls up with the pocket, then pot the first ball into the second.',
+    balls: [
+      [0, 420, 330],
+      [1, 680, 135],
+      [9, 760, 70],
+      [8, 300, 120],
+    ],
+  },
+];
+// draw-back ring sits behind the cue ball's start
+(LESSONS[2].goal as { zone: Zone }).zone = { x: L3cue[0] - 60, y: L3cue[1] - 40, r: 75 };
+
+export function lesson(id: string): Lesson | undefined {
+  return LESSONS.find((l) => l.id === id);
+}
+
+// ---------- Items ----------
+
+export type Slot = 'cue' | 'felt' | 'ferrule' | 'chalk' | 'rail' | 'sign' | 'shelf';
+
+export interface Item {
+  id: string;
+  name: string;
+  slot: Slot;
+  /** coins; 0 = default/free, -1 = earned only */
+  price: number;
+  venue: VenueId;
+  set?: string;
+  desc: string;
+  colors?: Record<string, string>;
+}
+
+export const ITEMS: Item[] = [
+  { id: 'cue-house', name: 'House Maple', slot: 'cue', price: 0, venue: 'neighborhood', desc: 'The trusty bar cue.', colors: { butt: '#5a3420', wrap: '#2a1810', shaft: '#e9c98f', accent: '#c48a4a' } },
+  { id: 'cue-club-colors', name: 'Club Colors', slot: 'cue', price: 200, venue: 'neighborhood', desc: 'Plum and turquoise club finish.', colors: { butt: '#4f3b72', wrap: '#171127', shaft: '#f0d9a8', accent: '#49e4d2' } },
+  { id: 'cue-dusk-stripe', name: 'Dusk Stripe', slot: 'cue', price: 350, venue: 'rooftop', desc: 'Sunset gradient with amber bands.', colors: { butt: '#c2457a', wrap: '#2e214b', shaft: '#f4dcb0', accent: '#ffc45f' } },
+  { id: 'cue-harbor-teal', name: 'Harbor Teal', slot: 'cue', price: 450, venue: 'harbor', desc: 'Sea-glass teal with brass rings.', colors: { butt: '#137d73', wrap: '#0b2e2b', shaft: '#eed6a6', accent: '#d9b36a' } },
+  { id: 'cue-midnight', name: 'Midnight Ebony', slot: 'cue', price: 600, venue: 'harbor', desc: 'Black ebony with silver inlay.', colors: { butt: '#14121c', wrap: '#2d2a3a', shaft: '#e8d3a8', accent: '#c9c3ff' } },
+  { id: 'cue-crown', name: 'Championship Gold', slot: 'cue', price: 800, venue: 'championship', desc: 'Gold leaf crown finish.', colors: { butt: '#7a5410', wrap: '#2b1d05', shaft: '#f6e2b5', accent: '#ffd76a' } },
+  { id: 'felt-teal', name: 'Classic Teal', slot: 'felt', price: 0, venue: 'neighborhood', desc: 'The house cloth.', colors: { felt: '#137d73', dark: '#0d5c55' } },
+  { id: 'felt-plum', name: 'Dusk Plum', slot: 'felt', price: 250, venue: 'neighborhood', desc: 'Deep plum cloth. All balls stay readable.', colors: { felt: '#5a3d7a', dark: '#3f2a58' } },
+  { id: 'felt-midnight', name: 'Harbor Night', slot: 'felt', price: 350, venue: 'harbor', desc: 'Midnight blue tournament cloth.', colors: { felt: '#1f4f8a', dark: '#163a66' } },
+  { id: 'brass-ferrule', name: 'Brass Ferrule', slot: 'ferrule', price: 240, venue: 'rooftop', set: 'rooftop-brass', desc: 'A polished brass ferrule for any cue.' },
+  { id: 'brass-chalk', name: 'Brass Chalk', slot: 'chalk', price: -1, venue: 'rooftop', set: 'rooftop-brass', desc: 'Earned by clearing the Bank Shot lesson.' },
+  { id: 'brass-rail', name: 'Brass Rail Trim', slot: 'rail', price: -1, venue: 'rooftop', set: 'rooftop-brass', desc: 'Earned with three eligible racks while the set is pinned.' },
+  { id: 'wall-sign', name: 'Wall Sign', slot: 'sign', price: -1, venue: 'neighborhood', desc: 'Your club sign. Earned with two eligible racks while pinned.' },
+  { id: 'trophy-shelf', name: 'Trophy Shelf', slot: 'shelf', price: 300, venue: 'neighborhood', desc: 'Shows your trophies and badges in the club.' },
+];
+
+export function item(id: string): Item | undefined {
+  return ITEMS.find((i) => i.id === id);
+}
+
+export const DEFAULT_OWNED = ['cue-house', 'felt-teal'];
+export const DEFAULT_EQUIPPED: Record<Slot, string | null> = {
+  cue: 'cue-house',
+  felt: 'felt-teal',
+  ferrule: null,
+  chalk: null,
+  rail: null,
+  sign: null,
+  shelf: null,
+};
+
+// ---------- Goals (one can be pinned) ----------
+
+export type GoalKind = 'racks' | 'coins' | 'set' | 'badge';
+export interface Goal {
+  id: string;
+  name: string;
+  kind: GoalKind;
+  need: number;
+  venue: VenueId;
+  reward: string;
+  desc: string;
+}
+
+export const GOALS: Goal[] = [
+  { id: 'wall-sign', name: 'Wall Sign', kind: 'racks', need: 2, venue: 'neighborhood', reward: 'wall-sign', desc: 'Complete two eligible racks while pinned. Wins or losses both count.' },
+  { id: 'club-colors', name: 'Club Colors Cue', kind: 'coins', need: 200, venue: 'neighborhood', reward: 'cue-club-colors', desc: 'Save 200 coins, then buy and equip it in the Club.' },
+  { id: 'trophy-shelf', name: 'Trophy Shelf', kind: 'coins', need: 300, venue: 'neighborhood', reward: 'trophy-shelf', desc: 'Save 300 coins for a shelf that shows trophies and badges.' },
+  { id: 'rooftop-brass', name: 'Rooftop Brass', kind: 'set', need: 3, venue: 'rooftop', reward: 'brass-rail', desc: 'Ferrule: 240 coins. Chalk: clear Bank Shot. Rail: three eligible racks while pinned.' },
+  { id: 'bank-mastery', name: 'Bank Mastery', kind: 'badge', need: 2, venue: 'neighborhood', reward: 'badge-bank-bronze', desc: 'Call a bank and pot it legally in Career, Quick Rack or Cup play.' },
+];
+
+export function goal(id: string): Goal | undefined {
+  return GOALS.find((g) => g.id === id);
+}
+
+export const BRASS_RAIL_RACKS = 3;
+
+export interface Badge {
+  id: string;
+  name: string;
+  need: number;
+  next: string | null;
+  desc: string;
+}
+export const BANK_BADGES: Badge[] = [
+  { id: 'badge-bank-bronze', name: 'Bronze Bank', need: 2, next: 'badge-bank-silver', desc: 'Two legal called-bank pots.' },
+  { id: 'badge-bank-silver', name: 'Silver Bank', need: 5, next: 'badge-bank-gold', desc: 'Five legal called-bank pots.' },
+  { id: 'badge-bank-gold', name: 'Gold Bank', need: 10, next: null, desc: 'Ten legal called-bank pots.' },
+];
+
+// ---------- Cups ----------
+
+export interface Cup {
+  id: string;
+  name: string;
+  venue: VenueId;
+  rival: string;
+  winsNeeded: number;
+  guideMax: 'full' | 'short' | 'pro';
+  clock: number;
+  winnerBreaks: boolean;
+  trophy: string;
+  conditions: string;
+}
+
+export const CUPS: Cup[] = [
+  {
+    id: 'harbor-cup',
+    name: 'Harbor Cup',
+    venue: 'harbor',
+    rival: 'ines',
+    winsNeeded: 2,
+    guideMax: 'full',
+    clock: 0,
+    winnerBreaks: false,
+    trophy: 'trophy-harbor-cup',
+    conditions: 'Best of three racks against Ines. Alternating break. Any guide, no shot clock.',
+  },
+  {
+    id: 'championship-cup',
+    name: 'Championship Invitational',
+    venue: 'championship',
+    rival: 'rook',
+    winsNeeded: 2,
+    guideMax: 'short',
+    clock: 45,
+    winnerBreaks: false,
+    trophy: 'trophy-championship-cup',
+    conditions: 'Best of three racks against Rook. Alternating break. Short guide at most and a 45 second shot clock.',
+  },
+];
+export function cup(id: string): Cup | undefined {
+  return CUPS.find((c) => c.id === id);
+}
+
+export const CANONICAL = { W: PHY.W, H: PHY.H };
