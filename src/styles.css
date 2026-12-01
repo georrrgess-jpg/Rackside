@@ -2870,3 +2870,164 @@ textarea {
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------- v3: Club Nights, review, audio, trim */
+.tile-wide {
+  grid-column: 1 / -1;
+}
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 18px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.stars i {
+  font-style: normal;
+  color: rgba(201, 189, 230, 0.35);
+}
+.stars i.on {
+  color: var(--amber);
+  text-shadow: 0 0 8px rgba(255, 196, 95, 0.45);
+}
+.night-continue {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+.night-continue .night-meta {
+  margin-top: 4px;
+}
+.night-row .meta,
+.drill .meta {
+  overflow-wrap: anywhere;
+}
+.enc-list {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.enc-list li,
+.np-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.btn.btn-sm {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 14px;
+  width: auto;
+}
+.tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.tiers .tier {
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--lav);
+}
+.tiers .tier.paid {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+.np-list {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.np-row.playing {
+  border-color: var(--turq);
+}
+.slider-row {
+  display: grid !important;
+  grid-template-columns: minmax(80px, auto) minmax(0, 1fr) 3.2em;
+  align-items: center;
+  gap: 10px;
+}
+.slider-row input[type='range'] {
+  width: 100%;
+  min-height: 32px;
+}
+.slider-row output {
+  text-align: right;
+  color: var(--lav);
+}
+.audio-card.is-muted input[type='range'] {
+  opacity: 0.45;
+}
+.review-wrap {
+  z-index: 60;
+}
+.sheet.review {
+  width: min(100%, 600px);
+}
+.review-canvas {
+  display: block;
+  margin: 0 auto;
+  border-radius: 12px;
+  max-width: 100%;
+}
+.review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.review-fact {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+}
+.sheet.review .row .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.sheet.review .btn.on {
+  border-color: var(--turq);
+  color: var(--turq);
+}
+.trim-img {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  object-fit: contain;
+}
+/* long names and larger text sizes never push content off-screen */
+.screen,
+.sheet {
+  overflow-wrap: anywhere;
+}
+.item .nm,
+.rival-card b,
+.drill b {
+  hyphens: auto;
+}
+.trim-sw {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background-size: 260% auto;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  background-color: #1a1230;
+}
+.item-hero .trim-sw {
+  background-size: 200% auto;
+}

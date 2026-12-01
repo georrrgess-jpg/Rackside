@@ -1,4 +1,4 @@
-import { VENUES, LESSONS, ITEMS, GOALS, CUPS, TRACKS, DECOR_SETS, rival, venue, item, goal, cup, ECONOMY, Item, Lesson, lessonTarget } from '../game/data';
+import { RIVALS, VENUES, LESSONS, ITEMS, GOALS, CUPS, TRACKS, DECOR_SETS, NIGHTS, NIGHT_TIERS, night, rival, venue, item, goal, cup, ECONOMY, Item, Lesson, Night, lessonTarget } from '../game/data';
 
 const lessonBall = (l: Lesson): number => (l.goal.kind === 'combo' ? l.goal.ball : lessonTarget(l));
 import { goalView, isVenueOpen, nextVenue, currentTarget, suggestedGoal, levelInfo, venueLedger, trackValue, trackTier, TIER_NAMES, recommendation, openVenues } from '../game/economy';
@@ -6,6 +6,7 @@ import type { SaveData, ResultSummary } from '../game/save';
 import { art, bg } from '../art';
 import { icon } from './icons';
 import { cueSvg } from './cue';
+import { bakeTable } from '../render/table';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -112,7 +113,7 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
     <div class="column">
       ${wallet(s)}
       <div class="home-actions">${primary}${secondary}</div>
-      <div class="play-tiles"><button class="tile" data-act="nav:academy">${icon('cap')}<span><b>Academy</b><small>${LESSONS.filter((l) => s.lessons[l.id]?.cleared).length}/${LESSONS.length} drills</small></span></button><button class="tile" data-act="practice">${icon('cue')}<span><b>Practice</b><small>Free table</small></span></button></div>
+      <div class="play-tiles"><button class="tile" data-act="nav:academy">${icon('cap')}<span><b>Academy</b><small>${LESSONS.filter((l) => s.lessons[l.id]?.cleared).length}/${LESSONS.length} drills</small></span></button><button class="tile" data-act="practice">${icon('cue')}<span><b>Practice</b><small>Free table</small></span></button><button class="tile tile-wide" data-act="nav:nights">${icon('star')}<span><b>Club Nights</b><small>${s.nightRun ? `Resume ${esc(night(s.nightRun.nightId)!.name)}` : `${Object.values(s.nights).filter((r) => r.best >= 3).length}/${NIGHTS.length} Gold · three short challenges`}</small></span></button></div>
       ${objective}
       ${goalLine}
       ${recLine}
@@ -217,11 +218,16 @@ function itemState(s: SaveData, it: Item): St {
   const vOpen = isVenueOpen(s, it.venue);
   const verb = it.slot === 'sign' ? 'Apply sign' : it.slot === 'shelf' ? 'Place shelf' : it.slot === 'prop' ? 'Display' : 'Equip';
   if (equipped) {
-    const canRemove = it.slot !== 'cue' && it.slot !== 'felt';
+    const canRemove = it.slot !== 'cue' && it.slot !== 'felt' && it.slot !== 'trim';
     return { label: it.slot === 'sign' ? 'Applied' : 'Equipped', cls: 'eq', action: canRemove ? `unequip:${it.slot}` : 'noop', actionLabel: canRemove ? 'Remove' : 'Equipped', note: '' };
   }
   if (owned) return { label: 'Owned', cls: 'own', action: `equip:${it.id}`, actionLabel: verb, note: '' };
-  if (it.earn) return { label: it.earn.kind === 'rival' ? 'Rival reward' : it.earn.kind === 'track' ? 'Technique reward' : 'Venue reward', cls: 'earn', action: it.earn.kind === 'rival' ? `career-rival:${it.earn.id}` : it.earn.kind === 'ledger' ? `ledger:${it.earn.id}` : 'tab:trophies', actionLabel: it.earn.kind === 'track' ? 'View goal' : 'Show me', note: it.earn.text + '.' };
+  if (it.earn) {
+    const k = it.earn.kind;
+    const label = { rival: 'Rival reward', track: 'Technique reward', ledger: 'Venue reward', cup: 'Cup title reward', night: 'Club Night reward', rivals: 'Venue rivals reward', drills: 'Drill reward' }[k];
+    const action = k === 'rival' ? `career-rival:${it.earn.id}` : k === 'ledger' ? `ledger:${it.earn.id}` : k === 'cup' ? `cup:${it.earn.id}` : k === 'night' ? `night-sheet:${it.earn.id}` : k === 'rivals' ? `visit:${it.earn.id}` : k === 'drills' ? 'nav:academy' : 'tab:trophies';
+    return { label, cls: 'earn', action, actionLabel: k === 'track' ? 'View goal' : 'Show me', note: it.earn.text + '.' };
+  }
   if (!vOpen) return { label: `Opens at ${venue(it.venue).name}`, cls: 'locked', action: 'noop', actionLabel: 'Locked', note: `${venue(it.venue).name} opens at ${venue(it.venue).xp.toLocaleString()} XP.` };
   if (it.price > 0) {
     const short = it.price - s.coins;
@@ -230,8 +236,27 @@ function itemState(s: SaveData, it: Item): St {
   return { label: 'Earn it', cls: 'earn', action: 'noop', actionLabel: 'Not yet earned', note: it.desc };
 }
 
+const TRIM_PREVIEW = new Map<string, string>();
+/** the same baked material the table uses, so preview and play match */
+function trimPreview(it: Item): string {
+  let u = TRIM_PREVIEW.get(it.id);
+  if (!u) {
+    try {
+      const c = it.colors!;
+      const cv = bakeTable(0.5, { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia } });
+      u = cv.toDataURL('image/png');
+    } catch {
+      u = '';
+    }
+    TRIM_PREVIEW.set(it.id, u);
+  }
+  // a close-up of one corner: rail material, pocket cap and sights are what trim changes
+  return u ? `<span class="trim-sw" style="background-image:url('${u}')" role="img" aria-label="${esc(it.name)} rail corner"></span>` : `<span class="felt-sw" style="background:#137d73;border-color:${it.colors?.wood}"></span>`;
+}
+
 function swatch(it: Item): string {
   if (it.slot === 'cue') return cueSvg(it);
+  if (it.slot === 'trim') return trimPreview(it);
   if (it.slot === 'felt' && it.colors) return `<span class="felt-sw" style="background:${it.colors.felt}"><i style="background:#f5c400"></i><i style="background:linear-gradient(180deg,#f7f3e8 30%,#1f4fc8 30% 70%,#f7f3e8 70%)"></i><i style="background:#151319"></i></span>`;
   if (it.slot === 'sign') return `<img src="${art('wall_sign')}" alt="" class="sw-img">`;
   if (it.slot === 'prop' && it.art) return `<img src="${art(it.art)}" alt="" class="sw-img">`;
@@ -254,7 +279,7 @@ function tile(s: SaveData, it: Item, ui: ClubUi): string {
 function hero(s: SaveData, it: Item): string {
   const st = itemState(s, it);
   const felt = it.slot === 'felt' && s.equipped.felt !== 'felt-teal' ? `<button class="linkish" data-act="equip:felt-teal">Use Classic Teal (clearest balls)</button>` : '';
-  return `<div class="card item-hero ${st.cls}"><div class="hero-art">${swatch(it)}</div><div class="hero-text"><span class="kicker">${esc(it.slot === 'cue' ? (it.earn ? 'Signature finish' : 'Cue finish') : it.slot)} · ${esc(venue(it.venue).name)}</span><b>${esc(it.name)}</b><span class="muted small">${esc(st.note || it.desc)}</span></div><button class="btn ${st.action === 'noop' ? 'btn-ghost' : st.cls === 'price' ? 'btn-primary' : 'btn-secondary'} hero-btn" data-act="${st.action}" ${st.action === 'noop' ? 'aria-disabled="true"' : ''}>${esc(st.actionLabel)}</button>${felt}</div>`;
+  return `<div class="card item-hero ${st.cls}"><div class="hero-art">${swatch(it)}</div><div class="hero-text"><span class="kicker">${esc(it.slot === 'cue' ? (it.earn ? 'Signature finish' : 'Cue finish') : it.slot === 'trim' ? 'Table trim' : it.slot)} · ${esc(venue(it.venue).name)}</span><b>${esc(it.name)}</b><span class="muted small">${esc(st.note || it.desc)}</span></div><button class="btn ${st.action === 'noop' ? 'btn-ghost' : st.cls === 'price' ? 'btn-primary' : 'btn-secondary'} hero-btn" data-act="${st.action}" ${st.action === 'noop' ? 'aria-disabled="true"' : ''}>${esc(st.actionLabel)}</button>${felt}</div>`;
 }
 
 export function clubScreen(s: SaveData, ui: ClubUi): string {
@@ -287,10 +312,10 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
       return `<button class="set-row-btn" data-act="ledger:${d.venue}"><span><b>${esc(d.name)}</b><small>${esc(item(d.felt)!.name)} felt · ${esc(item(d.prop)!.name)}</small></span><span class="tnum muted small">${L.done}/${L.total}</span></button>`;
     }).join('');
     body = `${sel ? hero(s, sel) : `<div class="club-room" style="background:${bg('home_room')};background-size:cover;background-position:center 30%">${roomProps(s, 'room')}${s.equipped.shelf ? `<div class="shelf">${s.trophies.map(() => '<i class="trophy"></i>').join('')}</div>` : ''}</div>`}
-      ${['felt', 'prop', 'sign', 'shelf', 'chalk', 'rail']
+      ${['trim', 'felt', 'prop', 'sign', 'shelf', 'chalk', 'rail']
         .map((slot) => {
           const items = list.filter((i) => i.slot === slot);
-          return items.length ? `<h2 class="section-h">${{ felt: 'Felts', prop: 'Room pieces', sign: 'Sign', shelf: 'Shelf', chalk: 'Chalk', rail: 'Rail trim' }[slot]}</h2><div class="grid-items">${items.map((i) => tile(s, i, ui)).join('')}</div>` : '';
+          return items.length ? `<h2 class="section-h">${{ trim: 'Table trim', felt: 'Felts', prop: 'Room pieces', sign: 'Sign', shelf: 'Shelf', chalk: 'Chalk', rail: 'Rail trim' }[slot]}</h2><div class="grid-items">${items.map((i) => tile(s, i, ui)).join('')}</div>` : '';
         })
         .join('')}
       <h2 class="section-h">Venue decor sets</h2><div class="card list-card">${sets}</div>`;
@@ -316,7 +341,7 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
     }).join('');
     const beaten = Object.keys(s.rivalWins).filter((k) => s.rivalWins[k] > 0).length;
     body = `<h2 class="section-h">Technique tracks</h2>${tracks}<h2 class="section-h">Cup trophies</h2>${cupsHtml}
-      <h2 class="section-h">Records</h2><div class="card records tnum"><span><b>${s.records.bestRun}</b><small>Best run</small></span><span><b>${s.records.fastestWin || '–'}</b><small>Fastest win (shots)</small></span><span><b>${beaten}/25</b><small>Rivals beaten</small></span><span><b>${s.stats.wins}–${s.stats.losses}</b><small>Racks won–lost</small></span></div>`;
+      <h2 class="section-h">Records</h2><div class="card records tnum"><span><b>${s.records.bestRun}</b><small>Best run</small></span><span><b>${s.records.fastestWin || '–'}</b><small>Fastest win (shots)</small></span><span><b>${beaten}/${RIVALS.length}</b><small>Rivals beaten</small></span><span><b>${s.stats.wins}–${s.stats.losses}</b><small>Racks won–lost</small></span></div>`;
   }
   return `<div class="screen has-nav"><div class="column">
     ${topBar('My Club')}
@@ -331,7 +356,12 @@ function seg(name: string, value: string, opts: [string, string][]): string {
   return `<div class="seg" role="radiogroup" aria-label="${name}">${opts.map(([v, l]) => `<button role="radio" aria-checked="${v === value}" class="${v === value ? 'on' : ''}" data-act="set:${name}:${v}">${l}</button>`).join('')}</div>`;
 }
 
-export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: string; target: string; exportText: string | null; msg: string }): string {
+function slider(key: string, label: string, v: number): string {
+  const pct = Math.round(v * 100);
+  return `<div class="set-row slider-row"><label for="vol-${key}">${label}</label><input id="vol-${key}" type="range" min="0" max="1" step="0.05" value="${v}" data-set="${key}" aria-valuetext="${pct} percent"><output class="tnum" for="vol-${key}">${pct}%</output></div>`;
+}
+
+export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: string; target: string; exportText: string | null; msg: string; audio: string }): string {
   const st = s.settings;
   return `<div class="screen"><div class="column">
     ${topBar('Settings', 'home')}
@@ -351,9 +381,13 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: 
       <div class="set-row"><label>Performance stats</label>${seg('showStats', String(st.showStats), [['false', 'Off'], ['true', 'On']])}</div>
     </div>
     <h2 class="section-h">Audio</h2>
-    <div class="card">
-      <div class="set-row"><label for="sfx">Sound effects</label><input id="sfx" type="range" min="0" max="1" step="0.05" value="${st.sfx}" data-set="sfx"></div>
-      <div class="set-row"><label for="amb">Room ambience</label><input id="amb" type="range" min="0" max="1" step="0.05" value="${st.ambience}" data-set="ambience"></div>
+    <div class="card audio-card${st.muted ? ' is-muted' : ''}">
+      <div class="set-row"><label>Sound</label>${seg('muted', String(st.muted), [['false', 'On'], ['true', 'Muted']])}</div>
+      ${slider('music', 'Music', st.music)}
+      ${slider('sfx', 'Effects', st.sfx)}
+      ${slider('ambience', 'Ambience', st.ambience)}
+      <p class="muted small preview audio-state">${info.audio}</p>
+      <button class="btn btn-secondary" data-act="now-playing">${icon('note')}Now Playing · music and credits</button>
     </div>
     <h2 class="section-h">Save</h2>
     <div class="card">
@@ -368,9 +402,9 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: 
 }
 
 // ---------------------------------------------------------------- results
-export function resultsScreen(s: SaveData, r: ResultSummary): string {
+export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false): string {
   const rv = r.rivalId ? rival(r.rivalId) : null;
-  const heroArt = r.kind === 'lesson' ? 'home_room' : venue(rv?.venue ?? 'neighborhood').art;
+  const heroArt = r.kind !== 'rack' ? 'home_room' : venue(rv?.venue ?? 'neighborhood').art;
   const won = r.outcome === 'win' || r.outcome === 'cleared';
   const gains = `<div class="gains"><div class="gain card"><i class="coin lg"></i><span><span class="big tnum">+${r.coins}</span><span class="lbl">Coins</span></span></div><div class="gain card"><i class="xp lg">XP</i><span><span class="big tnum">+${r.xp}</span><span class="lbl">XP</span></span></div></div>`;
   // one feature card: newest reward first, then venue, level, next unlock
@@ -395,8 +429,17 @@ export function resultsScreen(s: SaveData, r: ResultSummary): string {
     const nv = nextVenue(r.xpAfter);
     if (nv && r.kind === 'rack') feature = `<div class="card feature"><span class="thumb" style="background:${bg(nv.art)}"></span><div class="hero-text"><span class="kicker">Next venue</span><b>${esc(nv.name)}</b><span class="muted small tnum">${r.xpAfter.toLocaleString()} / ${nv.xp.toLocaleString()} XP</span>${bar(r.xpAfter, nv.xp)}</div></div>`;
   }
+  if (r.night) {
+    const nn = night(r.night.id)!;
+    const tot = r.night.stars.reduce((a, b) => a + b, 0);
+    if (!feature) feature = `<div class="card feature${tot ? ' hl' : ''}"><div class="hero-text"><span class="kicker">${esc(nn.name)} · ${TIER[tot]}</span>${starRow(tot)}<span class="muted small">${r.night.stars.map((x, i) => `Encounter ${i + 1}: ${x ? 'star' : 'no star'}`).join(' · ')}</span></div></div>`;
+  }
   // details disclosure
   const details: string[] = [];
+  if (r.night) {
+    const paid = r.night.paidAfter;
+    details.push(`Tiers paid: ${paid ? TIER.slice(1, paid + 1).join(', ') : 'none yet'}${r.night.paidAfter > r.night.paidBefore ? ' (new this run)' : ''}`);
+  }
   if (r.cup) {
     const c = cup(r.cup.id)!;
     details.push(`${esc(c.name)}: ${r.cup.over ? (r.cup.won ? 'title won' : 'attempt over, rack awards kept') : r.cup.advanced ? 'through to the final' : `${r.cup.wins}–${r.cup.losses}`}`);
@@ -416,6 +459,7 @@ export function resultsScreen(s: SaveData, r: ResultSummary): string {
   // primary and paths
   let primary = `<button class="btn btn-primary" data-act="again">${icon('play')}Next rack</button>`;
   if (r.cup && !r.cup.over) primary = `<button class="btn btn-primary" data-act="again">${icon('play')}Next cup rack</button>`;
+  if (r.kind === 'night') primary = `<button class="btn btn-primary" data-act="again">${icon('retry')}Play again</button>`;
   if (r.kind === 'lesson') primary = r.outcome === 'cleared' ? `<button class="btn btn-primary" data-act="next-lesson">${icon('play')}Next drill</button>` : `<button class="btn btn-primary" data-act="again">${icon('retry')}Retry</button>`;
   if (!featureAct && !s.pin && suggestedGoal(s) && r.kind === 'rack') featureAct = `<button class="btn btn-secondary" data-act="pin:${suggestedGoal(s)}">${icon('target')}Pin ${esc(goal(suggestedGoal(s)!)!.name)}</button>`;
   if (!featureAct && s.coins >= 200 && !s.owned.includes('cue-club-colors')) featureAct = `<button class="btn btn-secondary" data-act="buy-equip:cue-club-colors">Buy Club Colors cue · 200</button>`;
@@ -429,7 +473,8 @@ export function resultsScreen(s: SaveData, r: ResultSummary): string {
     <div class="spacer"></div>
     ${primary}
     ${featureAct}
-    <div class="row links"><button class="linkish" data-act="nav:career">Career</button><button class="linkish" data-act="nav:home">Home</button></div>
+    ${canReview && r.kind !== 'night' && r.outcome !== 'conceded' ? `<button class="btn btn-ghost" data-act="review">${icon('replay')}Review last shot</button>` : ''}
+    <div class="row links">${r.kind === 'night' ? `<button class="linkish" data-act="nav:nights">Club Nights</button>` : `<button class="linkish" data-act="nav:career">Career</button>`}<button class="linkish" data-act="nav:home">Home</button></div>
   </div></div>`;
 }
 
@@ -481,4 +526,100 @@ export function ledgerSheet(s: SaveData, venueId: string): string {
 
 export function confirmSheet(text: string, yes: string, act: string, extra = ''): string {
   return `<div class="sheet-wrap" data-sheet="confirm"><div class="card sheet" role="dialog" aria-modal="true"><p class="center">${esc(text)}</p>${extra}<button class="btn btn-primary" data-act="${act}">${esc(yes)}</button><button class="btn btn-ghost" data-act="close-sheet">Cancel</button></div></div>`;
+}
+
+// ---------------------------------------------------------------- club nights
+const starRow = (n: number, of = 3) => `<span class="stars" aria-label="${n} of ${of} stars">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}">★</i>`).join('')}</span>`;
+const TIER = ['No stars', 'Bronze', 'Silver', 'Gold'];
+
+function nightPrize(s: SaveData, n: Night): string {
+  const left = n.gold.filter((id) => !s.owned.includes(id)).map((id) => item(id)?.name ?? id);
+  return left.length ? `Gold prize: ${left.map(esc).join(' + ')}` : n.gold.length ? 'Gold prize earned' : 'Coins and XP';
+}
+
+export function nightsScreen(s: SaveData): string {
+  const run = s.nightRun;
+  const openN = NIGHTS.filter((n) => s.xp >= n.xp);
+  const next = run ? night(run.nightId)! : openN.find((n) => (s.nights[n.id]?.best ?? 0) < 3) ?? openN[0];
+  const cont = next
+    ? `<button class="card continue-drill night-continue" data-act="night:${next.id}"><span class="kicker">${run ? `Resume · encounter ${run.index + 1} of 3` : 'Play next'}</span><b>${esc(next.name)}</b><small>${esc(next.theme)}</small><span class="night-meta">${run ? starRow(run.stars.reduce((a, b) => a + b, 0), run.index) : starRow(s.nights[next.id]?.best ?? 0)}</span></button>`
+    : '';
+  const list = NIGHTS.map((n) => {
+    const open = s.xp >= n.xp;
+    const rec = s.nights[n.id];
+    const best = rec?.best ?? 0;
+    const status = !open ? `<span class="chip locked sm">${icon('lock')}${n.xp.toLocaleString()} XP</span>` : starRow(best);
+    return `<button class="drill night-row${open ? '' : ' locked'}" data-act="${open ? `night-sheet:${n.id}` : 'noop'}" ${open ? '' : 'aria-disabled="true"'}>
+      <span class="badge${best >= 3 ? ' done' : ''}"><b>${NIGHTS.indexOf(n) + 1}</b></span>
+      <span class="d-body"><b>${esc(n.name)}</b><small>${esc(n.theme)}</small><small class="meta">${esc(nightPrize(s, n))} · ${n.guideMax === 'full' ? 'Full guide' : n.guideMax === 'short' ? 'Short guide' : 'Pro guide'}${rec ? ` · ${rec.plays} ${rec.plays === 1 ? 'run' : 'runs'}` : ''}</small></span>${status}
+    </button>`;
+  }).join('');
+  return `<div class="screen has-nav"><div class="column">
+    ${topBar('Club Nights', 'home')}
+    <p class="muted center">Three short table challenges per Night. One star per objective cleared within its shots. Bronze, Silver and Gold each pay once: ${NIGHT_TIERS.map((t) => `${t.coins} coins`).join(', ')}.</p>
+    ${cont}
+    <div class="drill-list">${list}</div>
+  </div>${bottomNav('play')}</div>`;
+}
+
+export function nightSheet(s: SaveData, id: string): string {
+  const n = night(id)!;
+  const run = s.nightRun?.nightId === id ? s.nightRun : null;
+  const rec = s.nights[id];
+  const rows = n.encounters
+    .map((e, i) => {
+      const done = run && i < run.index ? (run.stars[i] ? '★ cleared' : 'no star') : '';
+      return `<li><div><b>${i + 1}.</b> ${esc(e.text)}<div class="muted small">${e.shots} shot${e.shots > 1 ? 's' : ''}${done ? ` · ${done}` : ''}</div></div><button class="btn btn-ghost btn-sm" data-act="night-preview:${e.id}" aria-label="Free preview of encounter ${i + 1}">Preview</button></li>`;
+    })
+    .join('');
+  const tiers = NIGHT_TIERS.map((t, i) => `<span class="tier${(rec?.paid ?? 0) > i ? ' paid' : ''}">${TIER[i + 1]} · ${t.coins}c ${t.xp}xp${(rec?.paid ?? 0) > i ? ' ✓' : ''}</span>`).join('');
+  return `<div class="sheet-wrap" data-sheet="night"><div class="card sheet" role="dialog" aria-modal="true" aria-label="${esc(n.name)}">
+    <h2>${esc(n.name)}</h2>
+    <p class="muted center small" style="margin:0">${esc(n.theme)} ${n.guideMax === 'pro' ? 'Pro guide: aim line only.' : n.guideMax === 'short' ? 'Short guide at most.' : ''}</p>
+    <ol class="enc-list">${rows}</ol>
+    <div class="tiers">${tiers}</div>
+    <p class="muted small center" style="margin:0">${esc(nightPrize(s, n))}${rec ? ` · best ${TIER[rec.best]}` : ''}. Previews are free practice with no rewards.</p>
+    <button class="btn btn-primary" data-act="night-go:${id}">${run ? `Resume · encounter ${run.index + 1}` : 'Start Night'} ${icon('play')}</button>
+    ${run ? `<button class="btn btn-secondary" data-act="night-restart:${id}">Restart from encounter 1</button>` : ''}
+    <button class="btn btn-ghost" data-act="close-sheet">Close</button>
+  </div></div>`;
+}
+
+/** settled summary after one encounter, before the next one starts */
+export function encounterSheet(s: SaveData, info: { nightId: string; index: number; success: boolean; message: string; preview: boolean; review: boolean }): string {
+  const n = night(info.nightId)!;
+  const last = info.index >= 2;
+  const run = s.nightRun;
+  const stars = run ? run.stars : [];
+  const next = info.preview ? `<button class="btn btn-primary" data-act="night-preview:${n.encounters[info.index].id}">Try again</button><button class="btn btn-secondary" data-act="night-sheet:${n.id}">Back to ${esc(n.name)}</button>` : `<button class="btn btn-primary" data-act="night-next">${last ? 'See results' : `Encounter ${info.index + 2}`} ${icon('play')}</button>`;
+  return `<div class="sheet-wrap hud" data-sheet="encounter"><div class="card sheet" role="dialog" aria-modal="true" aria-label="Encounter result">
+    <div class="kicker center">${esc(n.name)} · encounter ${info.index + 1} of 3${info.preview ? ' · preview' : ''}</div>
+    <h2>${info.success ? 'Star earned' : 'No star'}</h2>
+    <p style="text-align:center;margin:0">${esc(info.message)}</p>
+    ${info.preview ? '<p class="muted small center" style="margin:0">Free preview: no rewards.</p>' : `<div class="center">${starRow(stars.reduce((a, b) => a + b, 0), 3)}</div>`}
+    ${next}
+    ${info.review ? `<button class="btn btn-ghost" data-act="review">${icon('play')}Review last shot</button>` : ''}
+    <button class="btn btn-ghost" data-act="night-leave">${info.preview ? 'Leave preview' : 'Leave · resume later'}</button>
+  </div></div>`;
+}
+
+// ---------------------------------------------------------------- now playing
+export function nowPlayingSheet(s: SaveData, a: { tracks: { id: string; title: string; context: string; bpm: number; loopSeconds: number }[]; now: string | null; previewing: string | null; state: string; credits: Record<string, string> }): string {
+  const rows = a.tracks
+    .map((t) => {
+      const on = a.previewing === t.id;
+      const playing = a.now === t.id;
+      return `<li class="np-row${playing ? ' playing' : ''}"><div><b>${esc(t.title)}</b>${playing ? ' <span class="chip open sm">Playing</span>' : ''}<div class="muted small">${esc(t.context)} · ${t.bpm} BPM · ${Math.round(t.loopSeconds)} s loop</div></div><button class="btn btn-ghost btn-sm" data-act="${on ? 'preview-stop' : `preview:${t.id}`}" aria-pressed="${on}">${on ? 'Stop' : 'Preview'}</button></li>`;
+    })
+    .join('');
+  const credits = Object.entries(a.credits)
+    .map(([k, v]) => `<li><b>${esc(k)}:</b> ${esc(v)}</li>`)
+    .join('');
+  return `<div class="sheet-wrap" data-sheet="now-playing"><div class="card sheet" role="dialog" aria-modal="true" aria-label="Now Playing">
+    <h2>Now Playing</h2>
+    <p class="muted small center" style="margin:0">${esc(a.state)}</p>
+    <ul class="np-list">${rows || '<li class="muted">No music files in this build.</li>'}</ul>
+    ${credits ? `<details class="card details"><summary>Credits</summary><ul>${credits}</ul></details>` : ''}
+    <button class="btn btn-primary" data-act="now-playing-close">Done</button>
+  </div></div>`;
 }

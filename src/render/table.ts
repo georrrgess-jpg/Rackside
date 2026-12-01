@@ -5,6 +5,8 @@ export interface TableLook {
   felt: string;
   feltDark: string;
   brass: boolean;
+  /** Table Trim: outer rail material and small accents only (cloth, cushions and pockets never change) */
+  trim?: { wood: string; wood2: string; metal: string; dia: string } | null;
 }
 
 const CUSH = 14;
@@ -24,9 +26,10 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
   const fr = 18;
   roundRect(g, -RAIL, -RAIL, W + 2 * RAIL, H + 2 * RAIL, fr);
   const wood = g.createLinearGradient(0, -RAIL, 0, H + RAIL);
-  wood.addColorStop(0, '#7a3e3a');
-  wood.addColorStop(0.5, '#5c2c2e');
-  wood.addColorStop(1, '#4a2026');
+  const tr = look.trim;
+  wood.addColorStop(0, tr ? tr.wood : '#7a3e3a');
+  wood.addColorStop(0.5, tr ? shade(tr.wood, 0.82) : '#5c2c2e');
+  wood.addColorStop(1, tr ? tr.wood2 : '#4a2026');
   g.fillStyle = wood;
   g.fill();
   // inner bevel
@@ -58,7 +61,7 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
   g.restore();
 
   // pocket trim caps (only visible on the rails)
-  const trim = look.brass ? '#d9b36a' : '#c9a27a';
+  const trim = look.brass ? '#d9b36a' : tr ? tr.metal : '#c9a27a';
   for (const P of POCKETS) {
     const r = P.corner ? 25 : 21;
     g.beginPath();
@@ -130,7 +133,7 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
   }
 
   // diamonds
-  g.fillStyle = look.brass ? '#f3d58f' : '#f4e3c3';
+  g.fillStyle = look.brass ? '#f3d58f' : tr ? tr.dia : '#f4e3c3';
   const dia = (x: number, y: number) => {
     g.beginPath();
     g.moveTo(x, y - 4);

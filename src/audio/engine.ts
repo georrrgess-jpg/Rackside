@@ -1,0 +1,463 @@
+/**
+ * Rackside audio: one controller for music, effects and ambience.
+ *
+ * - Separate gain paths (music, effects, ambience) into a master gain and a gentle bus limiter.
+ * - Starts only after a user gesture; if the browser withholds playback the game carries on.
+ * - Music tracks carry a one-sample marker followed by 0.25 s of silence, then a seamless loop body.
+ *   The marker is found after decode, so encoder padding never shifts the loop points.
+ * - At most two music buffers stay decoded (the playing track and the one fading out).
+ * - Context changes are idempotent: asking for the playing context does nothing; a newer request
+ *   always wins over an older one still loading, so two tracks can never start at full volume.
+ * - Effects use coarse intensity bins and voice caps so a break never stacks dozens of transients.
+ * Nothing here feeds back into the simulation or rules: audio only listens to events.
+ */
+import MANIFEST from '../assets/audio/manifest.json';
+
+const URLS = import.meta.glob('../assets/audio/**/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+function urlOf(file: string): string | null {
+  return URLS[`../assets/audio/${file}`] ?? null;
+}
+
+export interface TrackInfo {
+  id: string;
+  title: string;
+  context: string;
+  bpm: number;
+  loopSeconds: number;
+  markerSilence?: number;
+  file: string;
+  bytes?: number;
+  lufs?: number;
+  truePeak?: number;
+}
+interface SfxInfo {
+  id: string;
+  file: string;
+  gain?: number;
+}
+const M = MANIFEST as unknown as { music: TrackInfo[]; sfx: SfxInfo[]; credits?: Record<string, string> };
+export const TRACKS: TrackInfo[] = M.music ?? [];
+export const AUDIO_CREDITS: Record<string, string> = M.credits ?? {};
+
+export type MusicContext = 'menu' | 'academy' | 'cup' | 'results' | 'silent' | { venue: string };
+
+/** venue → table track, per the production brief */
+const TABLE_TRACK: Record<string, string> = {
+  neighborhood: 'chalk-lines',
+  rooftop: 'chalk-lines',
+  harbor: 'chalk-lines',
+  championship: 'chalk-lines',
+  'corner-diner': 'chalk-lines',
+  'night-market': 'side-a-at-sunset',
+  'skyline-arcade': 'side-a-at-sunset',
+  rainline: 'side-a-at-sunset',
+  glasshouse: 'side-a-at-sunset',
+  'vinyl-room': 'side-a-at-sunset',
+  'ember-theater': 'side-a-at-sunset',
+  meridian: 'last-table-lit',
+  'crown-room': 'last-table-lit',
+  'aurora-club': 'last-table-lit',
+};
+export function trackFor(c: MusicContext): string | null {
+  if (c === 'silent') return null;
+  if (c === 'menu') return 'after-the-break';
+  if (c === 'academy') return 'find-the-angle';
+  if (c === 'cup') return 'on-the-hill';
+  if (c === 'results') return null; // keep whatever is playing, ducked
+  return TABLE_TRACK[c.venue] ?? 'chalk-lines';
+}
+
+interface Playing {
+  id: string;
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+}
+
+export interface Levels {
+  music: number;
+  sfx: number;
+  ambience: number;
+  muted: boolean;
+}
+
+export type AudioState = 'off' | 'blocked' | 'running' | 'suspended';
+
+export class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private musicBus: GainNode | null = null;
+  private duckBus: GainNode | null = null;
+  private fxBus: GainNode | null = null;
+  private ambBus: GainNode | null = null;
+  private levels: Levels = { music: 0.55, sfx: 0.8, ambience: 0.35, muted: false };
+  private buffers = new Map<string, AudioBuffer>();
+  private loading = new Map<string, Promise<AudioBuffer | null>>();
+  private musicBuf = new Map<string, { buf: AudioBuffer; loopStart: number; loopEnd: number }>();
+  private playing: Playing | null = null;
+  private want: string | null = null;
+  private token = 0;
+  private context: MusicContext = 'menu';
+  private preview: string | null = null;
+  private hidden = false;
+  private voices: { t: number; k: string }[] = [];
+  private lastUi = 0;
+  private noise: AudioBuffer | null = null;
+  private ambStarted = false;
+  /** listeners for the Now Playing sheet */
+  onChange: (() => void) | null = null;
+  failures: string[] = [];
+
+  get state(): AudioState {
+    if (!this.ctx) return 'off';
+    if (this.ctx.state === 'running') return 'running';
+    return this.hidden ? 'suspended' : 'blocked';
+  }
+  get nowPlaying(): TrackInfo | null {
+    const id = this.preview ?? this.playing?.id ?? null;
+    return TRACKS.find((t) => t.id === id) ?? null;
+  }
+  get previewing(): string | null {
+    return this.preview;
+  }
+
+  /** call from a user gesture (pointerdown/keydown); safe to call repeatedly */
+  unlock(): void {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended' && !this.hidden) void this.ctx.resume().then(() => this.onChange?.());
+      return;
+    }
+    try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      const c = new AC({ latencyHint: 'interactive' });
+      this.ctx = c;
+      const limiter = c.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.knee.value = 4;
+      limiter.ratio.value = 8;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.12;
+      this.master = c.createGain();
+      this.master.connect(limiter).connect(c.destination);
+      this.musicBus = c.createGain();
+      this.duckBus = c.createGain();
+      this.fxBus = c.createGain();
+      this.ambBus = c.createGain();
+      this.musicBus.connect(this.duckBus).connect(this.master);
+      this.fxBus.connect(this.master);
+      this.ambBus.connect(this.master);
+      this.applyLevels(true);
+      c.onstatechange = () => this.onChange?.();
+      void this.loadEffects();
+      this.startAmbience();
+      this.setContext(this.context, true);
+    } catch {
+      this.ctx = null;
+    }
+  }
+
+  setLevels(l: Partial<Levels>): void {
+    this.levels = { ...this.levels, ...l };
+    this.applyLevels(false);
+    if (this.ctx && !this.playing && !this.levels.muted && this.levels.music > 0) this.setContext(this.context, true);
+  }
+
+  private applyLevels(now: boolean): void {
+    const c = this.ctx;
+    if (!c) return;
+    const set = (g: GainNode | null, v: number) => {
+      if (!g) return;
+      if (now) g.gain.value = v;
+      else g.gain.setTargetAtTime(v, c.currentTime, 0.05);
+    };
+    const L = this.levels;
+    set(this.master, L.muted ? 0 : 1);
+    // perceptual curve: slider 0..1 → gain
+    set(this.musicBus, Math.pow(L.music, 1.6) * 0.8);
+    set(this.fxBus, Math.pow(L.sfx, 1.4));
+    set(this.ambBus, Math.pow(L.ambience, 1.4) * 0.06);
+  }
+
+  /** background tab or app: suspend output and release the clock; resume when visible again */
+  suspend(hidden: boolean): void {
+    this.hidden = hidden;
+    if (!this.ctx) return;
+    if (hidden) void this.ctx.suspend();
+    else void this.ctx.resume().then(() => this.onChange?.());
+  }
+
+  // ------------------------------------------------------------ loading
+  private fetchBuf(file: string): Promise<AudioBuffer | null> {
+    const c = this.ctx;
+    const url = urlOf(file);
+    if (!c || !url) return Promise.resolve(null);
+    const hit = this.buffers.get(file);
+    if (hit) return Promise.resolve(hit);
+    let p = this.loading.get(file);
+    if (!p) {
+      p = fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((ab) => new Promise<AudioBuffer>((res, rej) => c.decodeAudioData(ab, res, rej)))
+        .catch(() => {
+          this.failures.push(file);
+          return null;
+        })
+        .finally(() => this.loading.delete(file));
+      this.loading.set(file, p);
+    }
+    return p;
+  }
+
+  private async loadEffects(): Promise<void> {
+    await Promise.all(
+      (M.sfx ?? []).map(async (s) => {
+        const b = await this.fetchBuf(s.file);
+        if (b) this.buffers.set(s.id, b);
+      }),
+    );
+  }
+
+  private async loadTrack(id: string): Promise<{ buf: AudioBuffer; loopStart: number; loopEnd: number } | null> {
+    const hit = this.musicBuf.get(id);
+    if (hit) return hit;
+    const t = TRACKS.find((x) => x.id === id);
+    if (!t) return null;
+    const buf = await this.fetchBuf(t.file);
+    if (!buf) return null;
+    // find the marker impulse in the first 0.3 s (encoders add a little leading padding)
+    const d = buf.getChannelData(0);
+    const lim = Math.min(d.length, Math.floor(buf.sampleRate * 0.3));
+    let mi = 0;
+    let mv = 0;
+    for (let i = 0; i < lim; i++) {
+      const a = Math.abs(d[i]);
+      if (a > mv) {
+        mv = a;
+        mi = i;
+      }
+    }
+    const loopStart = mi / buf.sampleRate + (t.markerSilence ?? 0.25);
+    const loopEnd = Math.min(buf.duration, loopStart + t.loopSeconds);
+    const entry = { buf, loopStart, loopEnd };
+    this.musicBuf.set(id, entry);
+    // keep at most two decoded tracks (the current one and the one we are moving to)
+    for (const k of [...this.musicBuf.keys()]) if (this.musicBuf.size > 2 && k !== id && k !== this.playing?.id) this.musicBuf.delete(k);
+    return entry;
+  }
+
+  // ------------------------------------------------------------ music
+  /** route music for a game context; same track = no restart */
+  setContext(c: MusicContext, force = false): void {
+    this.context = c;
+    if (c === 'results') {
+      this.duck(true);
+      return;
+    }
+    this.duck(false);
+    if (this.preview) return; // the preview owns the music bus until it ends
+    const id = trackFor(c);
+    if (!force && id === this.want) return;
+    this.want = id;
+    this.switchTo(id);
+  }
+
+  private switchTo(id: string | null): void {
+    const tok = ++this.token;
+    if (!this.ctx) return;
+    if (this.playing && this.playing.id === id) return;
+    this.fadeOut(id === null ? 0.6 : 0.9);
+    if (!id || this.levels.muted || this.levels.music <= 0) {
+      this.onChange?.();
+      return;
+    }
+    void this.loadTrack(id).then((e) => {
+      if (!e || tok !== this.token || !this.ctx) return;
+      if (this.playing && this.playing.id === id) return;
+      const c = this.ctx;
+      const src = c.createBufferSource();
+      src.buffer = e.buf;
+      src.loop = true;
+      src.loopStart = e.loopStart;
+      src.loopEnd = e.loopEnd;
+      const g = c.createGain();
+      g.gain.value = 0;
+      src.connect(g).connect(this.musicBus!);
+      const at = c.currentTime + 0.05;
+      src.start(at, e.loopStart);
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(1, at + 1.4);
+      this.playing = { id, src, gain: g };
+      this.onChange?.();
+    });
+  }
+
+  private fadeOut(sec: number): void {
+    const p = this.playing;
+    if (!p || !this.ctx) return;
+    this.playing = null;
+    const t = this.ctx.currentTime;
+    p.gain.gain.cancelScheduledValues(t);
+    p.gain.gain.setValueAtTime(p.gain.gain.value, t);
+    p.gain.gain.linearRampToValueAtTime(0, t + sec);
+    try {
+      p.src.stop(t + sec + 0.05);
+    } catch {
+      /* already stopped */
+    }
+  }
+
+  private duck(on: boolean): void {
+    if (!this.ctx || !this.duckBus) return;
+    this.duckBus.gain.setTargetAtTime(on ? 0.35 : 1, this.ctx.currentTime, 0.25);
+  }
+
+  /** Now Playing: audition a track; stopPreview returns to the screen's own music */
+  startPreview(id: string): void {
+    this.unlock();
+    this.preview = id;
+    this.want = null;
+    const tok = ++this.token;
+    this.fadeOut(0.5);
+    void this.loadTrack(id).then((e) => {
+      if (!e || tok !== this.token || !this.ctx || this.preview !== id) return;
+      const c = this.ctx;
+      const src = c.createBufferSource();
+      src.buffer = e.buf;
+      src.loop = true;
+      src.loopStart = e.loopStart;
+      src.loopEnd = e.loopEnd;
+      const g = c.createGain();
+      g.gain.value = 0;
+      src.connect(g).connect(this.musicBus!);
+      const at = c.currentTime + 0.05;
+      src.start(at, e.loopStart);
+      g.gain.linearRampToValueAtTime(1, at + 0.6);
+      this.playing = { id, src, gain: g };
+      this.onChange?.();
+    });
+    this.onChange?.();
+  }
+  stopPreview(): void {
+    if (!this.preview) return;
+    this.preview = null;
+    this.fadeOut(0.5);
+    this.setContext(this.context, true);
+  }
+
+  // ------------------------------------------------------------ effects
+  private play(id: string, gain = 1, rate = 1, cap = 8): void {
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || this.levels.muted || this.levels.sfx <= 0) return;
+    const b = this.buffers.get(id);
+    if (!b) return;
+    const now = c.currentTime;
+    this.voices = this.voices.filter((v) => v.t > now);
+    const fam = id.split('-')[0];
+    if (this.voices.filter((v) => v.k === fam).length >= cap) return;
+    if (this.voices.length >= 14) return;
+    const src = c.createBufferSource();
+    src.buffer = b;
+    src.playbackRate.value = rate;
+    const g = c.createGain();
+    g.gain.value = gain * ((M.sfx.find((s) => s.id === id)?.gain ?? 1) as number);
+    src.connect(g).connect(this.fxBus!);
+    src.start();
+    this.voices.push({ t: now + Math.min(0.25, b.duration / rate), k: fam });
+  }
+  // variation from a counter, never from gameplay randomness
+  private vi = 0;
+  private vary(): number {
+    this.vi = (this.vi + 1) % 5;
+    return 1 + (this.vi - 2) * 0.018;
+  }
+
+  strike(power: number): void {
+    const id = power < 0.3 ? 'cue-soft' : power < 0.68 ? 'cue-medium' : 'cue-firm';
+    this.play(id, 0.75 + power * 0.25, this.vary(), 2);
+  }
+  /** ball contact: impact speed in table units/s */
+  ball(speed: number): void {
+    const v = Math.min(1, speed / 1800);
+    if (v < 0.02) return;
+    const id = v < 0.18 ? 'ball-soft' : v < 0.55 ? (this.vi % 2 ? 'ball-medium-a' : 'ball-medium-b') : this.vi % 2 ? 'ball-hard-a' : 'ball-hard-b';
+    this.play(id, 0.35 + v * 0.65, this.vary(), 4);
+  }
+  cushion(speed: number, jaw = false): void {
+    const v = Math.min(1, speed / 1600);
+    if (v < 0.03) return;
+    if (jaw) return this.play('jaw', 0.3 + v * 0.4, this.vary(), 2);
+    this.play(v < 0.25 ? 'cushion-light' : this.vi % 2 ? 'cushion-a' : 'cushion-b', 0.35 + v * 0.65, this.vary(), 3);
+  }
+  pocket(n = 1, first = true): void {
+    if (n === 8) return this.play('pocket-eight', 1, 1, 2);
+    this.play(first ? 'pocket-drop' : 'pocket-short', first ? 0.95 : 0.6, this.vary(), 2);
+  }
+  tap(): void {
+    this.ui('select');
+  }
+  ui(kind: 'select' | 'confirm' | 'back' | 'toggle'): void {
+    const now = performance.now();
+    if (now - this.lastUi < 60) return; // one sound per activation
+    this.lastUi = now;
+    this.play(`ui-${kind}`, 0.7, 1, 1);
+  }
+  chime(): void {
+    this.play('unlock', 0.75, 1, 1);
+  }
+  foul(): void {
+    this.play('foul', 0.8, 1, 1);
+  }
+  invalid(): void {
+    this.play('invalid', 0.6, 1, 1);
+  }
+  clock(): void {
+    this.play('clock', 0.6, 1, 1);
+  }
+  outcome(kind: 'win' | 'loss' | 'unlock' | 'cup-title'): void {
+    this.play(kind, kind === 'loss' ? 0.65 : 0.9, 1, 1);
+  }
+
+  // ------------------------------------------------------------ ambience
+  private startAmbience(): void {
+    const c = this.ctx;
+    if (!c || this.ambStarted) return;
+    this.ambStarted = true;
+    const len = c.sampleRate * 2;
+    this.noise = c.createBuffer(1, len, c.sampleRate);
+    const d = this.noise.getChannelData(0);
+    let seed = 12345;
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      last = last * 0.97 + ((seed / 0x7fffffff) * 2 - 1) * 0.03; // brown-ish room tone, no hiss
+      d[i] = last * 6;
+    }
+    const src = c.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 320;
+    src.connect(lp).connect(this.ambBus!);
+    src.start();
+  }
+
+  /** fetch every audio file once so the offline worker caches it (hosted build) */
+  warmCache(): Promise<number> {
+    const files = [...TRACKS.map((t) => t.file), ...(M.sfx ?? []).map((s) => s.file)];
+    let n = 0;
+    return Promise.all(
+      files.map((f) => {
+        const u = urlOf(f);
+        if (!u || u.startsWith('data:')) return Promise.resolve();
+        return fetch(u)
+          .then((r) => (r.ok ? (n++, r.arrayBuffer()) : null))
+          .catch(() => null);
+      }),
+    ).then(() => n);
+  }
+}
+
+export const audio = new AudioEngine();
+/** backwards-compatible name used by the match controller */
+export const sfx = audio;

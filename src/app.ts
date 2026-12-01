@@ -1,15 +1,17 @@
 import { makeStore, load, persist, Store, SaveData, LiveMatch, newSave, exportSave, importSave, Mode, ResultSummary } from './game/save';
-import { settleRack, settleLesson, buy, equip, unequip, pin, isVenueOpen, clone } from './game/economy';
-import { rival, venue, VENUES, LESSONS, item, cup as getCup, cupRival } from './game/data';
+import { settleRack, settleLesson, settleNight, buy, equip, unequip, pin, isVenueOpen, clone } from './game/economy';
+import { rival, venue, VENUES, LESSONS, item, cup as getCup, cupRival, night, encounterById } from './game/data';
 import { MatchController, Host, StartOpts } from './game/controller';
-import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, CareerUi, ClubUi } from './ui/screens';
+import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, nightsScreen, nightSheet, encounterSheet, CareerUi, ClubUi } from './ui/screens';
+import { openReview, ReviewShot } from './ui/review';
+import { tableLook } from './render/look';
 import { recommendation } from './game/economy';
-import { sfx } from './audio/sfx';
+import { sfx, audio, TRACKS as MUSIC, AUDIO_CREDITS } from './audio/engine';
 
 declare const __BUILD_COMMIT__: string;
 declare const __BUILD_TARGET__: string;
 
-type Screen = 'home' | 'career' | 'academy' | 'club' | 'settings' | 'results' | 'match';
+type Screen = 'home' | 'career' | 'academy' | 'club' | 'settings' | 'results' | 'match' | 'nights';
 
 export class App implements Host {
   store: Store;
@@ -26,6 +28,10 @@ export class App implements Host {
   private resultsAt = 0;
   private pendingConfirm: (() => void) | null = null;
   private toastTimer = 0;
+  /** last player stroke for Shot Review (memory only) */
+  lastShot: ReviewShot | null = null;
+  /** free preview of one Night encounter: no stars, no rewards */
+  nightPreview: { nightId: string; index: number } | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -35,7 +41,12 @@ export class App implements Host {
     this.loadStatus = r.status;
     if (r.status !== 'ok' && r.status !== 'new') this.persist();
     this.resetCareerSel();
-    sfx.setVolumes(this.data.settings.sfx, this.data.settings.ambience);
+    this.applyAudio();
+    audio.onChange = () => {
+      const st = this.root.querySelector('.audio-state');
+      if (st) st.textContent = this.audioStatus();
+      if (this.root.querySelector('[data-sheet="now-playing"]')) this.openNowPlaying();
+    };
     this.bindGlobal();
     this.applyMotion();
     this.render();
@@ -69,8 +80,9 @@ export class App implements Host {
   finishRack(l: LiveMatch): void {
     const r = settleRack(this.data, l);
     this.commit(r.save);
-    if (r.summary.outcome === 'win') sfx.chime();
     this.endMatch();
+    audio.setContext('results');
+    audio.outcome(r.summary.trophy ? 'cup-title' : r.summary.earned.length ? 'unlock' : r.summary.outcome === 'win' ? 'win' : 'loss');
     this.showResults();
   }
   finishLesson(lessonId: string, success: boolean, message: string): void {
@@ -90,9 +102,94 @@ export class App implements Host {
     const wrap = document.createElement('div');
     wrap.className = 'sheet-wrap hud';
     wrap.dataset.sheet = 'lesson';
-    wrap.innerHTML = `<div class="card sheet" role="dialog" aria-modal="true" aria-label="Lesson result"><h2>Not yet</h2><p style="text-align:center;margin:0">${message}</p><p class="muted small" style="text-align:center">${l.hint}</p><button class="btn btn-primary" data-act="lesson-retry">Retry</button><button class="btn btn-secondary" data-act="practice-lesson">Practice this setup</button><button class="btn btn-ghost" data-act="nav:academy">Academy</button></div>`;
+    wrap.innerHTML = `<div class="card sheet" role="dialog" aria-modal="true" aria-label="Lesson result"><h2>Not yet</h2><p style="text-align:center;margin:0">${message}</p><p class="muted small" style="text-align:center">${l.hint}</p><button class="btn btn-primary" data-act="lesson-retry">Retry</button><button class="btn btn-secondary" data-act="practice-lesson">Practice this setup</button>${this.lastShot ? `<button class="btn btn-ghost" data-act="review">Review last shot</button>` : ''}<button class="btn btn-ghost" data-act="nav:academy">Academy</button></div>`;
     ctl.root.appendChild(wrap);
     (wrap.querySelector('[data-act="lesson-retry"]') as HTMLElement).focus();
+  }
+  /** Club Night: an encounter settled (cleared within its allowance, failed or skipped) */
+  finishEncounter(success: boolean, message: string): void {
+    const ctl = this.ctl;
+    if (!ctl || !ctl.night) return;
+    const n = ctl.night;
+    const index = ctl.encounter;
+    const preview = !!this.nightPreview;
+    if (!preview) {
+      const run = this.data.nightRun;
+      if (run && run.nightId === n.id && run.index === index) {
+        run.stars.push(success ? 1 : 0);
+        run.index++;
+        run.shots = 0;
+        this.persist();
+      }
+    }
+    audio.outcome(success ? 'unlock' : 'loss');
+    ctl.root.querySelector('.sheet-wrap')?.remove();
+    ctl.root.insertAdjacentHTML('beforeend', encounterSheet(this.data, { nightId: n.id, index, success, message, preview, review: !!this.lastShot }));
+    (ctl.root.querySelector('[data-sheet="encounter"] .btn-primary') as HTMLElement)?.focus({ preventScroll: true });
+  }
+  recordShot(shot: ReviewShot): void {
+    this.lastShot = shot;
+  }
+  private startNight(id: string, restart = false): void {
+    const n = night(id);
+    if (!n || this.data.xp < n.xp) return;
+    this.nightPreview = null;
+    let run = this.data.nightRun;
+    if (!run || run.nightId !== id || restart) {
+      run = { nightId: id, index: 0, stars: [], shots: 0, attempt: Date.now().toString(36) };
+      this.data.nightRun = run;
+      this.persist();
+    }
+    if (run.index >= 3) return this.settleNightRun();
+    this.lastShot = null;
+    this.startMatch({ mode: 'night', nightId: id, encounter: run.index });
+  }
+  private settleNightRun(): void {
+    const run = this.data.nightRun;
+    if (!run) return this.go('nights');
+    const r = settleNight(this.data, run.nightId, run.stars, run.attempt);
+    this.commit(r.save);
+    this.endMatch();
+    audio.setContext('results');
+    if (r.summary.earned.length) audio.outcome('unlock');
+    this.showResults();
+  }
+  private audioStatus(): string {
+    const st = this.data.settings;
+    if (st.muted) return 'Muted. Your levels are kept for when you turn sound back on.';
+    switch (audio.state) {
+      case 'off':
+        return 'Sound starts with your first tap or key press.';
+      case 'blocked':
+        return 'This browser is holding sound back. Tap anywhere to enable audio.';
+      case 'suspended':
+        return 'Paused while the game is in the background.';
+    }
+    const np = audio.nowPlaying;
+    return np ? `Playing: ${np.title}` : 'Sound on.';
+  }
+  private openNowPlaying(): void {
+    audio.unlock();
+    const html = nowPlayingSheet(this.data, { tracks: MUSIC, now: audio.nowPlaying?.id ?? null, previewing: audio.previewing, state: this.audioStatus(), credits: AUDIO_CREDITS });
+    const old = this.root.querySelector('[data-sheet="now-playing"]');
+    if (old) old.outerHTML = html;
+    else this.root.insertAdjacentHTML('beforeend', html);
+  }
+  private openReview(): void {
+    const shot = this.lastShot;
+    if (!shot) return this.toast('No shot to review yet.');
+    // never during a live competitive turn: racks are settled before Results offers this
+    if (this.ctl && this.ctl.live && !this.ctl.live.core.result) return this.toast('Review is available once the rack is over.');
+    const host = this.ctl ? this.ctl.root : this.root;
+    if (host.querySelector('[data-sheet="review"]')) return;
+    const scroll = this.root.querySelector('.screen')?.scrollTop ?? 0;
+    this.ctl?.suspend(true);
+    openReview(host, shot, tableLook(this.data), this.reducedMotion(), () => {
+      this.ctl?.suspend(document.hidden);
+      this.lastT = performance.now();
+      const sc = this.root.querySelector('.screen');
+      if (sc) sc.scrollTop = scroll;
+    });
   }
   recordPractice(shots: number, pots: number): void {
     this.data.practice.shots += shots;
@@ -101,8 +198,10 @@ export class App implements Host {
   }
   leaveMatch(): void {
     const academy = this.ctl?.mode === 'academy' || this.ctl?.mode === 'practice';
+    const nightMode = this.ctl?.mode === 'night';
     this.endMatch();
-    this.go(academy ? 'academy' : 'home');
+    this.nightPreview = null;
+    this.go(nightMode ? 'nights' : academy ? 'academy' : 'home');
   }
   openRules(): void {
     const host = this.ctl ? this.ctl.root : this.root;
@@ -115,8 +214,25 @@ export class App implements Host {
   setSetting<K extends keyof SaveData['settings']>(k: K, v: SaveData['settings'][K]): void {
     this.data.settings[k] = v;
     this.persist();
-    sfx.setVolumes(this.data.settings.sfx, this.data.settings.ambience);
+    if (k === 'sfx' || k === 'music' || k === 'ambience' || k === 'muted') this.applyAudio();
     if (k === 'motion') this.applyMotion();
+  }
+  private applyAudio(): void {
+    const st = this.data.settings;
+    audio.setLevels({ music: st.music, sfx: st.sfx, ambience: st.ambience, muted: st.muted });
+  }
+  /** route music by screen; same track continues across menu pages */
+  private musicFor(): void {
+    const sc = this.screen;
+    if (sc === 'match') {
+      const c = this.ctl;
+      if (!c) return;
+      if (c.mode === 'cup') audio.setContext('cup');
+      else if (c.mode === 'academy' || c.mode === 'practice' || c.mode === 'night') audio.setContext('academy');
+      else audio.setContext({ venue: c.live?.venueId ?? 'neighborhood' });
+    } else if (sc === 'results') audio.setContext('results');
+    else if (sc === 'academy' || sc === 'nights') audio.setContext('academy');
+    else audio.setContext('menu');
   }
   reducedMotion(): boolean {
     const m = this.data.settings.motion;
@@ -136,6 +252,7 @@ export class App implements Host {
   }
 
   render(): void {
+    this.musicFor();
     if (this.screen === 'match') return;
     const s = this.data;
     let html = '';
@@ -153,10 +270,13 @@ export class App implements Host {
         html = clubScreen(s, this.clubUi);
         break;
       case 'settings':
-        html = settingsScreen(s, { storageOk: this.store.available, commit: __BUILD_COMMIT__, target: __BUILD_TARGET__, exportText: this.settingsUi.exportText, msg: this.settingsUi.msg });
+        html = settingsScreen(s, { storageOk: this.store.available, commit: __BUILD_COMMIT__, target: __BUILD_TARGET__, exportText: this.settingsUi.exportText, msg: this.settingsUi.msg, audio: this.audioStatus() });
         break;
       case 'results':
-        html = s.lastResult ? resultsScreen(s, s.lastResult) : homeScreen(s, this.store.available);
+        html = s.lastResult ? resultsScreen(s, s.lastResult, !!this.lastShot) : homeScreen(s, this.store.available);
+        break;
+      case 'nights':
+        html = nightsScreen(s);
         break;
     }
     const scroll = this.root.querySelector('.screen')?.scrollTop ?? 0;
@@ -203,6 +323,7 @@ export class App implements Host {
     this.root.appendChild(el);
     this.ctl = new MatchController(this, opts);
     this.ctl.mount(el);
+    this.musicFor();
     this.lastT = performance.now();
     cancelAnimationFrame(this.raf);
     const loop = (t: number) => {
@@ -250,6 +371,66 @@ export class App implements Host {
     const s = this.data;
     switch (a) {
       case 'noop':
+        return;
+      case 'review':
+        this.openReview();
+        return;
+      case 'now-playing':
+        this.openNowPlaying();
+        return;
+      case 'preview':
+        audio.startPreview(b);
+        this.openNowPlaying();
+        return;
+      case 'preview-stop':
+        audio.stopPreview();
+        this.openNowPlaying();
+        return;
+      case 'now-playing-close':
+        audio.stopPreview();
+        this.root.querySelector('[data-sheet="now-playing"]')?.remove();
+        return;
+      case 'night':
+      case 'night-go':
+        this.root.querySelector('.sheet-wrap')?.remove();
+        this.withLiveCheck(() => this.startNight(b));
+        return;
+      case 'night-restart':
+        this.root.querySelector('.sheet-wrap')?.remove();
+        this.withLiveCheck(() => this.startNight(b, true));
+        return;
+      case 'night-sheet':
+        if (this.ctl) {
+          this.endMatch();
+          this.nightPreview = null;
+          this.go('nights');
+        }
+        this.root.querySelector('.sheet-wrap')?.remove();
+        this.root.insertAdjacentHTML('beforeend', nightSheet(s, b));
+        (this.root.querySelector('[data-sheet="night"] .btn-primary') as HTMLElement)?.focus({ preventScroll: true });
+        return;
+      case 'night-preview': {
+        const enc = encounterById(b);
+        if (!enc || s.xp < enc.night.xp) return;
+        this.root.querySelector('.sheet-wrap')?.remove();
+        this.withLiveCheck(() => {
+          this.nightPreview = { nightId: enc.night.id, index: enc.index };
+          this.lastShot = null;
+          this.startMatch({ mode: 'night', nightId: enc.night.id, encounter: enc.index });
+          this.nightPreview = { nightId: enc.night.id, index: enc.index };
+        });
+        return;
+      }
+      case 'night-next': {
+        const run = s.nightRun;
+        if (this.nightPreview || !run) return this.leaveMatch();
+        if (run.index >= 3) return this.settleNightRun();
+        this.lastShot = null;
+        this.startMatch({ mode: 'night', nightId: run.nightId, encounter: run.index });
+        return;
+      }
+      case 'night-leave':
+        this.leaveMatch();
         return;
       case 'nav':
         if (this.ctl) this.endMatch();
@@ -384,6 +565,7 @@ export class App implements Host {
         if (performance.now() - this.resultsAt < 700) return; // a held tap or key cannot start a rack
         const r = s.lastResult;
         if (r?.kind === 'lesson' && r.lessonId) return this.startMatch({ mode: 'academy', lessonId: r.lessonId });
+        if (r?.kind === 'night' && r.night) return this.startNight(r.night.id, true);
         if (s.live) return this.startMatch({ mode: s.live.mode, live: s.live });
         if (r?.cup && !r.cup.over && s.cupRun) {
           const cd = getCup(s.cupRun.cupId)!;
@@ -514,9 +696,9 @@ export class App implements Host {
       if (!t) return;
       const act = t.dataset.act!;
       // match HUD actions are handled by the controller unless they are app-level
-      if (this.screen === 'match' && this.ctl && t.closest('.match') && !/^(nav|close-sheet|lesson-retry|practice-lesson|confirm-yes)/.test(act)) return;
+      if (this.screen === 'match' && this.ctl && t.closest('.match') && !/^(nav|close-sheet|lesson-retry|practice-lesson|confirm-yes|night-|review)/.test(act)) return;
       if (t.getAttribute('aria-disabled') === 'true') return;
-      sfx.tap();
+      audio.ui(/^(close-sheet|now-playing-close|night-leave)/.test(act) || t.getAttribute('aria-label') === 'Back' ? 'back' : act.startsWith('set:') ? 'toggle' : t.classList.contains('btn-primary') ? 'confirm' : 'select');
       this.action(act, t);
     });
     this.root.addEventListener('keydown', (e) => {
@@ -528,12 +710,22 @@ export class App implements Host {
     });
     this.root.addEventListener('input', (e) => {
       const t = e.target as HTMLInputElement;
-      if (t.dataset.set) this.setSetting(t.dataset.set as 'sfx' | 'ambience', Number(t.value));
+      if (t.dataset.set) {
+        this.setSetting(t.dataset.set as 'sfx' | 'ambience' | 'music', Number(t.value));
+        const out = t.parentElement?.querySelector('output');
+        if (out) out.textContent = `${Math.round(Number(t.value) * 100)}%`;
+        t.setAttribute('aria-valuetext', `${Math.round(Number(t.value) * 100)} percent`);
+      }
     });
+    // audio may only start from a user gesture: any press or key unlocks it
+    const gesture = () => audio.unlock();
+    window.addEventListener('pointerdown', gesture, { capture: true, passive: true });
+    window.addEventListener('keydown', gesture, { capture: true });
     window.addEventListener('keydown', (e) => {
       if (this.screen !== 'match' || !this.ctl) {
         if (e.key === 'Escape') {
           const sh = this.root.querySelector('.sheet-wrap');
+          if (sh?.getAttribute('data-sheet') === 'now-playing') audio.stopPreview();
           if (sh) sh.remove();
           else if (this.screen !== 'home') this.go('home');
         }
@@ -583,6 +775,7 @@ export class App implements Host {
 export function debugApi(app: App) {
   return {
     app,
+    audio,
     save: () => clone(app.data),
     venues: VENUES.map((v) => v.id),
   };
