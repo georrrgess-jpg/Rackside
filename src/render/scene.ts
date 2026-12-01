@@ -13,6 +13,7 @@ export interface CueLook {
   shaft: string;
   accent: string;
   ferrule: string;
+  tip: string;
 }
 
 export interface Zone {
@@ -82,6 +83,34 @@ export class Scene {
   private floats: Float[] = [];
   private shake = 0;
   private hidden = new Set<number>();
+  /** static table canvas behind the dynamic one; redrawn only on layout or look changes */
+  private bg: HTMLCanvasElement | null = null;
+  private bgKey = '';
+  private lastTr = '';
+
+  setBackground(c: HTMLCanvasElement): void {
+    this.bg = c;
+    this.bgKey = '';
+  }
+
+  private paintBg(): void {
+    const bg = this.bg!;
+    const key = `${this.layerKey}|${this.canvas.width}x${this.canvas.height}|${this.view.e},${this.view.f}`;
+    if (key === this.bgKey) return;
+    this.bgKey = key;
+    bg.width = this.canvas.width;
+    bg.height = this.canvas.height;
+    const g = bg.getContext('2d')!;
+    const dpr = this.dpr;
+    const o = this.view.outer();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, bg.width, bg.height);
+    g.fillStyle = 'rgba(8,4,16,0.45)';
+    roundRectPath(g, (o.x + 4) * dpr, (o.y + 10) * dpr, o.w * dpr, o.h * dpr, 22 * dpr);
+    g.fill();
+    this.view.apply(g, dpr);
+    g.drawImage(this.layer!, -RAIL, -RAIL, W + 2 * RAIL, H + 2 * RAIL);
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -170,11 +199,22 @@ export class Scene {
       ox = Math.sin(st.time * 90) * this.shake * 5;
       oy = Math.cos(st.time * 77) * this.shake * 4;
     }
-    // table drop shadow
-    const o = v.outer();
-    ctx.fillStyle = 'rgba(8,4,16,0.45)';
-    roundRectPath(ctx, (o.x + 4 + ox) * dpr, (o.y + 10 + oy) * dpr, o.w * dpr, o.h * dpr, 22 * dpr);
-    ctx.fill();
+    if (this.bg) {
+      // the table is static: shake moves both canvases with a compositor transform
+      this.paintBg();
+      const tr = ox || oy ? `translate(${ox.toFixed(1)}px,${oy.toFixed(1)}px)` : '';
+      if (tr !== this.lastTr) {
+        this.canvas.style.transform = tr;
+        this.bg.style.transform = tr;
+        this.lastTr = tr;
+      }
+      ox = oy = 0;
+    } else {
+      const o = v.outer();
+      ctx.fillStyle = 'rgba(8,4,16,0.45)';
+      roundRectPath(ctx, (o.x + 4 + ox) * dpr, (o.y + 10 + oy) * dpr, o.w * dpr, o.h * dpr, 22 * dpr);
+      ctx.fill();
+    }
 
     const T = (ctx2: CanvasRenderingContext2D) => {
       v.apply(ctx2, dpr);
@@ -186,7 +226,7 @@ export class Scene {
       }
     };
     T(ctx);
-    ctx.drawImage(this.layer!, -RAIL, -RAIL, W + 2 * RAIL, H + 2 * RAIL);
+    if (!this.bg) ctx.drawImage(this.layer!, -RAIL, -RAIL, W + 2 * RAIL, H + 2 * RAIL);
 
     // kitchen tint during ball in hand after a break foul
     if (st.bih === 'kitchen' && st.bihActive) {
@@ -465,7 +505,7 @@ export class Scene {
       ctx.fill();
     };
     // tip (chalk blue), ferrule, shaft, joint, forearm, wrap, butt
-    seg(tip, tip + 2.5, '#3f78c8');
+    seg(tip, tip + 2.5, look.tip);
     seg(tip + 2.5, tip + 10, look.ferrule);
     seg(tip + 10, tip + L * 0.55, look.shaft);
     seg(tip + L * 0.55, tip + L * 0.565, look.accent);

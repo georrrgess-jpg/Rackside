@@ -31,7 +31,21 @@ export default defineConfig(({ mode }) => {
           emptyOutDir: true,
           assetsInlineLimit: 4096,
         },
-    plugins: artifact ? [viteSingleFile({ removeViteModuleLoader: true })] : [],
+    plugins: artifact
+      ? [
+          {
+            name: 'rackside-artifact-html',
+            transformIndexHtml(html: string) {
+              // the single file must not reference anything outside itself
+              return html
+                .replace(/\s*<link rel="manifest"[^>]*>/, '')
+                .replace(/\s*<link rel="icon"[^>]*>/, '')
+                .replace(/\s*<link rel="apple-touch-icon"[^>]*>/, '');
+            },
+          },
+          viteSingleFile({ removeViteModuleLoader: true }),
+        ]
+      : [],
     test: {
       include: ['tests/**/*.test.ts'],
       testTimeout: 60_000,

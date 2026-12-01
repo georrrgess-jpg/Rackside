@@ -1060,6 +1060,14 @@ textarea {
   background: radial-gradient(90% 80% at 50% 55%, rgba(23, 17, 39, 0.2), rgba(23, 17, 39, 0.78));
   pointer-events: none;
 }
+.table-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
 .match-canvas {
   position: absolute;
   inset: 0;
@@ -1647,4 +1655,122 @@ textarea {
 }
 .results .goal-card {
   grid-template-columns: 30% 1fr;
+}
+
+/* wide screens: Home stays a centered vertical column */
+@media (min-aspect-ratio: 4/5) and (min-width: 600px) {
+  .screen.home {
+    left: 50%;
+    right: auto;
+    width: min(540px, 100%);
+    transform: translateX(-50%);
+    box-shadow: 0 0 0 1px rgba(79, 59, 114, 0.6), 0 20px 80px rgba(0, 0, 0, 0.6);
+    background: #22183a;
+  }
+  .screen:not(.home):not(.results) .column {
+    max-width: 560px;
+  }
+}
+
+.match.landscape .toast {
+  top: calc(var(--sat) + 54px);
+  font-size: 13.5px;
+  max-width: min(60vw, 420px);
+  padding: 7px 12px;
+}
+
+/* compact HUD for short portrait phones (e.g. 320x568) */
+@media (orientation: portrait) and (max-height: 680px) {
+  .match.portrait .mt-top {
+    grid-template-columns: 38px 1fr 38px;
+    padding-top: calc(var(--sat) + 4px);
+  }
+  .match.portrait .mt-top .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+  .match.portrait .sb-side .avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .match.portrait .sb-side .nm {
+    font-size: 15px;
+  }
+  .match.portrait .status-chip {
+    font-size: 15px;
+    padding: 3px 12px;
+  }
+  .match.portrait .spin {
+    width: 64px;
+    height: 64px;
+  }
+  .match.portrait .spin .cb {
+    width: 48px;
+    height: 48px;
+  }
+  .match.portrait .fine {
+    width: 46px;
+    height: 42px;
+  }
+  .match.portrait .tg {
+    min-height: 30px;
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+  .match.portrait .ctrl {
+    gap: 6px;
+  }
+  .match.portrait .lesson-card .muted {
+    display: none;
+  }
+  .match.portrait .power .plabel {
+    font-size: 13px;
+  }
+}
+/* narrow landscape phones (e.g. 568x320) */
+@media (orientation: landscape) and (max-width: 700px) {
+  .match.landscape {
+    grid-template-columns: minmax(0, 1fr) 200px;
+  }
+  .match.landscape.left {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+  .match.landscape .ctrl {
+    grid-template-columns: 46px 1fr;
+  }
+  .match.landscape.left .ctrl {
+    grid-template-columns: 1fr 46px;
+  }
+  .match.landscape .strip {
+    width: 38px;
+  }
+  .match.landscape .fine {
+    width: 34px;
+    height: 38px;
+  }
+  .match.landscape .controls {
+    gap: 4px;
+  }
+  .match.landscape .spin {
+    width: 54px;
+    height: 54px;
+  }
+  .match.landscape .spin .cb {
+    width: 40px;
+    height: 40px;
+  }
+  .match.landscape .ctrl-main {
+    min-width: 0;
+  }
+  .match.landscape .tg {
+    padding: 2px 6px;
+  }
+  .match.landscape .mt-top {
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
+  }
+  .match.landscape .mt-top .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
 }

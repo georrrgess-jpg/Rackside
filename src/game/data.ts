@@ -101,7 +101,7 @@ export const RIVALS: Rival[] = [
     style: 'Loves a bank shot and hits a little hard. Misses leave chances.',
     portrait: 'rival_jay',
     color: '#ff9f43',
-    ai: { aim: 0.31, psig: 0.12, brk: 1.0, look: 3, pos: 0.25, safe: 0.04, sTry: 2, bank: 1.4, spin: false, power: 1.15 },
+    ai: { aim: 0.36, psig: 0.12, brk: 1.0, look: 3, pos: 0.25, safe: 0.04, sTry: 2, bank: 1.4, spin: false, power: 1.15 },
   },
   {
     id: 'noor',
@@ -111,7 +111,7 @@ export const RIVALS: Rival[] = [
     style: 'Plays safe whenever a pot is doubtful. Hides the cue ball well.',
     portrait: 'rival_noor',
     color: '#7f8cff',
-    ai: { aim: 0.25, psig: 0.07, brk: 0.9, look: 5, pos: 0.6, safe: 0.33, sTry: 10, bank: 0.6, spin: true, power: 0.95 },
+    ai: { aim: 0.22, psig: 0.06, brk: 0.9, look: 5, pos: 0.65, safe: 0.2, sTry: 10, bank: 0.6, spin: true, power: 0.95 },
   },
   {
     id: 'dex',

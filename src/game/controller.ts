@@ -188,6 +188,7 @@ export class MatchController {
       cupscore: q('.cupscore'),
     };
     this.scene = new Scene(this.els.canvas as HTMLCanvasElement);
+    this.scene.setBackground(q('.table-canvas') as HTMLCanvasElement);
     const felt = item(s.equipped.felt ?? 'felt-teal')?.colors ?? { felt: '#137d73', dark: '#0d5c55' };
     this.scene.setLook({ felt: felt.felt, feltDark: felt.dark, brass: s.equipped.rail === 'brass-rail' });
     this.bind();
@@ -218,6 +219,7 @@ export class MatchController {
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="hint">Hint</button><button class="tg" data-act="retry">Retry</button>`
         : `<button class="tg" data-act="safety">Safety</button><button class="tg" data-act="bank">Call bank</button><button class="tg" data-act="guide">Guide</button>`;
     return `
+      <canvas class="table-canvas" aria-hidden="true"></canvas>
       <canvas class="match-canvas" aria-label="Pool table. Drag on the table to aim."></canvas>
       <header class="mt-top hud">
         <button class="icon-btn" data-act="pause" aria-label="Pause">${icon('pause')}</button>
@@ -660,6 +662,7 @@ export class MatchController {
       shaft: cueItem.shaft ?? '#e9c98f',
       accent: cueItem.accent ?? '#c48a4a',
       ferrule: s.equipped.ferrule === 'brass-ferrule' ? '#d9b36a' : '#f4efe4',
+      tip: s.equipped.chalk === 'brass-chalk' ? '#d9a441' : '#3f78c8',
     };
     let pull = 0;
     let showCue = false;
@@ -976,6 +979,7 @@ export class MatchController {
     const q = (sel: string) => root.querySelector(sel) as HTMLElement;
     const canvas = this.scene.canvas;
     q('.match-canvas').replaceWith(canvas);
+    this.scene.setBackground(q('.table-canvas') as HTMLCanvasElement);
     this.els = {
       canvas,
       slot: q('.table-slot'),
@@ -1488,15 +1492,24 @@ export class MatchController {
     }
   }
 
+  private workTimes: number[] = [];
   private trackFrame(work: number, interval: number): void {
     this.frameTimes.push(interval * 1000);
+    this.workTimes.push(work);
     if (this.frameTimes.length > 240) this.frameTimes.shift();
+    if (this.workTimes.length > 240) this.workTimes.shift();
     if (work > 50) this.longFrames++;
   }
 
-  frameStats(): { median: number; p95: number; long: number; n: number } {
+  frameStats(): { median: number; p95: number; long: number; n: number; workMedian: number; workP95: number } {
     const f = [...this.frameTimes].sort((a, b) => a - b);
-    return { median: f[Math.floor(f.length / 2)] ?? 0, p95: f[Math.floor(f.length * 0.95)] ?? 0, long: this.longFrames, n: f.length };
+    const w = [...this.workTimes].sort((a, b) => a - b);
+    return { median: f[Math.floor(f.length / 2)] ?? 0, p95: f[Math.floor(f.length * 0.95)] ?? 0, long: this.longFrames, n: f.length, workMedian: w[Math.floor(w.length / 2)] ?? 0, workP95: w[Math.floor(w.length * 0.95)] ?? 0 };
+  }
+  resetStats(): void {
+    this.frameTimes = [];
+    this.workTimes = [];
+    this.longFrames = 0;
   }
 
   /** Test hook: let a rival profile choose the player's stroke, then play it through the normal pipeline. */
