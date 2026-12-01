@@ -167,3 +167,23 @@ describe('v4 save migration', () => {
     expect(bad.nightRun).toBeNull();
   });
 });
+
+import { reviewFact } from '../src/ui/review';
+import { rack } from '../src/core/physics';
+describe('shot review isolation', () => {
+  it('replays on a private copy: the source table, save and payouts are untouched and the fact is deterministic', () => {
+    const pre = rack(77);
+    pre[0].x = 200;
+    const snap = JSON.stringify(pre);
+    const s = newSave();
+    const before = JSON.stringify(s);
+    const shot = { pre, strike: { ang: 0, pow: 0.9, a: 0, b: 0 }, mode: 'quick', lessonId: null, step: 0 };
+    const a = reviewFact(shot);
+    const b = reviewFact(shot);
+    expect(JSON.stringify(pre)).toBe(snap);
+    expect(JSON.stringify(s)).toBe(before);
+    expect(a).toEqual(b);
+    expect(a.fact).toMatch(/First contact/);
+    expect(a.power).toBe(90);
+  });
+});

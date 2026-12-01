@@ -60,3 +60,28 @@ Same source and rights as above: original images generated for Rackside with Hig
 | rival_cass.webp | 224×224 | 5,214 | nano_banana_2 | 21bed090-fd01-4122-bb49-5f813a195f51 | Rival portrait: Cass |
 
 All art now totals 716,918 bytes across 45 files. Cue finishes are drawn in code from item data (no images).
+
+## V3 additions (generated 2026-12-01)
+
+Same source and rights as above: original images generated for Rackside with Higgsfield on the project owner's account, center-cropped, resized and compressed to WebP. Table Trim previews and cue finishes are drawn in code (no images).
+
+| File | Size (px) | Bytes | Model | Job ID | Content |
+| --- | --- | ---: | --- | --- | --- |
+| venue_diner.webp | 560×420 | 36,144 | gpt_image_2_6 (high) | 4d0b48a4-00b9-438b-941b-43d53bc303fb | Venue card and hero: Corner Diner |
+| venue_vinyl.webp | 560×420 | 30,634 | gpt_image_2_6 (high) | 0beadad8-14db-404f-86aa-6f43015173c2 | Venue card and hero: Vinyl Room |
+| venue_ember.webp | 560×420 | 50,444 | gpt_image_2_6 (high) | 91377830-b419-4e62-b3b4-13b2121c3c8d | Venue card and hero: Ember Theater |
+| venue_aurora.webp | 560×420 | 28,502 | gpt_image_2_6 (high) | 8d4a3b84-1acd-4c72-9d47-0cbd84ce41d9 | Venue card and hero: Aurora Club |
+| rival_mara.webp | 224×224 | 4,906 | nano_banana_2 | f46c67ff-1edb-4135-a544-eadb88a71e49 | Rival portrait: Mara |
+| rival_leo.webp | 224×224 | 5,958 | nano_banana_2 | 8264ddc8-f161-44b2-986f-5425743a29cf | Rival portrait: Leo |
+| rival_dani.webp | 224×224 | 5,390 | nano_banana_2 | cf02485d-cba1-40c6-8fae-4681c589ada7 | Rival portrait: Dani |
+| rival_jae.webp | 224×224 | 5,666 | nano_banana_2 | da67ae09-63ec-4aa4-b68e-f55b99f3ac13 | Rival portrait: Jae |
+| rival_robin.webp | 224×224 | 5,780 | nano_banana_2 | 93f40b5b-64c3-4484-9243-8514811b7624 | Rival portrait: Robin |
+| rival_june.webp | 224×224 | 7,106 | nano_banana_2 | 842209fd-a1a2-4a76-b23b-e838250363d3 | Rival portrait: June |
+| rival_quinn.webp | 224×224 | 7,024 | nano_banana_2 | ab61a82a-a27b-4878-b79d-217bf00e3714 | Rival portrait: Quinn |
+| rival_sasha.webp | 224×224 | 5,798 | nano_banana_2 | f626ef5f-c9ce-4365-9605-917c5df54b7a | Rival portrait: Sasha |
+| rival_dante.webp | 224×224 | 6,618 | nano_banana_2 | 72a48897-2b37-4159-b369-068528f783b7 | Rival portrait: Dante |
+| rival_ren.webp | 224×224 | 6,452 | nano_banana_2 | ef1c4428-69ef-40d5-b75f-d81fb7b9d077 | Rival portrait: Ren |
+| rival_kira.webp | 224×224 | 7,676 | nano_banana_2 | 2bb2ca88-42ad-49da-8e7b-5586e23fe714 | Rival portrait: Kira |
+| rival_sloane.webp | 224×224 | 7,192 | nano_banana_2 | c9b343eb-5ba0-424f-a975-bc1707d96695 | Rival portrait: Sloane |
+
+All art now totals 938,208 bytes across 61 files. Audio sources and measurements are in `docs/AUDIO_PRODUCTION_NOTES.md`; the sentence above about runtime-synthesized effects applies to v2 only (v3 ships recorded-from-code MP3 effects).

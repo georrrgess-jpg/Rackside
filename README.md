@@ -1,10 +1,10 @@
 # Rackside
 
-A mobile-first 2D 8-ball game: deterministic table physics, a full house-rules judge, 25 original AI rivals across 10 venues, 24 solvable Academy drills, 8 cups, a 36-cue locker, technique tracks and a club that shows what you earn. Plays in portrait or landscape, with touch, mouse or keyboard. See `docs/UPDATE_REPORT.md` for the major update.
+A mobile-first 2D 8-ball game: deterministic table physics, a full house-rules judge, 37 original AI rivals across 14 venues, 32 solvable Academy drills, 12 cups, 8 Club Nights (24 solved encounters), a 60-cue locker, Table Trim, Shot Review, technique tracks and an original six-track soundtrack. Plays in portrait or landscape, with touch, mouse or keyboard. See `docs/UPDATE_REPORT_V3.md` for the V3 update and `docs/UPDATE_REPORT.md` for V2.
 
 ## Play
 
-- **Mobile file:** `release/rackside-mobile.html` is the whole game in one file (about 690 KB, no network needed). Open it in a mobile browser (Chrome, Safari or Firefox) with JavaScript enabled. A file-preview pane that only shows a thumbnail is not running the game.
+- **Mobile file:** `release/rackside-mobile.html` is the whole game in one file (about 8.4 MB including the soundtrack, no network needed). Open it in a mobile browser (Chrome, Safari or Firefox) with JavaScript enabled. A file-preview pane that only shows a thumbnail is not running the game.
 - **Hosted:** the `Build and deploy Rackside` workflow publishes `dist/` to GitHub Pages once Pages is turned on for this repository (see Deploy below). The site also serves `rackside-mobile.html` and `version.txt` (the exact commit).
 
 ## Commands
@@ -17,7 +17,8 @@ A mobile-first 2D 8-ball game: deterministic table physics, a full house-rules j
 | Typecheck + hosted build to `dist/` | `npm run build` |
 | Single-file build to `release/rackside-mobile.html` | `npm run build:artifact` |
 | Both | `npm run release` |
-| Re-solve drill witnesses after changing physics or a drill layout | `npx vite-node scripts/solve-drills.ts [drill-id]` |
+| Re-solve drill and Night witnesses after changing physics or a layout | `npx vite-node scripts/solve-drills.ts [id or --missing]` |
+| Rebuild the soundtrack and effects | `python3 scripts/audio/build.py` (numpy, scipy, ffmpeg) |
 
 Node 22 is used in CI. The build stamps the current git commit into Settings → footer; set `RACKSIDE_COMMIT` to override.
 
@@ -42,14 +43,15 @@ src/game/      content and progression
   controller.ts  match state machine, input, HUD, AI time slicing, persistence points
 src/render/    view transform, baked table layer, rolling-ball painter, scene
 src/ui/        menu screens and icons
-src/audio/     synthesized sound (Web Audio, no files)
-src/assets/    fonts (OFL) and art (see src/assets/art/ASSETS.md)
+src/audio/     audio engine: music/effects/ambience buses, loops, routing (files in src/assets/audio)
+src/assets/    fonts (OFL), art (src/assets/art/ASSETS.md), audio (docs/AUDIO_PRODUCTION_NOTES.md)
+scripts/audio/ deterministic score and effects synthesis (python3 scripts/audio/build.py)
 tests/         vitest fixtures
 ```
 
 ## Adding content without touching the simulation
 
-Original content lives in `src/game/data.ts`; the update's chapters live in `src/game/chapters.ts` and are appended to the same tables. Saves store only IDs, so new entries never need a save migration. `tests/content.test.ts` checks counts, unique IDs, references, gates, cup conditions and that every art file exists.
+Original content lives in `src/game/data.ts`; the V2 chapters live in `src/game/chapters.ts` and V3 (venues, rivals, cues, trims, drills, cups, Club Nights) in `src/game/chapters3.ts`, all appended to the same tables. Saves store only IDs, so new entries never need a save migration. `tests/content.test.ts` checks counts, unique IDs, references, gates, cup conditions and that every art file exists.
 
 - **Venue chapter:** append a venue to `CHAPTER_VENUES` (XP gate on a `LEVELS` threshold, art, three rival IDs, cup, decor set), three rivals with `traits` and one `reward` signature cue, three shelf cues, a decor set (felt + prop), drills and a cup with `stages`.
 
@@ -57,11 +59,13 @@ Original content lives in `src/game/data.ts`; the update's chapters live in `src
 - **Venue:** add to `VENUES` with a cumulative `xp` threshold and art `venue_<id>.webp` (560x420). Add its id to the `VenueId` type.
 - **Cue or cosmetic:** add to `ITEMS` (`slot`, `price`, `venue`, `colors`). Cues render from their colors, so no art is required.
 - **Academy drill:** add a lesson with ball positions, a category and a `goal` (`pot`, `pot-zone`, `bank`, `safety`, `kick`, `combo`, `route`, `call8`, `pattern`), then run `npx vite-node scripts/solve-drills.ts <id>` to store a verified solution. `tests/lessons.test.ts` replays every stored solution.
+- **Club Night:** add to `NIGHTS` in `chapters3.ts` (XP gate, guide cap, three encounters with ball positions, a goal and a shot allowance, optional Gold cosmetics), then run the solver with `--missing`; `tests/v3.test.ts` replays every encounter.
+- **Table Trim:** add an item with `slot: 'trim'` and `colors` (`wood`, `wood2`, `metal`, `dia`); it renders through `bakeTable` and previews automatically.
 - **Cup:** add to `CUPS` with `stages` (rival and wins needed per stage), guide cap, shot clock and trophy, and reference it from the venue's `cup`.
 
 ## Saves and storage
 
-One canonical key (`rackside.save`, schema v3, migrated automatically and idempotently from v1/v2) plus a last-known-good backup (`rackside.save.bak`). The stroke and pre-shot table are written at cue contact; a reload mid-roll replays that stroke and judges it exactly once. Results, coins, XP, pins and the cleared rack are committed in a single write, and each rack has an award ID so it can never pay twice. Corrupt or older saves are repaired or recovered from the backup.
+One canonical key (`rackside.save`, schema v4, migrated automatically and idempotently from v1–v3) plus a last-known-good backup (`rackside.save.bak`). The stroke and pre-shot table are written at cue contact; a reload mid-roll replays that stroke and judges it exactly once. Results, coins, XP, pins and the cleared rack are committed in a single write, and each rack has an award ID so it can never pay twice. Corrupt or older saves are repaired or recovered from the backup.
 
 The hosted site and the single file keep **separate** progress (browsers isolate storage by origin). Settings → Export save / Import save moves progress between them. If a host blocks storage, the game says so and still plays full racks for the session.
 
