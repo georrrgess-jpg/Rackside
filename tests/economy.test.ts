@@ -348,3 +348,24 @@ describe('major update systems', () => {
     expect(again.coins).toBe(480);
   });
 });
+
+describe('legacy in-flight rack', () => {
+  it('a v2 mid-shot rack without v3 counters is repaired, resumed once and settled under the new policy', () => {
+    const core = newRack('legacy', 21, 0, 0);
+    playHeadless(core, { ang: 0, pow: 1, a: 0, b: 0 }, { pocket8: -1, safety: false, bankPocket: -1 });
+    beginShot(core, { ang: 0.3, pow: 0.4, a: 0, b: 0 }, { pocket8: -1, safety: false, bankPocket: -1 });
+    const st = core.stats as unknown as Record<string, unknown>;
+    for (const k of ['curRun', 'bestRun', 'escapes', 'comboPots', 'safeties', 'pendingSafety', 'eightWin']) delete st[k];
+    const v2 = { v: 2, coins: 10, xp: 0, live: { mode: 'quick', rivalId: 'mia', venueId: 'neighborhood', cupId: null, pinAtStart: null, core, startedAt: 0 } };
+    const { save } = repair(JSON.parse(JSON.stringify(v2)));
+    expect(save.live).not.toBeNull();
+    const c = save.live!.core;
+    const shot = c.shotNo;
+    finishPending(c);
+    expect(c.shotNo).toBe(shot + 1);
+    expect(c.stats.bestRun).toBeTypeOf('number');
+    c.result = { winner: 0, reason: '8-win', selfInflicted: false, breakAndRun: false };
+    const r = settleRack(save, save.live!);
+    expect(r.save.coins).toBe(10 + 125);
+  });
+});

@@ -2858,3 +2858,15 @@ textarea {
 .item .swatch .cue-art {
   transform: rotate(-14deg) scale(1.25);
 }
+.match.portrait .turn-badge {
+  font-size: 11.5px;
+  padding: 2px 7px;
+}
+.match.portrait .scoreboard {
+  gap: 4px;
+}
+@media (max-width: 400px) {
+  .match.portrait .sb-side .nm small {
+    display: none;
+  }
+}

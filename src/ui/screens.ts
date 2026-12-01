@@ -73,7 +73,7 @@ export function defaultVenue(s: SaveData): string {
 export function homeScreen(s: SaveData, storageOk: boolean): string {
   const live = s.live;
   const lv = levelInfo(s.xp);
-  const fresh = s.stats.racks === 0 && !Object.values(s.lessons).some((l) => l.cleared);
+  const fresh = s.stats.racks === 0 && s.xp === 0 && !Object.values(s.lessons).some((l) => l.cleared);
   const rec = recommendation(s);
   const cupRun = s.cupRun && !live ? s.cupRun : null;
   let primary: string;
