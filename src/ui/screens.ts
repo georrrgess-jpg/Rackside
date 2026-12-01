@@ -261,14 +261,15 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
   let body = '';
   if (ui.tab === 'cues') {
     const cues = ITEMS.filter((i) => i.slot === 'cue' || i.slot === 'ferrule');
-    const owned = cues.filter((c) => s.owned.includes(c.id)).length;
+    const finishes = cues.filter((c) => c.slot === 'cue');
+    const owned = finishes.filter((c) => s.owned.includes(c.id)).length;
     const filters: [string, string][] = [['all', 'All'], ['owned', 'Owned'], ['shop', 'Shop'], ['earned', 'Earned']];
     const pass = (c: Item) => ui.filter === 'all' || (ui.filter === 'owned' && s.owned.includes(c.id)) || (ui.filter === 'shop' && c.price > 0 && !s.owned.includes(c.id)) || (ui.filter === 'earned' && !!c.earn);
     const sel = item(ui.sel ?? '') && item(ui.sel!)!.slot === 'cue' ? item(ui.sel!)! : item(s.equipped.cue ?? 'cue-house')!;
     const shelves: [string, Item[]][] = VENUES.map((v) => [v.name, cues.filter((c) => c.venue === v.id && !(c.earn?.kind === 'track')) ] as [string, Item[]]);
     shelves.push(['Technique finishes', cues.filter((c) => c.earn?.kind === 'track')]);
     body = `${hero(s, sel)}
-      <div class="chip-row">${filters.map(([f, l]) => `<button class="chip-btn${ui.filter === f ? ' on' : ''}" data-act="filter:${f}">${l}</button>`).join('')}<span class="muted small tnum count">${owned}/${cues.length} collected</span></div>
+      <div class="chip-row">${filters.map(([f, l]) => `<button class="chip-btn${ui.filter === f ? ' on' : ''}" data-act="filter:${f}">${l}</button>`).join('')}<span class="muted small tnum count" aria-label="${owned} of ${finishes.length} cue finishes collected">${owned}/${finishes.length}</span></div>
       ${shelves
         .map(([name, list]) => {
           const shown = list.filter(pass);

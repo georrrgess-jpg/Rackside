@@ -21,3 +21,42 @@ All images are original illustrations generated for Rackside with Higgsfield on 
 | rival_rook.webp | 224×224 | 6,566 | nano_banana_2 | 2c5cbb98-bd2f-4844-a32b-2d879c3ad26d | Rook |
 
 Total: 274,288 bytes. Fonts (Barlow Condensed, DM Sans) are SIL Open Font License; see `src/assets/fonts/`. Sound effects are synthesized at runtime with Web Audio (no audio files).
+
+## Major update additions (generated 2026-12-01)
+
+Same source and rights as above: original images generated for Rackside with Higgsfield on the project owner's account, center-cropped, resized and compressed to WebP. Room pieces had their flat backgrounds removed so they hang in the room art.
+
+| File | Size (px) | Bytes | Model | Job ID | Content |
+| --- | --- | ---: | --- | --- | --- |
+| venue_market.webp | 560×420 | 42,108 | gpt_image_2_6 (high) | b32c81bd-0018-4742-89dd-896d462ebd45 | Venue card and hero: Market |
+| venue_arcade.webp | 560×420 | 31,260 | gpt_image_2_6 (high) | e27846b6-084c-4af0-a4f0-38eab6b206d5 | Venue card and hero: Arcade |
+| venue_rainline.webp | 560×420 | 34,472 | gpt_image_2_6 (high) | 6465ef9a-b546-454e-831b-aa3fa7f4e264 | Venue card and hero: Rainline |
+| venue_glasshouse.webp | 560×420 | 62,882 | gpt_image_2_6 (high) | 8110ad8b-747f-4190-abce-03d81ef46c5b | Venue card and hero: Glasshouse |
+| venue_meridian.webp | 560×420 | 40,750 | gpt_image_2_6 (high) | f3b36e71-c2aa-4aba-a0f4-75d266612130 | Venue card and hero: Meridian |
+| venue_crown.webp | 560×420 | 27,836 | gpt_image_2_6 (high) | cebe5f91-e87a-4e50-9133-5a05420dda51 | Venue card and hero: Crown |
+| prop_market.webp | 172×256 | 15,778 | gpt_image_2_6 (high) | 4f12b9f2-d6a6-42ad-8467-e41c4ce5c78c | Room piece (background removed): Market |
+| prop_arcade.webp | 256×253 | 9,908 | gpt_image_2_6 (high) | 3cfc6942-e2d5-45b5-a4dd-094d13279dc7 | Room piece (background removed): Arcade |
+| prop_rainline.webp | 239×256 | 14,244 | gpt_image_2_6 (high) | ec889c52-5b6d-4605-8a39-164198c0b564 | Room piece (background removed): Rainline |
+| prop_glasshouse.webp | 163×256 | 12,848 | gpt_image_2_6 (high) | 06efee14-2b70-4ed0-b9d8-8bed0eca7db1 | Room piece (background removed): Glasshouse |
+| prop_meridian.webp | 197×256 | 15,118 | gpt_image_2_6 (high) | 0f2bf38f-80c7-4f57-97d0-88b2a4e4120d | Room piece (background removed): Meridian |
+| prop_crown.webp | 203×256 | 14,302 | gpt_image_2_6 (high) | cbabd281-ce59-4496-8f8e-ad5ddd550e77 | Room piece (background removed): Crown |
+| rival_tessa.webp | 224×224 | 8,664 | nano_banana_2 | 493c7599-242f-4ea1-b142-cda735bf90aa | Rival portrait: Tessa |
+| rival_cam.webp | 224×224 | 5,762 | nano_banana_2 | ea91370c-df3f-45ba-8f09-086882f05d72 | Rival portrait: Cam |
+| rival_jules.webp | 224×224 | 5,332 | nano_banana_2 | dbc1bb66-0050-4e6c-9610-16d9373dbd7b | Rival portrait: Jules |
+| rival_ellis.webp | 224×224 | 10,930 | nano_banana_2 | 72df2905-bd46-4e4d-af47-c838d886ce92 | Rival portrait: Ellis |
+| rival_remy.webp | 224×224 | 7,940 | nano_banana_2 | cdc472d0-782f-43e3-ab61-3635ed36a4fa | Rival portrait: Remy |
+| rival_kit.webp | 224×224 | 5,602 | nano_banana_2 | 07e72ac3-3f7c-4304-80a3-449e972e3997 | Rival portrait: Kit |
+| rival_beck.webp | 224×224 | 5,980 | nano_banana_2 | 2431f9aa-e208-4c40-a9c6-c2abcecb0040 | Rival portrait: Beck |
+| rival_sena.webp | 224×224 | 7,214 | nano_banana_2 | 8ab31359-cd50-47bb-92ae-4f69cc0e3975 | Rival portrait: Sena |
+| rival_mack.webp | 224×224 | 6,396 | nano_banana_2 | 5673c484-1cc5-4a1d-a925-40fbbf3c536e | Rival portrait: Mack |
+| rival_ari.webp | 224×224 | 6,080 | nano_banana_2 | 95190a7f-4ffb-4f31-9cbf-f36d23be52c9 | Rival portrait: Ari |
+| rival_lin.webp | 224×224 | 5,258 | nano_banana_2 | 05748dea-2700-4d48-b1ed-75775d2db547 | Rival portrait: Lin |
+| rival_cleo.webp | 224×224 | 8,562 | nano_banana_2 | 1a67aa20-f0b7-4bd1-804d-b3ffb03d1f1f | Rival portrait: Cleo |
+| rival_niko.webp | 224×224 | 5,580 | nano_banana_2 | 5534ff83-981a-408d-85a4-8fadbb109766 | Rival portrait: Niko |
+| rival_avery.webp | 224×224 | 5,830 | nano_banana_2 | f0419b42-6e6d-4748-a9fd-f6d15988f429 | Rival portrait: Avery |
+| rival_sol.webp | 224×224 | 6,550 | nano_banana_2 | 96f8a587-fa68-41a3-91f6-12ed3e368736 | Rival portrait: Sol |
+| rival_rowan.webp | 224×224 | 6,970 | nano_banana_2 | 968d6de7-3ce4-4882-b626-b394952e03d2 | Rival portrait: Rowan |
+| rival_imani.webp | 224×224 | 7,260 | nano_banana_2 | 41253e24-a461-408c-8eee-b26804cc80fe | Rival portrait: Imani |
+| rival_cass.webp | 224×224 | 5,214 | nano_banana_2 | 21bed090-fd01-4122-bb49-5f813a195f51 | Rival portrait: Cass |
+
+All art now totals 716,918 bytes across 45 files. Cue finishes are drawn in code from item data (no images).
