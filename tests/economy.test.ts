@@ -190,7 +190,7 @@ describe('save', () => {
   });
   it('migrates an older save', () => {
     const { save } = repair({ v: 1, wallet: 120, xp: 40 });
-    expect(save.v).toBe(3);
+    expect(save.v).toBe(4);
     expect(save.coins).toBe(120);
     expect(save.xp).toBe(40);
   });
@@ -255,7 +255,9 @@ describe('major update systems', () => {
     expect(levelOf(160)).toBe(3);
     expect(levelOf(1200)).toBe(8);
     expect(levelOf(3150)).toBe(13);
-    expect(levelOf(99999)).toBe(13);
+    expect(levelOf(99999)).toBe(15);
+    expect(levelOf(3600)).toBe(14);
+    expect(levelOf(4100)).toBe(15);
   });
   it('first eligible win over a signature rival grants their cue once', () => {
     let s = late();

@@ -1,4 +1,6 @@
-import { VENUES, LESSONS, ITEMS, GOALS, CUPS, TRACKS, DECOR_SETS, rival, venue, item, goal, cup, ECONOMY, Item, Lesson } from '../game/data';
+import { VENUES, LESSONS, ITEMS, GOALS, CUPS, TRACKS, DECOR_SETS, rival, venue, item, goal, cup, ECONOMY, Item, Lesson, lessonTarget } from '../game/data';
+
+const lessonBall = (l: Lesson): number => (l.goal.kind === 'combo' ? l.goal.ball : lessonTarget(l));
 import { goalView, isVenueOpen, nextVenue, currentTarget, suggestedGoal, levelInfo, venueLedger, trackValue, trackTier, TIER_NAMES, recommendation, openVenues } from '../game/economy';
 import type { SaveData, ResultSummary } from '../game/save';
 import { art, bg } from '../art';
@@ -193,7 +195,7 @@ export function academyScreen(s: SaveData): string {
         const rec = s.lessons[l.id];
         const state = rec?.cleared ? `<span class="chip open sm">${icon('check')}Cleared</span>` : open ? `<span class="muted small tnum">+${ECONOMY.academyFirst.coins}</span>` : `<span class="chip locked sm">${icon('lock')}${esc(venue(l.venue).name)}</span>`;
         return `<button class="drill${open ? '' : ' locked'}" data-act="${open ? `lesson:${l.id}` : 'noop'}" ${open ? '' : 'aria-disabled="true"'}>
-          <span class="badge${rec?.cleared ? ' done' : ''}"><b>${l.goal.kind === 'call8' ? 8 : l.goal.kind === 'combo' ? l.goal.ball : l.goal.ball}</b></span>
+          <span class="badge${rec?.cleared ? ' done' : ''}"><b>${lessonBall(l)}</b></span>
           <span class="d-body"><b>${esc(l.name)}</b><small>${esc(l.text)}</small><small class="meta">${esc(venue(l.venue).name)}${l.precision === 'precise' ? ' · precise' : ''}${rec ? ` · best: ${rec.cleared ? 'cleared' : 'not yet'} · ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}` : ''}</small></span>${state}
         </button>`;
       })

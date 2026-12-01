@@ -275,5 +275,410 @@
    }
   ],
   "precision": "relaxed"
+ },
+ "pocket-weight": {
+  "witness": [
+   {
+    "ang": 1.96071,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "next-in-line": {
+  "witness": [
+   {
+    "ang": -0.42536,
+    "pow": 0.32,
+    "a": 0,
+    "b": -0.6
+   }
+  ],
+  "precision": "precise"
+ },
+ "cut-and-settle": {
+  "witness": [
+   {
+    "ang": -0.52035,
+    "pow": 0.9,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "two-beat-combo": {
+  "witness": [
+   {
+    "ang": 2.81866,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "cover-shot": {
+  "witness": [
+   {
+    "ang": -0.42325,
+    "pow": 0.32,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "long-route": {
+  "witness": [
+   {
+    "ang": -0.47391,
+    "pow": 0.75,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "stay-for-the-eight": {
+  "witness": [
+   {
+    "ang": 0.42681,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -2.07959,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0,
+    "call": 1
+   }
+  ],
+  "precision": "precise"
+ },
+ "et-1": {
+  "witness": [
+   {
+    "ang": 0.46028,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "et-2": {
+  "witness": [
+   {
+    "ang": -0.6906,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "et-3": {
+  "witness": [
+   {
+    "ang": -2.58526,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "cs-1": {
+  "witness": [
+   {
+    "ang": 2.72859,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "cs-2": {
+  "witness": [
+   {
+    "ang": -0.42645,
+    "pow": 0.75,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "cs-3": {
+  "witness": [
+   {
+    "ang": 0.53639,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -1.97086,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0,
+    "call": 1
+   }
+  ],
+  "precision": "precise"
+ },
+ "hv-1": {
+  "witness": [
+   {
+    "ang": -1.32254,
+    "pow": 0.32,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "hv-2": {
+  "witness": [
+   {
+    "ang": 0.84,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "hv-3": {
+  "witness": [
+   {
+    "ang": 0.52546,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -2.30138,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "nd-1": {
+  "witness": [
+   {
+    "ang": -0.44685,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "nd-2": {
+  "witness": [
+   {
+    "ang": 0.53744,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "nd-3": {
+  "witness": [
+   {
+    "ang": -0.46096,
+    "pow": 0.32,
+    "a": 0,
+    "b": -0.6
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "md-1": {
+  "witness": [
+   {
+    "ang": -0.38467,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "md-2": {
+  "witness": [
+   {
+    "ang": 0.66722,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "md-3": {
+  "witness": [
+   {
+    "ang": -1.32254,
+    "pow": 0.32,
+    "a": 0,
+    "b": 0,
+    "call": 4
+   }
+  ],
+  "precision": "precise"
+ },
+ "gr-1": {
+  "witness": [
+   {
+    "ang": -2.70791,
+    "pow": 0.18,
+    "a": 0,
+    "b": 0.6
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "gr-3": {
+  "witness": [
+   {
+    "ang": 0.46028,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -1.91654,
+    "pow": 0.62,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "ae-1": {
+  "witness": [
+   {
+    "ang": -1.42814,
+    "pow": 0.32,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "ae-2": {
+  "witness": [
+   {
+    "ang": 0.63354,
+    "pow": 0.9,
+    "a": -0.8,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "ae-3": {
+  "witness": [
+   {
+    "ang": 0.42896,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -2.09348,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": 2.66031,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0,
+    "call": 3
+   }
+  ],
+  "precision": "precise"
+ },
+ "ll-1": {
+  "witness": [
+   {
+    "ang": 0.495,
+    "pow": 0.32,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "ll-2": {
+  "witness": [
+   {
+    "ang": -0.46504,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "ll-3": {
+  "witness": [
+   {
+    "ang": 0.34877,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -1.28998,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": 1.83415,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0,
+    "call": 1
+   }
+  ],
+  "precision": "precise"
+ },
+ "rail-breakout": {
+  "witness": [
+   {
+    "ang": 0.32784,
+    "pow": 0.62,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "gr-2": {
+  "witness": [
+   {
+    "ang": 2.85227,
+    "pow": 0.9,
+    "a": 0.8,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
  }
 }

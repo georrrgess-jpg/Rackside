@@ -5,8 +5,11 @@
 import type { AiProfile } from '../core/ai';
 import { POCKETS, PHY } from '../core/table';
 import WITNESSES from './witnesses.json';
-import { CHAPTER_VENUES, CHAPTER_RIVALS, CHAPTER_ITEMS, CHAPTER_LESSONS, CHAPTER_CUPS, TRACKS, DECOR_SETS, LEVELS } from './chapters';
-export { TRACKS, DECOR_SETS, LEVELS };
+import { CHAPTER_VENUES, CHAPTER_RIVALS, CHAPTER_ITEMS, CHAPTER_LESSONS, CHAPTER_CUPS, TRACKS, DECOR_SETS, LEVELS as V2_LEVELS } from './chapters';
+import { V3_VENUES, V3_RIVALS, V3_CUES, V3_TRIMS, V3_LESSONS, V3_CUPS, V3_LEVELS, NIGHTS, NIGHT_TIERS, type Night, type Encounter } from './chapters3';
+const LEVELS = [...V2_LEVELS, ...V3_LEVELS];
+export { TRACKS, DECOR_SETS, LEVELS, NIGHTS, NIGHT_TIERS };
+export type { Night, Encounter };
 export type { Track, DecorSet } from './chapters';
 
 export const ECONOMY = {
@@ -166,8 +169,9 @@ const LEGACY_RIVALS: Rival[] = [
   },
 ];
 
-export const VENUES: Venue[] = [...LEGACY_VENUES, ...CHAPTER_VENUES];
-export const RIVALS: Rival[] = [...LEGACY_RIVALS, ...CHAPTER_RIVALS];
+/** ordered by XP gate: v3 venues slot into the ladder without moving any original gate */
+export const VENUES: Venue[] = [...LEGACY_VENUES, ...CHAPTER_VENUES, ...V3_VENUES].sort((a, b) => a.xp - b.xp);
+export const RIVALS: Rival[] = [...LEGACY_RIVALS, ...CHAPTER_RIVALS, ...V3_RIVALS];
 
 export function rival(id: string): Rival {
   return RIVALS.find((r) => r.id === id) ?? RIVALS[0];
@@ -182,13 +186,17 @@ export type Wall = 'top' | 'bottom' | 'left' | 'right';
 export type LessonGoal =
   | { kind: 'pot'; ball: number; pocket: number; avoid?: Zone }
   | { kind: 'pot-zone'; ball: number; pocket: number; zone: Zone; cueRail?: boolean }
-  | { kind: 'bank'; ball: number; pocket: number }
+  | { kind: 'bank'; ball: number; pocket: number; zone?: Zone }
   | { kind: 'safety'; ball: number; zone: Zone; hideFrom?: number }
-  | { kind: 'kick'; ball: number; wall?: Wall; zone?: Zone }
+  | { kind: 'kick'; ball: number; wall?: Wall; zone?: Zone; rails?: number }
   | { kind: 'combo'; first: number; ball: number; pocket: number }
   | { kind: 'route'; ball: number; pocket: number; rails: number; zone: Zone }
   | { kind: 'call8'; pocket?: number }
-  | { kind: 'pattern'; ball: number };
+  | { kind: 'pattern'; ball: number }
+  /** pot the ball, the cue ball contacts the cluster and the open ball ends clear of its neighbours */
+  | { kind: 'breakout'; ball: number; pocket: number; cluster: number[]; open: number }
+  /** pot these balls on consecutive shots (any pocket), optionally then call and pot the 8; optional final leave */
+  | { kind: 'sequence'; balls: number[]; eight?: boolean; zone?: Zone };
 
 export interface Zone {
   x: number;
@@ -370,7 +378,7 @@ const LEGACY_CATS: Record<string, Lesson['cat']> = {
   combination: 'cue',
 };
 for (const l of LEGACY_LESSONS) l.cat = LEGACY_CATS[l.id];
-export const LESSONS: Lesson[] = [...LEGACY_LESSONS, ...CHAPTER_LESSONS];
+export const LESSONS: Lesson[] = [...LEGACY_LESSONS, ...CHAPTER_LESSONS, ...V3_LESSONS];
 // verified solutions written by scripts/solve-drills.ts
 for (const l of LESSONS) {
   const w = (WITNESSES as unknown as Record<string, { witness: Lesson['witness']; precision: Lesson['precision'] }>)[l.id];
@@ -386,11 +394,19 @@ export function lessonTarget(l: Lesson, step = 0): number {
   if (g.kind === 'combo') return g.first;
   if (g.kind === 'call8') return 8;
   if (g.kind === 'pattern') return step === 0 ? g.ball : 8;
+  if (g.kind === 'sequence') return step < g.balls.length ? g.balls[step] : 8;
   return g.ball;
 }
 /** shots a drill needs */
 export function lessonSteps(l: Lesson): number {
-  return l.goal.kind === 'pattern' ? 2 : 1;
+  const g = l.goal;
+  if (g.kind === 'pattern') return 2;
+  if (g.kind === 'sequence') return g.balls.length + (g.eight ? 1 : 0);
+  return 1;
+}
+/** the shot needs a called pocket for the 8 */
+export function lessonOn8(l: Lesson, step: number): boolean {
+  return lessonTarget(l, step) === 8;
 }
 
 export function lesson(id: string): Lesson | undefined {
@@ -399,7 +415,7 @@ export function lesson(id: string): Lesson | undefined {
 
 // ---------- Items ----------
 
-export type Slot = 'cue' | 'felt' | 'ferrule' | 'chalk' | 'rail' | 'sign' | 'shelf' | 'prop';
+export type Slot = 'cue' | 'felt' | 'ferrule' | 'chalk' | 'rail' | 'sign' | 'shelf' | 'prop' | 'trim';
 
 export interface Item {
   id: string;
@@ -416,7 +432,7 @@ export interface Item {
   /** art file for room props */
   art?: string;
   /** earned (not bought): rival win, technique track gold, or venue ledger */
-  earn?: { kind: 'rival' | 'track' | 'ledger'; id: string; text: string };
+  earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills'; id: string; text: string };
 }
 
 const LEGACY_ITEMS: Item[] = [
@@ -436,14 +452,14 @@ const LEGACY_ITEMS: Item[] = [
   { id: 'trophy-shelf', name: 'Trophy Shelf', slot: 'shelf', price: 300, venue: 'neighborhood', desc: 'Shows your trophies and badges in the club.' },
 ];
 
-export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS];
+export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS];
 const ITEM_MAP = new Map(ITEMS.map((i) => [i.id, i]));
 
 export function item(id: string): Item | undefined {
   return ITEM_MAP.get(id);
 }
 
-export const DEFAULT_OWNED = ['cue-house', 'felt-teal'];
+export const DEFAULT_OWNED = ['cue-house', 'felt-teal', 'trim-classic'];
 export const DEFAULT_EQUIPPED: Record<Slot, string | null> = {
   cue: 'cue-house',
   felt: 'felt-teal',
@@ -453,6 +469,7 @@ export const DEFAULT_EQUIPPED: Record<Slot, string | null> = {
   sign: null,
   shelf: null,
   prop: null,
+  trim: 'trim-classic',
 };
 
 // ---------- Goals (one can be pinned) ----------
@@ -519,6 +536,8 @@ export interface Cup {
   trophy: string;
   trophyName: string;
   conditions: string;
+  /** cue finish granted with the first title */
+  reward?: string;
 }
 
 const LEGACY_CUPS: Cup[] = [
@@ -547,7 +566,7 @@ const LEGACY_CUPS: Cup[] = [
     conditions: 'Best of three racks against Rook. Alternating break. Short guide at most and a 45 second shot clock.',
   },
 ];
-export const CUPS: Cup[] = [...LEGACY_CUPS, ...CHAPTER_CUPS];
+export const CUPS: Cup[] = [...LEGACY_CUPS, ...CHAPTER_CUPS, ...V3_CUPS];
 
 /** the rival faced at a cup stage */
 export function cupRival(c: Cup, stage: number): string {
@@ -556,6 +575,30 @@ export function cupRival(c: Cup, stage: number): string {
 
 export function cup(id: string): Cup | undefined {
   return CUPS.find((c) => c.id === id);
+}
+
+// ---------- Club Nights ----------
+export function night(id: string): Night | undefined {
+  return NIGHTS.find((n) => n.id === id);
+}
+const NIGHT_LESSONS = new Map<string, Lesson>();
+/** an encounter as a lesson-shaped scenario for the shared judge, controller and solver */
+export function encounterLesson(n: Night, i: number): Lesson {
+  const e: Encounter = n.encounters[i];
+  let l = NIGHT_LESSONS.get(e.id);
+  if (!l) {
+    const w = (WITNESSES as unknown as Record<string, { witness: Lesson['witness']; precision: Lesson['precision'] }>)[e.id];
+    l = { id: e.id, name: `${n.name} ${i + 1}`, skill: n.name, venue: 'neighborhood', goal: e.goal, text: e.text, hint: n.theme, balls: e.balls, guideMax: n.guideMax, witness: w?.witness ?? e.witness, precision: w?.precision };
+    NIGHT_LESSONS.set(e.id, l);
+  }
+  return l;
+}
+export function encounterById(id: string): { night: Night; index: number; lesson: Lesson } | null {
+  for (const n of NIGHTS) {
+    const i = n.encounters.findIndex((e) => e.id === id);
+    if (i >= 0) return { night: n, index: i, lesson: encounterLesson(n, i) };
+  }
+  return null;
 }
 
 export const CANONICAL = { W: PHY.W, H: PHY.H };

@@ -1,30 +1,40 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync } from 'node:fs';
-import { VENUES, RIVALS, ITEMS, LESSONS, CUPS, GOALS, TRACKS, DECOR_SETS, LEVELS, item, rival, venue } from '../src/game/data';
+import { VENUES, RIVALS, ITEMS, LESSONS, CUPS, GOALS, TRACKS, DECOR_SETS, LEVELS, NIGHTS, item, rival, venue } from '../src/game/data';
+
+const V3 = ['corner-diner', 'vinyl-room', 'ember-theater', 'aurora-club'];
 
 const ART = new Set(readdirSync('src/assets/art').filter((f) => f.endsWith('.webp')).map((f) => f.replace('.webp', '')));
 const LEGACY_CUES = ['cue-house', 'cue-club-colors', 'cue-dusk-stripe', 'cue-harbor-teal', 'cue-midnight', 'cue-crown'];
 
 describe('content catalog', () => {
   it('has the target counts', () => {
-    expect(VENUES.length).toBe(10);
-    expect(RIVALS.length).toBe(25);
+    expect(VENUES.length).toBe(14);
+    expect(RIVALS.length).toBe(37);
     const cues = ITEMS.filter((i) => i.slot === 'cue');
-    expect(cues.length).toBe(36);
-    expect(cues.filter((c) => !LEGACY_CUES.includes(c.id) && c.price > 0).length).toBe(18);
-    expect(cues.filter((c) => c.earn?.kind === 'rival').length).toBe(6);
+    expect(cues.length).toBe(60);
+    expect(cues.filter((c) => !LEGACY_CUES.includes(c.id) && c.price > 0).length).toBe(30);
+    expect(cues.filter((c) => c.earn?.kind === 'rival').length).toBe(10);
+    expect(cues.filter((c) => c.earn?.kind === 'cup').length).toBe(4);
+    expect(cues.filter((c) => c.earn?.kind === 'night').length).toBe(4);
     expect(cues.filter((c) => c.earn?.kind === 'track').length).toBe(6);
-    expect(LESSONS.length).toBe(24);
-    expect(CUPS.length).toBe(8);
+    expect(LESSONS.length).toBe(32);
+    expect(CUPS.length).toBe(12);
     expect(DECOR_SETS.length).toBe(6);
     expect(TRACKS.length).toBe(6);
-    expect(LEVELS.length).toBe(13);
+    expect(LEVELS.length).toBe(15);
+    expect(NIGHTS.length).toBe(8);
+    expect(NIGHTS.flatMap((n) => n.encounters).length).toBe(24);
+    const trims = ITEMS.filter((i) => i.slot === 'trim');
+    expect(trims.length).toBe(13);
+    expect(trims.filter((t) => t.price > 0).length).toBe(6);
+    expect(trims.filter((t) => t.earn).length).toBe(6);
   });
   it('keeps legacy content and prices intact', () => {
     expect(item('cue-club-colors')!.price).toBe(200);
     expect(item('trophy-shelf')!.price).toBe(300);
     expect(item('brass-ferrule')!.price).toBe(240);
-    expect(VENUES.slice(0, 4).map((v) => [v.id, v.xp])).toEqual([['neighborhood', 0], ['rooftop', 160], ['harbor', 420], ['championship', 900]]);
+    expect(VENUES.filter((v) => ['neighborhood', 'rooftop', 'harbor', 'championship'].includes(v.id)).map((v) => [v.id, v.xp])).toEqual([['neighborhood', 0], ['rooftop', 160], ['harbor', 420], ['championship', 900]]);
     for (const id of ['mia', 'jay', 'noor', 'dex', 'ines', 'vale', 'rook']) expect(rival(id).id).toBe(id);
   });
   it('has unique ids everywhere', () => {
@@ -71,12 +81,12 @@ describe('content catalog', () => {
     for (let i = 1; i < LEVELS.length; i++) expect(LEVELS[i]).toBeGreaterThan(LEVELS[i - 1]);
   });
   it('each new venue has three rivals, a signature cue, a cup, drills and a decor set', () => {
-    for (const v of VENUES.slice(4)) {
+    for (const v of VENUES.filter((x) => !['neighborhood', 'rooftop', 'harbor', 'championship'].includes(x.id))) {
       expect(v.rivals.length).toBe(3);
       expect(v.rivals.some((r) => rival(r).reward)).toBe(true);
       expect(v.cup).toBeTruthy();
       expect(LESSONS.filter((l) => l.venue === v.id).length).toBeGreaterThanOrEqual(2);
-      expect(v.decor).toBeTruthy();
+      if (!V3.includes(v.id)) expect(v.decor).toBeTruthy();
       expect(ITEMS.filter((i) => i.slot === 'cue' && i.venue === v.id && i.price > 0).length).toBe(3);
     }
   });

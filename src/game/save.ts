@@ -1,17 +1,22 @@
 import type { MatchCore } from '../core/match';
 import { ENGINE_VERSION } from '../core/table';
-import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, RIVALS, TRACKS, item } from './data';
+import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, RIVALS, TRACKS, NIGHTS, item } from './data';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SAVE_KEY = 'rackside.save';
 export const BACKUP_KEY = 'rackside.save.bak';
 
 export type GuideMode = 'full' | 'short' | 'pro';
-export type Mode = 'career' | 'quick' | 'cup' | 'academy' | 'practice';
+export type Mode = 'career' | 'quick' | 'cup' | 'academy' | 'practice' | 'night';
 
 export interface Settings {
+  /** effects level (named sfx since v1) */
   sfx: number;
   ambience: number;
+  /** music level (v4) */
+  music: number;
+  /** master mute (v4): keeps the levels underneath */
+  muted: boolean;
   guide: GuideMode;
   hand: 'right' | 'left';
   input: 'pull' | 'shoot';
@@ -45,9 +50,27 @@ export interface CupRun {
   seed: number;
 }
 
+/** one Club Night attempt in progress; stars are transient until the set finishes */
+export interface NightRun {
+  nightId: string;
+  index: number;
+  stars: number[];
+  /** strokes used in the current encounter */
+  shots: number;
+  attempt: string;
+}
+export interface NightRecord {
+  /** best stars in one finished attempt */
+  best: number;
+  /** highest tier paid (0-3) */
+  paid: number;
+  plays: number;
+  last: number[] | null;
+}
+
 export interface ResultSummary {
   id: string;
-  kind: 'rack' | 'lesson';
+  kind: 'rack' | 'lesson' | 'night';
   mode: Mode;
   outcome: 'win' | 'loss' | 'cleared' | 'missed' | 'conceded' | 'restart';
   title: string;
@@ -75,6 +98,7 @@ export interface ResultSummary {
   records?: string[];
   rivalFirstWin?: boolean;
   decor?: string | null;
+  night?: { id: string; stars: number[]; paidBefore: number; paidAfter: number; bestBefore: number };
   tip: string;
   rivalId: string | null;
   lessonId: string | null;
@@ -102,6 +126,9 @@ export interface SaveData {
   records: { bestRun: number; fastestWin: number };
   cupsWon: string[];
   cupRun: CupRun | null;
+  /** Club Nights (v4) */
+  nights: Record<string, NightRecord>;
+  nightRun: NightRun | null;
   stats: { racks: number; wins: number; losses: number; pots: number; banks: number; combos: number; breakAndRuns: number; goldenBreaks: number; fouls: number };
   processed: string[];
   lastRival: string;
@@ -114,7 +141,7 @@ export interface SaveData {
 }
 
 export function defaultSettings(): Settings {
-  return { sfx: 0.8, ambience: 0.35, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal' };
+  return { sfx: 0.8, ambience: 0.35, music: 0.55, muted: false, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal' };
 }
 
 export function newSave(now = Date.now()): SaveData {
@@ -137,6 +164,8 @@ export function newSave(now = Date.now()): SaveData {
     records: { bestRun: 0, fastestWin: 0 },
     cupsWon: [],
     cupRun: null,
+    nights: {},
+    nightRun: null,
     stats: { racks: 0, wins: 0, losses: 0, pots: 0, banks: 0, combos: 0, breakAndRuns: 0, goldenBreaks: 0, fouls: 0 },
     processed: [],
     lastRival: 'mia',
@@ -245,6 +274,20 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     cr && typeof cr === 'object' && CUPS.some((c) => c.id === cr.cupId)
       ? { cupId: cr.cupId as string, stage: int(cr.stage, 0, 0, 3), wins: int(cr.wins, 0, 0, 3), losses: int(cr.losses, 0, 0, 3), rackNo: int(cr.rackNo, 0, 0, 20), matchId: str(cr.matchId, 'cup'), seed: int(cr.seed, 1, 0, 2 ** 32) }
       : null;
+  s.nights = {};
+  if (o.nights && typeof o.nights === 'object')
+    for (const [k, v] of Object.entries(o.nights as Record<string, unknown>)) {
+      if (!NIGHTS.some((n) => n.id === k) || !v || typeof v !== 'object') continue;
+      const nv = v as Record<string, unknown>;
+      const last = Array.isArray(nv.last) && nv.last.length === 3 && nv.last.every((x) => x === 0 || x === 1) ? (nv.last as number[]) : null;
+      s.nights[k] = { best: int(nv.best, 0, 0, 3), paid: int(nv.paid, 0, 0, 3), plays: int(nv.plays, 0), last };
+    }
+  const nr = o.nightRun as Record<string, unknown> | null;
+  s.nightRun =
+    nr && typeof nr === 'object' && NIGHTS.some((n) => n.id === nr.nightId) && Array.isArray(nr.stars) && nr.stars.every((x) => x === 0 || x === 1)
+      ? { nightId: nr.nightId as string, index: int(nr.index, 0, 0, 2), stars: (nr.stars as number[]).slice(0, 3), shots: int(nr.shots, 0, 0, 9), attempt: str(nr.attempt, 'n0') }
+      : null;
+  if (s.nightRun && s.nightRun.stars.length !== s.nightRun.index) s.nightRun = null;
   const st = (o.stats ?? {}) as Record<string, unknown>;
   (Object.keys(d.stats) as (keyof SaveData['stats'])[]).forEach((k) => (s.stats[k] = int(st[k], 0)));
   s.stats = { ...s.stats };
@@ -256,6 +299,9 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
   s.settings = {
     sfx: num(se.sfx, ds.sfx, 0, 1),
     ambience: num(se.ambience, ds.ambience, 0, 1),
+    // v4: music is new. Older saves that turned effects fully off keep silence; otherwise a gentle default
+    music: num(se.music, version < 4 && se.sfx === 0 ? 0 : ds.music, 0, 1),
+    muted: bool(se.muted, version < 4 ? se.sfx === 0 && (se.ambience === 0 || se.ambience === undefined) : false),
     guide: oneOf(se.guide, ['full', 'short', 'pro'] as const, ds.guide),
     hand: oneOf(se.hand, ['right', 'left'] as const, ds.hand),
     input: oneOf(se.input, ['pull', 'shoot'] as const, ds.input),

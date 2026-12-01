@@ -1,4 +1,4 @@
-import { ECONOMY, VENUES, GOALS, LESSONS, RIVALS, TRACKS, DECOR_SETS, LEVELS, goal, item, lesson, cup, rival, venue, BRASS_RAIL_RACKS, Venue, Slot, Track } from './data';
+import { ECONOMY, VENUES, GOALS, LESSONS, RIVALS, TRACKS, DECOR_SETS, LEVELS, ITEMS, NIGHTS, NIGHT_TIERS, night, goal, item, lesson, cup, rival, venue, BRASS_RAIL_RACKS, Venue, Slot, Track } from './data';
 import type { SaveData, LiveMatch, ResultSummary } from './save';
 import type { Judgement } from '../core/rules';
 
@@ -83,8 +83,125 @@ function grantLedgers(s: SaveData): { earned: string[]; set: string | null } {
     }
     set = d.id;
   }
+  earned.push(...grantEarned(s));
   return { earned, set };
 }
+
+/** Is an earned item's saved-fact requirement met? (rival signatures and track golds are granted by their own events) */
+export function earnMet(s: SaveData, it: { slot: string; earn?: { kind: string; id: string } }): boolean {
+  const e = it.earn;
+  if (!e) return false;
+  switch (e.kind) {
+    case 'cup':
+      return s.cupsWon.includes(e.id);
+    case 'rivals':
+      return venue(e.id).rivals.every((r) => (s.rivalWins[r] ?? 0) > 0);
+    case 'drills':
+      return LESSONS.filter((l) => l.venue === e.id).every((l) => !!s.lessons[l.id]?.cleared);
+    case 'night':
+      return (s.nights[e.id]?.paid ?? 0) >= 3;
+    case 'ledger':
+      return it.slot === 'trim' && venueLedger(s, e.id).complete;
+  }
+  return false;
+}
+
+/** Idempotent grants of v3 earned items from saved facts (cup titles, venue rivals, drills, Night Gold, ledgers). */
+export function grantEarned(s: SaveData): string[] {
+  const out: string[] = [];
+  for (const it of ITEMS) {
+    if (!it.earn || s.owned.includes(it.id)) continue;
+    if (!['cup', 'rivals', 'drills', 'night'].includes(it.earn.kind) && !(it.earn.kind === 'ledger' && it.slot === 'trim')) continue;
+    if (earnMet(s, it)) {
+      s.owned.push(it.id);
+      out.push(it.id);
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Club Nights
+export function nightOpen(s: SaveData, id: string): boolean {
+  const n = night(id);
+  return !!n && s.xp >= n.xp;
+}
+export function nightTier(stars: number): string {
+  return ['No stars', 'Bronze', 'Silver', 'Gold'][Math.max(0, Math.min(3, stars))];
+}
+
+/**
+ * Settle a finished Club Night attempt. Each tier (Bronze, Silver, Gold) pays once per Night, keyed by Night and tier,
+ * so a first three-star run pays 35+60+90 coins and 10+15+25 XP. Nights never touch tracks, cups or rival wins.
+ */
+export function settleNight(s0: SaveData, nightId: string, stars: number[], attemptId: string): { save: SaveData; summary: ResultSummary; duplicate: boolean } {
+  const n = night(nightId)!;
+  const id = `night:${nightId}:${attemptId}`;
+  if (s0.processed.includes(id) && s0.lastResult?.id === id) return { save: s0, summary: s0.lastResult, duplicate: true };
+  const s = clone(s0);
+  const total = stars.reduce((a, b) => a + b, 0);
+  const rec = s.nights[nightId] ?? { best: 0, paid: 0, plays: 0, last: null };
+  const bestBefore = rec.best;
+  const paidBefore = rec.paid;
+  let coins = 0;
+  let xp = 0;
+  const keys: string[] = [];
+  for (let t = 1; t <= total; t++) {
+    const key = `night-tier:${nightId}:${t}`;
+    if (t <= rec.paid || s.processed.includes(key)) continue;
+    coins += NIGHT_TIERS[t - 1].coins;
+    xp += NIGHT_TIERS[t - 1].xp;
+    keys.push(key);
+  }
+  rec.paid = Math.max(rec.paid, total);
+  rec.best = Math.max(rec.best, total);
+  rec.plays++;
+  rec.last = stars.slice(0, 3);
+  s.nights[nightId] = rec;
+  const xpBefore = s.xp;
+  s.coins += coins;
+  s.xp += xp;
+  const led = grantLedgers(s);
+  const before = nextVenue(xpBefore);
+  const records = total > bestBefore && paidBefore > 0 ? [`New best: ${total} star${total === 1 ? '' : 's'}`] : [];
+  const summary: ResultSummary = {
+    id,
+    kind: 'night',
+    mode: 'night',
+    outcome: total > 0 ? 'cleared' : 'missed',
+    title: `${n.name}: ${nightTier(total)}`,
+    detail: coins ? 'New tier reached. Each tier pays once.' : total > 0 ? 'Tiers already paid. Play again for a better run any time.' : 'No stars this time. Nights are free to replay.',
+    eligible: coins > 0,
+    coins,
+    xp,
+    xpBefore,
+    xpAfter: s.xp,
+    venueOpened: before && s.xp >= before.xp ? before.id : null,
+    goalId: s.pin,
+    goalBefore: 0,
+    goalAfter: 0,
+    goalNeed: 0,
+    goalDone: false,
+    earned: led.earned,
+    badge: null,
+    trophy: null,
+    cupBonus: 0,
+    cup: null,
+    tip: n.theme,
+    rivalId: null,
+    lessonId: null,
+    levelBefore: levelOf(xpBefore),
+    levelAfter: levelOf(s.xp),
+    records,
+    decor: led.set,
+    night: { id: nightId, stars: stars.slice(0, 3), paidBefore, paidAfter: rec.paid, bestBefore },
+  };
+  s.processed.push(id, ...keys);
+  if (s.processed.length > 300) s.processed = s.processed.slice(-300);
+  s.lastResult = summary;
+  s.nightRun = null;
+  return { save: s, summary, duplicate: false };
+}
+export { NIGHTS };
 
 // ---------------------------------------------------------------- goals
 export interface GoalView {

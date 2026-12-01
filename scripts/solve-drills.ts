@@ -4,7 +4,7 @@
  * The tests replay each stored witness, so a physics or layout change that breaks a drill fails CI.
  */
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
-import { LESSONS, lessonTarget, type Lesson } from '../src/game/data';
+import { LESSONS, NIGHTS, encounterLesson, lessonTarget, lessonSteps, type Lesson } from '../src/game/data';
 import { lessonBalls, judgeLesson } from '../src/game/lessons';
 import { applyStrike, strikeVec, run, cloneBalls, canPlace, type Ball } from '../src/core/physics';
 
@@ -35,12 +35,12 @@ function search(l: Lesson, base: Ball[], step: number, budget = 400000): { w: W;
   const g = l.goal;
   const target = lessonTarget(l, step);
   const wide = g.kind === 'kick';
-  const medium = g.kind === 'bank' || g.kind === 'route' || (g.kind === 'pot-zone' && g.cueRail) || g.kind === 'safety';
+  const medium = g.kind === 'breakout' || g.kind === 'bank' || g.kind === 'route' || (g.kind === 'pot-zone' && g.cueRail) || g.kind === 'safety';
   const span = wide ? Math.PI : medium ? 0.5 : 0.14;
   const stepA = wide ? 0.003 : medium ? 0.0012 : 0.0006;
   const pows = [0.25, 0.32, 0.18, 0.4, 0.5, 0.12, 0.62, 0.75, 0.9];
-  const bs = g.kind === 'pot-zone' || g.kind === 'route' || g.kind === 'safety' || g.kind === 'kick' || g.kind === 'pattern' ? [0, -0.6, 0.6, -1, 1, -0.3, 0.3] : [0, -0.4];
-  const as = (g.kind === 'pot-zone' && g.cueRail) || g.kind === 'route' ? [0, -0.8, 0.8] : [0];
+  const bs = g.kind === 'pot-zone' || g.kind === 'route' || g.kind === 'safety' || g.kind === 'kick' || g.kind === 'pattern' || g.kind === 'sequence' || g.kind === 'breakout' || g.kind === 'bank' ? [0, -0.6, 0.6, -1, 1, -0.3, 0.3] : [0, -0.4];
+  const as = (g.kind === 'pot-zone' && g.cueRail) || g.kind === 'route' || g.kind === 'breakout' ? [0, -0.8, 0.8] : [0];
   const places: ([number, number] | undefined)[] = [];
   if (l.place === 'kitchen' && step === 0) {
     for (let x = 200; x >= 40; x -= 20) for (let y = 40; y <= 400; y += 20) if (canPlace(base, x, y, true, 0)) places.push([x, y]);
@@ -67,8 +67,9 @@ function search(l: Lesson, base: Ball[], step: number, budget = 400000): { w: W;
 }
 
 const result: Record<string, { witness: W[]; precision: string }> = { ...prev };
-for (const l of LESSONS) {
-  if (only && l.id !== only) continue;
+const ALL: Lesson[] = [...LESSONS, ...NIGHTS.flatMap((n) => n.encounters.map((_, i) => encounterLesson(n, i)))];
+for (const l of ALL) {
+  if (only === '--missing' ? !!prev[l.id] : only && l.id !== only) continue;
   const t0 = Date.now();
   const base = lessonBalls(l);
   const first = search(l, base, 0);
@@ -77,17 +78,24 @@ for (const l of LESSONS) {
     continue;
   }
   const wit: W[] = [first.w];
-  if (l.goal.kind === 'pattern') {
-    const second = search(l, first.B, 1);
-    if (!second) {
-      console.log(`FAIL ${l.id}: no second-shot solution`);
-      continue;
+  const bases: Ball[][] = [base];
+  let cur = first.B;
+  let failed = false;
+  for (let st = 1; st < lessonSteps(l); st++) {
+    const nx = search(l, cur, st);
+    if (!nx) {
+      console.log(`FAIL ${l.id}: no solution for shot ${st + 1}`);
+      failed = true;
+      break;
     }
-    wit.push(second.w);
+    bases.push(cur);
+    wit.push(nx.w);
+    cur = nx.B;
   }
+  if (failed) continue;
   // precision: does one fine-aim tap either side still succeed?
   const w0 = wit[wit.length - 1];
-  const baseLast = wit.length > 1 ? first.B : base;
+  const baseLast = bases[wit.length - 1];
   const ok = [-0.0017, 0.0017].every((d) => attempt(l, baseLast, { ...w0, ang: w0.ang + d }, wit.length - 1).out.success);
   result[l.id] = { witness: wit, precision: ok ? 'relaxed' : 'precise' };
   console.log(`ok ${l.id} ${JSON.stringify(wit)} ${ok ? 'relaxed' : 'precise'} (${Date.now() - t0} ms)`);
