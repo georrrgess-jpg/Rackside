@@ -14,6 +14,8 @@ export interface CueLook {
   accent: string;
   ferrule: string;
   tip: string;
+  pattern?: string;
+  accent2?: string;
 }
 
 export interface Zone {
@@ -478,6 +480,61 @@ export class Scene {
     }
   }
 
+  /** Inlay marks on the forearm, matching the Cue Locker artwork. */
+  private cuePattern(look: CueLook, x0: number, x1: number, width: (x: number) => number): void {
+    const ctx = this.ctx;
+    const a = look.accent;
+    const b = look.accent2 ?? look.accent;
+    const n = 5;
+    ctx.save();
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < n; i++) {
+      const x = x0 + ((i + 0.5) / n) * (x1 - x0);
+      const w = width(x) * 0.8;
+      ctx.fillStyle = i % 2 ? b : a;
+      ctx.strokeStyle = i % 2 ? b : a;
+      switch (look.pattern) {
+        case 'bands':
+        case 'rings':
+          ctx.fillRect(x - 1.2, -w, 2.4, w * 2);
+          break;
+        case 'stripe':
+          if (i === 0) ctx.fillRect(x0, -w * 0.25, x1 - x0, w * 0.5);
+          break;
+        case 'diamond':
+        case 'mosaic':
+        case 'crown':
+          ctx.beginPath();
+          ctx.moveTo(x - 4, 0);
+          ctx.lineTo(x, -w);
+          ctx.lineTo(x + 4, 0);
+          ctx.lineTo(x, w);
+          ctx.fill();
+          break;
+        case 'chevron':
+          ctx.beginPath();
+          ctx.moveTo(x - 2, -w);
+          ctx.lineTo(x + 2.5, 0);
+          ctx.lineTo(x - 2, w);
+          ctx.stroke();
+          break;
+        case 'dots':
+        case 'circuit':
+          ctx.beginPath();
+          ctx.arc(x, i % 2 ? -w * 0.4 : w * 0.4, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        case 'leaf':
+        case 'wave':
+          ctx.beginPath();
+          ctx.ellipse(x, 0, 3.5, w * 0.6, 0.6, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+      }
+    }
+    ctx.restore();
+  }
+
   private drawCue(ang: number, pull: number, look: CueLook, alpha: number, cx: number, cy: number): void {
     const ctx = this.ctx;
     ctx.save();
@@ -527,9 +584,11 @@ export class Scene {
     seg(tip + L * 0.735, tip + L * 0.88, look.wrap);
     seg(tip + L * 0.88, tip + L * 0.895, look.accent);
     seg(tip + L * 0.895, tip + L, look.butt);
+    if (look.pattern && look.pattern !== 'plain') this.cuePattern(look, tip + L * 0.575, tip + L * 0.715, width);
     ctx.restore();
   }
 }
+
 
 function roundRectPath(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath();

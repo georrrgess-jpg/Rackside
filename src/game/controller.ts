@@ -686,6 +686,8 @@ export class MatchController {
       accent: cueItem.accent ?? '#c48a4a',
       ferrule: s.equipped.ferrule === 'brass-ferrule' ? '#d9b36a' : '#f4efe4',
       tip: s.equipped.chalk === 'brass-chalk' ? '#d9a441' : '#3f78c8',
+      pattern: item(s.equipped.cue ?? 'cue-house')?.pattern,
+      accent2: cueItem.accent2,
     };
     let pull = 0;
     let showCue = false;
@@ -1592,6 +1594,21 @@ export class MatchController {
     }
     this.safety = d.call.safety;
     this.shoot(d.strike.pow);
+    return true;
+  }
+
+  /** Test hook: play the drill's stored witness for the current step through the normal input path. */
+  debugLessonShot(): boolean {
+    const w = this.lesson?.witness?.[this.lessonStep];
+    if (!w || this.phase !== 'aim') return false;
+    if (w.place) this.moveCueBall(w.place[0], w.place[1]);
+    this.setAim(w.ang);
+    this.setSpin(w.a, w.b);
+    if (w.call !== undefined) {
+      this.pocket8 = w.call;
+      this.pocket8Manual = true;
+    }
+    this.shoot(w.pow);
     return true;
   }
 

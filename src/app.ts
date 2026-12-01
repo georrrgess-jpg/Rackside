@@ -1,8 +1,9 @@
 import { makeStore, load, persist, Store, SaveData, LiveMatch, newSave, exportSave, importSave, Mode, ResultSummary } from './game/save';
 import { settleRack, settleLesson, buy, equip, unequip, pin, isVenueOpen, clone } from './game/economy';
-import { rival, venue, VENUES, LESSONS, item, cup as getCup } from './game/data';
+import { rival, venue, VENUES, LESSONS, item, cup as getCup, cupRival } from './game/data';
 import { MatchController, Host, StartOpts } from './game/controller';
-import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet } from './ui/screens';
+import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, CareerUi, ClubUi } from './ui/screens';
+import { recommendation } from './game/economy';
 import { sfx } from './audio/sfx';
 
 declare const __BUILD_COMMIT__: string;
@@ -17,8 +18,8 @@ export class App implements Host {
   root: HTMLElement;
   screen: Screen = 'home';
   ctl: MatchController | null = null;
-  careerSel = { venue: 'neighborhood', rival: 'mia' };
-  clubUi: { tab: string; sel: string | null } = { tab: 'cues', sel: null };
+  careerSel: CareerUi = { venue: 'neighborhood', rival: 'mia', allOpen: false };
+  clubUi: ClubUi = { tab: 'cues', sel: null, filter: 'all' };
   settingsUi: { exportText: string | null; msg: string } = { exportText: null, msg: '' };
   private raf = 0;
   private lastT = 0;
@@ -33,15 +34,21 @@ export class App implements Host {
     this.data = r.save;
     this.loadStatus = r.status;
     if (r.status !== 'ok' && r.status !== 'new') this.persist();
-    const lr = rival(this.data.lastRival);
-    this.careerSel = { venue: isVenueOpen(this.data, lr.venue) ? lr.venue : 'neighborhood', rival: isVenueOpen(this.data, lr.venue) ? lr.id : 'mia' };
+    this.resetCareerSel();
     sfx.setVolumes(this.data.settings.sfx, this.data.settings.ambience);
     this.bindGlobal();
     this.applyMotion();
     this.render();
     if (r.status === 'recovered-backup' || r.status === 'reset-corrupt' || r.status === 'repaired') {
-      this.toast(r.status === 'reset-corrupt' ? 'Your save could not be read, so a fresh one was started.' : 'Your save was repaired.');
+      this.toast(r.status === 'reset-corrupt' ? 'Your save could not be read, so a fresh one was started.' : r.status === 'repaired' ? 'Your save was updated for this version.' : 'Your save was restored from the last good backup.');
     }
+  }
+
+  /** Career opens on the newest open venue with its first unbeaten rival selected. */
+  private resetCareerSel(venueId?: string, rivalId?: string): void {
+    const v = venue(venueId ?? defaultVenue(this.data));
+    const fresh = v.rivals.find((r) => !(this.data.rivalWins[r] ?? 0)) ?? v.rivals[0];
+    this.careerSel = { venue: v.id, rival: rivalId && v.rivals.includes(rivalId) ? rivalId : fresh, allOpen: false };
   }
 
   // ---------------------------------------------------------------- host
@@ -246,9 +253,45 @@ export class App implements Host {
         return;
       case 'nav':
         if (this.ctl) this.endMatch();
-        if (b === 'club' && c === 'goals') this.clubUi = { tab: 'goals', sel: null };
-        else if (b === 'club') this.clubUi = { tab: this.clubUi.tab, sel: null };
+        if (b === 'club' && c === 'goals') this.clubUi = { tab: 'goals', sel: null, filter: 'all' };
+        else if (b === 'club') this.clubUi = { ...this.clubUi, sel: null };
+        if (b === 'career' && !isVenueOpen(s, this.careerSel.venue)) this.resetCareerSel();
         this.go(b as Screen);
+        return;
+      case 'continue': {
+        const rec = recommendation(s);
+        const rid = rec && rec.act.startsWith('career-rival:') ? rec.act.split(':')[1] : this.quickRival();
+        this.data.lastRival = rid;
+        this.withLiveCheck(() => this.startMatch({ mode: 'career', rivalId: rid, venueId: rival(rid).venue }));
+        return;
+      }
+      case 'visit-next':
+        this.resetCareerSel();
+        this.careerSel.allOpen = true;
+        this.go('career');
+        return;
+      case 'career-rival': {
+        const r = rival(b);
+        if (!isVenueOpen(s, r.venue)) {
+          this.toast(`${r.name} plays at ${venue(r.venue).name}, which opens at ${venue(r.venue).xp.toLocaleString()} XP.`);
+          return;
+        }
+        this.root.querySelector('.sheet-wrap')?.remove();
+        this.resetCareerSel(r.venue, r.id);
+        this.go('career');
+        return;
+      }
+      case 'ledger':
+        this.root.querySelector('.sheet-wrap')?.remove();
+        if (!isVenueOpen(s, b)) {
+          this.toast(`${venue(b).name} opens at ${venue(b).xp.toLocaleString()} XP.`);
+          return;
+        }
+        this.root.insertAdjacentHTML('beforeend', ledgerSheet(s, b));
+        return;
+      case 'filter':
+        this.clubUi.filter = b;
+        this.render();
         return;
       case 'close-sheet': {
         const sh = el?.closest('.sheet-wrap');
@@ -282,8 +325,7 @@ export class App implements Host {
       }
       case 'venue':
         if (!isVenueOpen(s, b)) return;
-        this.careerSel.venue = b;
-        if (rival(this.careerSel.rival).venue !== b) this.careerSel.rival = venue(b).rivals[0];
+        this.resetCareerSel(b);
         this.render();
         return;
       case 'rival':
@@ -293,7 +335,7 @@ export class App implements Host {
         this.render();
         return;
       case 'visit':
-        this.careerSel = { venue: b, rival: venue(b).rivals[0] };
+        this.resetCareerSel(b);
         this.go('career');
         return;
       case 'cup':
@@ -306,10 +348,10 @@ export class App implements Host {
         const go = () => {
           if (!this.data.cupRun || this.data.cupRun.cupId !== b) {
             const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-            this.data.cupRun = { cupId: b, wins: 0, losses: 0, rackNo: 0, matchId: `c${seed.toString(36)}`, seed };
+            this.data.cupRun = { cupId: b, stage: 0, wins: 0, losses: 0, rackNo: 0, matchId: `c${seed.toString(36)}`, seed };
             this.persist();
           }
-          this.startMatch({ mode: 'cup', rivalId: cupDef.rival, venueId: cupDef.venue, cupId: b });
+          this.startMatch({ mode: 'cup', rivalId: cupRival(cupDef, this.data.cupRun!.stage), venueId: cupDef.venue, cupId: b });
         };
         if (s.live && s.live.cupId === b) this.startMatch({ mode: 'cup', live: s.live });
         else this.withLiveCheck(go);
@@ -345,7 +387,7 @@ export class App implements Host {
         if (s.live) return this.startMatch({ mode: s.live.mode, live: s.live });
         if (r?.cup && !r.cup.over && s.cupRun) {
           const cd = getCup(s.cupRun.cupId)!;
-          return this.startMatch({ mode: 'cup', rivalId: cd.rival, venueId: cd.venue, cupId: cd.id });
+          return this.startMatch({ mode: 'cup', rivalId: cupRival(cd, s.cupRun.stage), venueId: cd.venue, cupId: cd.id });
         }
         const rid = r?.rivalId && isVenueOpen(s, rival(r.rivalId).venue) ? r.rivalId : this.quickRival();
         const mode: Mode = r?.mode === 'career' ? 'career' : 'quick';
@@ -363,9 +405,12 @@ export class App implements Host {
         this.toast('Wall Sign applied. It now hangs in your lounge.');
         return;
       case 'equip-earned': {
-        const part = s.lastResult?.earned.find((e) => e.startsWith('brass'));
-        if (part) this.commit(equip(s, part));
-        this.clubUi = { tab: item(part ?? '')?.slot === 'ferrule' ? 'cues' : 'decor', sel: part ?? null };
+        const part = b && s.owned.includes(b) ? b : s.lastResult?.earned[0];
+        if (part) {
+          this.commit(equip(s, part));
+          this.toast(`${item(part)?.name} equipped. You will see it in your next rack.`);
+        }
+        this.clubUi = { tab: item(part ?? '')?.slot === 'cue' || item(part ?? '')?.slot === 'ferrule' ? 'cues' : 'decor', sel: part ?? null, filter: 'all' };
         this.go('club');
         return;
       }
@@ -380,7 +425,7 @@ export class App implements Host {
         return;
       }
       case 'tab':
-        this.clubUi = { tab: b, sel: null };
+        this.clubUi = { tab: b, sel: null, filter: 'all' };
         this.render();
         return;
       case 'sel':
@@ -428,9 +473,15 @@ export class App implements Host {
         }
         const imp = importSave(box.value);
         if (imp) {
-          imp.live = null;
-          this.commit(imp);
-          this.settingsUi = { exportText: null, msg: 'Save imported.' };
+          this.pendingConfirm = () => {
+            imp.live = null;
+            this.commit(imp);
+            this.resetCareerSel();
+            this.settingsUi = { exportText: null, msg: 'Save imported.' };
+            this.render();
+          };
+          this.root.insertAdjacentHTML('beforeend', confirmSheet(`Replace this device's progress with the imported save (${imp.coins} coins, ${imp.xp} XP)?`, 'Import', 'confirm-yes'));
+          return;
         } else this.settingsUi = { exportText: box.value, msg: 'That code could not be read.' };
         this.render();
         return;
@@ -438,10 +489,16 @@ export class App implements Host {
       case 'reset':
         this.pendingConfirm = () => {
           this.commit(newSave());
-          this.careerSel = { venue: 'neighborhood', rival: 'mia' };
+          this.resetCareerSel();
           this.go('home');
         };
-        this.root.insertAdjacentHTML('beforeend', confirmSheet('Reset all progress? Coins, XP, items and records will be erased.', 'Reset', 'confirm-yes'));
+        this.root.insertAdjacentHTML('beforeend', confirmSheet('Reset all progress? Coins, XP, items and records will be erased.', 'Reset', 'confirm-yes', `<button class="btn btn-ghost" data-act="export-close">Export a backup first</button>`));
+        return;
+      case 'export-close':
+        el?.closest('.sheet-wrap')?.remove();
+        this.pendingConfirm = null;
+        this.settingsUi = { exportText: exportSave(s), msg: 'Backup code below. Copy it before resetting.' };
+        this.render();
         return;
       case 'rules':
         this.openRules();
