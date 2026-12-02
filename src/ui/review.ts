@@ -7,7 +7,7 @@ import { PHY } from '../core/table';
 import { Ball, Strike, cloneBalls, applyStrike, strikeVec, newSim, step, run, SimEvent } from '../core/physics';
 import { bakeTable, TableLook } from '../render/table';
 import { RAIL } from '../render/view';
-import { BALL_COLORS } from '../render/balls';
+import { drawBallPreview } from '../render/balls';
 
 export interface ReviewShot {
   pre: Ball[];
@@ -103,32 +103,8 @@ export function openReview(host: HTMLElement, shot: ReviewShot, look: TableLook,
     done = false;
     acc = 0;
   };
-  const drawBall = (b: Ball) => {
-    const r = PHY.R;
-    g.beginPath();
-    g.arc(b.x, b.y, r, 0, Math.PI * 2);
-    const stripe = b.n >= 9;
-    g.fillStyle = stripe ? '#f7f3e8' : BALL_COLORS[b.n];
-    g.fill();
-    if (stripe) {
-      g.save();
-      g.clip();
-      g.fillStyle = BALL_COLORS[b.n];
-      g.fillRect(b.x - r, b.y - r * 0.55, 2 * r, r * 1.1);
-      g.restore();
-    }
-    if (b.n > 0) {
-      g.beginPath();
-      g.arc(b.x, b.y, r * 0.42, 0, Math.PI * 2);
-      g.fillStyle = '#fff';
-      g.fill();
-      g.fillStyle = '#151319';
-      g.font = `bold ${r * 0.6}px system-ui, sans-serif`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(String(b.n), b.x, b.y + 0.5);
-    }
-  };
+  // the same ball set and finish the rack was played with (sprites are cached, so a replay frame stays cheap)
+  const drawBall = (b: Ball) => drawBallPreview(g, look.balls ?? null, b.n, b.x, b.y, PHY.R, undefined, { felt: look.felt, clarity: !!look.clarity });
   const draw = () => {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(table, 0, 0);
