@@ -174,7 +174,7 @@ export class Coach {
     if (ev.t === 'aimed' && step === 0 && !this.aimedOnce) {
       this.aimedOnce = true;
       this.say({
-        text: pull ? 'Now <b>drag the power bar up</b> from the bottom and let go. Easy does it, you don’t need to smash it.' : 'Now set the power on the strip and press <b>Shoot</b>. Easy does it.',
+        text: pull ? 'Now <b>pull the power strip down</b> and let go. Easy does it, you don’t need to smash it.' : 'Now set the power on the strip and press <b>Shoot</b>. Easy does it.',
         vo: 'power',
         glow: pull ? '.strip' : '.shoot',
       });

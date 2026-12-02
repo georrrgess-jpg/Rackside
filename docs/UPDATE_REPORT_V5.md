@@ -32,12 +32,9 @@ The match HUD was rebuilt (`src/match.css`, scoped to `.match.v5`):
 - **Tap:** a quick tap aims straight at the tapped ball's centre (0.000° error in tests) or at the tapped spot.
 - **Aim wheel:** a new ridged wheel between the arrows. Drag it sideways for 0.06° per pixel. The arrows still nudge and repeat when held.
 
-## Power slider: bottom to top
+## Power slider
 
-- **Use:** drag up from the bottom of the bar and release to shoot. Slide back to the bottom or sideways to cancel.
-- **Look:** the fill rises teal → amber → red, with a glow past 80% and a grip handle.
-- **Shoot mode:** "Power + Shoot" also measures from the bottom.
-- **Text:** tutorial text and Velvet's voice line were updated. The new line was generated with the same ElevenLabs voice.
+The bottom-to-top version was reverted at the owner's request: the power strip is again pulled down from the top and released to shoot. Slide back up or sideways to cancel. The original tutorial text and voice line are restored. The new look stays: the side-column placement, the teal-to-red fill and the glow past 80%.
 
 ## More exciting
 

@@ -290,9 +290,9 @@ export class MatchController {
       <div class="table-slot"></div>
       <aside class="side hud">
         <div class="power" aria-label="Power">
-          <span class="pval tnum"></span>
-          <div class="strip" role="slider" aria-label="Power: drag up from the bottom and release to shoot" aria-valuemin="0" aria-valuemax="100" tabindex="0"><div class="fill"></div><div class="ticks"></div><div class="handle"><i></i></div></div>
           <span class="plabel">Power</span>
+          <div class="strip" role="slider" aria-label="Power strip: pull down and release to shoot" aria-valuemin="0" aria-valuemax="100" tabindex="0"><div class="fill"></div><div class="ticks"></div><div class="handle"><i></i></div></div>
+          <span class="pval tnum"></span>
         </div>
         <div class="spin" role="group" aria-label="Spin: drag to set where the cue hits; double tap to reset"><div class="cb"><div class="dot"></div></div><span class="slbl">Spin</span></div>
       </aside>
@@ -1341,7 +1341,7 @@ export class MatchController {
       <h2>Paused</h2>
       <button class="btn btn-primary" data-act="resume">Resume</button>
       <button class="btn btn-secondary" data-act="pause-rules">Rules</button>
-      <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Drag and release</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
+      <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Pull strip</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
       <div class="set-row"><label>Controls side</label><button class="tg on" data-act="set-hand">${s.hand === 'right' ? 'Right hand' : 'Left hand'}</button></div>
       ${isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost" data-act="concede" style="border-color:#7a3a4a;color:#ffb3b3">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : 'Leave practice'}</button>`}
     </div>`;
@@ -1548,7 +1548,7 @@ export class MatchController {
     if (this.settings().input === 'shoot') {
       this.setPowerFromY(e.clientY);
     } else {
-      // wrong-axis gestures and sliding back to the bottom cancel the shot
+      // wrong-axis gestures and backing off to the top cancel the pull
       const side = Math.abs(e.clientX - d.x0);
       d.cancel = side > 70 || this.dragPower() < 0.03;
     }
@@ -1565,7 +1565,7 @@ export class MatchController {
       if (!d.cancel && side <= 70 && p >= 0.03) {
         this.power = p;
         this.shoot(p);
-      } else if (p > 0.005) this.toast('Shot cancelled. Drag the power bar up and release to shoot.', 'good');
+      } else if (p > 0.005) this.toast('Pull cancelled. Pull down and release to shoot.', 'good');
     }
     this.updatePower();
   }
@@ -1577,8 +1577,7 @@ export class MatchController {
   private pullPower(clientY: number, from?: { y0: number }): number {
     const d = from ?? this.drag;
     const y0 = d ? d.y0 : clientY;
-    // power grows as the finger moves UP from where it touched (bottom-to-top slider)
-    return Math.max(0, Math.min(1, (y0 - clientY) / this.stripLen()));
+    return Math.max(0, Math.min(1, (clientY - y0) / this.stripLen()));
   }
   private dragPower(): number {
     const d = this.drag;
@@ -1588,7 +1587,7 @@ export class MatchController {
   }
   private setPowerFromY(clientY: number): void {
     const r = this.els.strip.getBoundingClientRect();
-    this.power = Math.max(0.02, Math.min(1, (r.bottom - 11 - clientY) / this.stripLen()));
+    this.power = Math.max(0.02, Math.min(1, (clientY - r.top - 11) / this.stripLen()));
   }
 
   private cancelPower(msg?: string): void {
@@ -1808,12 +1807,12 @@ export class MatchController {
     const p = pull ? (d ? this.dragPower() : 0) : this.power;
     const len = this.stripLen();
     fill.style.height = `${Math.round(p * len)}px`;
-    this.els.handle.style.transform = `translateY(${-Math.round(p * len)}px)`;
+    this.els.handle.style.transform = `translateY(${Math.round(p * len)}px)`;
     this.els.strip.style.setProperty('--p', p.toFixed(3));
     this.els.strip.classList.toggle('hot', p > 0.8);
     this.els.strip.classList.toggle('cancel', !!d?.cancel && pull);
     this.els.strip.setAttribute('aria-valuenow', String(Math.round(p * 100)));
-    this.els.pval.textContent = d && pull ? (d.cancel ? 'Cancel' : `${Math.round(p * 100)}%`) : pull ? '▲' : `${Math.round(this.power * 100)}%`;
+    this.els.pval.textContent = d && pull ? (d.cancel ? 'Cancel' : `${Math.round(p * 100)}%`) : pull ? 'Pull' : `${Math.round(this.power * 100)}%`;
   }
 
   private updateSpinHud(): void {

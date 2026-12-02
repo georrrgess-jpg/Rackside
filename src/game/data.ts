@@ -250,7 +250,7 @@ const LEGACY_LESSONS: Lesson[] = [
     venue: 'neighborhood',
     goal: { kind: 'pot', ball: 1, pocket: 5 },
     text: 'Pot the 1 ball in the marked corner.',
-    hint: 'Drag on the table to aim through the 1. Drag the power bar up about a third and let go.',
+    hint: 'Drag on the table to aim through the 1. Pull the power strip down about a third and let go.',
     balls: [
       [0, L1cue[0], L1cue[1]],
       [1, 700, 320],

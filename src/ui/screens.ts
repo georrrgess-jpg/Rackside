@@ -405,8 +405,8 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: 
     ${topBar('Settings', 'home')}
     <h2 class="section-h">Controls</h2>
     <div class="card">
-      <div class="set-row"><label>Shot control</label>${seg('input', st.input, [['pull', 'Drag and release'], ['shoot', 'Power + Shoot']])}</div>
-      <p class="muted small preview">${st.input === 'pull' ? 'Drag the power bar up from the bottom and let go to shoot. Slide sideways or back to the bottom to cancel. Aim by dragging anywhere on the table (slow drags are finer) or tap a ball to aim straight at it.' : 'Set power on the strip, then press Shoot. Nothing fires until you press it.'}</p>
+      <div class="set-row"><label>Shot control</label>${seg('input', st.input, [['pull', 'Pull strip'], ['shoot', 'Power + Shoot']])}</div>
+      <p class="muted small preview">${st.input === 'pull' ? 'Pull the power strip down and let go to shoot. Slide sideways or back to the top to cancel. Aim by dragging anywhere on the table (slow drags are finer) or tap a ball to aim straight at it.' : 'Set power on the strip, then press Shoot. Nothing fires until you press it.'}</p>
       <div class="set-row"><label>Controls side</label>${seg('hand', st.hand, [['left', 'Left'], ['right', 'Right']])}</div>
       <div class="set-row"><label>Aim guide</label>${seg('guide', st.guide, [['full', 'Full'], ['short', 'Short'], ['pro', 'Pro']])}</div>
       <div class="set-row"><label>Rival pace</label>${seg('rivalPace', st.rivalPace, [['quick', 'Quick'], ['normal', 'Normal']])}</div>
