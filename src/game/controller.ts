@@ -9,11 +9,13 @@ import { mixSeed } from '../core/rng';
 import { Scene, CueLook, DrawState, Zone } from '../render/scene';
 import { rival, lesson as getLesson, item, cup as getCup, cupRival, lessonTarget, lessonSteps, lessonOn8, night as getNight, encounterLesson, Lesson, Night } from './data';
 import { lessonBalls, judgeLesson } from './lessons';
+import { TUTORIAL } from './tutorial';
 import type { SaveData, LiveMatch, GuideMode, Mode } from './save';
 import { sfx } from '../audio/engine';
 import { art } from '../art';
 import { tableLook } from '../render/look';
 import { icon } from '../ui/icons';
+import { esc } from '../ui/screens';
 
 const { R, W, H } = PHY;
 
@@ -26,6 +28,10 @@ export interface Host {
   finishEncounter(success: boolean, message: string): void;
   /** last player stroke, kept in memory for Shot Review (never persisted, never replayed into play) */
   recordShot(shot: { pre: Ball[]; strike: Strike; mode: Mode; lessonId: string | null; step: number }): void;
+  /** tutorial step settled */
+  finishTutorialStep?(success: boolean, message: string): void;
+  /** coach hooks: the onboarding layer listens, gameplay never waits on it */
+  coach?(ev: CoachEvent): void;
   recordPractice(shots: number, pots: number): void;
   leaveMatch(): void;
   openRules(): void;
@@ -33,7 +39,11 @@ export interface Host {
   reducedMotion(): boolean;
 }
 
+export type CoachEvent = { t: 'turn'; bih: boolean; brk?: boolean; on8: boolean; shots: number } | { t: 'aimed' } | { t: 'shot' } | { t: 'group' };
+
 export interface StartOpts {
+  /** tutorial step (mode 'tutorial') */
+  step?: number;
   mode: Mode;
   rivalId?: string;
   venueId?: string;
@@ -106,6 +116,9 @@ export class MatchController {
   private practicePots = 0;
   private lessonAttempt = 0;
   night: Night | null = null;
+  tutorialStep = 0;
+  private playerShots = 0;
+  private aimedSent = false;
   encounter = 0;
   /** strokes used in this Night encounter (allowance = encounter.shots) */
   nightShots = 0;
@@ -131,6 +144,10 @@ export class MatchController {
     if (opts.mode === 'academy') {
       this.lesson = getLesson(opts.lessonId!) ?? null;
       this.balls = lessonBalls(this.lesson!);
+    } else if (opts.mode === 'tutorial') {
+      this.tutorialStep = opts.step ?? 0;
+      this.lesson = TUTORIAL[this.tutorialStep];
+      this.balls = lessonBalls(this.lesson);
     } else if (opts.mode === 'night') {
       this.night = getNight(opts.nightId!)!;
       this.encounter = opts.encounter ?? 0;
@@ -182,6 +199,7 @@ export class MatchController {
     return this.host.save().settings;
   }
   private guideMode(): GuideMode {
+    if (this.mode === 'tutorial') return 'full';
     let g = this.settings().guide;
     const c = this.live?.cupId ? getCup(this.live.cupId) : null;
     if (c && GUIDE_ORDER.indexOf(g) < GUIDE_ORDER.indexOf(c.guideMax)) g = c.guideMax;
@@ -230,22 +248,27 @@ export class MatchController {
     const hand = s.settings.hand;
     const rv = this.live ? rival(this.live.rivalId) : null;
     const isNight = this.mode === 'night';
-    const isLesson = this.mode === 'academy' || isNight;
+    const isTut = this.mode === 'tutorial';
+    const isLesson = this.mode === 'academy' || isNight || isTut;
     const isPractice = this.mode === 'practice';
     const shootBtn = s.settings.input === 'shoot' ? `<button class="btn btn-primary shoot" data-act="shoot">Shoot</button>` : '';
     const top = isLesson || isPractice
-      ? `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${isNight ? this.night!.name : isLesson ? 'Academy' : 'Practice'}</div><div class="muted small">${isNight ? `Club Night · encounter ${this.encounter + 1} of 3` : isLesson ? this.lesson!.skill : 'Free table · no awards'}</div></div></div></div>`
+      ? `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${isTut ? 'Lesson with Velvet' : isNight ? this.night!.name : isLesson ? 'Academy' : 'Practice'}</div><div class="muted small">${isTut ? `Step ${this.tutorialStep + 1} of ${TUTORIAL.length} · ${this.lesson!.skill}` : isNight ? `Club Night · encounter ${this.encounter + 1} of 3` : isLesson ? this.lesson!.skill : 'Free table · no awards'}</div></div></div></div>`
       : `<div class="scoreboard">
-          <div class="sb-side me"><div class="avatar" style="background-image:url('${art('avatar_player')}')"></div><div class="sb-info"><div class="nm">You</div><div class="mini-balls mine"></div></div></div>
+          <div class="sb-side me"><div class="avatar" style="background-image:url('${art('avatar_player')}')"></div><div class="sb-info"><div class="nm">${esc(s.onboarding.name || 'You')}</div><div class="mini-balls mine"></div></div></div>
           <div class="sb-mid"><span class="turn-badge">Your turn</span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>
           <div class="sb-side r them"><div class="avatar" style="background-image:url('${art(rv!.portrait)}')"></div><div class="sb-info"><div class="nm">${rv!.name} <small>AI</small></div><div class="mini-balls theirs"></div></div></div>
         </div>`;
-    const lessonCard = isLesson
+    const lessonCard = isTut
+      ? `<div class="card lesson-card hud coach-slot" aria-live="polite"></div>`
+      : isLesson
       ? `<div class="card lesson-card hud"><div class="lesson-row" style="grid-template-columns:44px 1fr"><div class="badge" style="width:44px;height:44px"><b>${lessonTarget(this.lesson!)}</b></div><div><div class="kicker">${isNight ? `Encounter ${this.encounter + 1} · <span class="night-shots">${this.shotsLabel()}</span>` : `Drill · ${this.lesson!.skill}${this.lesson!.precision === 'precise' ? ' · precise' : ''}`}</div><div class="t">${isNight ? `${this.night!.name}` : this.lesson!.name}</div><div class="muted small">${this.lesson!.text}</div></div></div></div>`
       : '';
     const toggles = isPractice
       ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="rerack">Re-rack</button><button class="tg" data-act="undo">Undo shot</button><button class="tg" data-act="review">Review</button>`
-      : isNight
+      : isTut
+        ? `<button class="tg" data-act="tutorial-skip">Skip tutorial</button>`
+        : isNight
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="skip-encounter">Skip</button>`
         : isLesson
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="hint">Hint</button><button class="tg" data-act="retry">Retry</button>`
@@ -359,6 +382,8 @@ export class MatchController {
       this.host.setLive(this.live);
       if (c.rules.turn === 0) {
         this.phase = 'aim';
+        this.aimedSent = false;
+        queueMicrotask(() => this.phase === 'aim' && this.host.coach?.({ t: 'turn', bih: this.bihActive() && !this.core?.rules.isBreak, brk: !!this.core?.rules.isBreak, on8: this.isOn8(), shots: this.playerShots }));
         const cupDef = this.live?.cupId ? getCup(this.live.cupId) : null;
         this.clock = cupDef && cupDef.clock > 0 ? cupDef.clock : -1;
         this.updateCall();
@@ -374,6 +399,8 @@ export class MatchController {
       this.defaultAim();
       this.phase = 'aim';
       this.clock = -1;
+      this.aimedSent = false;
+      queueMicrotask(() => this.phase === 'aim' && this.host.coach?.({ t: 'turn', bih: this.bihActive() && !this.core?.rules.isBreak, brk: !!this.core?.rules.isBreak, on8: this.isOn8(), shots: this.playerShots }));
     }
     this.updateHud();
   }
@@ -419,6 +446,8 @@ export class MatchController {
     this.stroke = { t: 0, dur: 0.15 - 0.075 * pow, strike: { ang: this.ang, pow, a: this.spinA, b: this.spinB }, call, ai: false, pull: 20 + 70 * pow };
     this.phase = 'stroke';
     this.clock = -1;
+    this.playerShots++;
+    this.host.coach?.({ t: 'shot' });
     this.updateHud();
   }
 
@@ -482,6 +511,27 @@ export class MatchController {
     } else if (this.lesson) {
       const out = judgeLesson(this.lesson, sim.events, this.balls, { step: this.lessonStep, call: this.pocket8 });
       this.pushReview();
+      if (this.mode === 'tutorial') {
+        if (out.success && out.next) {
+          this.lessonStep++;
+          sfx.chime();
+          this.phase = 'pace';
+          this.pace = { t: 0, dur: 0.35, next: () => this.beginTurn() };
+          return;
+        }
+        if (out.success) {
+          this.phase = 'lesson-end';
+          sfx.chime();
+          this.scene.addFloat('NICE!', W / 2, H / 2, '#49e4d2');
+          setTimeout(() => this.host.finishTutorialStep?.(true, out.message), 650);
+        } else {
+          // a miss never ends the lesson: the coach reacts and the table resets
+          this.phase = 'pace';
+          this.pace = { t: 0, dur: 1.1, next: () => this.resetLesson() };
+          this.host.finishTutorialStep?.(false, out.message);
+        }
+        return;
+      }
       if (this.night) {
         this.nightShots++;
         const allow = this.night.encounters[this.encounter].shots;
@@ -566,6 +616,7 @@ export class MatchController {
       if (!silent) sfx.foul();
     } else if (j.assigned) {
       const mine = c.rules.groups[0];
+      if (!silent) this.host.coach?.({ t: 'group' });
       this.toast(`You are ${mine === 'solid' ? 'solids (1-7)' : 'stripes (9-15)'}. ${this.rivalName} is ${mine === 'solid' ? 'stripes' : 'solids'}.`, 'good');
     } else if (j.respot8) {
       this.toast('The 8 dropped with a scratch on the break, so it goes back on the spot.', 'foul');
@@ -1287,6 +1338,10 @@ export class MatchController {
   setAim(a: number): void {
     this.ang = a;
     this.aimMoved = true;
+    if (!this.aimedSent && this.phase === 'aim') {
+      this.aimedSent = true;
+      this.host.coach?.({ t: 'aimed' });
+    }
     this.guideCache = null;
     this.updateCall();
     this.updateCallHud();

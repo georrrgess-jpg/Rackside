@@ -680,5 +680,39 @@
    }
   ],
   "precision": "precise"
+ },
+ "tut-1": {
+  "witness": [
+   {
+    "ang": 0.62549,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "tut-2": {
+  "witness": [
+   {
+    "ang": -0.57187,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "tut-3": {
+  "witness": [
+   {
+    "ang": 0.47735,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0,
+    "call": 5
+   }
+  ],
+  "precision": "relaxed"
  }
 }

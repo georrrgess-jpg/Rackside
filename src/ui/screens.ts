@@ -6,6 +6,7 @@ import type { SaveData, ResultSummary } from '../game/save';
 import { art, bg } from '../art';
 import { icon } from './icons';
 import { cueSvg } from './cue';
+import { DAILY, chestReady, chestCoins, questText, questAct } from '../game/daily';
 import { bakeTable } from '../render/table';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -114,6 +115,7 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
       ${wallet(s)}
       <div class="home-actions">${primary}${secondary}</div>
       <div class="play-tiles"><button class="tile" data-act="nav:academy">${icon('cap')}<span><b>Academy</b><small>${LESSONS.filter((l) => s.lessons[l.id]?.cleared).length}/${LESSONS.length} drills</small></span></button><button class="tile" data-act="practice">${icon('cue')}<span><b>Practice</b><small>Free table</small></span></button><button class="tile tile-wide" data-act="nav:nights">${icon('star')}<span><b>Club Nights</b><small>${s.nightRun ? `Resume ${esc(night(s.nightRun.nightId)!.name)}` : `${Object.values(s.nights).filter((r) => r.best >= 3).length}/${NIGHTS.length} Gold · three short challenges`}</small></span></button></div>
+      ${dailyCard(s)}
       ${objective}
       ${goalLine}
       ${recLine}
@@ -122,6 +124,34 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
     ${bottomNav('play')}
     <div class="rotate-card" role="dialog" aria-label="Rotate your phone"><div><div class="phone"></div><div class="h3">Turn your phone upright</div><p class="muted">The menu is designed for portrait. Racks play either way.</p></div></div>
   </div>`;
+}
+
+// ---------------------------------------------------------------- daily table
+export function dailyCard(s: SaveData): string {
+  const d = s.daily;
+  if (d.quests.length !== 3 || s.onboarding.tutorial === 'pending') return '';
+  const claimed = d.quests.filter((q) => q.claimed).length;
+  const rows = d.quests
+    .map((q, i) => {
+      const done = q.progress >= q.need;
+      const btn = q.claimed
+        ? `<span class="chip open sm">${icon('check')}+${DAILY.quest.coins}</span>`
+        : done
+          ? `<button class="btn btn-primary btn-sm claim" data-act="daily-claim:${i}">Claim ${DAILY.quest.coins}</button>`
+          : `<button class="btn btn-ghost btn-sm" data-act="${questAct(q)}" aria-label="Go: ${esc(questText(q))}">Go</button>`;
+      return `<li class="q-row${q.claimed ? ' claimed' : done ? ' ready' : ''}"><span class="q-body"><b>${esc(questText(q))}</b>${bar(q.progress, q.need)}<small class="tnum">${Math.min(q.progress, q.need)} / ${q.need}</small></span>${btn}</li>`;
+    })
+    .join('');
+  const ready = chestReady(d);
+  const chest = d.chest
+    ? `<div class="chest opened">${icon('check')}<span>Chest opened · come back tomorrow for three new quests</span></div>`
+    : `<button class="chest${ready ? ' ready' : ''}" data-act="${ready ? 'daily-chest' : 'noop'}" ${ready ? '' : 'aria-disabled="true"'}><span class="chest-ico" aria-hidden="true"></span><span><b>${ready ? 'Open the chest!' : 'Daily chest'}</b><small class="tnum">${chestCoins(d)} coins + ${DAILY.chest.xp} XP · ${claimed}/3 claimed</small></span></button>`;
+  const streakNote = d.streak >= DAILY.streakCueDays || s.owned.includes(DAILY.streakCue) ? '' : ` · day ${DAILY.streakCueDays}: Hot Streak cue`;
+  return `<section class="card daily" aria-label="Daily Table">
+    <div class="daily-head"><span class="kicker">Daily Table</span><span class="streak${d.streak ? ' on' : ''}" aria-label="${d.streak} day streak"><i class="flame"></i><b class="tnum">${d.streak}</b><small>day streak${streakNote}</small></span></div>
+    <ul class="q-list">${rows}</ul>
+    ${chest}
+  </section>`;
 }
 
 // ---------------------------------------------------------------- career
@@ -157,7 +187,7 @@ export function careerScreen(s: SaveData, ui: CareerUi): string {
     return `<li><button class="all-row${o ? '' : ' locked'}" data-act="${o ? `venue:${x.id}` : 'noop'}"><span class="mini-pic" style="background:${bg(x.art)}"></span><span><b>${esc(x.name)}</b><small class="tnum">${o ? `${venueLedger(s, x.id).done}/${venueLedger(s, x.id).total} complete` : `Opens at ${x.xp.toLocaleString()} XP`}</small></span>${o ? icon('right') : icon('lock')}</button></li>`;
   }).join('');
   const rv = rival(ui.rival);
-  return `<div class="screen has-nav"><div class="column">
+  return `<div class="screen has-nav has-cta"><div class="column">
     ${topBar('Career')}
     ${wallet(s)}
     <div class="venue-hero" style="background:${bg(v.art)}"><div class="vh-text"><span class="kicker">Venue</span><span class="vh-name">${esc(v.name)}</span><span class="muted small">${esc(v.blurb)}</span></div><button class="ledger-pill" data-act="ledger:${v.id}" aria-label="Venue completion ${led.done} of ${led.total}">${icon('check')}<span class="tnum">${led.done}/${led.total}</span></button></div>
@@ -224,8 +254,8 @@ function itemState(s: SaveData, it: Item): St {
   if (owned) return { label: 'Owned', cls: 'own', action: `equip:${it.id}`, actionLabel: verb, note: '' };
   if (it.earn) {
     const k = it.earn.kind;
-    const label = { rival: 'Rival reward', track: 'Technique reward', ledger: 'Venue reward', cup: 'Cup title reward', night: 'Club Night reward', rivals: 'Venue rivals reward', drills: 'Drill reward' }[k];
-    const action = k === 'rival' ? `career-rival:${it.earn.id}` : k === 'ledger' ? `ledger:${it.earn.id}` : k === 'cup' ? `cup:${it.earn.id}` : k === 'night' ? `night-sheet:${it.earn.id}` : k === 'rivals' ? `visit:${it.earn.id}` : k === 'drills' ? 'nav:academy' : 'tab:trophies';
+    const label = { rival: 'Rival reward', track: 'Technique reward', ledger: 'Venue reward', cup: 'Cup title reward', night: 'Club Night reward', rivals: 'Venue rivals reward', drills: 'Drill reward', streak: 'Daily streak reward' }[k];
+    const action = k === 'rival' ? `career-rival:${it.earn.id}` : k === 'ledger' ? `ledger:${it.earn.id}` : k === 'cup' ? `cup:${it.earn.id}` : k === 'night' ? `night-sheet:${it.earn.id}` : k === 'rivals' ? `visit:${it.earn.id}` : k === 'drills' ? 'nav:academy' : k === 'streak' ? 'nav:home' : 'tab:trophies';
     return { label, cls: 'earn', action, actionLabel: k === 'track' ? 'View goal' : 'Show me', note: it.earn.text + '.' };
   }
   if (!vOpen) return { label: `Opens at ${venue(it.venue).name}`, cls: 'locked', action: 'noop', actionLabel: 'Locked', note: `${venue(it.venue).name} opens at ${venue(it.venue).xp.toLocaleString()} XP.` };
@@ -387,6 +417,7 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: 
       ${slider('sfx', 'Effects', st.sfx)}
       ${slider('ambience', 'Ambience', st.ambience)}
       <p class="muted small preview audio-state">${info.audio}</p>
+      <div class="set-row"><label>Coach voice</label>${seg('voice', String(st.voice), [['true', 'On'], ['false', 'Off']])}</div>
       <button class="btn btn-secondary" data-act="now-playing">${icon('note')}Now Playing · music and credits</button>
     </div>
     <h2 class="section-h">Save</h2>
@@ -395,6 +426,7 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: 
       <div class="set-row"><button class="btn btn-ghost sm" data-act="export">Export save</button><button class="btn btn-ghost sm" data-act="import">Import save</button></div>
       ${info.exportText !== null ? `<textarea id="savebox" aria-label="Save code">${esc(info.exportText)}</textarea><p class="muted small">Copy this code to move progress between the hosted game and the mobile file, or paste a code and press Import.</p>` : ''}
       ${info.msg ? `<p class="muted small warn">${esc(info.msg)}</p>` : ''}
+      <div class="set-row"><button class="btn btn-ghost sm" data-act="tutorial-replay">Replay tutorial with Velvet</button></div>
       <div class="set-row"><button class="btn btn-ghost sm" data-act="rules">Rules</button><button class="btn btn-ghost sm danger" data-act="reset">Reset progress</button></div>
     </div>
     <p class="foot-note">Rackside ${esc(info.target)} build · ${esc(info.commit)}</p>
@@ -455,6 +487,7 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
   for (const rec of r.records ?? []) details.push(`New personal best · ${esc(rec)}`);
   if (r.rivalFirstWin && rv) details.push(`First win over ${esc(rv.name)}`);
   if (r.badge) details.push('New badge earned');
+  if (r.daily?.length) details.push(`Daily quest${r.daily.length > 1 ? 's' : ''} complete · claim ${r.daily.length > 1 ? 'them' : 'it'} on Home`);
   if (r.levelAfter && r.levelBefore && r.levelAfter > r.levelBefore && !feature.includes('Level up')) details.push(`Level ${r.levelAfter} reached`);
   // primary and paths
   let primary = `<button class="btn btn-primary" data-act="again">${icon('play')}Next rack</button>`;
@@ -473,6 +506,7 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
     <div class="spacer"></div>
     ${primary}
     ${featureAct}
+    ${r.daily?.length ? `<button class="btn btn-secondary daily-done" data-act="nav:home">${icon('star')}Daily quest done · claim on Home</button>` : ''}
     ${canReview && r.kind !== 'night' && r.outcome !== 'conceded' ? `<button class="btn btn-ghost" data-act="review">${icon('replay')}Review last shot</button>` : ''}
     <div class="row links">${r.kind === 'night' ? `<button class="linkish" data-act="nav:nights">Club Nights</button>` : `<button class="linkish" data-act="nav:career">Career</button>`}<button class="linkish" data-act="nav:home">Home</button></div>
   </div></div>`;
@@ -621,5 +655,15 @@ export function nowPlayingSheet(s: SaveData, a: { tracks: { id: string; title: s
     <ul class="np-list">${rows || '<li class="muted">No music files in this build.</li>'}</ul>
     ${credits ? `<details class="card details"><summary>Credits</summary><ul>${credits}</ul></details>` : ''}
     <button class="btn btn-primary" data-act="now-playing-close">Done</button>
+  </div></div>`;
+}
+
+export function chestSheet(coins: number, xp: number, streak: number): string {
+  return `<div class="sheet-wrap" data-sheet="chest"><div class="card sheet chest-sheet" role="dialog" aria-modal="true" aria-label="Daily chest">
+    <div class="chest-burst" aria-hidden="true"><span class="chest-ico big"></span>${Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg;--d:${(i % 3) * 0.08}s"></i>`).join('')}</div>
+    <h2>Chest opened!</h2>
+    <div class="gains"><div class="gain card"><i class="coin lg"></i><span><span class="big tnum">+${coins}</span><span class="lbl">Coins</span></span></div><div class="gain card"><i class="xp lg">XP</i><span><span class="big tnum">+${xp}</span><span class="lbl">XP</span></span></div></div>
+    <p class="muted center small" style="margin:0">${streak > 1 ? `${streak}-day streak bonus included.` : 'Come back tomorrow to start a streak: every day adds to the chest.'}</p>
+    <button class="btn btn-primary" data-act="close-sheet">Nice!</button>
   </div></div>`;
 }

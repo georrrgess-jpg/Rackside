@@ -432,7 +432,7 @@ export interface Item {
   /** art file for room props */
   art?: string;
   /** earned (not bought): rival win, technique track gold, or venue ledger */
-  earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills'; id: string; text: string };
+  earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills' | 'streak'; id: string; text: string };
 }
 
 const LEGACY_ITEMS: Item[] = [
@@ -452,7 +452,11 @@ const LEGACY_ITEMS: Item[] = [
   { id: 'trophy-shelf', name: 'Trophy Shelf', slot: 'shelf', price: 300, venue: 'neighborhood', desc: 'Shows your trophies and badges in the club.' },
 ];
 
-export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS];
+/** Daily Table: the seven-day streak cue */
+const DAILY_ITEMS: Item[] = [
+  { id: 'cue-hot-streak', name: 'Hot Streak', slot: 'cue', price: -1, venue: 'neighborhood', desc: 'Only for players who come back seven days running.', pattern: 'wave', colors: { butt: '#2a0d12', wrap: '#120406', shaft: '#f6e2b8', accent: '#ff5a2a', accent2: '#ffc45f' }, earn: { kind: 'streak', id: '7', text: 'Reach a seven-day Daily Table streak' } },
+];
+export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS, ...DAILY_ITEMS];
 const ITEM_MAP = new Map(ITEMS.map((i) => [i.id, i]));
 
 export function item(id: string): Item | undefined {

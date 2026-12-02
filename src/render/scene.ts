@@ -6,6 +6,25 @@ import { BallPainter, BALL_COLORS } from './balls';
 import { bakeTable, TableLook } from './table';
 
 const { R, W, H } = PHY;
+const SPARK_T = 0.32;
+const RING_T = 0.7;
+const DROP_T = 0.34;
+const FLOAT_T = 1.4;
+
+/** Aim-guide line lengths in table units. Pro shows the aim line and a faint ghost ball only. */
+export const GUIDE_LENS: Record<'full' | 'short' | 'pro', { obj: number; cue: number; reb: number } | null> = {
+  full: { obj: 170, cue: 70, reb: 80 },
+  short: { obj: 100, cue: 45, reb: 50 },
+  pro: null,
+};
+
+const easeOut = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeBack = (t: number) => {
+  const c = 1.9;
+  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+};
+const TRAIL = 9;
 
 export interface CueLook {
   butt: string;
@@ -54,6 +73,8 @@ interface Spark {
 interface Ring {
   p: number;
   t: number;
+  /** the 8 gets a gold ring */
+  gold: boolean;
 }
 interface Drop {
   n: number;
@@ -86,6 +107,18 @@ export class Scene {
   drops: Drop[] = [];
   private floats: Float[] = [];
   private shake = 0;
+  /** cue-ball trail: ring buffer of recent positions (table units) */
+  private trailX = new Float32Array(TRAIL);
+  private trailY = new Float32Array(TRAIL);
+  private trailA = new Float32Array(TRAIL);
+  private trailHead = 0;
+  private trailN = 0;
+  private trailT = 0;
+  /** last visible cue, kept for the follow-through after contact */
+  private lastCue: { ang: number; pull: number; drop: number; look: CueLook; alpha: number; x: number; y: number } | null = null;
+  private follow: { ang: number; look: CueLook; x: number; y: number; t: number; alpha: number } | null = null;
+  private glow: HTMLCanvasElement | null = null;
+  private glowGold: HTMLCanvasElement | null = null;
   private hidden = new Set<number>();
   /** static table canvas behind the dynamic one; redrawn only on layout or look changes */
   private bg: HTMLCanvasElement | null = null;
@@ -157,11 +190,13 @@ export class Scene {
   }
 
   addSpark(x: number, y: number, s: number): void {
+    const k = Math.min(1, s / 1500);
+    if (k < 0.08) return; // feather touches stay quiet
     if (this.sparks.length > 24) this.sparks.shift();
-    this.sparks.push({ x, y, t: 0, s: Math.min(1, s / 1500) });
+    this.sparks.push({ x, y, t: 0, s: k });
   }
   addPocket(n: number, x: number, y: number, p: number): void {
-    this.rings.push({ p, t: 0 });
+    this.rings.push({ p, t: 0, gold: n === 8 });
     this.drops.push({ n, x, y, p, t: 0 });
   }
   addFloat(text: string, x: number, y: number, color = '#ffc45f'): void {
@@ -176,6 +211,9 @@ export class Scene {
     this.rings = [];
     this.drops = [];
     this.floats = [];
+    this.trailN = 0;
+    this.follow = null;
+    this.lastCue = null;
   }
 
   update(dt: number): void {
@@ -183,10 +221,14 @@ export class Scene {
     for (const r of this.rings) r.t += dt;
     for (const d of this.drops) d.t += dt;
     for (const f of this.floats) f.t += dt;
-    this.sparks = this.sparks.filter((s) => s.t < 0.25);
-    this.rings = this.rings.filter((r) => r.t < 0.6);
-    this.drops = this.drops.filter((d) => d.t < 0.2);
-    this.floats = this.floats.filter((f) => f.t < 1.4);
+    if (this.follow) this.follow.t += dt;
+    if (this.follow && this.follow.t > 0.32) this.follow = null;
+    this.trailT += dt;
+    for (let i = 0; i < TRAIL; i++) this.trailA[i] = Math.max(0, this.trailA[i] - dt * 3.2);
+    if (this.sparks.length && this.sparks[0].t >= SPARK_T) this.sparks = this.sparks.filter((s) => s.t < SPARK_T);
+    if (this.rings.length && this.rings[0].t >= RING_T) this.rings = this.rings.filter((r) => r.t < RING_T);
+    if (this.drops.length && this.drops[0].t >= DROP_T) this.drops = this.drops.filter((d) => d.t < DROP_T);
+    if (this.floats.length && this.floats[0].t >= FLOAT_T) this.floats = this.floats.filter((f) => f.t < FLOAT_T);
     this.shake = Math.max(0, this.shake - dt * 3);
   }
 
@@ -274,6 +316,43 @@ export class Scene {
       }
     }
 
+    // cue-ball motion trail on fast shots
+    const cb = st.balls[0];
+    if (!st.reducedMotion && cb.on) {
+      const sp = Math.hypot(cb.vx, cb.vy);
+      if (this.trailT >= 1 / 60) {
+        this.trailT = 0;
+        if (sp > 260) {
+          this.trailX[this.trailHead] = st.px[0];
+          this.trailY[this.trailHead] = st.py[0];
+          this.trailA[this.trailHead] = Math.min(1, (sp - 260) / 900);
+          this.trailHead = (this.trailHead + 1) % TRAIL;
+          if (this.trailN < TRAIL) this.trailN++;
+        }
+      }
+      if (this.trailN > 1) {
+        ctx.lineCap = 'round';
+        let px = st.px[0];
+        let py = st.py[0];
+        for (let i = 1; i <= this.trailN; i++) {
+          const idx = (this.trailHead - i + TRAIL) % TRAIL;
+          const a = this.trailA[idx] * (1 - i / (this.trailN + 1));
+          const x = this.trailX[idx];
+          const y = this.trailY[idx];
+          if (a > 0.02 && Math.abs(x - px) + Math.abs(y - py) < 160) {
+            ctx.strokeStyle = `rgba(255,248,230,${(a * 0.32).toFixed(3)})`;
+            ctx.lineWidth = R * 1.1 * (1 - i / (TRAIL + 2));
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(x, y);
+            ctx.stroke();
+          }
+          px = x;
+          py = y;
+        }
+      }
+    } else this.trailN = 0;
+
     if (st.guide) this.drawGuide(st);
 
     if (st.bihGhost) {
@@ -308,47 +387,118 @@ export class Scene {
       const p = v.toScreen(st.px[b.n], st.py[b.n]);
       const X = (p.x + ox) * dpr;
       const Y = (p.y + oy) * dpr;
-      if (sh) ctx.drawImage(sh, X - sh.width / 2 + S * 0.1, Y - sh.height / 2 + S * 0.16);
+      if (sh) ctx.drawImage(sh, X - sh.width / 2 + S * 0.12, Y - sh.height / 2 + S * 0.17);
     }
     for (const b of st.balls) {
       if (!b.on || this.hidden.has(b.n)) continue;
       const p = v.toScreen(st.px[b.n], st.py[b.n]);
       ctx.drawImage(this.painter.sprite(b.n), (p.x + ox) * dpr - S / 2, (p.y + oy) * dpr - S / 2);
     }
-    // pocket drops: quick shrink toward the pocket centre
+    // pocket glow under the drops, then the drops: ease into the pocket, shrink and darken as they sink
+    for (const r of this.rings) {
+      const k = r.t / RING_T;
+      const P = POCKETS[r.p];
+      const p = v.toScreen(P.mx, P.my);
+      const gl = this.glowSprite(r.gold);
+      const a = k < 0.15 ? k / 0.15 : 1 - easeOut((k - 0.15) / 0.85);
+      const gz = (S * 3.2) * (0.8 + 0.35 * easeOut(Math.min(1, k * 1.5)));
+      ctx.globalAlpha = a * 0.85;
+      ctx.drawImage(gl, (p.x + ox) * dpr - gz / 2, (p.y + oy) * dpr - gz / 2, gz, gz);
+      ctx.globalAlpha = 1;
+    }
     for (const d of this.drops) {
-      const k = Math.min(1, d.t / 0.18);
+      const k = Math.min(1, d.t / DROP_T);
+      const e = easeInOut(k);
       const P = POCKETS[d.p];
-      const x = d.x + (P.x - d.x) * k;
-      const y = d.y + (P.y - d.y) * k;
+      const x = d.x + (P.x - d.x) * e;
+      const y = d.y + (P.y - d.y) * e;
       const p = v.toScreen(x, y);
-      const sz = S * (1 - 0.55 * k);
-      ctx.globalAlpha = 1 - k * 0.8;
-      ctx.drawImage(this.painter.sprite(d.n), (p.x + ox) * dpr - sz / 2, (p.y + oy) * dpr - sz / 2, sz, sz);
+      const sz = S * (1 - 0.62 * e);
+      const X = (p.x + ox) * dpr;
+      const Y = (p.y + oy) * dpr;
+      ctx.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+      ctx.drawImage(this.painter.sprite(d.n), X - sz / 2, Y - sz / 2, sz, sz);
+      ctx.fillStyle = `rgba(6,3,12,${(0.82 * e).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(X, Y, sz / 2 + 0.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.globalAlpha = 1;
     }
 
     // cue stick
     T(ctx);
-    if (st.cue && st.cue.show && st.balls[0].on) this.drawCue(st.cue.ang, st.cue.pull, st.cue.look, st.cue.alpha, st.px[0], st.py[0]);
+    if (st.cue && st.cue.show && st.balls[0].on) {
+      this.drawCue(st.cue.ang, st.cue.pull, st.cue.look, st.cue.alpha, st.px[0], st.py[0]);
+      const lc = this.lastCue;
+      if (lc) {
+        lc.ang = st.cue.ang;
+        lc.drop = lc.pull - st.cue.pull;
+        lc.pull = st.cue.pull;
+        lc.look = st.cue.look;
+        lc.alpha = st.cue.alpha;
+        lc.x = st.px[0];
+        lc.y = st.py[0];
+      } else this.lastCue = { ang: st.cue.ang, pull: st.cue.pull, drop: 0, look: st.cue.look, alpha: st.cue.alpha, x: st.px[0], y: st.py[0] };
+    } else if (this.lastCue) {
+      // the cue just struck: push through the contact point, then ease back and fade
+      // only after a stroke (the cue was moving forward), never when it is simply hidden
+      if (this.lastCue.drop > 0.5 && this.lastCue.pull < 12 && !st.reducedMotion) this.follow = { ang: this.lastCue.ang, look: this.lastCue.look, x: this.lastCue.x, y: this.lastCue.y, t: 0, alpha: this.lastCue.alpha };
+      this.lastCue = null;
+    }
+    if (this.follow) {
+      const f = this.follow;
+      const k = f.t / 0.32;
+      const push = k < 0.35 ? easeOut(k / 0.35) : 1 - easeInOut((k - 0.35) / 0.65) * 0.6;
+      this.drawCue(f.ang, -4 - 13 * push, f.look, f.alpha * (1 - easeInOut(k)), f.x, f.y);
+    }
 
     // effects
+    // contact sparks: a quick flash ring plus short streaks, both scaled by impact
+    ctx.lineCap = 'round';
     for (const s of this.sparks) {
-      const k = s.t / 0.25;
-      ctx.strokeStyle = `rgba(255,242,216,${(1 - k) * 0.8 * (0.3 + s.s)})`;
-      ctx.lineWidth = 2;
+      const k = s.t / SPARK_T;
+      const e = easeOut(k);
+      const a = (1 - k) * (0.35 + 0.65 * s.s);
+      ctx.strokeStyle = `rgba(255,246,224,${(a * 0.85).toFixed(3)})`;
+      ctx.lineWidth = 1.2 + 1.6 * s.s * (1 - k);
       ctx.beginPath();
-      ctx.arc(s.x, s.y, 4 + k * 18 * (0.4 + s.s), 0, Math.PI * 2);
+      ctx.arc(s.x, s.y, 3 + e * (8 + 16 * s.s), 0, Math.PI * 2);
       ctx.stroke();
+      if (s.s > 0.3) {
+        const n = s.s > 0.65 ? 6 : 4;
+        const r0 = 4 + e * 10 * s.s;
+        const r1 = r0 + 3 + 9 * s.s * (1 - k);
+        const rot = s.x * 0.37 + s.y * 0.11;
+        ctx.strokeStyle = `rgba(255,214,140,${(a * 0.9).toFixed(3)})`;
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+          const ang = rot + (i / n) * Math.PI * 2;
+          const cx = Math.cos(ang);
+          const cy = Math.sin(ang);
+          ctx.moveTo(s.x + cx * r0, s.y + cy * r0);
+          ctx.lineTo(s.x + cx * r1, s.y + cy * r1);
+        }
+        ctx.stroke();
+      }
     }
     for (const r of this.rings) {
       const P = POCKETS[r.p];
-      const k = r.t / 0.6;
-      ctx.strokeStyle = `rgba(73,228,210,${1 - k})`;
-      ctx.lineWidth = 3;
+      const k = r.t / RING_T;
+      const e = easeOut(k);
+      const col = r.gold ? '255,214,106' : '73,228,210';
+      ctx.strokeStyle = `rgba(${col},${((1 - k) * 0.95).toFixed(3)})`;
+      ctx.lineWidth = 3.2 * (1 - k) + 0.8;
       ctx.beginPath();
-      ctx.arc(P.x, P.y, 20 + k * 30, 0, Math.PI * 2);
+      ctx.arc(P.mx, P.my, 16 + e * 34, 0, Math.PI * 2);
       ctx.stroke();
+      if (k > 0.12) {
+        const k2 = (k - 0.12) / 0.88;
+        ctx.strokeStyle = `rgba(${col},${((1 - k2) * 0.5).toFixed(3)})`;
+        ctx.lineWidth = 2 * (1 - k2) + 0.5;
+        ctx.beginPath();
+        ctx.arc(P.mx, P.my, 14 + easeOut(k2) * 26, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     // floats: upright text in screen space
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -356,18 +506,46 @@ export class Scene {
     ctx.textBaseline = 'middle';
     for (const f of this.floats) {
       const p = v.toScreen(f.x, f.y);
-      const k = f.t / 1.4;
-      const a = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1;
+      const k = f.t / FLOAT_T;
+      const a = k < 0.1 ? k / 0.1 : k > 0.72 ? (1 - k) / 0.28 : 1;
+      // pop in with a little overshoot, drift up, fade
+      const sc = st.reducedMotion ? 1 : k < 0.16 ? 0.4 + 0.6 * easeBack(k / 0.16) : 1;
+      const yy = p.y - 18 - (st.reducedMotion ? 0 : easeOut(k) * 30);
       ctx.globalAlpha = Math.max(0, a);
-      ctx.font = `italic 800 ${Math.round(22 + 6 * Math.min(1, v.s))}px "Barlow Condensed", "Arial Narrow", sans-serif`;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(23,17,39,0.85)';
-      const yy = p.y - 18 - (st.reducedMotion ? 0 : k * 26);
-      ctx.strokeText(f.text, p.x, yy);
+      ctx.save();
+      ctx.translate(p.x, yy);
+      ctx.scale(sc, sc);
+      ctx.font = `italic 800 ${Math.round(24 + 6 * Math.min(1, v.s))}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(23,17,39,0.9)';
+      ctx.strokeText(f.text, 0, 0);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, p.x, yy);
+      ctx.fillText(f.text, 0, 0);
+      ctx.restore();
       ctx.globalAlpha = 1;
     }
+  }
+
+  /** soft pocket glow, baked once per ball size */
+  private glowSprite(gold: boolean): HTMLCanvasElement {
+    const key = gold ? 'glowGold' : 'glow';
+    const S = Math.max(8, this.painter.size);
+    let c = this[key];
+    if (c && c.width === Math.ceil(S * 3.2)) return c;
+    c = document.createElement('canvas');
+    c.width = c.height = Math.ceil(S * 3.2);
+    const g = c.getContext('2d')!;
+    const h = c.width / 2;
+    const gr = g.createRadialGradient(h, h, 0, h, h, h);
+    const col = gold ? '255,214,106' : '73,228,210';
+    gr.addColorStop(0, `rgba(${col},0.55)`);
+    gr.addColorStop(0.35, `rgba(${col},0.22)`);
+    gr.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = gr;
+    g.fillRect(0, 0, c.width, c.height);
+    this[key] = c;
+    return c;
   }
 
   private pocketRing(p: number, color: string, time: number, scale: number, label?: string): void {
@@ -407,9 +585,11 @@ export class Scene {
     const { g, mode, legal } = st.guide!;
     const c = { x: st.px[0], y: st.py[0] };
     const hit = g.hit;
-    const objLen = mode === 'full' ? 230 : 80;
-    const cueLen = mode === 'full' ? 80 : 36;
-    const rebLen = mode === 'full' ? 90 : 45;
+    const lens = GUIDE_LENS[mode];
+    const objLen = lens?.obj ?? 0;
+    const cueLen = lens?.cue ?? 0;
+    const rebLen = lens?.reb ?? 0;
+    const pulse = st.reducedMotion ? 0 : 0.5 + 0.5 * Math.sin(st.time * 4.2);
     ctx.lineCap = 'round';
     // aim line to the first contact
     const end = hit.kind === 'none' ? { x: c.x + Math.cos(st.cue?.ang ?? 0) * 900, y: c.y + Math.sin(st.cue?.ang ?? 0) * 900 } : { x: hit.x, y: hit.y };
@@ -433,13 +613,15 @@ export class Scene {
         ctx.stroke();
         return;
       }
-      if (mode === 'pro') return;
-      // ghost ball
-      ctx.strokeStyle = 'rgba(255,242,216,0.9)';
+      // ghost ball: a gentle breathing outline (fainter in Pro, which stops here)
+      ctx.fillStyle = `rgba(255,242,216,${mode === 'pro' ? 0.05 : 0.08 + 0.05 * pulse})`;
+      ctx.strokeStyle = `rgba(255,242,216,${mode === 'pro' ? 0.55 : 0.78 + 0.17 * pulse})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(hit.x, hit.y, R, 0, Math.PI * 2);
+      ctx.arc(hit.x, hit.y, R + (mode === 'pro' ? 0 : pulse * 0.9), 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
+      if (mode === 'pro') return;
       // object ball heading, fading
       const L = Math.min(objLen, Math.max(20, g.oLen + R));
       const grad = ctx.createLinearGradient(ob.x, ob.y, ob.x + g.ox * L, ob.y + g.oy * L);

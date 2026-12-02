@@ -1,13 +1,14 @@
 import type { MatchCore } from '../core/match';
 import { ENGINE_VERSION } from '../core/table';
+import { newDaily, type DailyState } from './daily';
 import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, RIVALS, TRACKS, NIGHTS, item } from './data';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const SAVE_KEY = 'rackside.save';
 export const BACKUP_KEY = 'rackside.save.bak';
 
 export type GuideMode = 'full' | 'short' | 'pro';
-export type Mode = 'career' | 'quick' | 'cup' | 'academy' | 'practice' | 'night';
+export type Mode = 'career' | 'quick' | 'cup' | 'academy' | 'practice' | 'night' | 'tutorial';
 
 export interface Settings {
   /** effects level (named sfx since v1) */
@@ -17,6 +18,8 @@ export interface Settings {
   music: number;
   /** master mute (v4): keeps the levels underneath */
   muted: boolean;
+  /** coach voice lines (v5) */
+  voice: boolean;
   guide: GuideMode;
   hand: 'right' | 'left';
   input: 'pull' | 'shoot';
@@ -48,6 +51,15 @@ export interface CupRun {
   rackNo: number;
   matchId: string;
   seed: number;
+}
+
+export interface Onboarding {
+  welcomed: boolean;
+  tutorial: 'pending' | 'done' | 'skipped';
+  /** player nickname shown on the scoreboard */
+  name: string;
+  /** one-time coach tips already shown */
+  tips: string[];
 }
 
 /** one Club Night attempt in progress; stars are transient until the set finishes */
@@ -99,6 +111,8 @@ export interface ResultSummary {
   rivalFirstWin?: boolean;
   decor?: string | null;
   night?: { id: string; stars: number[]; paidBefore: number; paidAfter: number; bestBefore: number };
+  /** Daily Table quests completed by this result */
+  daily?: string[];
   tip: string;
   rivalId: string | null;
   lessonId: string | null;
@@ -129,6 +143,10 @@ export interface SaveData {
   /** Club Nights (v4) */
   nights: Record<string, NightRecord>;
   nightRun: NightRun | null;
+  /** Daily Table quests and streak (v5) */
+  daily: DailyState;
+  /** first-run welcome, tutorial and one-time coach tips (v5) */
+  onboarding: Onboarding;
   stats: { racks: number; wins: number; losses: number; pots: number; banks: number; combos: number; breakAndRuns: number; goldenBreaks: number; fouls: number };
   processed: string[];
   lastRival: string;
@@ -141,7 +159,7 @@ export interface SaveData {
 }
 
 export function defaultSettings(): Settings {
-  return { sfx: 0.8, ambience: 0.35, music: 0.55, muted: false, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal' };
+  return { sfx: 0.8, ambience: 0.35, music: 0.55, muted: false, voice: true, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal' };
 }
 
 export function newSave(now = Date.now()): SaveData {
@@ -166,6 +184,8 @@ export function newSave(now = Date.now()): SaveData {
     cupRun: null,
     nights: {},
     nightRun: null,
+    daily: newDaily(),
+    onboarding: { welcomed: false, tutorial: 'pending', name: '', tips: [] },
     stats: { racks: 0, wins: 0, losses: 0, pots: 0, banks: 0, combos: 0, breakAndRuns: 0, goldenBreaks: 0, fouls: 0 },
     processed: [],
     lastRival: 'mia',
@@ -288,6 +308,25 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
       ? { nightId: nr.nightId as string, index: int(nr.index, 0, 0, 2), stars: (nr.stars as number[]).slice(0, 3), shots: int(nr.shots, 0, 0, 9), attempt: str(nr.attempt, 'n0') }
       : null;
   if (s.nightRun && s.nightRun.stars.length !== s.nightRun.index) s.nightRun = null;
+  const dl = (o.daily ?? {}) as Record<string, unknown>;
+  const KINDS = ['pots', 'wins', 'racks', 'drills', 'banks', 'stars', 'run', 'combos', 'eight'];
+  const qs = Array.isArray(dl.quests) ? (dl.quests as Record<string, unknown>[]).filter((q) => q && KINDS.includes(q.kind as string)).slice(0, 3) : [];
+  s.daily = {
+    day: typeof dl.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dl.day) && qs.length === 3 ? dl.day : '',
+    quests: qs.length === 3 ? qs.map((q) => ({ kind: q.kind as DailyState['quests'][number]['kind'], need: int(q.need, 1, 1, 99), progress: int(q.progress, 0, 0, 99), claimed: bool(q.claimed, false) })) : [],
+    chest: bool(dl.chest, false),
+    streak: int(dl.streak, 0, 0, 9999),
+    lastClaimDay: typeof dl.lastClaimDay === 'string' ? dl.lastClaimDay : '',
+    bestStreak: int(dl.bestStreak, 0, 0, 9999),
+  };
+  const ob = (o.onboarding ?? {}) as Record<string, unknown>;
+  const hasProgress = s.xp > 0 || int(((o.stats ?? {}) as Record<string, unknown>).racks, 0) > 0 || Object.keys(s.lessons).length > 0;
+  s.onboarding = {
+    welcomed: bool(ob.welcomed, version < 5 ? hasProgress : false),
+    tutorial: oneOf(ob.tutorial, ['pending', 'done', 'skipped'] as const, version < 5 && hasProgress ? 'done' : 'pending'),
+    name: str(ob.name, '').replace(/[<>&"']/g, '').slice(0, 14),
+    tips: strArr(ob.tips).slice(0, 40),
+  };
   const st = (o.stats ?? {}) as Record<string, unknown>;
   (Object.keys(d.stats) as (keyof SaveData['stats'])[]).forEach((k) => (s.stats[k] = int(st[k], 0)));
   s.stats = { ...s.stats };
@@ -301,6 +340,7 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     ambience: num(se.ambience, ds.ambience, 0, 1),
     // v4: music is new. Older saves that turned effects fully off keep silence; otherwise a gentle default
     music: num(se.music, version < 4 && se.sfx === 0 ? 0 : ds.music, 0, 1),
+    voice: bool(se.voice, true),
     muted: bool(se.muted, version < 4 ? se.sfx === 0 && (se.ambience === 0 || se.ambience === undefined) : false),
     guide: oneOf(se.guide, ['full', 'short', 'pro'] as const, ds.guide),
     hand: oneOf(se.hand, ['right', 'left'] as const, ds.hand),

@@ -1,5 +1,6 @@
 import { ECONOMY, VENUES, GOALS, LESSONS, RIVALS, TRACKS, DECOR_SETS, LEVELS, ITEMS, NIGHTS, NIGHT_TIERS, night, goal, item, lesson, cup, rival, venue, BRASS_RAIL_RACKS, Venue, Slot, Track } from './data';
 import type { SaveData, LiveMatch, ResultSummary } from './save';
+import { trackDaily } from './daily';
 import type { Judgement } from '../core/rules';
 
 export function clone<T>(x: T): T {
@@ -133,7 +134,7 @@ export function nightTier(stars: number): string {
  * Settle a finished Club Night attempt. Each tier (Bronze, Silver, Gold) pays once per Night, keyed by Night and tier,
  * so a first three-star run pays 35+60+90 coins and 10+15+25 XP. Nights never touch tracks, cups or rival wins.
  */
-export function settleNight(s0: SaveData, nightId: string, stars: number[], attemptId: string): { save: SaveData; summary: ResultSummary; duplicate: boolean } {
+export function settleNight(s0: SaveData, nightId: string, stars: number[], attemptId: string, now = Date.now()): { save: SaveData; summary: ResultSummary; duplicate: boolean } {
   const n = night(nightId)!;
   const id = `night:${nightId}:${attemptId}`;
   if (s0.processed.includes(id) && s0.lastResult?.id === id) return { save: s0, summary: s0.lastResult, duplicate: true };
@@ -157,6 +158,7 @@ export function settleNight(s0: SaveData, nightId: string, stars: number[], atte
   rec.plays++;
   rec.last = stars.slice(0, 3);
   s.nights[nightId] = rec;
+  const dailyDone = trackDaily(s, { stars: total }, now);
   const xpBefore = s.xp;
   s.coins += coins;
   s.xp += xp;
@@ -193,6 +195,7 @@ export function settleNight(s0: SaveData, nightId: string, stars: number[], atte
     levelAfter: levelOf(s.xp),
     records,
     decor: led.set,
+    daily: dailyDone,
     night: { id: nightId, stars: stars.slice(0, 3), paidBefore, paidAfter: rec.paid, bestBefore },
   };
   s.processed.push(id, ...keys);
@@ -349,6 +352,17 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
         earned.push('brass-rail');
       }
     }
+  }
+
+  // Daily Table progress: eligible racks only, never conceded ones
+  let dailyDone: string[] = [];
+  if (el.eligible) {
+    const st = core.stats;
+    dailyDone = trackDaily(
+      s,
+      { pots: core.stats.playerPots, racks: 1, wins: el.win ? 1 : 0, banks: st.calledBanks, run: st.bestRun ?? 0, combos: st.comboPots ?? 0, eight: el.win && core.result?.reason === '8-win' ? 1 : 0 },
+      now,
+    );
   }
 
   // technique tracks: confirmed only when an eligible rack finishes
@@ -521,6 +535,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     records,
     rivalFirstWin,
     decor: led.set,
+    daily: dailyDone,
   };
   if (pinId && pv1?.done) s.pin = null;
   s.processed.push(id);
@@ -534,7 +549,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
 }
 
 /** Academy attempt. First clear pays once; repeats only improve records. */
-export function settleLesson(s0: SaveData, lessonId: string, success: boolean, attemptId: string): { save: SaveData; summary: ResultSummary } {
+export function settleLesson(s0: SaveData, lessonId: string, success: boolean, attemptId: string, now = Date.now()): { save: SaveData; summary: ResultSummary } {
   const s = clone(s0);
   const l = lesson(lessonId)!;
   const rec = s.lessons[lessonId] ?? { cleared: false, tries: 0, clears: 0 };
@@ -558,6 +573,7 @@ export function settleLesson(s0: SaveData, lessonId: string, success: boolean, a
     s.processed.push(id);
   }
   s.lessons[lessonId] = rec;
+  const dailyDone = success && s.processed.includes(id) ? trackDaily(s, { drills: 1 }, now) : [];
   const xpBefore = s.xp;
   s.coins += coins;
   s.xp += xp;
@@ -593,6 +609,7 @@ export function settleLesson(s0: SaveData, lessonId: string, success: boolean, a
     levelBefore: levelOf(xpBefore),
     levelAfter: levelOf(s.xp),
     decor: led.set,
+    daily: dailyDone,
   };
   return { save: s, summary };
 }

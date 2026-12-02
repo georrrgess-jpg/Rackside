@@ -2,16 +2,19 @@ import { makeStore, load, persist, Store, SaveData, LiveMatch, newSave, exportSa
 import { settleRack, settleLesson, settleNight, buy, equip, unequip, pin, isVenueOpen, clone } from './game/economy';
 import { rival, venue, VENUES, LESSONS, item, cup as getCup, cupRival, night, encounterById } from './game/data';
 import { MatchController, Host, StartOpts } from './game/controller';
-import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, nightsScreen, nightSheet, encounterSheet, CareerUi, ClubUi } from './ui/screens';
+import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, CareerUi, ClubUi } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
+import { Coach, welcomeScreen } from './ui/onboarding';
+import type { CoachEvent } from './game/controller';
 import { tableLook } from './render/look';
 import { recommendation } from './game/economy';
+import { ensureDaily, claimQuest, openChest } from './game/daily';
 import { sfx, audio, TRACKS as MUSIC, AUDIO_CREDITS } from './audio/engine';
 
 declare const __BUILD_COMMIT__: string;
 declare const __BUILD_TARGET__: string;
 
-type Screen = 'home' | 'career' | 'academy' | 'club' | 'settings' | 'results' | 'match' | 'nights';
+type Screen = 'home' | 'career' | 'academy' | 'club' | 'settings' | 'results' | 'match' | 'nights' | 'welcome';
 
 export class App implements Host {
   store: Store;
@@ -34,6 +37,10 @@ export class App implements Host {
   offlineAudio = 0;
   /** free preview of one Night encounter: no stars, no rewards */
   nightPreview: { nightId: string; index: number } | null = null;
+  coachMgr: Coach;
+  private welcomeStep = 0;
+  /** the once-a-day welcome-back line waits for the first tap (audio needs a gesture) */
+  private pendingGreet = false;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -43,7 +50,10 @@ export class App implements Host {
     this.loadStatus = r.status;
     if (r.status !== 'ok' && r.status !== 'new') this.persist();
     this.resetCareerSel();
+    this.coachMgr = new Coach(this);
+    if (!this.data.onboarding.welcomed) this.screen = 'welcome';
     this.applyAudio();
+    audio.setVoice(this.data.settings.voice);
     audio.onChange = () => {
       const st = this.root.querySelector('.audio-state');
       if (st) st.textContent = this.audioStatus();
@@ -68,7 +78,7 @@ export class App implements Host {
   save(): SaveData {
     return this.data;
   }
-  private persist(): void {
+  persist(): void {
     persist(this.store, this.data);
   }
   commit(next: SaveData): void {
@@ -199,7 +209,18 @@ export class App implements Host {
     this.data.practice.pots += pots;
     this.persist();
   }
+  finishTutorialStep(success: boolean): void {
+    this.coachMgr.stepDone(success);
+  }
+  coach(ev: CoachEvent): void {
+    this.coachMgr.onEvent(ev);
+  }
+  leaveTutorial(): void {
+    this.endMatch();
+    this.go('home');
+  }
   leaveMatch(): void {
+    if (this.ctl?.mode === 'tutorial') return this.coachMgr.skip();
     const academy = this.ctl?.mode === 'academy' || this.ctl?.mode === 'practice';
     const nightMode = this.ctl?.mode === 'night';
     this.endMatch();
@@ -219,6 +240,7 @@ export class App implements Host {
     this.persist();
     if (k === 'sfx' || k === 'music' || k === 'ambience' || k === 'muted') this.applyAudio();
     if (k === 'motion') this.applyMotion();
+    if (k === 'voice') audio.setVoice(!!v);
   }
   private applyAudio(): void {
     const st = this.data.settings;
@@ -231,7 +253,7 @@ export class App implements Host {
       const c = this.ctl;
       if (!c) return;
       if (c.mode === 'cup') audio.setContext('cup');
-      else if (c.mode === 'academy' || c.mode === 'practice' || c.mode === 'night') audio.setContext('academy');
+      else if (c.mode === 'academy' || c.mode === 'practice' || c.mode === 'night' || c.mode === 'tutorial') audio.setContext('academy');
       else audio.setContext({ venue: c.live?.venueId ?? 'neighborhood' });
     } else if (sc === 'results') audio.setContext('results');
     else if (sc === 'academy' || sc === 'nights') audio.setContext('academy');
@@ -261,6 +283,18 @@ export class App implements Host {
     let html = '';
     switch (this.screen) {
       case 'home':
+        if (s.onboarding.tutorial !== 'pending') {
+          const day = s.daily.day;
+          ensureDaily(s, Date.now());
+          if (s.daily.day !== day) this.persist();
+          const tag = `dg:${s.daily.day}`;
+          if (!s.onboarding.tips.includes(tag)) {
+            const returning = s.onboarding.tips.some((t) => t.startsWith('dg:'));
+            s.onboarding.tips = [...s.onboarding.tips.filter((t) => !t.startsWith('dg:')), tag];
+            this.persist();
+            if (returning) this.pendingGreet = true;
+          }
+        }
         html = homeScreen(s, this.store.available);
         break;
       case 'career':
@@ -280,6 +314,9 @@ export class App implements Host {
         break;
       case 'nights':
         html = nightsScreen(s);
+        break;
+      case 'welcome':
+        html = welcomeScreen(s, this.welcomeStep);
         break;
     }
     const scroll = this.root.querySelector('.screen')?.scrollTop ?? 0;
@@ -378,6 +415,66 @@ export class App implements Host {
       case 'review':
         this.openReview();
         return;
+      case 'welcome-go':
+        audio.unlock();
+        this.welcomeStep = 1;
+        this.render();
+        if (s.settings.voice) setTimeout(() => audio.voice('welcome'), 120);
+        return;
+      case 'welcome-name': {
+        const inp = this.root.querySelector('#wl-name') as HTMLInputElement | null;
+        if (inp) inp.value = b;
+        return;
+      }
+      case 'welcome-start': {
+        const inp = this.root.querySelector('#wl-name') as HTMLInputElement | null;
+        s.onboarding.name = (inp?.value ?? '').replace(/[<>&"']/g, '').trim().slice(0, 14);
+        s.onboarding.welcomed = true;
+        this.persist();
+        audio.stopVoice();
+        this.coachMgr.startTutorial(0);
+        return;
+      }
+      case 'tutorial-skip':
+        audio.stopVoice();
+        this.root.querySelector('.sheet-wrap')?.remove();
+        this.coachMgr.skip();
+        return;
+      case 'tutorial-replay':
+        this.coachMgr.startTutorial(0);
+        return;
+      case 'coach-dismiss':
+        this.coachMgr.clear();
+        return;
+      case 'tutorial-rack':
+        audio.stopVoice();
+        this.data.lastRival = 'mia';
+        this.withLiveCheck(() => this.startMatch({ mode: 'quick', rivalId: 'mia' }));
+        return;
+      case 'tutorial-home':
+        audio.stopVoice();
+        this.endMatch();
+        this.go('home');
+        return;
+      case 'daily-claim': {
+        const r = claimQuest(this.data, Number(b), Date.now());
+        if (!r.ok) return this.toast(r.reason);
+        this.persist();
+        audio.outcome(r.item ? 'cup-title' : 'unlock');
+        this.render();
+        this.toast(r.item ? `+${r.coins} coins · Seven-day streak! Hot Streak cue unlocked` : `+${r.coins} coins · +${r.xp} XP`);
+        return;
+      }
+      case 'daily-chest': {
+        const r = openChest(this.data, Date.now());
+        if (!r.ok) return this.toast(r.reason);
+        this.persist();
+        audio.outcome('cup-title');
+        this.render();
+        this.root.insertAdjacentHTML('beforeend', chestSheet(r.coins, r.xp, this.data.daily.streak));
+        (this.root.querySelector('[data-sheet="chest"] .btn-primary') as HTMLElement)?.focus({ preventScroll: true });
+        return;
+      }
       case 'now-playing':
         this.openNowPlaying();
         return;
@@ -616,6 +713,8 @@ export class App implements Host {
       case 'sel':
         this.clubUi.sel = b;
         this.render();
+        // bring the selected item's card (with its single action) into view
+        (this.root.querySelector('.item-hero') as HTMLElement | null)?.scrollIntoView({ block: 'nearest', behavior: this.reducedMotion() ? 'auto' : 'smooth' });
         return;
       case 'buy': {
         const r = buy(s, b);
@@ -699,7 +798,7 @@ export class App implements Host {
       if (!t) return;
       const act = t.dataset.act!;
       // match HUD actions are handled by the controller unless they are app-level
-      if (this.screen === 'match' && this.ctl && t.closest('.match') && !/^(nav|close-sheet|lesson-retry|practice-lesson|confirm-yes|night-|review)/.test(act)) return;
+      if (this.screen === 'match' && this.ctl && t.closest('.match') && !/^(nav|close-sheet|lesson-retry|practice-lesson|confirm-yes|night-|review|tutorial-|coach-)/.test(act)) return;
       if (t.getAttribute('aria-disabled') === 'true') return;
       audio.ui(/^(close-sheet|now-playing-close|night-leave)/.test(act) || t.getAttribute('aria-label') === 'Back' ? 'back' : act.startsWith('set:') ? 'toggle' : t.classList.contains('btn-primary') ? 'confirm' : 'select');
       this.action(act, t);
@@ -721,7 +820,13 @@ export class App implements Host {
       }
     });
     // audio may only start from a user gesture: any press or key unlocks it
-    const gesture = () => audio.unlock();
+    const gesture = () => {
+      audio.unlock();
+      if (this.pendingGreet && this.screen === 'home') {
+        this.pendingGreet = false;
+        if (this.data.settings.voice) setTimeout(() => audio.voice('daily'), 150);
+      }
+    };
     window.addEventListener('pointerdown', gesture, { capture: true, passive: true });
     window.addEventListener('keydown', gesture, { capture: true });
     window.addEventListener('keydown', (e) => {
@@ -743,8 +848,9 @@ export class App implements Host {
       if (this.ctl) this.ctl.onKey(e, false);
     });
     const relayout = () => {
+      // never larger than the layout viewport: a host frame that grows to fit the page must not feed back into our height
       const vv = window.visualViewport;
-      const h = vv ? vv.height : window.innerHeight;
+      const h = Math.min(window.innerHeight, vv ? vv.height : window.innerHeight, document.documentElement.clientHeight || window.innerHeight);
       document.documentElement.style.setProperty('--vh', `${h / 100}px`);
       this.updateRotateCard();
       if (this.ctl) {

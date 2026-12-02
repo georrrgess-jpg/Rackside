@@ -6,6 +6,7 @@
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { LESSONS, NIGHTS, encounterLesson, lessonTarget, lessonSteps, type Lesson } from '../src/game/data';
 import { lessonBalls, judgeLesson } from '../src/game/lessons';
+import { TUTORIAL } from '../src/game/tutorial';
 import { applyStrike, strikeVec, run, cloneBalls, canPlace, type Ball } from '../src/core/physics';
 
 type W = { ang: number; pow: number; a: number; b: number; place?: [number, number]; call?: number };
@@ -67,7 +68,7 @@ function search(l: Lesson, base: Ball[], step: number, budget = 400000): { w: W;
 }
 
 const result: Record<string, { witness: W[]; precision: string }> = { ...prev };
-const ALL: Lesson[] = [...LESSONS, ...NIGHTS.flatMap((n) => n.encounters.map((_, i) => encounterLesson(n, i)))];
+const ALL: Lesson[] = [...TUTORIAL, ...LESSONS, ...NIGHTS.flatMap((n) => n.encounters.map((_, i) => encounterLesson(n, i)))];
 for (const l of ALL) {
   if (only === '--missing' ? !!prev[l.id] : only && l.id !== only) continue;
   const t0 = Date.now();

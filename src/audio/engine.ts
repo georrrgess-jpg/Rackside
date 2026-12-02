@@ -431,6 +431,53 @@ export class AudioEngine {
     this.duckBus.gain.setTargetAtTime(base, t + b.duration * 0.85, 0.4);
   }
 
+  // ------------------------------------------------------------ coach voice
+  private voiceSrc: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+  private voiceOn = true;
+  setVoice(on: boolean): void {
+    this.voiceOn = on;
+    if (!on) this.stopVoice();
+  }
+  /** play one coach line; a new line replaces the current one and music dips underneath */
+  voice(id: string): void {
+    const c = this.ctx;
+    if (!c || !this.voiceOn || this.levels.muted) return;
+    const file = `vo/vo-${id}.mp3`;
+    void this.fetchBuf(file).then((b) => {
+      if (!b || !this.ctx || !this.voiceOn || this.levels.muted) return;
+      this.stopVoice();
+      const src = c.createBufferSource();
+      src.buffer = b;
+      const g = c.createGain();
+      // voice follows the effects level, with a floor so a low effects slider never makes Velvet inaudible
+      g.gain.value = 0.9 * Math.max(0.55, Math.pow(this.levels.sfx, 0.7));
+      src.connect(g).connect(this.master!);
+      src.start();
+      this.voiceSrc = { src, g };
+      const base = this.context === 'results' ? 0.35 : 1;
+      const t = c.currentTime;
+      this.duckBus?.gain.cancelScheduledValues(t);
+      this.duckBus?.gain.setTargetAtTime(base * 0.4, t, 0.08);
+      this.duckBus?.gain.setTargetAtTime(base, t + b.duration, 0.5);
+      src.onended = () => {
+        if (this.voiceSrc?.src === src) this.voiceSrc = null;
+      };
+    });
+  }
+  stopVoice(): void {
+    const v = this.voiceSrc;
+    if (!v || !this.ctx) return;
+    this.voiceSrc = null;
+    const t = this.ctx.currentTime;
+    v.g.gain.setTargetAtTime(0, t, 0.05);
+    try {
+      v.src.stop(t + 0.2);
+    } catch {
+      /* already stopped */
+    }
+    this.duckBus?.gain.setTargetAtTime(this.context === 'results' ? 0.35 : 1, t + 0.1, 0.4);
+  }
+
   // ------------------------------------------------------------ ambience
   private startAmbience(): void {
     const c = this.ctx;
@@ -458,7 +505,7 @@ export class AudioEngine {
 
   /** fetch every audio file once so the offline worker caches it (hosted build) */
   warmCache(): Promise<number> {
-    const files = [...TRACKS.map((t) => t.file), ...(M.sfx ?? []).map((s) => s.file)];
+    const files = [...TRACKS.map((t) => t.file), ...(M.sfx ?? []).map((s) => s.file), ...Object.keys(URLS).filter((k) => k.includes('/vo/')).map((k) => k.replace('../assets/audio/', ''))];
     let n = 0;
     return Promise.all(
       files.map((f) => {
