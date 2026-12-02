@@ -140,8 +140,9 @@ export class BallPainter {
   constructor() {
     for (let n = 0; n <= 15; n++) {
       const m = ident();
-      // start with the number facing the viewer, slightly tilted for depth
-      rotate(m, 1, 0, 0, Math.PI + 0.35 + n * 0.21);
+      // solids start with the number toward the viewer, slightly tilted for depth; stripes start with the
+      // pole tipped well over so the band crosses the face (pole-on, a stripe reads as a white ball at match size)
+      rotate(m, 1, 0, 0, n >= 9 ? Math.PI + 0.72 + (n % 3) * 0.1 : Math.PI + 0.3 + (n % 4) * 0.1);
       rotate(m, 0, 0, 1, n * 0.9);
       const canvas = document.createElement('canvas');
       this.sprites.push({ n, m, canvas, ctx: canvas.getContext('2d')!, img: null as unknown as ImageData, dirty: true, updates: 0 });
@@ -280,9 +281,14 @@ export class BallPainter {
     g.fillStyle = '#000';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = `800 ${n >= 10 ? 52 : 64}px "DM Sans", "Helvetica Neue", Arial, sans-serif`;
-    g.fillText(String(n), w / 2, w / 2 + 4);
-    if (n === 6 || n === 9) g.fillRect(w / 2 - 14, w / 2 + 31, 28, 5);
+    // big, heavy glyphs: at match size the disc is only 12-16 device px across
+    g.font = `900 ${n >= 10 ? 62 : 72}px "DM Sans", "Helvetica Neue", Arial, sans-serif`;
+    g.save();
+    g.translate(w / 2, w / 2 + 4);
+    if (n >= 10) g.scale(0.8, 1); // condensed two-digit numbers keep their height
+    g.fillText(String(n), 0, 0);
+    g.restore();
+    if (n === 6 || n === 9) g.fillRect(w / 2 - 15, w / 2 + 34, 30, 6);
     const raw = g.getImageData(0, 0, w, w).data;
     const data = new Float32Array(w * w);
     for (let i = 0; i < w * w; i++) data[i] = raw[i * 4 + 3] / 255;
@@ -306,6 +312,12 @@ export class BallPainter {
       sp.dirty = true;
     }
     if (sp.dirty && ++sp.updates % 48 === 0) orthonormalize(sp.m);
+  }
+
+  /** true if any on-table sprite still needs a repaint (the scene must keep drawing) */
+  pending(onTable: (n: number) => boolean): boolean {
+    for (const s of this.sprites) if (s.dirty && onTable(s.n)) return true;
+    return false;
   }
 
   markAll(): void {
@@ -355,7 +367,7 @@ export class BallPainter {
     const num = cue ? null : this.numeral(n);
     const nw = num ? num.w : 0;
     const nd = num ? num.data : null;
-    const disc = stripe ? 0.79 : 0.82;
+    const disc = 0.8;
     const discR = Math.sqrt(1 - disc * disc);
     // keep numerals upright on screen: each disc gets a reading frame (U right, V down) projected
     // onto its plane, so the glyph never reads sideways or upside down however the ball has rolled
@@ -428,8 +440,8 @@ export class BallPainter {
         r = br + (wr - br) * wht;
         g = bg + (wg - bg) * wht;
         b = bb + (wb - bb) * wht;
-        // a fine printed ring around the number disc (only where the disc meets the ball colour)
-        if (!stripe || az > capT + e) {
+        // a fine printed ring around the number disc (solids only: on a stripe the disc sits in the white cap)
+        if (!stripe) {
           const ring = 1 - smooth(0, 0.014 + e, Math.abs(az - (disc + 0.004)));
           if (ring > 0) {
             const k2 = ring * 0.35;

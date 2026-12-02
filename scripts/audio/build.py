@@ -46,10 +46,17 @@ def master(tr, table):
     wet = dsp.circ_convolve(tr.send, ir)
     mix = tr.dry + 0.55 * wet
     mix = dsp.highpass(mix, 35)
-    mix = dsp.sos_circ(dsp.biquad_shelf_high(8000, -3.0), mix)
+    # V7 tone: less sub and boom, more low-mid body and presence for phone speakers,
+    # a smoother top instead of the old blanket 8 kHz cut
+    mix = dsp.sos_circ(dsp.biquad_shelf_low(150, -4.5 if table else -3.0), mix)
+    mix = dsp.sos_circ(dsp.biquad_peak(280, -1.5, 0.9), mix)  # de-mud
+    mix = dsp.sos_circ(dsp.biquad_peak(1100, 2.5, 0.6), mix)
+    mix = dsp.sos_circ(dsp.biquad_shelf_high(6000, 2.0), mix)  # air: brushes and tine shimmer
     if table:
-        # leave room for ball and cushion sounds in the 1-5 kHz band
-        mix = dsp.sos_circ(dsp.biquad_peak(2500, -2.5, 0.8), mix)
+        # leave room for ball and cushion sounds in the 2-4 kHz band
+        mix = dsp.sos_circ(dsp.biquad_peak(3000, -2.0, 0.9), mix)
+    mix = dsp.tape(mix, 1.6, 0.45)
+    mix = dsp.width(mix, 1.18, 140)
     mix = dsp.compress(mix, thresh_db=-22, ratio=1.8, attack=0.03, release=0.25)
     # gain to target, limit, re-measure, trim
     min_gain = 1.0
@@ -68,8 +75,7 @@ def quiet_preroll(body):
     seg = body[len(body) - hi - 256:len(body) - lo + 256]
     e = np.convolve(np.sum(seg ** 2, axis=1), np.ones(256) / 256, mode='same')
     # candidate cut positions measured back from the end of the body
-    best = min(range(lo, hi, 16), key=lambda k: e[len(seg) - 256 - k])
-    return best
+    return sorted(range(lo, hi, 16), key=lambda k: e[len(seg) - 256 - k])
 
 
 def assemble(body, rot):
@@ -85,14 +91,18 @@ def build_track(tid, title, context, fn, table):
     t0 = time.time()
     tr, info = fn()
     body, min_gain = master(tr, table)
-    rot = quiet_preroll(body)
-    full = assemble(body, rot)
-    body = np.roll(body, rot, axis=0)
-    wav = os.path.join(WORK, f'{tid}.wav')
-    dsp.write_wav(wav, full)
-    mp3 = os.path.join(OUT, 'music', f'{tid}.mp3')
-    dsp.encode_mp3(wav, mp3, MUSIC_KBPS)
-    seam = dsp.seam_check(mp3, tr.L, MARKER_SILENCE)
+    master_body = body
+    # try the quietest seam points in turn until the decoded seam passes (usually the first)
+    for rot in quiet_preroll(master_body)[:6]:
+        full = assemble(master_body, rot)
+        body = np.roll(master_body, rot, axis=0)
+        wav = os.path.join(WORK, f'{tid}.wav')
+        dsp.write_wav(wav, full)
+        mp3 = os.path.join(OUT, 'music', f'{tid}.mp3')
+        dsp.encode_mp3(wav, mp3, MUSIC_KBPS)
+        seam = dsp.seam_check(mp3, tr.L, MARKER_SILENCE)
+        if seam['ok']:
+            break
     dec = dsp.decode(mp3, 2)
     ls = seam['marker_index'] + int(round(MARKER_SILENCE * SR))
     dec_body = dec[ls:ls + tr.L]
@@ -146,7 +156,7 @@ def notes(music, mextra, fx, fxextra):
     w = L.append
     w('# Rackside audio production notes')
     w('')
-    w('Everything you hear in Rackside is original: the six music cues and all 26 effects were composed and synthesized in code for this project by `scripts/audio/build.py`. No samples, loops, presets, sound libraries, recordings or AI audio services were used. The build is deterministic (every random source has a fixed seed), so running it again reproduces the same audio.')
+    w('Everything you hear in Rackside is original: the seven music cues and all 26 effects were composed and synthesized in code for this project by `scripts/audio/build.py`. No samples, loops, presets, sound libraries, recordings or AI audio services were used. The build is deterministic (every random source has a fixed seed), so running it again reproduces the same audio.')
     w('')
     w('```')
     w('python3 scripts/audio/build.py          # everything (about 5 minutes)')
@@ -159,14 +169,16 @@ def notes(music, mextra, fx, fxextra):
     w('')
     w('The style is warm, unhurried lounge jazz and soft jazz-funk built from one shared palette, so every cue sounds like the same room on a different night. Each voice is a small synthesizer in `scripts/audio/synth.py`:')
     w('')
-    w('- **Electric piano**: two-operator FM with a decaying modulation index, a short tine partial at 7x and soft tanh saturation, then a velocity-dependent low pass. Chords are spread a few milliseconds and given a gentle stereo tremolo.')
-    w('- **Bass**: a round fingered bass from a sine plus decaying 2nd and 3rd harmonics and a short pluck transient, low passed at 900 Hz.')
+    w('- **Electric piano**: two-operator FM with a decaying modulation index, a short tine partial (moved down an octave on high notes so it never lands in the harsh band), a damped hammer thunk, and velocity-driven asymmetric saturation that adds even-harmonic bark the harder a note is played, then a velocity-dependent low pass. Chords are rolled 4 to 11 ms (usually upward, sometimes down), the top voice sings slightly louder, voicings are spread from left to centre, and major, minor and sus chords gain a 9th on top where it fits.')
+    w('- **Bass**: a fingered bass from a sine plus decaying 2nd to 4th harmonics, a pluck transient, a little finger noise, and a filter that opens with velocity and closes as the note rings, so the line has a 600 to 900 Hz growl that phone speakers can reproduce.')
     w('- **Guitar**: Karplus-Strong plucked string (clean and palm-muted), retuned to exact pitch, with a small body resonance.')
     w('- **Vibraphone**: three inharmonic bar partials (1 : 3.98 : 9.9) with motor tremolo.')
-    w('- **Brush kit**: band-passed noise swishes with a slow swell, brush ticks, and a soft pitch-dropping kick. Congas and shaker for the groove cues.')
+    w('- **Brush kit**: band-passed noise swishes whose band wanders per stroke and tops out near 4.5 kHz, brush ticks with a small wooden body, and a soft pitch-dropping kick with a beater knock. Congas and shaker for the groove cues.')
     w('- **Room**: a synthetic stereo room impulse (early reflections plus darkening noise tail, RT60 about 1.15 s) applied by circular FFT convolution.')
     w('')
     w('Timing is swung (the off-beat eighth lands at 55 to 62 percent of the beat depending on the cue) and humanized with small seeded timing and velocity variations.')
+    w('')
+    w('Mastering chain (per cue, all circular): room reverb send, 35 Hz high pass, low shelf at 150 Hz (-4.5 dB for table cues, -3 dB for the menu theme), -1.5 dB at 280 Hz to de-mud, +2.5 dB broad presence at 1.1 kHz, +2 dB high shelf at 6 kHz, a -2 dB dip at 3 kHz on table cues to leave room for ball clacks, gentle tape-style saturation (45 percent blend of a tanh stage run at -18 dBFS RMS), mid/side widening of 1.18x above 140 Hz with the low end kept mono, then the bus compressor, loudness targeting and the true-peak limiter.')
     w('')
     w('## Loop file contract')
     w('')
@@ -223,7 +235,7 @@ def notes(music, mextra, fx, fxextra):
     w('')
     w('## Spectral balance')
     w('')
-    w('Octave-band energy of each master body, in dB relative to its total energy. The table cues (everything except the menu theme) carry a -2.5 dB dip around 2.5 kHz and sparser parts so ball, cushion and pocket sounds sit in a clear 1-5 kHz band.')
+    w('Octave-band energy of each master body, in dB relative to its total energy. The table cues (everything except the menu theme) carry a -2 dB dip around 3 kHz and sparser parts so ball, cushion and pocket sounds sit in a clear band.')
     w('')
     w('| Cue | ' + ' | '.join(f'{b if b < 1000 else str(b // 1000) + "k"}' for b in dsp.BANDS) + ' | 1-5 kHz |')
     w('| --- |' + ' ---: |' * (len(dsp.BANDS) + 1))
@@ -233,7 +245,7 @@ def notes(music, mextra, fx, fxextra):
     w('')
     w('## Effects')
     w('')
-    w('Mono, 44.1 kHz, 64 kbps MP3. Every effect starts on its first sample. Table sounds are modal resonator banks (ball clacks: a sub-millisecond click into bright modes near 2.3, 3.9, 5.5 and 7.3 kHz; cue tip: a dull woody tock with a chalk scuff; cushions: a pitch-dropping padded thump with a rail knock; pockets: lip tap, leather thud and a short settle). Interface sounds are short FM blips kept 13 to 16 dB below the hard clack. The win, loss, unlock and cup-title stingers use the same EP, vibes, bass and brush voices as the score.')
+    w('Mono, 44.1 kHz, 64 kbps MP3. Every effect starts on its first sample. Table sounds are modal resonator banks (ball clacks: a click smeared over about 0.3 ms into modes near 2.25, 3.4, 4.6 and 6.1 kHz, with the upper two only opening on hard contact and a 900 Hz knock and 0.7-1.8 kHz body carrying soft contact; cue tip: a woody tock with a chalk scuff, darker and lighter on soft strokes, with more low body and a cracking upper mode on firm ones; cushions: a pitch-dropping padded thump with a rubber thock and rail knock at 480, 820 and 1300 Hz; pockets: lip tap, a 300-1100 Hz leather thup, a low thud and a short ball rattle). Interface sounds are short FM blips kept 13 to 16 dB below the hard clack. The win, loss, unlock and cup-title stingers use the same EP, vibes, bass and brush voices as the score.')
     w('')
     w('| Id | Bytes | Duration (s) | Sample peak (dBFS) | True peak (dBTP) | RMS first 300 ms (dBFS) | Decoded peak (dBFS) | Leading silence after decode (ms) |')
     w('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
@@ -243,12 +255,13 @@ def notes(music, mextra, fx, fxextra):
     w('')
     w('## Gain staging')
     w('')
-    w('Levels are baked into the files, so every manifest `gain` is 1.0 and the game mixes with its own music and effects volume settings. Hard ball contact peaks near -3 dBFS, medium contact near -6, soft contact near -10; cue strikes -5 to -12; cushions -8 to -14; pockets -6 to -10; interface sounds -15 to -19; stingers -5 to -9. Music sits at about -16 LUFS, so with music at its default level the table sounds stay on top. The runtime should duck music by a few dB while stingers play.')
+    w('Levels are baked into the files, so every manifest `gain` is 1.0 and the game mixes with its own music and effects volume settings. Hard ball contact peaks near -4 dBFS, medium contact near -6, soft contact near -11; cue strikes -5 to -13; cushions -7 to -13; pockets -6 to -10; interface sounds -15 to -19; stingers -5 to -9. Music sits at about -16 LUFS, so with music at its default level the table sounds stay on top. The runtime dips music under stingers and ducks it to 0.4 while Velvet speaks.')
     w('')
     w('## Encoding choice')
     w('')
     w('MP3 (libmp3lame) is used because `decodeAudioData` handles it in every target browser, including Safari on iOS and Firefox, where Ogg Vorbis and Opus support is uneven. Music is stereo at an average 72 kbps (ABR) and effects are mono at 64 kbps. The marker convention makes the loop points independent of each decoder\'s encoder-delay handling.')
     w('')
+    v7_section(w, music, fx)
     w('## Provenance and license')
     w('')
     w('All music and sound design is original work composed and synthesized in code for Rackside, owned by the project. It contains no samples, third-party recordings or quotations of existing compositions; chord progressions are standard jazz harmony. Source: `scripts/audio/` (synth.py instruments, score.py arrangements, sfx.py effects, dsp.py mixing and metering, build.py pipeline). Seeds are fixed in the code.')
@@ -260,6 +273,74 @@ def notes(music, mextra, fx, fxextra):
     os.makedirs(os.path.dirname(DOCS), exist_ok=True)
     with open(DOCS, 'w') as f:
         f.write('\n'.join(L))
+
+
+# measured with breaksim.py on effects rebuilt from the V6 effect code, using the V6 trigger rules
+V6_BREAK = {'peak_with_music': -2.2, 'fx_peak': -1.8, 'fx_rms': -21.8}
+
+
+def v7_section(w, music, fx):
+    """Before/after measurements for the V7 audio pass (baseline_v6.json was measured on the V6 files)."""
+    import analyze
+    import breaksim
+    base = json.load(open(os.path.join(HERE, 'baseline_v6.json')))
+    bm = {r['file']: r for r in base['music']}
+    bs = {r['file']: r for r in base['sfx']}
+    w('## V7 audio pass: measurements before and after')
+    w('')
+    w('Nobody could listen in the build environment, so the V6 tracks and effects were audited by measurement (effects from a rebuild of the V6 effect code, measured with the same unwindowed method) (`scripts/audio/analyze.py`): EBU R128 loudness and true peak (ffmpeg), crest factor (95th percentile of 50 ms peak-to-RMS), share of energy in the 2-6 kHz harshness band, share above 300 Hz (what a phone speaker can reproduce), share below 80 Hz, and L/R correlation with the level lost when folded to mono.')
+    w('')
+    w('Findings on V6: every match cue put only 10 to 18 percent of its energy above 300 Hz and 12 to 23 percent below 80 Hz, so on a phone speaker the music lost most of its body and the bass line disappeared; the top end was very dark (blanket -3 dB shelf at 8 kHz plus heavy low passes), which is where the dull, synthetic feel came from. Ball clacks put 92 percent of their energy in 2-6 kHz with modes up to 7.3 kHz and no body below 2 kHz (piercing), while cushions and pockets put only 2 to 11 percent of their energy above 300 Hz, so they were close to inaudible on small speakers. Loudness, true peak and mono compatibility were already fine.')
+    w('')
+    w('| Cue | LUFS | True peak | Crest (dB) | 2-6 kHz % | Above 300 Hz % | Below 80 Hz % | L/R corr | Mono loss (dB) | MP3 KB |')
+    w('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
+    for m in music:
+        a = analyze.measure(os.path.join(OUT, m['file']), True)
+        b = bm.get(m['file'])
+        def pair(k, fmt='{:.1f}'):
+            return (fmt.format(b[k]) + ' → ' if b else 'new: ') + fmt.format(a[k])
+        kb = (f"{b['bytes'] / 1024:.0f} → " if b else 'new: ') + f"{a['bytes'] / 1024:.0f}"
+        w(f"| {m['title']} | {pair('lufs')} | {pair('tp')} | {pair('crest95')} | {pair('harsh2_6k', '{:.2f}')} | {pair('above300')} | {pair('sub80')} | {pair('corr', '{:.3f}')} | {pair('monoLoss', '{:.2f}')} | {kb} |")
+    w('')
+    w('Energy above 300 Hz roughly doubled or better on every cue while loudness stayed at -16 LUFS, the sub band dropped, the stereo image widened a little (correlation 0.89 or higher, at most 0.25 dB lost in mono), and true peak stayed at or under -1.6 dBTP.')
+    w('')
+    groups = [('Cue strikes', 'cue-'), ('Ball contacts', 'ball-'), ('Cushions and jaw', ('cushion-', 'jaw')), ('Pockets', 'pocket-'), ('Interface', 'ui-'), ('Result accents', ('win', 'loss', 'unlock', 'cup-title', 'foul', 'clock', 'invalid'))]
+    w('| Effect group | Peak (dBTP) | Crest (dB) | 2-6 kHz % | Above 300 Hz % | Bytes |')
+    w('| --- | ---: | ---: | ---: | ---: | ---: |')
+    for name, pre in groups:
+        ids = [e for e in fx if e['id'].startswith(pre)]
+        now = [analyze.measure(os.path.join(OUT, e['file']), False) for e in ids]
+        was = [bs[e['file']] for e in ids if e['file'] in bs]
+        def avg(rows, k):
+            return sum(r[k] for r in rows) / max(1, len(rows))
+        w(f"| {name} | {max(r['tp'] for r in was):.1f} → {max(r['tp'] for r in now):.1f} | {avg(was, 'crest95'):.1f} → {avg(now, 'crest95'):.1f} | {avg(was, 'harsh2_6k'):.1f} → {avg(now, 'harsh2_6k'):.1f} | {avg(was, 'above300'):.1f} → {avg(now, 'above300'):.1f} | {sum(r['bytes'] for r in was)} → {sum(r['bytes'] for r in now)} |")
+    w('')
+    w('Ball contacts keep their identity in the 2-6 kHz band but lose the 5.5 and 7.3 kHz modes and gain a body below 2 kHz; soft contact now leans on that body (about a fifth of its energy below 1 kHz) and hard contact opens the upper modes, so the two read differently rather than as one sound at two levels. Hard clacks peak 1 dB lower than V6. Cushions and pockets now put roughly 20 to 45 percent of their energy above 300 Hz.')
+    w('')
+    breaksim.BUF = {f[:-4]: breaksim.load('sfx/' + f) for f in os.listdir(os.path.join(OUT, 'sfx'))}
+    mus = breaksim.load('music/chalk-lines.mp3', 2)[int(10 * SR):]
+    runs = []
+    for seed in range(12):
+        fxo, mix = breaksim.render('v7', breaksim.events(seed), mus)
+        runs.append((db(np.max(np.abs(mix))), db(np.max(np.abs(fxo))), db(np.sqrt(np.mean(fxo[:int(0.45 * SR)] ** 2)))))
+    r = np.array(runs)
+    w('**Full-power break** (`scripts/audio/breaksim.py`): a firm strike plus 22 ball and cushion contacts inside 300 ms, 12 random cascades, mixed through the runtime trigger rules over Chalk Lines at the default levels (effects 0.8, music 0.55).')
+    w('')
+    w('| | V6 rules and files | V7 rules and files |')
+    w('| --- | ---: | ---: |')
+    w(f"| Worst peak with music (dBFS) | {V6_BREAK['peak_with_music']:.1f} | {r[:, 0].max():.1f} |")
+    w(f"| Worst effects-only peak (dBFS) | {V6_BREAK['fx_peak']:.1f} | {r[:, 1].max():.1f} |")
+    w(f"| Mean effects RMS, first 450 ms (dBFS) | {V6_BREAK['fx_rms']:.1f} | {r[:, 2].mean():.1f} |")
+    w('')
+    w('The V7 break peaks about 3 dB lower and is about 2.5 dB less dense: hard clacks are 1 dB lower and ring for less time, and each extra ball contact inside 40 ms plays quieter (gain / (1 + 0.3 per recent contact)) on top of the 4-voice ball cap. At the maximum effects level (+2.7 dB over the default) the V7 break peaks near -2 dBFS; the V6 break reached about +0.9 dBFS with music under it, i.e. it could clip.')
+    w('')
+    vo = analyze.vo_check()
+    w('**Velvet intelligibility**: the VO files are unchanged. With the runtime gains (music bus at the default level, ducked to 0.4 while she speaks) her speech band (300-3400 Hz) sits this far above each cue: ' + ', '.join(f'{k} {v:.0f} dB' for k, v in vo.items()) + '. Broadcast practice asks for at least 10 dB of dialogue-over-music; every cue clears it.')
+    w('')
+    w('**Engine trigger tuning** (`src/audio/engine.ts`, effect functions only): pitch variation narrowed from +-3.6 to +-2.4 percent in five fixed steps; cue strike gain 0.62 + 0.38 x power (softer soft strokes) with firm strokes a touch lower in pitch; ball gain min(1, 0.38 + 0.8 x speed^0.8) with soft/medium/hard thresholds at 0.16 and 0.52, a minimum speed of 0.025, and the break thinning described above; cushion gain 0.3 + 0.6 x speed with the light sample below 0.22; jaw 0.35 + 0.45 x speed; first pot 0.9; toggle 0.8. Voice caps are unchanged (ball 4, cushion 3, others 1-2, 14 total).')
+    w('')
+    w('**Arrangement changes**: After the Break gains brushes under the second half of the opening, soft ticks and a guitar counterline in the bridge; Chalk Lines gains a vibraphone melody over its stripped section and EP fills in the turnaround; Find the Angle gains a guitar counterline in its last section. Every cue picks up the richer voicings, rolled chords and new instrument models. Ranked Night is new.')
+    w('')
 
 
 def main():
@@ -287,6 +368,8 @@ def main():
     man = {'version': 1, 'music': music, 'sfx': fx, 'credits': CREDITS}
     if only and old:
         man['music'] = [e if e['id'] != only else music[0] for e in old['music']]
+        if only not in [e['id'] for e in old['music']]:
+            man['music'].append(music[0])
     with open(man_path, 'w') as f:
         json.dump(man, f, indent=2)
         f.write('\n')

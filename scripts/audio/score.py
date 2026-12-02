@@ -56,6 +56,7 @@ class Track:
         self.swing = swing
         self.s16 = s16
         self.dyn = 1.0
+        self.rich = True
 
     # timing ---------------------------------------------------------------
     def time(self, bar, beat):
@@ -100,12 +101,25 @@ class Track:
 
     # instruments ----------------------------------------------------------
     def ep_chord(self, bar, beat, ch, dur, vel, gain=0.2, bright=0.8, voicing=None):
-        notes = voicing if voicing is not None else ch.v
-        t0 = self.time(bar, beat) + self.hum()
-        for k, m in enumerate(sorted(notes)):
-            v = self.hv(vel)
+        notes = sorted(voicing if voicing is not None else ch.v)
+        # V7: richer voicings: add the 9th on top of major, minor and sus chords when it fits
+        if self.rich and ch.qual in ('maj7', 'm7', 'sus') and voicing is None:
+            nine = ch.root + 14
+            while nine <= notes[-1]:
+                nine += 12
+            if nine - notes[-1] <= 5 and nine <= 77:
+                notes = notes + [nine]
+        t0 = self.time(bar, beat) + self.hum(0.007)
+        # humanised roll: 5-12 ms between voices, usually upward, sometimes nearly together
+        step = 0.004 + 0.007 * float(self.rng.random())
+        order = range(len(notes)) if self.rng.random() < 0.8 else range(len(notes) - 1, -1, -1)
+        for pos, k in enumerate(order):
+            m = notes[k]
+            shape = 0.9 if k == 0 else (1.08 if k == len(notes) - 1 else 1.0)  # top voice sings
+            v = self.hv(vel * shape)
             sig = synth.epiano(m, dur * self.beat, v, bright=bright)
-            self.place(sig, t0 + k * 0.006 + abs(self.hum(0.002)), -0.12, gain, 0.18, autopan=0.22)
+            pan = -0.3 + 0.36 * k / max(1, len(notes) - 1)  # spread the voicing a little left to centre
+            self.place(sig, t0 + pos * step + abs(self.hum(0.0015)), pan, gain * (0.92 if len(notes) > 4 else 1), 0.18, autopan=0.14)
 
     def lead(self, bar, beat, m, dur, vel, gain=0.3, inst='ep', pan=0.05, bright=1.0):
         t0 = self.time(bar, beat) + self.hum(0.005)
@@ -126,7 +140,8 @@ class Track:
         while m > 52:
             m -= 12
         sig = synth.bass(m, dur * self.beat, self.hv(vel, 0.05))
-        self.place(sig, self.time(bar, beat) + self.hum(0.004), 0.0, gain, 0.04)
+        # V7: bass sits about 1.4 dB lower; its new growl band carries the line on small speakers
+        self.place(sig, self.time(bar, beat) + self.hum(0.004), 0.0, gain * 0.85, 0.04)
 
     def kick(self, bar, beat, vel, gain=0.5):
         self.place(synth.kick(self.hv(vel), self.rng), self.time(bar, beat) + self.hum(0.003), 0.0, gain, 0.05)
@@ -291,6 +306,7 @@ def after_the_break():
     comp(tr, 0, A, 'pad', 0.55, 0.18)
     melody(tr, 0, lead_A, 'ep', 0.33)
     bassline(tr, 4, A[4:], 'half', 0.7, next_root=41)
+    drums(tr, 4, 4, 'swish24', 0.42)
     # B: full band, motif and guitar answers
     tr.dyn = 1.0
     comp(tr, 8, A, 'charleston', 0.62, 0.2)
@@ -304,6 +320,12 @@ def after_the_break():
     melody(tr, 16, vib_bridge, 'vibes', 0.36)
     bassline(tr, 16, BR, 'two', 0.7, next_root=41)
     drums(tr, 16, 8, 'swish24', 0.7)
+    for b in range(8):
+        for beat, v in [(1, 0.45), (2.5, 0.3), (3, 0.45)]:
+            tr.tick(16 + b, beat, v)
+    gtr_bridge = [(1, 3, 62, 0.5, 0.55), (1, 3.5, 65, 0.5, 0.5), (3, 2.5, 67, 0.5, 0.5), (3, 3, 69, 1, 0.55),
+                  (5, 3, 64, 0.5, 0.5), (5, 3.5, 67, 0.5, 0.5), (7, 1, 65, 0.5, 0.5), (7, 1.5, 67, 0.5, 0.5), (7, 2, 69, 2, 0.55)]
+    melody(tr, 16, gtr_bridge, 'guitar', 0.22)
     # A'': full band, motif on EP doubled by vibes, guitar fills, turnaround to bar 1
     tr.dyn = 1.0
     comp(tr, 24, A, 'neo', 0.62, 0.2)
@@ -346,9 +368,14 @@ def chalk_lines():
     comp(tr, 16, C, 'pad', 0.48, 0.17, bright=0.55)
     bassline(tr, 16, C, 'half', 0.65, next_root=36)
     drums(tr, 16, 8, 'swish24', 0.55)
+    vib_c = [(0, 1, 70, 1, 0.5), (0, 2, 74, 2, 0.55), (1, 1.5, 73, 0.5, 0.45), (1, 2, 72, 2, 0.5), (2, 2, 69, 2, 0.5),
+             (3, 1, 70, 1, 0.48), (3, 2, 74, 2, 0.5), (4, 1.5, 72, 0.5, 0.45), (4, 2, 70, 2, 0.5), (5, 2, 69, 2, 0.48),
+             (6, 1, 65, 1, 0.45), (6, 2, 69, 2, 0.48), (7, 1, 72, 3, 0.48)]
+    melody(tr, 16, vib_c, 'vibes', 0.24)
     tr.dyn = 0.95
     comp(tr, 24, D, 'half', 0.5, 0.18, bright=0.6)
     bassline(tr, 24, D, 'walk', 0.78, next_root=46)
+    melody(tr, 24, [(1, 2.5, 72, 0.5, 0.45), (1, 3, 70, 1, 0.48), (3, 2, 69, 0.5, 0.45), (3, 2.5, 67, 0.5, 0.42), (3, 3, 65, 1, 0.45)], 'ep', 0.2, bright=0.6)
     drums(tr, 24, 4, 'brushes', 0.68)
     return tr, {'key': 'Bb major', 'sections': [('A', 8, 'unhurried charleston comp, two-feel bass, brushes'), ('B', 8, 'walking bass and soft kick, anticipated comping'), ('C', 8, 'stripped: sustained voicings, half-note bass, swishes only'), ('D', 4, 'turnaround back to Bbmaj9')], 'motif': 'none (leaves space for the table)'}
 
@@ -467,6 +494,8 @@ def find_the_angle():
     comp(tr, 16, A, 'pad', 0.38, 0.17, bright=0.5)
     bassline(tr, 16, A, 'whole', 0.58, next_root=43)
     drums(tr, 20, 4, 'swish24', 0.4)
+    gtr_c = [(1, 2, 67, 1, 0.45), (1, 3, 66, 1, 0.42), (3, 2, 64, 2, 0.45), (5, 2, 71, 1, 0.45), (5, 3, 69, 1, 0.42), (7, 1, 67, 3, 0.45)]
+    melody(tr, 16, gtr_c, 'guitar', 0.2)
     melody(tr, 16, shift(small, 0, 0, 0.9), 'ep', 0.2, bright=0.5)
     return tr, {'key': 'G major', 'sections': [('A', 8, 'soft EP pads, small EP melodies, half-note bass, quiet swishes'), ('B', 8, 'vibraphone melody over new harmony'), ('C', 8, 'pads and whole-note bass; swishes return for the last 4 bars')], 'motif': 'none (least busy track)'}
 
@@ -521,6 +550,85 @@ def on_the_hill():
     return tr, {'key': 'D minor', 'sections': [('A', 8, 'driving 8th bass, brushes on every beat, EP comp'), ('B', 8, 'restrained return of the title motif on vibes (in D minor)'), ('C', 8, 'clean guitar riff over new harmony'), ('D', 8, 'motif on EP with vibes an octave above, full band'), ('E', 4, 'breakdown: bass and kit only, back to the top')], 'motif': 'restrained in B, full in D'}
 
 
+# =============================================================== 7. Ranked Night (V7)
+def ranked_night():
+    """Ranked Rivals theme: focused, slightly tense, C minor at 92 BPM. The title motif returns
+    in minor (G Eb F Ab G: the same falling third, step and lift, now landing on the flat sixth)."""
+    tr = Track('ranked-night', 92, 34, seed=707, swing=0.57, s16=0.01)
+    Cm9 = Ch(36, 'm7', [51, 55, 58, 62])
+    Ab = Ch(44, 'maj7', [55, 58, 60, 63])
+    Fm9 = Ch(41, 'm7', [51, 55, 56, 60])
+    G7alt = Ch(43, '7', [53, 56, 59, 63])
+    Dm7b5 = Ch(38, 'm7b5', [53, 56, 60, 62])
+    Eb = Ch(39, 'maj7', [55, 58, 62, 65])
+    Bbsus = Ch(46, 'sus', [56, 58, 63, 65])
+    A = [[Cm9], [Ab], [Fm9], [G7alt]] * 2
+    B = [[Cm9], [Ab], [Dm7b5, G7alt], [Cm9], [Cm9], [Ab], [Fm9], [G7alt]]
+    C = [[Ab], [Eb], [Fm9], [Bbsus], [Ab], [Eb], [Dm7b5], [G7alt]]
+    E = [[Dm7b5], [G7alt]]
+    motif = [(0, 0, 67, 0.5, 0.75), (0, 0.5, 63, 0.5, 0.66), (0, 1, 65, 1, 0.7), (0, 2, 68, 1.5, 0.8), (0, 3.5, 67, 2.5, 0.74)]
+    answer = [(2, 1.5, 63, 0.5, 0.6), (2, 2, 65, 0.5, 0.6), (2, 2.5, 67, 1, 0.66), (3, 0, 62, 2.5, 0.64)]
+    motif_up = [(0, 0, 67, 0.5, 0.75), (0, 0.5, 63, 0.5, 0.66), (0, 1, 65, 1, 0.7), (0, 2, 72, 1.5, 0.82), (0, 3.5, 70, 2.5, 0.75)]
+    answer_up = [(2, 1.5, 68, 0.5, 0.62), (2, 2, 67, 0.5, 0.6), (2, 2.5, 65, 1, 0.66), (3, 0, 66, 0.5, 0.6), (3, 0.5, 67, 2, 0.66)]
+    phrase = motif + answer + shift(motif_up, 4) + shift(answer_up, 4)
+
+    def ticks8(bar0, bars, vel):
+        for b in range(bars):
+            for k in range(8):
+                tr.tick(bar0 + b, k * 0.5, vel * (0.62 if k % 2 == 0 else 0.4))
+
+    def heartbeat(bar0, bars, vel):
+        for b in range(bars):
+            tr.kick(bar0 + b, 0, vel)
+            tr.kick(bar0 + b, 0.75, vel * 0.55)
+
+    def arp(bar0, prog, vel=0.5, gain=0.17):
+        for b, chords in enumerate(prog):
+            for k in range(8):
+                ch = chords[0] if (k < 4 or len(chords) == 1) else chords[1]
+                v = sorted(ch.v)
+                m = v[[0, 2, 1, 3, 2, 3, 1, 2][k] % len(v)] + 12
+                tr.lead(bar0 + b, k * 0.5, m, 0.42, vel * (1 if k % 4 == 0 else 0.8), gain, 'guitar')
+
+    # A: the room goes quiet. Heartbeat kick, ticking 8ths, pulsing bass, dark anticipated comping
+    tr.dyn = 0.88
+    comp(tr, 0, A, 'anticip', 0.5, 0.17, bright=0.6)
+    bassline(tr, 0, A, 'pulse', 0.74, next_root=36)
+    heartbeat(0, 8, 0.6)
+    ticks8(4, 4, 0.55)
+    # B: the match is on. Syncopated bass, driving brushes, the motif in minor on vibes
+    tr.dyn = 1.0
+    comp(tr, 8, B, 'neo', 0.52, 0.16, bright=0.7)
+    bassline(tr, 8, B, 'sync', 0.82, next_root=44)
+    drums(tr, 8, 8, 'drive', 0.72)
+    melody(tr, 8, phrase, 'vibes', 0.27)
+    # C: half-time breakdown in the relative major; guitar arpeggios climb, ticks build the last two bars
+    tr.dyn = 0.86
+    comp(tr, 16, C, 'pad', 0.46, 0.16, bright=0.6)
+    bassline(tr, 16, C, 'two', 0.72, next_root=36)
+    drums(tr, 16, 8, 'swish24', 0.6)
+    drums(tr, 16, 8, 'kick1', 0.6)
+    arp(16, C)
+    ticks8(22, 2, 0.6)
+    # D: full band, the motif on EP with vibes an octave above, guitar stabs on the off-beats
+    tr.dyn = 1.0
+    comp(tr, 24, A, 'charleston', 0.55, 0.16, bright=0.75)
+    bassline(tr, 24, A, 'drive', 0.84, next_root=38)
+    drums(tr, 24, 8, 'drive', 0.8)
+    melody(tr, 24, phrase, 'ep', 0.3, bright=0.95)
+    melody(tr, 24, motif + shift(motif_up, 4), 'vibes', 0.17, transpose=12)
+    for b, chords in enumerate(A):
+        for beat in (1.5, 3.5):
+            tr.gtr_stab(24 + b, beat, sorted(chords[0].v)[-3:], 0.18, 0.55, gain=0.17)
+    # E: two-bar turnaround, held breath before the top
+    tr.dyn = 0.92
+    comp(tr, 32, E, 'half', 0.5, 0.17, bright=0.65)
+    bassline(tr, 32, E, 'half', 0.75, next_root=36)
+    drums(tr, 32, 2, 'swish24', 0.6)
+    ticks8(32, 2, 0.5)
+    return tr, {'key': 'C minor', 'sections': [('A', 8, 'heartbeat kick, ticking 8ths and a pulsing bass under dark anticipated chords'), ('B', 8, 'match on: syncopated bass, driving brushes, the title motif in C minor on vibes'), ('C', 8, 'half-time breakdown in Ab and Eb; guitar arpeggios climb, ticks build'), ('D', 8, 'full band: motif on EP with vibes an octave up, off-beat guitar stabs'), ('E', 2, 'turnaround on Dm7b5 to G7alt')], 'motif': 'minor-key restatement (G Eb F Ab G) in B and D'}
+
+
 TRACKS = [
     ('after-the-break', 'After the Break', 'Menus: Play, Career, Club, Settings (main theme)', after_the_break, False),
     ('chalk-lines', 'Chalk Lines', 'Standard racks: Neighborhood, Rooftop, Harbor, Championship, Corner Diner', chalk_lines, True),
@@ -528,4 +636,5 @@ TRACKS = [
     ('last-table-lit', 'Last Table Lit', 'Racks: Meridian Hall, Crown Room, Aurora Club', last_table_lit, True),
     ('find-the-angle', 'Find the Angle', 'Academy, Practice and Club Nights', find_the_angle, True),
     ('on-the-hill', 'On the Hill', 'Cups in every venue', on_the_hill, True),
+    ('ranked-night', 'Ranked Night', 'Ranked Rivals', ranked_night, True),
 ]

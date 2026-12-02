@@ -9,9 +9,9 @@
       "loopSeconds": 93.658526,
       "markerSilence": 0.25,
       "file": "music/after-the-break.mp3",
-      "bytes": 853455,
+      "bytes": 855362,
       "lufs": -16.0,
-      "truePeak": -2.9,
+      "truePeak": -3.6,
       "seamCheck": "pass"
     },
     {
@@ -22,9 +22,9 @@
       "loopSeconds": 86.153855,
       "markerSilence": 0.25,
       "file": "music/chalk-lines.mp3",
-      "bytes": 793735,
+      "bytes": 782461,
       "lufs": -16.0,
-      "truePeak": -2.0,
+      "truePeak": -1.9,
       "seamCheck": "pass"
     },
     {
@@ -35,9 +35,9 @@
       "loopSeconds": 89.302336,
       "markerSilence": 0.25,
       "file": "music/side-a-at-sunset.mp3",
-      "bytes": 816881,
+      "bytes": 817741,
       "lufs": -16.0,
-      "truePeak": -3.1,
+      "truePeak": -1.8,
       "seamCheck": "pass"
     },
     {
@@ -48,9 +48,9 @@
       "loopSeconds": 88.421043,
       "markerSilence": 0.25,
       "file": "music/last-table-lit.mp3",
-      "bytes": 814715,
+      "bytes": 810972,
       "lufs": -16.0,
-      "truePeak": -2.0,
+      "truePeak": -2.6,
       "seamCheck": "pass"
     },
     {
@@ -61,9 +61,9 @@
       "loopSeconds": 77.837846,
       "markerSilence": 0.25,
       "file": "music/find-the-angle.mp3",
-      "bytes": 721790,
+      "bytes": 707840,
       "lufs": -16.0,
-      "truePeak": -3.4,
+      "truePeak": -2.1,
       "seamCheck": "pass"
     },
     {
@@ -74,9 +74,22 @@
       "loopSeconds": 93.913039,
       "markerSilence": 0.25,
       "file": "music/on-the-hill.mp3",
-      "bytes": 876248,
+      "bytes": 879150,
       "lufs": -16.0,
-      "truePeak": -4.0,
+      "truePeak": -2.8,
+      "seamCheck": "pass"
+    },
+    {
+      "id": "ranked-night",
+      "title": "Ranked Night",
+      "context": "Ranked Rivals",
+      "bpm": 92,
+      "loopSeconds": 88.695646,
+      "markerSilence": 0.25,
+      "file": "music/ranked-night.mp3",
+      "bytes": 834481,
+      "lufs": -16.0,
+      "truePeak": -1.9,
       "seamCheck": "pass"
     }
   ],
@@ -85,7 +98,7 @@
       "id": "cue-soft",
       "file": "sfx/cue-soft.mp3",
       "bytes": 1715,
-      "peakDb": -12.0,
+      "peakDb": -13.0,
       "gain": 1.0
     },
     {
@@ -106,7 +119,7 @@
       "id": "ball-soft",
       "file": "sfx/ball-soft.mp3",
       "bytes": 1924,
-      "peakDb": -10.0,
+      "peakDb": -11.0,
       "gain": 1.0
     },
     {
@@ -127,35 +140,35 @@
       "id": "ball-hard-a",
       "file": "sfx/ball-hard-a.mp3",
       "bytes": 1924,
-      "peakDb": -3.0,
+      "peakDb": -4.0,
       "gain": 1.0
     },
     {
       "id": "ball-hard-b",
       "file": "sfx/ball-hard-b.mp3",
       "bytes": 1924,
-      "peakDb": -3.3,
+      "peakDb": -4.3,
       "gain": 1.0
     },
     {
       "id": "cushion-a",
       "file": "sfx/cushion-a.mp3",
       "bytes": 2342,
-      "peakDb": -8.0,
+      "peakDb": -7.0,
       "gain": 1.0
     },
     {
       "id": "cushion-b",
       "file": "sfx/cushion-b.mp3",
       "bytes": 2342,
-      "peakDb": -8.5,
+      "peakDb": -7.5,
       "gain": 1.0
     },
     {
       "id": "cushion-light",
       "file": "sfx/cushion-light.mp3",
       "bytes": 2342,
-      "peakDb": -14.0,
+      "peakDb": -13.0,
       "gain": 1.0
     },
     {
@@ -169,7 +182,7 @@
       "id": "pocket-drop",
       "file": "sfx/pocket-drop.mp3",
       "bytes": 5059,
-      "peakDb": -8.0,
+      "peakDb": -7.0,
       "gain": 1.0
     },
     {

@@ -4,12 +4,13 @@ import type { GuideGeom } from '../core/geometry';
 import { View, RAIL, Rect } from './view';
 import { BallPainter, BALL_COLORS } from './balls';
 import { bakeTable, TableLook } from './table';
-import { cueSvgString } from './cuemodel';
+import { cueSvgString, cueTier, type CueTier } from './cuemodel';
+import { ITEMS } from '../game/data';
 
 const { R, W, H } = PHY;
 const SPARK_T = 0.32;
-const RING_T = 0.7;
-const DROP_T = 0.34;
+const RING_T = 0.6;
+const DROP_T = 0.3;
 const FLOAT_T = 1.4;
 
 /** Aim-guide line lengths in table units. Pro shows the aim line and a faint ghost ball only. */
@@ -36,6 +37,21 @@ export interface CueLook {
   tip: string;
   pattern?: string;
   accent2?: string;
+  /** material tier; looked up from the cue catalog by colours when not given */
+  tier?: CueTier;
+}
+
+const tierMemo = new Map<string, CueTier>();
+/** the equipped cue's tier, found by matching its look against the catalog (memoised) */
+export function tierOfLook(l: CueLook): CueTier {
+  if (l.tier) return l.tier;
+  const key = `${l.butt}|${l.wrap}|${l.accent}|${l.pattern ?? ''}`;
+  let t = tierMemo.get(key);
+  if (t) return t;
+  const it = ITEMS.find((i) => i.slot === 'cue' && i.colors && i.colors.butt === l.butt && i.colors.wrap === l.wrap && i.colors.accent === l.accent && (i.pattern ?? '') === (l.pattern ?? ''));
+  t = it ? cueTier(it) : 'standard';
+  tierMemo.set(key, t);
+  return t;
 }
 
 export interface Zone {
@@ -141,17 +157,38 @@ export class Scene {
   private bg: HTMLCanvasElement | null = null;
   private bgKey = '';
   private lastTr = '';
+  /** idle-frame skip: signature of the last drawn frame (NaN forces the next draw) */
+  private lastSig = NaN;
+  private sigGuide: unknown = null;
+  private sigGen = 0;
+  /** reduced motion, as of the last drawn frame: effects added while it is on stay still and short */
+  private rm = false;
+  /** low quality (device-pixel ratio capped low): skip the optional flourishes */
+  private get lite(): boolean {
+    return this.dpr < 1.5;
+  }
+  /**
+   * Consecutive frames with nothing to redraw. The match loop can use this to stop requesting
+   * animation frames while the player is idle (any running rAF loop makes the browser re-upload the
+   * full-screen canvas each frame, even when nothing is drawn).
+   */
+  idleFrames = 0;
+  /** frames drawn / skipped since load (for profiling) */
+  stats = { drawn: 0, skipped: 0 };
 
   setBackground(c: HTMLCanvasElement): void {
     this.bg = c;
     this.bgKey = '';
+    this.lastSig = NaN;
   }
 
+  private bgUrl = '';
   private paintBg(): void {
     const bg = this.bg!;
     const key = `${this.layerKey}|${this.canvas.width}x${this.canvas.height}|${this.view.e},${this.view.f}`;
     if (key === this.bgKey) return;
     this.bgKey = key;
+    bg.style.backgroundImage = '';
     bg.width = this.canvas.width;
     bg.height = this.canvas.height;
     const g = bg.getContext('2d')!;
@@ -164,6 +201,34 @@ export class Scene {
     g.fill();
     this.view.apply(g, dpr);
     g.drawImage(this.layer!, -RAIL, -RAIL, W + 2 * RAIL, H + 2 * RAIL);
+    this.freezeBg(key);
+  }
+
+  /**
+   * Hand the finished table to the compositor as a plain image and empty the canvas bitmap.
+   * A live canvas is re-uploaded on every frame the page animates (measured: about half the commit
+   * cost of an idle aim frame in software compositing); a static background image is not.
+   */
+  private freezeBg(key: string): void {
+    const bg = this.bg!;
+    if (typeof bg.toBlob !== 'function' || typeof URL === 'undefined' || !URL.createObjectURL) return;
+    bg.toBlob((blob) => {
+      if (!blob || key !== this.bgKey || this.bg !== bg) return;
+      const url = URL.createObjectURL(blob);
+      const im = new Image();
+      im.onload = () => {
+        if (key !== this.bgKey || this.bg !== bg) return URL.revokeObjectURL(url);
+        bg.style.backgroundImage = `url(${url})`;
+        bg.style.backgroundSize = '100% 100%';
+        bg.style.backgroundRepeat = 'no-repeat';
+        bg.width = 0;
+        bg.height = 0;
+        if (this.bgUrl) URL.revokeObjectURL(this.bgUrl);
+        this.bgUrl = url;
+      };
+      im.onerror = () => URL.revokeObjectURL(url);
+      im.src = url;
+    });
   }
 
   constructor(canvas: HTMLCanvasElement) {
@@ -175,6 +240,7 @@ export class Scene {
     this.look = look;
     this.painter.setFelt(look.felt);
     this.layerKey = '';
+    this.lastSig = NaN;
   }
 
   /** Size the canvas to its CSS box and fit the table into `slot` (CSS px, canvas-relative). */
@@ -191,6 +257,7 @@ export class Scene {
     this.view.fit(slot, portrait);
     this.painter.resize(2 * R * this.view.s * dpr);
     this.layerKey = '';
+    this.lastSig = NaN;
   }
 
   private ensureLayer(): void {
@@ -204,20 +271,31 @@ export class Scene {
   hideBall(n: number, on: boolean): void {
     if (on) this.hidden.add(n);
     else this.hidden.delete(n);
+    this.lastSig = NaN;
   }
 
   addSpark(x: number, y: number, s: number): void {
     const k = Math.min(1, s / 1500);
-    if (k < 0.08) return; // feather touches stay quiet
-    if (this.sparks.length > 24) this.sparks.shift();
+    if (k < 0.08 || this.rm) return; // feather touches stay quiet; no flashes in reduced motion
+    // a cluster of contacts (the break) reads as one flash, not a pile of rings
+    for (const o of this.sparks) {
+      if (o.t < 0.1 && Math.abs(o.x - x) < 26 && Math.abs(o.y - y) < 26) {
+        o.s = Math.max(o.s, k);
+        return;
+      }
+    }
+    if (this.sparks.length >= 8) this.sparks.shift();
     this.sparks.push({ x, y, t: 0, s: k });
   }
   addPocket(n: number, x: number, y: number, p: number): void {
     this.rings.push({ p, t: 0, gold: n === 8 });
-    this.drops.push({ n, x, y, p, t: 0 });
+    // reduced motion: the ball simply leaves the table, with a still glow on the pocket
+    if (!this.rm) this.drops.push({ n, x, y, p, t: 0 });
   }
   /** celebratory burst from the top of the table (screen space, cheap rectangles) */
   addConfetti(n = 90): void {
+    if (this.rm) return;
+    if (this.lite) n = Math.min(n, 48);
     const o = this.view.outer();
     for (let i = 0; i < n; i++) {
       const fromLeft = i % 2 === 0;
@@ -250,6 +328,7 @@ export class Scene {
     this.trailN = 0;
     this.follow = null;
     this.lastCue = null;
+    this.lastSig = NaN;
   }
 
   update(dt: number): void {
@@ -269,7 +348,7 @@ export class Scene {
       this.confetti = this.confetti.filter((c) => c.t < 2.6 && c.y < this.cssH + 40);
     }
     if (this.follow) this.follow.t += dt;
-    if (this.follow && this.follow.t > 0.32) this.follow = null;
+    if (this.follow && this.follow.t > 0.26) this.follow = null;
     this.trailT += dt;
     for (let i = 0; i < TRAIL; i++) this.trailA[i] = Math.max(0, this.trailA[i] - dt * 3.2);
     if (this.sparks.length && this.sparks[0].t >= SPARK_T) this.sparks = this.sparks.filter((s) => s.t < SPARK_T);
@@ -279,7 +358,85 @@ export class Scene {
     this.shake = Math.max(0, this.shake - dt * 3);
   }
 
+  /**
+   * Cheap signature of everything the dynamic canvas shows. NaN while anything is animating.
+   * When it matches the last drawn frame, the canvas is left untouched: on phones the cost of an
+   * idle frame is mostly the compositor uploading the full-screen canvas, not the drawing itself.
+   */
+  private frameSig(st: DrawState): number {
+    if (this.sparks.length || this.rings.length || this.drops.length || this.floats.length || this.confetti.length || this.follow || this.shake > 0) return NaN;
+    if (this.trailN > 1 && this.trailA[(this.trailHead - 1 + TRAIL) % TRAIL] > 0.04) return NaN;
+    if (this.painter.pending((n) => st.balls[n].on && !this.hidden.has(n))) return NaN;
+    const v = this.view;
+    let h = 0x2545f491;
+    const mix = (x: number) => {
+      h = Math.imul(h ^ (x | 0), 0x01000193);
+    };
+    mix(this.canvas.width);
+    mix(this.canvas.height);
+    mix(Math.round(v.s * 1e4));
+    mix(Math.round(v.e * 8));
+    mix(Math.round(v.f * 8));
+    for (const b of st.balls) {
+      if (!b.on) {
+        mix(-1);
+        continue;
+      }
+      mix(Math.round(st.px[b.n] * 16));
+      mix(Math.round(st.py[b.n] * 16));
+    }
+    const c = st.cue;
+    if (c && c.show) {
+      mix(Math.round(c.ang * 2e4));
+      mix(Math.round(c.pull * 8));
+      mix(Math.round(c.alpha * 64));
+      const l = c.look;
+      mix(strHash(l.butt + l.wrap + l.shaft + l.accent + (l.accent2 ?? '') + l.ferrule + l.tip + (l.pattern ?? '') + (l.tier ?? '')));
+    } else mix(-2);
+    const g = st.guide;
+    if (g) {
+      if (g.g !== this.sigGuide) {
+        this.sigGuide = g.g;
+        this.sigGen++;
+      }
+      mix(this.sigGen);
+      mix(g.mode.length);
+      mix(g.legal ? 1 : 0);
+      mix((g.pot ?? -1) + 3);
+    } else mix(-3);
+    mix(st.ownBalls.length);
+    for (const n of st.ownBalls) mix(n);
+    mix(st.callPocket + 5);
+    mix(st.callKind === '8' ? 1 : st.callKind === 'bank' ? 2 : 0);
+    mix(st.bih.length + (st.bihActive ? 16 : 0));
+    if (st.bihGhost) {
+      mix(Math.round(st.bihGhost.x * 8));
+      mix(Math.round(st.bihGhost.y * 8));
+    }
+    for (const z of st.zones) {
+      mix(Math.round(z.x));
+      mix(Math.round(z.y));
+      mix(Math.round(z.r));
+      mix(z.color.length);
+    }
+    mix(st.targetPocket + 7);
+    mix(st.reducedMotion ? 1 : 0);
+    // the only idle animation left: a slow pulse on a called / target pocket, at 15 fps
+    if (!st.reducedMotion && (st.targetPocket >= 0 || (st.callPocket >= 0 && st.callKind))) mix(Math.floor(st.time * 15));
+    return h;
+  }
+
   draw(st: DrawState): void {
+    const sig = this.frameSig(st);
+    if (sig === this.lastSig) {
+      this.stats.skipped++;
+      this.idleFrames++;
+      return;
+    }
+    this.idleFrames = 0;
+    this.lastSig = sig;
+    this.stats.drawn++;
+    this.rm = st.reducedMotion;
     const ctx = this.ctx;
     const dpr = this.dpr;
     const v = this.view;
@@ -346,13 +503,13 @@ export class Scene {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if (st.targetPocket >= 0) this.pocketRing(st.targetPocket, '#ffc45f', st.time, 1);
-    if (st.callPocket >= 0 && st.callKind) this.pocketRing(st.callPocket, st.callKind === '8' ? '#ffc45f' : '#b68cff', st.time, 1.25, st.callKind === '8' ? '8' : 'B');
+    const ringT = st.reducedMotion ? -1 : st.time;
+    if (st.targetPocket >= 0) this.pocketRing(st.targetPocket, '#ffc45f', ringT, 1);
+    if (st.callPocket >= 0 && st.callKind) this.pocketRing(st.callPocket, st.callKind === '8' ? '#ffc45f' : '#b68cff', ringT, 1.25, st.callKind === '8' ? '8' : 'B');
 
     // own-group rings while aiming
     if (st.ownBalls.length) {
-      const pulse = st.reducedMotion ? 0.5 : 0.35 + 0.25 * Math.sin(st.time * 4);
-      ctx.strokeStyle = `rgba(255,196,95,${pulse})`;
+      ctx.strokeStyle = 'rgba(255,196,95,0.5)';
       ctx.lineWidth = 2.2;
       for (const n of st.ownBalls) {
         const b = st.balls[n];
@@ -365,7 +522,7 @@ export class Scene {
 
     // cue-ball motion trail on fast shots
     const cb = st.balls[0];
-    if (!st.reducedMotion && cb.on) {
+    if (!st.reducedMotion && !this.lite && cb.on) {
       const sp = Math.hypot(cb.vx, cb.vy);
       if (this.trailT >= 1 / 60) {
         this.trailT = 0;
@@ -449,15 +606,16 @@ export class Scene {
       const P = POCKETS[r.p];
       const p = v.toScreen(P.mx, P.my);
       const gl = this.glowSprite(r.gold);
-      const a = k < 0.15 ? k / 0.15 : 1 - easeOut((k - 0.15) / 0.85);
-      const gz = (S * 3.2) * (0.8 + 0.35 * easeOut(Math.min(1, k * 1.5)));
-      ctx.globalAlpha = a * 0.85;
+      const a = this.rm ? 1 - k : k < 0.12 ? k / 0.12 : 1 - easeOut((k - 0.12) / 0.88);
+      const gz = this.rm ? S * 3.2 : S * 3.2 * (0.8 + 0.35 * easeOut(Math.min(1, k * 1.5)));
+      ctx.globalAlpha = a * (r.gold ? 0.85 : 0.6);
       ctx.drawImage(gl, (p.x + ox) * dpr - gz / 2, (p.y + oy) * dpr - gz / 2, gz, gz);
       ctx.globalAlpha = 1;
     }
     for (const d of this.drops) {
       const k = Math.min(1, d.t / DROP_T);
-      const e = easeInOut(k);
+      // rolls over the lip, then falls: slow start, accelerating finish
+      const e = k * k * (2 - k * 0.6) / 1.4;
       const P = POCKETS[d.p];
       const x = d.x + (P.x - d.x) * e;
       const y = d.y + (P.y - d.y) * e;
@@ -496,7 +654,7 @@ export class Scene {
     }
     if (this.follow) {
       const f = this.follow;
-      const k = f.t / 0.32;
+      const k = Math.min(1, f.t / 0.26);
       const push = k < 0.35 ? easeOut(k / 0.35) : 1 - easeInOut((k - 0.35) / 0.65) * 0.6;
       this.drawCue(f.ang, -4 - 13 * push, f.look, f.alpha * (1 - easeInOut(k)), f.x, f.y);
     }
@@ -513,8 +671,8 @@ export class Scene {
       ctx.beginPath();
       ctx.arc(s.x, s.y, 3 + e * (8 + 16 * s.s), 0, Math.PI * 2);
       ctx.stroke();
-      if (s.s > 0.3) {
-        const n = s.s > 0.65 ? 6 : 4;
+      if (s.s > 0.45 && !this.lite) {
+        const n = s.s > 0.75 ? 6 : 4;
         const r0 = 4 + e * 10 * s.s;
         const r1 = r0 + 3 + 9 * s.s * (1 - k);
         const rot = s.x * 0.37 + s.y * 0.11;
@@ -531,6 +689,7 @@ export class Scene {
       }
     }
     for (const r of this.rings) {
+      if (this.rm) continue; // reduced motion: the glow alone marks the pot
       const P = POCKETS[r.p];
       const k = r.t / RING_T;
       const e = easeOut(k);
@@ -540,7 +699,7 @@ export class Scene {
       ctx.beginPath();
       ctx.arc(P.mx, P.my, 16 + e * 34, 0, Math.PI * 2);
       ctx.stroke();
-      if (k > 0.12) {
+      if (r.gold && k > 0.12) {
         const k2 = (k - 0.12) / 0.88;
         ctx.strokeStyle = `rgba(${col},${((1 - k2) * 0.5).toFixed(3)})`;
         ctx.lineWidth = 2 * (1 - k2) + 0.5;
@@ -613,7 +772,7 @@ export class Scene {
   private pocketRing(p: number, color: string, time: number, scale: number, label?: string): void {
     const ctx = this.ctx;
     const P = POCKETS[p];
-    const pulse = 0.65 + 0.35 * Math.sin(time * 5);
+    const pulse = time < 0 ? 0.85 : 0.72 + 0.28 * Math.sin((Math.floor(time * 15) / 15) * 3.6);
     ctx.strokeStyle = color;
     ctx.globalAlpha = pulse;
     ctx.lineWidth = 3.5;
@@ -664,7 +823,8 @@ export class Scene {
     const objLen = lens?.obj ?? 0;
     const cueLen = lens?.cue ?? 0;
     const rebLen = lens?.reb ?? 0;
-    const pulse = st.reducedMotion ? 0 : 0.5 + 0.5 * Math.sin(st.time * 4.2);
+    // static: an idle aim frame costs nothing to redraw (see frameSig)
+    const pulse = 0.5;
     // widths are in screen pixels so the guide stays readable on small phones and dark cloths
     const px = 1 / this.view.s;
     ctx.lineCap = 'round';
@@ -846,7 +1006,8 @@ export class Scene {
 
   private cueSprite(look: CueLook): { img: HTMLCanvasElement | null; shadow: HTMLCanvasElement } {
     const scale = Math.max(0.5, Math.round(this.view.s * this.dpr * 1.5 * 8) / 8);
-    const key = `${look.butt}|${look.wrap}|${look.shaft}|${look.accent}|${look.accent2 ?? ''}|${look.ferrule}|${look.tip}|${look.pattern ?? ''}|${scale}`;
+    const tier = tierOfLook(look);
+    const key = `${look.butt}|${look.wrap}|${look.shaft}|${look.accent}|${look.accent2 ?? ''}|${look.ferrule}|${look.tip}|${look.pattern ?? ''}|${tier}|${scale}`;
     let e = this.cueCache.get(key);
     if (e) return e;
     const L = Scene.CUE_L;
@@ -856,6 +1017,7 @@ export class Scene {
       look.pattern,
       { len: L, tipHalf: Scene.CUE_TIP, buttHalf: Scene.CUE_BUTT, pad },
       'm',
+      tier,
     );
     // soft shadow: a tapered silhouette drawn small, then scaled up (a cheap blur), baked once
     const sw = Math.ceil(L * scale * 0.25);
@@ -891,6 +1053,7 @@ export class Scene {
       g.drawImage(im, 0, 0, c.width, c.height);
       entry.img = c;
       entry.loading = false;
+      this.lastSig = NaN;
     };
     im.onerror = () => (entry.loading = false);
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -997,3 +1160,9 @@ function shadeHex(hex: string, k: number): string {
 }
 
 export { BALL_COLORS };
+
+function strHash(t: string): number {
+  let h = 0;
+  for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0;
+  return h;
+}

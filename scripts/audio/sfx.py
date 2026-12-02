@@ -35,41 +35,47 @@ def _onset(x):
 
 # ---------------------------------------------------------------- table sounds
 def ball_clack(rng, hard=0.6, variant=0):
-    """Two phenolic resin balls: very short click, bright modal ring, small low knock."""
+    """Two phenolic resin balls. V7: the attack is smeared over ~0.3 ms and the top modes are
+    damped harder, so the clack reads as solid rather than piercing; soft contacts lean on the
+    low 'knock' body, hard ones open up the upper modes."""
     n = int(0.16 * SR)
     t = _t(n)
     shift = 1 + 0.03 * variant
-    click = _lowpass(_highpass(rng.standard_normal(n), 3000), 11000) * np.exp(-t / (0.0008 + 0.0005 * (1 - hard)))
-    ring = _modal([2350 * shift, 3920 * shift, 5480 * shift, 7300 * shift],
-                  [1.0, 0.7, 0.45, 0.25 * hard], [0.02, 0.013, 0.009, 0.006], n)
-    knock = np.sin(2 * np.pi * 820 * shift * t) * np.exp(-t / 0.006) * 0.5
-    x = 0.45 * click + 0.8 * ring + knock * (0.7 + 0.3 * (1 - hard))
-    if hard < 0.4:
-        x = _lowpass(x, 5200)
+    click = _lowpass(_highpass(rng.standard_normal(n), 1500), 6500 + 2500 * hard) * np.exp(-t / (0.0009 + 0.0006 * (1 - hard)))
+    ring = _modal([2250 * shift, 3400 * shift, 4600 * shift, 6100 * shift],
+                  [1.0, 0.55, 0.28 * hard, 0.1 * hard], [0.018, 0.011, 0.007, 0.004], n)
+    knock = np.sin(2 * np.pi * 900 * shift * t) * np.exp(-t / 0.007)
+    body = _bandpass(rng.standard_normal(n), 700, 1800) * np.exp(-t / 0.004)
+    x = (0.3 + 0.15 * hard) * click + (0.45 + 0.35 * hard) * ring + knock * (0.55 - 0.2 * hard) + 0.3 * body
+    x = _lowpass(x, 4200 + 3000 * hard)
+    x *= 1 - np.exp(-t / 0.0003)
     return _fade_out(x)
 
 
 def cue_tip(rng, firm=0.5):
-    """Leather tip on the cue ball: a dull, woody tock with a little chalk scuff."""
+    """Leather tip on the cue ball: a dull, woody tock with a little chalk scuff. Soft strokes are
+    a muted push; firm ones add a cracking upper mode and more low body."""
     n = int(0.14 * SR)
     t = _t(n)
-    tock = _modal([1150, 1720, 2600], [1.0, 0.5, 0.3 * firm], [0.009, 0.006, 0.004], n)
-    thud = np.sin(2 * np.pi * 310 * t) * np.exp(-t / 0.012) * 0.6
-    scuff = _bandpass(rng.standard_normal(n), 1500, 5000) * np.exp(-t / 0.003) * (0.4 + 0.5 * firm)
+    tock = _modal([1150, 1720, 2600], [1.0, 0.5, 0.35 * firm], [0.009, 0.006, 0.004], n)
+    thud = np.sin(2 * np.pi * (260 + 60 * firm) * t) * np.exp(-t / (0.01 + 0.006 * firm)) * (0.5 + 0.4 * firm)
+    scuff = _bandpass(rng.standard_normal(n), 1200, 4200) * np.exp(-t / 0.003) * (0.3 + 0.5 * firm)
     x = tock + thud + scuff
-    return _fade_out(_lowpass(x, 3500 + 3000 * firm))
+    x *= 1 - np.exp(-t / 0.0003)
+    return _fade_out(_lowpass(x, 2600 + 3000 * firm))
 
 
 def cushion(rng, f=180, light=False):
-    """Ball into a rubber cushion: a padded thump with a dull wooden rail knock."""
+    """Ball into a rubber cushion: a padded thump, a rubber 'thock' and a dull wooden rail knock.
+    V7: the rail and rubber partials sit in 400-1300 Hz so a cushion reads on a phone speaker."""
     n = int(0.22 * SR)
     t = _t(n)
     fb = f * (1 + 0.25 * np.exp(-t / 0.01))
     thump = np.sin(2 * np.pi * np.cumsum(fb) / SR) * np.exp(-t / (0.03 if light else 0.045))
-    rail = _modal([620, 1040], [0.35, 0.18], [0.02, 0.012], n)
-    pad = _lowpass(rng.standard_normal(n), 1200) * np.exp(-t / 0.004) * 0.6
-    x = thump + rail + pad
-    return _fade_out(_lowpass(x, 2200 if light else 3000))
+    rail = _modal([480, 820, 1300], [0.55, 0.35, 0.15], [0.022, 0.014, 0.008], n)
+    thock = _bandpass(rng.standard_normal(n), 350, 1400) * np.exp(-t / 0.006) * 0.6
+    x = thump * 0.6 + rail * 1.1 + thock
+    return _fade_out(_lowpass(x, 1800 if light else 2600))
 
 
 def jaw(rng):
@@ -87,26 +93,27 @@ def jaw(rng):
 
 
 def pocket(rng, kind='drop'):
-    """Ball into the pocket: a soft lip tap, a leather-pocket thud, then a short settle."""
+    """Ball into the pocket: a soft lip tap, a leather-pocket 'thup', then a short settle.
+    V7: more low-mid leather and a clearer rattle so a pot reads on small speakers."""
     n = int((0.55 if kind != 'short' else 0.3) * SR)
     t = _t(n)
     x = np.zeros(n)
-    lip = cushion(rng, 220, light=True)[:n] * 0.45
+    lip = cushion(rng, 220, light=True)[:n] * 0.4
     x[:len(lip)] += lip
     k = int(0.035 * SR)
     tt = t[:n - k]
-    f0 = 95 if kind == 'eight' else 120
+    f0 = 95 if kind == 'eight' else 125
     thud = np.sin(2 * np.pi * np.cumsum(f0 * (1 + 0.5 * np.exp(-tt / 0.012))) / SR) * np.exp(-tt / (0.09 if kind == 'eight' else 0.06))
-    leather = _lowpass(rng.standard_normal(len(tt)), 900) * np.exp(-tt / 0.02) * 0.5
-    x[k:] += thud + leather
+    leather = _bandpass(rng.standard_normal(len(tt)), 300, 1100) * np.exp(-tt / 0.018) * 0.9
+    x[k:] += thud * 0.5 + leather * 1.4
     if kind != 'short':
-        for s, g in [(0.16, 0.22), (0.24, 0.12), (0.3, 0.07)]:
-            j = int(s * SR)
+        for s_, g in [(0.15, 0.35), (0.23, 0.2), (0.29, 0.11)]:
+            j = int(s_ * SR)
             c = ball_clack(rng, 0.2, 3)[:n - j] * g
-            x[j:j + len(c)] += _lowpass(c, 3000)
+            x[j:j + len(c)] += _lowpass(c, 3200)
     if kind == 'eight':
-        boom = np.sin(2 * np.pi * 62 * tt) * np.exp(-tt / 0.16) * 0.55
-        x[k:] += boom
+        boom = np.sin(2 * np.pi * 62 * tt) * np.exp(-tt / 0.16) * 0.45
+        x[k:] += boom + _bandpass(rng.standard_normal(len(tt)), 200, 700) * np.exp(-tt / 0.05) * 0.5
     return _fade_out(x, 20)
 
 
@@ -140,9 +147,9 @@ def ui_back():
 def ui_toggle(rng):
     n = int(0.05 * SR)
     t = _t(n)
-    click = _bandpass(rng.standard_normal(n), 1800, 6000) * np.exp(-t / 0.002)
-    tone = np.sin(2 * np.pi * 1600 * t) * np.exp(-t / 0.008) * 0.5
-    return _fade_out(click + tone, 4)
+    click = _bandpass(rng.standard_normal(n), 1500, 4500) * np.exp(-t / 0.002) * (1 - np.exp(-t / 0.0004))
+    tone = np.sin(2 * np.pi * 1400 * t) * np.exp(-t / 0.01) * 0.6
+    return _fade_out(click * 0.7 + tone, 4)
 
 
 def foul():
@@ -230,19 +237,19 @@ def cup_title():
 def build_all():
     rng = np.random.default_rng(RNG_SEED)
     fx = [
-        ('cue-soft', lambda: cue_tip(rng, 0.2), -12),
+        ('cue-soft', lambda: cue_tip(rng, 0.15), -13),
         ('cue-medium', lambda: cue_tip(rng, 0.5), -8),
-        ('cue-firm', lambda: cue_tip(rng, 0.9), -5),
-        ('ball-soft', lambda: ball_clack(rng, 0.25, 0), -10),
+        ('cue-firm', lambda: cue_tip(rng, 0.95), -5),
+        ('ball-soft', lambda: ball_clack(rng, 0.2, 0), -11),
         ('ball-medium-a', lambda: ball_clack(rng, 0.55, 0), -6),
         ('ball-medium-b', lambda: ball_clack(rng, 0.55, 1), -6.5),
-        ('ball-hard-a', lambda: ball_clack(rng, 0.95, 0), -3),
-        ('ball-hard-b', lambda: ball_clack(rng, 0.9, -1), -3.3),
-        ('cushion-a', lambda: cushion(rng, 175), -8),
-        ('cushion-b', lambda: cushion(rng, 195), -8.5),
-        ('cushion-light', lambda: cushion(rng, 210, light=True), -14),
+        ('ball-hard-a', lambda: ball_clack(rng, 0.95, 0), -4),
+        ('ball-hard-b', lambda: ball_clack(rng, 0.9, -1), -4.3),
+        ('cushion-a', lambda: cushion(rng, 175), -7),
+        ('cushion-b', lambda: cushion(rng, 195), -7.5),
+        ('cushion-light', lambda: cushion(rng, 210, light=True), -13),
         ('jaw', lambda: jaw(rng), -7),
-        ('pocket-drop', lambda: pocket(rng, 'drop'), -8),
+        ('pocket-drop', lambda: pocket(rng, 'drop'), -7),
         ('pocket-short', lambda: pocket(rng, 'short'), -10),
         ('pocket-eight', lambda: pocket(rng, 'eight'), -6),
         ('ui-select', lambda: ui_blip(1046.5, 0.06, 0.5), -18),

@@ -433,31 +433,42 @@ export class AudioEngine {
   }
   // variation from a counter, never from gameplay randomness
   private vi = 0;
+  /** small, controlled pitch variation: five steps across +-2.4% */
   private vary(): number {
     this.vi = (this.vi + 1) % 5;
-    return 1 + (this.vi - 2) * 0.018;
+    return 1 + (this.vi - 2) * 0.012;
   }
+  /** recent ball-contact start times, so a break thins out instead of piling up */
+  private ballTimes: number[] = [];
 
   strike(power: number): void {
     const id = power < 0.3 ? 'cue-soft' : power < 0.68 ? 'cue-medium' : 'cue-firm';
-    this.play(id, 0.75 + power * 0.25, this.vary(), 2);
+    // soft strokes stay soft; firm strokes play a touch lower for weight
+    this.play(id, 0.62 + power * 0.38, this.vary() * (power > 0.85 ? 0.985 : 1), 2);
   }
   /** ball contact: impact speed in table units/s */
   ball(speed: number): void {
     const v = Math.min(1, speed / 1800);
-    if (v < 0.02) return;
-    const id = v < 0.18 ? 'ball-soft' : v < 0.55 ? (this.vi % 2 ? 'ball-medium-a' : 'ball-medium-b') : this.vi % 2 ? 'ball-hard-a' : 'ball-hard-b';
-    this.play(id, 0.35 + v * 0.65, this.vary(), 4);
+    if (v < 0.025) return;
+    const c = this.ctx;
+    // a break fires many contacts at once: each extra contact inside 40 ms plays quieter,
+    // and at most 4 ball voices sound together, so a full-power break never piles up
+    const now = c ? c.currentTime : 0;
+    this.ballTimes = this.ballTimes.filter((t) => now - t < 0.04);
+    const crowd = 1 / (1 + 0.3 * this.ballTimes.length);
+    this.ballTimes.push(now);
+    const id = v < 0.16 ? 'ball-soft' : v < 0.52 ? (this.vi % 2 ? 'ball-medium-a' : 'ball-medium-b') : this.vi % 2 ? 'ball-hard-a' : 'ball-hard-b';
+    this.play(id, Math.min(1, 0.38 + 0.8 * Math.pow(v, 0.8)) * crowd, this.vary(), 4);
   }
   cushion(speed: number, jaw = false): void {
     const v = Math.min(1, speed / 1600);
     if (v < 0.03) return;
-    if (jaw) return this.play('jaw', 0.3 + v * 0.4, this.vary(), 2);
-    this.play(v < 0.25 ? 'cushion-light' : this.vi % 2 ? 'cushion-a' : 'cushion-b', 0.35 + v * 0.65, this.vary(), 3);
+    if (jaw) return this.play('jaw', 0.35 + v * 0.45, this.vary(), 2);
+    this.play(v < 0.22 ? 'cushion-light' : this.vi % 2 ? 'cushion-a' : 'cushion-b', 0.3 + v * 0.6, this.vary(), 3);
   }
   pocket(n = 1, first = true): void {
     if (n === 8) return this.play('pocket-eight', 1, 1, 2);
-    this.play(first ? 'pocket-drop' : 'pocket-short', first ? 0.95 : 0.6, this.vary(), 2);
+    this.play(first ? 'pocket-drop' : 'pocket-short', first ? 0.9 : 0.6, this.vary(), 2);
   }
   tap(): void {
     this.ui('select');
@@ -466,7 +477,7 @@ export class AudioEngine {
     const now = performance.now();
     if (now - this.lastUi < 60) return; // one sound per activation
     this.lastUi = now;
-    this.play(`ui-${kind}`, 0.7, 1, 1);
+    this.play(`ui-${kind}`, kind === 'toggle' ? 0.8 : 0.7, 1, 1);
   }
   chime(): void {
     this.play('unlock', 0.75, 1, 1);

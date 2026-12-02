@@ -52,44 +52,59 @@ def _lowpass(x, fc, order=2):
 
 # ---------------------------------------------------------------- electric piano
 def epiano(midi, dur, vel, bright=1.0, rng=None):
-    """FM electric piano (Rhodes-like): 1:1 modulator with decaying index, tine ping, soft bark."""
+    """FM electric piano (Rhodes-like): 1:1 modulator with decaying index, tine ping, hammer
+    thunk and a velocity-driven asymmetric 'bark' (even harmonics) like a pickup driven hard."""
     f = mtof(midi)
     tail = 1.4
     n = int((dur + tail) * SR)
     t = _t(n)
     # decay time longer for low notes
     tau = 1.9 * (261.6 / f) ** 0.35
-    env = (1 - np.exp(-t / 0.0025)) * np.exp(-t / tau)
+    env = (1 - np.exp(-t / 0.0022)) * np.exp(-t / tau)
     env = _release(env, dur, 0.13)
-    idx = (0.55 + 1.9 * vel * bright) * np.exp(-t / 0.32) + 0.22 * bright
+    idx = (0.6 + 2.1 * vel * bright) * np.exp(-t / 0.3) + 0.28 * bright
     mod = idx * np.sin(2 * np.pi * f * t)
     car = np.sin(2 * np.pi * f * t + mod)
     # slight detuned second operator for warmth
     car2 = np.sin(2 * np.pi * f * 1.0015 * t + 0.6 * mod)
-    tine = (0.06 + 0.10 * vel) * bright * np.sin(2 * np.pi * f * 7.02 * t) * np.exp(-t / 0.045)
-    x = (0.72 * car + 0.28 * car2) * env + tine * (1 - np.exp(-t / 0.001))
-    x = np.tanh(1.3 * x) / np.tanh(1.3)
-    # keep the top end soft: velocity-dependent low pass
-    x = _onepole_lp(x, 3200 + 3800 * vel * bright)
+    # tine: a short metallic partial, kept below the harsh band for high notes
+    tf = f * 7.02 if f * 7.02 < 3800 else f * 3.51
+    tine = (0.05 + 0.09 * vel) * bright * np.sin(2 * np.pi * tf * t) * np.exp(-t / 0.04)
+    # hammer thunk: a damped mid resonance that gives each note a readable front on phone speakers
+    thunk = 0.10 * vel * np.sin(2 * np.pi * min(1100.0, f * 3) * t) * np.exp(-t / 0.012)
+    x = (0.72 * car + 0.28 * car2) * env + (tine + thunk) * (1 - np.exp(-t / 0.001))
+    drive = 1.2 + 1.1 * vel * bright
+    x = np.tanh(drive * (x + 0.18 * vel)) - np.tanh(drive * 0.18 * vel)  # asymmetric: even-order bark
+    x = x / np.tanh(drive)
+    x = x - _onepole_lp(x, 8)  # remove the DC the asymmetry adds
+    # velocity-dependent low pass, opened up a little from the V6 build
+    x = _onepole_lp(x, 4200 + 4200 * vel * bright)
     return x * (0.35 + 0.65 * vel)
 
 
 # ---------------------------------------------------------------- bass
 def bass(midi, dur, vel, rng=None):
-    """Round fingered bass: sine plus a few harmonics with a pluck envelope."""
+    """Fingered upright-ish bass: sine plus harmonics with a pluck envelope, a finger-noise attack
+    and a growl band around 600-900 Hz so the line reads on small speakers."""
     f = mtof(midi)
     tail = 0.25
     n = int((dur + tail) * SR)
     t = _t(n)
-    env = (1 - np.exp(-t / 0.004)) * np.exp(-t / 1.1)
+    env = (1 - np.exp(-t / 0.0035)) * np.exp(-t / 1.0)
     env = _release(env, dur, 0.06)
-    h2 = 0.32 + 0.18 * vel
-    x = np.sin(2 * np.pi * f * t) + h2 * np.sin(4 * np.pi * f * t) * np.exp(-t / 0.5) + 0.10 * np.sin(6 * np.pi * f * t) * np.exp(-t / 0.25)
+    h2 = 0.45 + 0.2 * vel
+    x = (np.sin(2 * np.pi * f * t) + h2 * np.sin(4 * np.pi * f * t) * np.exp(-t / 0.6)
+         + 0.22 * np.sin(6 * np.pi * f * t) * np.exp(-t / 0.3) + 0.10 * np.sin(8 * np.pi * f * t) * np.exp(-t / 0.15))
     # finger pluck: a short damped thump around 2x f
     pluck = 0.25 * vel * np.sin(2 * np.pi * f * 2.0 * t) * np.exp(-t / 0.018)
     x = (x + pluck) * env
-    x = np.tanh(1.15 * x)
-    return _lowpass(x, 900) * (0.45 + 0.55 * vel)
+    x = np.tanh(1.35 * x)
+    rs = np.random.default_rng(int(midi * 1000 + vel * 997))
+    finger = _bandpass(rs.standard_normal(n), 500, 1800) * np.exp(-t / 0.009) * 0.10 * vel
+    # low-pass opens with velocity and closes as the note rings
+    bright_part = _lowpass(x, 1500) * np.exp(-t / 0.25)
+    x = _lowpass(x, 750) * 0.8 + 0.35 * bright_part + finger
+    return x * (0.45 + 0.55 * vel)
 
 
 # ---------------------------------------------------------------- drums
@@ -98,37 +113,41 @@ def kick(vel, rng):
     t = _t(n)
     f = 46 + 58 * np.exp(-t / 0.028)
     ph = 2 * np.pi * np.cumsum(f) / SR
-    x = np.sin(ph) * np.exp(-t / 0.2)
-    click = _lowpass(rng.standard_normal(n), 1800) * np.exp(-t / 0.004) * 0.15
-    return (x + click) * (0.3 + 0.7 * vel)
+    x = np.sin(ph) * np.exp(-t / 0.15)
+    click = _bandpass(rng.standard_normal(n), 900, 3000) * np.exp(-t / 0.004) * 0.22
+    knock = np.sin(2 * np.pi * 150 * t) * np.exp(-t / 0.03) * 0.3
+    return (x + click + knock) * (0.3 + 0.7 * vel)
 
 
 def brush_swish(vel, rng, length=0.32):
-    """Brush sweep: band-passed noise with a slow swell and decay, plus a soft tap."""
+    """Brush sweep: band-passed noise with a slow swell and decay, plus a soft tap on the head.
+    The band wanders per stroke and tops out near 4.5 kHz so it stays smooth, not hissy."""
     n = int((length + 0.25) * SR)
     t = _t(n)
-    noise = _bandpass(rng.standard_normal(n), 1400, 6000)
-    env = (1 - np.exp(-t / 0.035)) * np.exp(-t / (length * 0.45))
-    # sweep feel: slow amplitude wobble
-    env *= 0.8 + 0.2 * np.sin(2 * np.pi * 9 * t)
-    tap = _bandpass(rng.standard_normal(n), 900, 3500) * np.exp(-t / 0.006) * 0.6
-    body = np.sin(2 * np.pi * 190 * t) * np.exp(-t / 0.035) * 0.35
-    x = noise * env * 0.55 + tap + body
+    lo = 700 + 300 * rng.random()
+    hi = 3600 + 1000 * rng.random()
+    noise = _lowpass(_bandpass(rng.standard_normal(n), lo, hi), 5000)
+    env = (1 - np.exp(-t / 0.04)) * np.exp(-t / (length * 0.45))
+    env *= 0.82 + 0.18 * np.sin(2 * np.pi * (7 + 4 * rng.random()) * t)
+    tap = _bandpass(rng.standard_normal(n), 600, 2600) * np.exp(-t / 0.007) * 0.55
+    body = np.sin(2 * np.pi * 200 * t) * np.exp(-t / 0.04) * 0.4
+    x = noise * env * 0.6 + tap + body
     return x * (0.25 + 0.75 * vel) * 0.5
 
 
 def brush_tick(vel, rng):
     n = int(0.12 * SR)
     t = _t(n)
-    x = _bandpass(rng.standard_normal(n), 2500, 7000) * np.exp(-t / 0.018)
+    x = _bandpass(rng.standard_normal(n), 1800, 5200) * np.exp(-t / 0.016)
+    x += _bandpass(rng.standard_normal(n), 500, 1500) * np.exp(-t / 0.005) * 0.4
     return x * (0.2 + 0.8 * vel) * 0.25
 
 
 def shaker(vel, rng):
     n = int(0.12 * SR)
     t = _t(n)
-    x = _bandpass(rng.standard_normal(n), 3500, 8500) * (1 - np.exp(-t / 0.008)) * np.exp(-t / 0.03)
-    return x * (0.2 + 0.8 * vel) * 0.22
+    x = _lowpass(_bandpass(rng.standard_normal(n), 3000, 7500), 7000) * (1 - np.exp(-t / 0.008)) * np.exp(-t / 0.03)
+    return x * (0.2 + 0.8 * vel) * 0.2
 
 
 def conga(midi, vel, rng, slap=False):

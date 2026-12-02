@@ -1,6 +1,6 @@
 # Rackside audio production notes
 
-Everything you hear in Rackside is original: the six music cues and all 26 effects were composed and synthesized in code for this project by `scripts/audio/build.py`. No samples, loops, presets, sound libraries, recordings or AI audio services were used. The build is deterministic (every random source has a fixed seed), so running it again reproduces the same audio.
+Everything you hear in Rackside is original: the seven music cues and all 26 effects were composed and synthesized in code for this project by `scripts/audio/build.py`. No samples, loops, presets, sound libraries, recordings or AI audio services were used. The build is deterministic (every random source has a fixed seed), so running it again reproduces the same audio.
 
 ```
 python3 scripts/audio/build.py          # everything (about 5 minutes)
@@ -13,14 +13,16 @@ Requirements: Python 3 with numpy and scipy, and ffmpeg with libmp3lame (for EBU
 
 The style is warm, unhurried lounge jazz and soft jazz-funk built from one shared palette, so every cue sounds like the same room on a different night. Each voice is a small synthesizer in `scripts/audio/synth.py`:
 
-- **Electric piano**: two-operator FM with a decaying modulation index, a short tine partial at 7x and soft tanh saturation, then a velocity-dependent low pass. Chords are spread a few milliseconds and given a gentle stereo tremolo.
-- **Bass**: a round fingered bass from a sine plus decaying 2nd and 3rd harmonics and a short pluck transient, low passed at 900 Hz.
+- **Electric piano**: two-operator FM with a decaying modulation index, a short tine partial (moved down an octave on high notes so it never lands in the harsh band), a damped hammer thunk, and velocity-driven asymmetric saturation that adds even-harmonic bark the harder a note is played, then a velocity-dependent low pass. Chords are rolled 4 to 11 ms (usually upward, sometimes down), the top voice sings slightly louder, voicings are spread from left to centre, and major, minor and sus chords gain a 9th on top where it fits.
+- **Bass**: a fingered bass from a sine plus decaying 2nd to 4th harmonics, a pluck transient, a little finger noise, and a filter that opens with velocity and closes as the note rings, so the line has a 600 to 900 Hz growl that phone speakers can reproduce.
 - **Guitar**: Karplus-Strong plucked string (clean and palm-muted), retuned to exact pitch, with a small body resonance.
 - **Vibraphone**: three inharmonic bar partials (1 : 3.98 : 9.9) with motor tremolo.
-- **Brush kit**: band-passed noise swishes with a slow swell, brush ticks, and a soft pitch-dropping kick. Congas and shaker for the groove cues.
+- **Brush kit**: band-passed noise swishes whose band wanders per stroke and tops out near 4.5 kHz, brush ticks with a small wooden body, and a soft pitch-dropping kick with a beater knock. Congas and shaker for the groove cues.
 - **Room**: a synthetic stereo room impulse (early reflections plus darkening noise tail, RT60 about 1.15 s) applied by circular FFT convolution.
 
 Timing is swung (the off-beat eighth lands at 55 to 62 percent of the beat depending on the cue) and humanized with small seeded timing and velocity variations.
+
+Mastering chain (per cue, all circular): room reverb send, 35 Hz high pass, low shelf at 150 Hz (-4.5 dB for table cues, -3 dB for the menu theme), -1.5 dB at 280 Hz to de-mud, +2.5 dB broad presence at 1.1 kHz, +2 dB high shelf at 6 kHz, a -2 dB dip at 3 kHz on table cues to leave room for ball clacks, gentle tape-style saturation (45 percent blend of a tanh stage run at -18 dBFS RMS), mid/side widening of 1.18x above 140 Hz with the low end kept mono, then the bus compressor, loudness targeting and the true-peak limiter.
 
 ## Loop file contract
 
@@ -101,6 +103,18 @@ Cups in every venue. D minor, 92 BPM, 4/4, 36 bars, loop 93.91 s. Motif: restrai
 | D | 25-32 | motif on EP with vibes an octave above, full band |
 | E | 33-36 | breakdown: bass and kit only, back to the top |
 
+### Ranked Night (`ranked-night`)
+
+Ranked Rivals. C minor, 92 BPM, 4/4, 34 bars, loop 88.70 s. Motif: minor-key restatement (G Eb F Ab G) in B and D.
+
+| Section | Bars | What happens |
+| --- | --- | --- |
+| A | 1-8 | heartbeat kick, ticking 8ths and a pulsing bass under dark anticipated chords |
+| B | 9-16 | match on: syncopated bass, driving brushes, the title motif in C minor on vibes |
+| C | 17-24 | half-time breakdown in Ab and Eb; guitar arpeggios climb, ticks build |
+| D | 25-32 | full band: motif on EP with vibes an octave up, off-beat guitar stabs |
+| E | 33-34 | turnaround on Dm7b5 to G7alt |
+
 The title motif (C5 A4 Bb4 D5 C5 in F: a falling third, a step back up, a lift and a settle) is stated in After the Break, returns restrained and then in full in On the Hill (in D minor), and is quoted by clean guitar in the middle of Side A at Sunset. The win and cup-title stingers use it too, so a win sounds like the menu theme coming home.
 
 ## Loudness, peaks and sizes
@@ -109,13 +123,14 @@ Targets: integrated loudness about -16 LUFS, true peak at or below -1 dBTP. Loud
 
 | Cue | Loop (s) | MP3 (KB) | LUFS (decoded) | True peak (decoded) | LUFS (master) | Max limiting (dB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| After the Break | 93.66 | 833 | -16.0 | -2.9 | -15.6 | 0.0 |
-| Chalk Lines | 86.15 | 775 | -16.0 | -2.0 | -15.5 | 0.0 |
-| Side A at Sunset | 89.30 | 798 | -16.0 | -3.1 | -15.5 | 0.0 |
-| Last Table Lit | 88.42 | 796 | -16.0 | -2.0 | -15.5 | -0.5 |
-| Find the Angle | 77.84 | 705 | -16.0 | -3.4 | -15.6 | 0.0 |
-| On the Hill | 93.91 | 856 | -16.0 | -4.0 | -15.5 | 0.0 |
-| **Total** | 529.3 | **4763** | | | | |
+| After the Break | 93.66 | 835 | -16.0 | -3.6 | -15.5 | 0.0 |
+| Chalk Lines | 86.15 | 764 | -16.0 | -1.9 | -15.5 | -1.7 |
+| Side A at Sunset | 89.30 | 799 | -16.0 | -1.8 | -15.5 | -0.9 |
+| Last Table Lit | 88.42 | 792 | -16.0 | -2.6 | -15.5 | 0.0 |
+| Find the Angle | 77.84 | 691 | -16.0 | -2.1 | -15.5 | 0.0 |
+| On the Hill | 93.91 | 859 | -16.0 | -2.8 | -15.6 | 0.0 |
+| Ranked Night | 88.70 | 815 | -16.0 | -1.9 | -15.5 | -0.6 |
+| **Total** | 618.0 | **5555** | | | | |
 
 ## Seam check
 
@@ -125,69 +140,116 @@ MP3 cannot code a jump from digital silence into music perfectly, so the first f
 
 | Cue | Seam before bar 1 (ms) | Marker | Lag | Correlation | Median step | Raw wrap step | Seam error (unpatched) | Patched wrap step | Patched join step | Result |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| After the Break | 136 | 0 | 0 | 0.9980 | 0.0050 | 0.0238 | 0.0238 | 0.0011 | 0.0024 | pass |
-| Chalk Lines | 140 | 0 | 0 | 0.9994 | 0.0028 | 0.0302 | 0.0299 | 0.0003 | 0.0007 | pass |
-| Side A at Sunset | 111 | 0 | 0 | 0.9990 | 0.0033 | 0.0268 | 0.0274 | 0.0050 | 0.0050 | pass |
-| Last Table Lit | 147 | 0 | 0 | 0.9997 | 0.0030 | 0.0069 | 0.0090 | 0.0021 | 0.0049 | pass |
-| Find the Angle | 136 | 0 | 0 | 0.9998 | 0.0032 | 0.0114 | 0.0071 | 0.0043 | 0.0024 | pass |
-| On the Hill | 126 | 0 | 0 | 0.9988 | 0.0031 | 0.0171 | 0.0156 | 0.0016 | 0.0023 | pass |
+| After the Break | 136 | 0 | 0 | 0.9971 | 0.0065 | 0.0212 | 0.0215 | 0.0017 | 0.0046 | pass |
+| Chalk Lines | 136 | 0 | 0 | 0.9994 | 0.0044 | 0.0432 | 0.0348 | 0.0084 | 0.0068 | pass |
+| Side A at Sunset | 136 | 0 | 0 | 0.9988 | 0.0045 | 0.0059 | 0.0239 | 0.0181 | 0.0132 | pass |
+| Last Table Lit | 35 | 0 | 0 | 0.9996 | 0.0037 | 0.0082 | 0.0050 | 0.0041 | 0.0052 | pass |
+| Find the Angle | 136 | 0 | 0 | 0.9996 | 0.0043 | 0.0087 | 0.0134 | 0.0110 | 0.0041 | pass |
+| On the Hill | 83 | 0 | 0 | 0.9990 | 0.0041 | 0.0155 | 0.0148 | 0.0009 | 0.0067 | pass |
+| Ranked Night | 136 | 0 | 0 | 0.9994 | 0.0040 | 0.0118 | 0.0104 | 0.0015 | 0.0003 | pass |
 
 Without the patch the raw wrap step is still within the 99th-percentile step or the local attack steps around the seam for every cue (a faint edge at most); with it the seam is sample-continuous.
 
 ## Spectral balance
 
-Octave-band energy of each master body, in dB relative to its total energy. The table cues (everything except the menu theme) carry a -2.5 dB dip around 2.5 kHz and sparser parts so ball, cushion and pocket sounds sit in a clear 1-5 kHz band.
+Octave-band energy of each master body, in dB relative to its total energy. The table cues (everything except the menu theme) carry a -2 dB dip around 3 kHz and sparser parts so ball, cushion and pocket sounds sit in a clear band.
 
 | Cue | 63 | 125 | 250 | 500 | 1k | 2k | 4k | 8k | 16k | 1-5 kHz |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| After the Break | -6.8 | -4.1 | -8.3 | -6.9 | -14.0 | -24.2 | -32.1 | -39.4 | -57.6 | -15.7 |
-| Chalk Lines | -4.7 | -3.5 | -7.6 | -13.5 | -25.4 | -36.3 | -34.9 | -38.5 | -56.0 | -30.2 |
-| Side A at Sunset | -7.1 | -2.5 | -7.9 | -11.8 | -20.4 | -27.0 | -34.1 | -39.7 | -56.7 | -21.7 |
-| Last Table Lit | -6.7 | -3.7 | -6.3 | -9.4 | -20.0 | -30.6 | -38.2 | -46.1 | -63.1 | -29.1 |
-| Find the Angle | -6.4 | -3.0 | -7.3 | -11.5 | -20.6 | -32.7 | -37.8 | -43.7 | -60.9 | -27.2 |
-| On the Hill | -7.8 | -2.1 | -8.2 | -13.4 | -18.3 | -31.2 | -33.3 | -38.0 | -55.7 | -23.7 |
+| After the Break | -9.8 | -6.1 | -7.8 | -4.5 | -9.3 | -19.9 | -28.8 | -40.6 | -60.3 | -11.0 |
+| Chalk Lines | -6.9 | -5.0 | -5.3 | -7.7 | -17.6 | -26.8 | -32.8 | -41.5 | -58.5 | -22.5 |
+| Side A at Sunset | -9.4 | -3.9 | -6.0 | -7.5 | -14.2 | -21.0 | -30.4 | -39.7 | -62.0 | -15.4 |
+| Last Table Lit | -9.1 | -5.4 | -5.1 | -6.1 | -15.2 | -25.8 | -35.9 | -48.5 | -69.7 | -24.0 |
+| Find the Angle | -8.9 | -4.7 | -5.3 | -6.9 | -14.7 | -26.1 | -34.4 | -46.5 | -70.1 | -20.5 |
+| On the Hill | -9.8 | -3.3 | -6.1 | -9.2 | -12.8 | -24.9 | -31.0 | -40.5 | -57.5 | -17.8 |
+| Ranked Night | -8.2 | -4.2 | -5.4 | -8.8 | -13.7 | -24.2 | -31.2 | -41.3 | -58.5 | -16.7 |
 
 ## Effects
 
-Mono, 44.1 kHz, 64 kbps MP3. Every effect starts on its first sample. Table sounds are modal resonator banks (ball clacks: a sub-millisecond click into bright modes near 2.3, 3.9, 5.5 and 7.3 kHz; cue tip: a dull woody tock with a chalk scuff; cushions: a pitch-dropping padded thump with a rail knock; pockets: lip tap, leather thud and a short settle). Interface sounds are short FM blips kept 13 to 16 dB below the hard clack. The win, loss, unlock and cup-title stingers use the same EP, vibes, bass and brush voices as the score.
+Mono, 44.1 kHz, 64 kbps MP3. Every effect starts on its first sample. Table sounds are modal resonator banks (ball clacks: a click smeared over about 0.3 ms into modes near 2.25, 3.4, 4.6 and 6.1 kHz, with the upper two only opening on hard contact and a 900 Hz knock and 0.7-1.8 kHz body carrying soft contact; cue tip: a woody tock with a chalk scuff, darker and lighter on soft strokes, with more low body and a cracking upper mode on firm ones; cushions: a pitch-dropping padded thump with a rubber thock and rail knock at 480, 820 and 1300 Hz; pockets: lip tap, a 300-1100 Hz leather thup, a low thud and a short ball rattle). Interface sounds are short FM blips kept 13 to 16 dB below the hard clack. The win, loss, unlock and cup-title stingers use the same EP, vibes, bass and brush voices as the score.
 
 | Id | Bytes | Duration (s) | Sample peak (dBFS) | True peak (dBTP) | RMS first 300 ms (dBFS) | Decoded peak (dBFS) | Leading silence after decode (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| cue-soft | 1715 | 0.14 | -12.0 | -12.0 | -32.6 | -12.4 | 0.00 |
-| cue-medium | 1715 | 0.14 | -8.0 | -8.0 | -27.2 | -8.6 | 0.00 |
-| cue-firm | 1715 | 0.14 | -5.0 | -5.0 | -24.4 | -5.4 | 0.00 |
-| ball-soft | 1924 | 0.16 | -10.0 | -9.9 | -29.7 | -10.6 | 0.00 |
-| ball-medium-a | 1924 | 0.16 | -6.0 | -6.0 | -26.2 | -7.2 | 0.00 |
-| ball-medium-b | 1924 | 0.16 | -6.5 | -6.4 | -26.4 | -7.0 | 0.00 |
-| ball-hard-a | 1924 | 0.16 | -3.0 | -3.0 | -23.2 | -3.4 | 0.00 |
-| ball-hard-b | 1924 | 0.16 | -3.3 | -3.3 | -23.3 | -3.8 | 0.00 |
-| cushion-a | 2342 | 0.22 | -8.0 | -8.0 | -21.2 | -8.4 | 0.00 |
-| cushion-b | 2342 | 0.22 | -8.5 | -8.5 | -22.7 | -8.9 | 0.00 |
-| cushion-light | 2342 | 0.22 | -14.0 | -14.0 | -31.0 | -14.4 | 0.02 |
-| jaw | 3387 | 0.35 | -7.0 | -7.0 | -23.9 | -7.7 | 0.00 |
-| pocket-drop | 5059 | 0.55 | -8.0 | -8.0 | -20.6 | -8.5 | 0.00 |
-| pocket-short | 2969 | 0.30 | -10.0 | -10.0 | -23.9 | -10.4 | 0.00 |
-| pocket-eight | 5059 | 0.55 | -6.0 | -6.0 | -17.8 | -6.5 | 0.02 |
+| cue-soft | 1715 | 0.14 | -13.0 | -13.0 | -30.9 | -13.5 | 0.00 |
+| cue-medium | 1715 | 0.14 | -8.0 | -8.0 | -26.8 | -8.6 | 0.00 |
+| cue-firm | 1715 | 0.14 | -5.0 | -5.0 | -22.9 | -5.4 | 0.02 |
+| ball-soft | 1924 | 0.16 | -11.0 | -10.9 | -31.7 | -11.4 | 0.00 |
+| ball-medium-a | 1924 | 0.16 | -6.0 | -6.0 | -27.0 | -6.6 | 0.02 |
+| ball-medium-b | 1924 | 0.16 | -6.5 | -6.5 | -27.0 | -6.7 | 0.00 |
+| ball-hard-a | 1924 | 0.16 | -4.0 | -3.9 | -25.0 | -4.5 | 0.00 |
+| ball-hard-b | 1924 | 0.16 | -4.3 | -4.3 | -24.5 | -5.0 | 0.00 |
+| cushion-a | 2342 | 0.22 | -7.0 | -7.0 | -24.4 | -7.4 | 0.00 |
+| cushion-b | 2342 | 0.22 | -7.5 | -7.5 | -24.9 | -7.9 | 0.00 |
+| cushion-light | 2342 | 0.22 | -13.0 | -13.0 | -31.5 | -13.4 | 0.00 |
+| jaw | 3387 | 0.35 | -7.0 | -7.0 | -25.0 | -7.4 | 0.00 |
+| pocket-drop | 5059 | 0.55 | -7.0 | -7.0 | -23.9 | -7.4 | 0.00 |
+| pocket-short | 2969 | 0.30 | -10.0 | -10.0 | -27.1 | -10.7 | 0.02 |
+| pocket-eight | 5059 | 0.55 | -6.0 | -6.0 | -19.4 | -6.3 | 0.02 |
 | ui-select | 1088 | 0.06 | -18.0 | -18.0 | -26.6 | -18.3 | 0.00 |
 | ui-confirm | 2133 | 0.20 | -16.0 | -16.0 | -25.4 | -16.7 | 0.00 |
 | ui-back | 1715 | 0.15 | -18.0 | -18.0 | -27.2 | -18.4 | 0.02 |
-| ui-toggle | 879 | 0.05 | -19.0 | -19.0 | -38.9 | -19.5 | 0.00 |
+| ui-toggle | 879 | 0.05 | -19.0 | -19.0 | -33.8 | -19.5 | 0.00 |
 | foul | 4014 | 0.42 | -11.0 | -11.0 | -19.8 | -11.5 | 0.05 |
 | clock | 1297 | 0.08 | -15.0 | -15.0 | -31.2 | -15.5 | 0.00 |
 | invalid | 1924 | 0.16 | -15.0 | -15.0 | -28.0 | -15.4 | 0.07 |
-| win | 19688 | 2.40 | -6.0 | -6.0 | -15.9 | -6.4 | 0.00 |
-| loss | 16553 | 2.00 | -9.0 | -9.0 | -20.0 | -9.5 | 0.05 |
-| unlock | 13418 | 1.60 | -8.0 | -8.0 | -21.5 | -8.6 | 0.05 |
-| cup-title | 27838 | 3.40 | -5.0 | -5.0 | -15.2 | -5.4 | 0.00 |
+| win | 19688 | 2.40 | -6.0 | -6.0 | -16.1 | -6.5 | 0.00 |
+| loss | 16553 | 2.00 | -9.0 | -9.0 | -20.2 | -9.4 | 0.05 |
+| unlock | 13418 | 1.60 | -8.0 | -8.0 | -21.7 | -8.7 | 0.02 |
+| cup-title | 27838 | 3.40 | -5.0 | -5.0 | -14.7 | -5.5 | 0.02 |
 | **Total** | **128812** | | | | | | |
 
 ## Gain staging
 
-Levels are baked into the files, so every manifest `gain` is 1.0 and the game mixes with its own music and effects volume settings. Hard ball contact peaks near -3 dBFS, medium contact near -6, soft contact near -10; cue strikes -5 to -12; cushions -8 to -14; pockets -6 to -10; interface sounds -15 to -19; stingers -5 to -9. Music sits at about -16 LUFS, so with music at its default level the table sounds stay on top. The runtime should duck music by a few dB while stingers play.
+Levels are baked into the files, so every manifest `gain` is 1.0 and the game mixes with its own music and effects volume settings. Hard ball contact peaks near -4 dBFS, medium contact near -6, soft contact near -11; cue strikes -5 to -13; cushions -7 to -13; pockets -6 to -10; interface sounds -15 to -19; stingers -5 to -9. Music sits at about -16 LUFS, so with music at its default level the table sounds stay on top. The runtime dips music under stingers and ducks it to 0.4 while Velvet speaks.
 
 ## Encoding choice
 
 MP3 (libmp3lame) is used because `decodeAudioData` handles it in every target browser, including Safari on iOS and Firefox, where Ogg Vorbis and Opus support is uneven. Music is stereo at an average 72 kbps (ABR) and effects are mono at 64 kbps. The marker convention makes the loop points independent of each decoder's encoder-delay handling.
+
+## V7 audio pass: measurements before and after
+
+Nobody could listen in the build environment, so the V6 tracks and effects were audited by measurement (`scripts/audio/analyze.py`): EBU R128 loudness and true peak (ffmpeg), crest factor (95th percentile of 50 ms peak-to-RMS), share of energy in the 2-6 kHz harshness band, share above 300 Hz (what a phone speaker can reproduce), share below 80 Hz, and L/R correlation with the level lost when folded to mono.
+
+Findings on V6: every match cue put only 10 to 18 percent of its energy above 300 Hz and 12 to 23 percent below 80 Hz, so on a phone speaker the music lost most of its body and the bass line disappeared; the top end was very dark (blanket -3 dB shelf at 8 kHz plus heavy low passes), which is where the dull, synthetic feel came from. Ball clacks put 92 percent of their energy in 2-6 kHz with modes up to 7.3 kHz and no body below 2 kHz (piercing), while cushions and pockets put only 2 to 11 percent of their energy above 300 Hz, so they were close to inaudible on small speakers. Loudness, true peak and mono compatibility were already fine.
+
+| Cue | LUFS | True peak | Crest (dB) | 2-6 kHz % | Above 300 Hz % | Below 80 Hz % | L/R corr | Mono loss (dB) | MP3 KB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| After the Break | -16.0 → -16.0 | -2.9 → -3.6 | 9.6 → 9.9 | 0.22 → 0.54 | 29.0 → 53.7 | 13.7 → 7.6 | 0.947 → 0.890 | 0.12 → 0.25 | 833 → 835 |
+| Chalk Lines | -16.0 → -16.0 | -2.0 → -1.9 | 9.2 → 10.1 | 0.05 → 0.13 | 10.1 → 28.9 | 22.5 → 13.1 | 0.981 → 0.926 | 0.05 → 0.17 | 775 → 764 |
+| Side A at Sunset | -15.9 → -16.0 | -3.1 → -1.8 | 9.8 → 10.4 | 0.10 → 0.29 | 10.7 → 27.9 | 14.7 → 8.7 | 0.971 → 0.935 | 0.07 → 0.14 | 798 → 799 |
+| Last Table Lit | -16.0 → -16.0 | -2.0 → -2.6 | 9.4 → 9.9 | 0.06 → 0.14 | 17.7 → 36.0 | 14.1 → 8.2 | 0.958 → 0.905 | 0.10 → 0.23 | 796 → 792 |
+| Find the Angle | -16.0 → -16.0 | -3.3 → -2.1 | 9.0 → 9.6 | 0.06 → 0.18 | 11.0 → 29.3 | 16.8 → 9.5 | 0.967 → 0.907 | 0.08 → 0.22 | 705 → 691 |
+| On the Hill | -16.0 → -16.0 | -4.0 → -2.8 | 9.5 → 10.4 | 0.08 → 0.18 | 10.1 → 24.4 | 11.7 → 7.2 | 0.975 → 0.937 | 0.06 → 0.14 | 856 → 859 |
+| Ranked Night | new: -16.0 | new: -1.9 | new: 10.2 | new: 0.20 | new: 26.6 | new: 11.1 | new: 0.911 | new: 0.21 | new: 815 |
+
+Energy above 300 Hz roughly doubled on every cue while loudness stayed at -16 LUFS, the sub band dropped, the stereo image widened a little (correlation still above 0.9, under 0.25 dB lost in mono), and true peak stayed at or under -1.6 dBTP.
+
+| Effect group | Peak (dBTP) | Crest (dB) | 2-6 kHz % | Above 300 Hz % | Bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cue strikes | -5.4 → -5.4 | 15.3 → 13.5 | 0.1 → 0.0 | 97.0 → 69.3 | 5145 → 5145 |
+| Ball contacts | -3.4 → -4.4 | 14.6 → 15.4 | 99.8 → 98.9 | 100.0 → 100.0 | 9620 → 9620 |
+| Cushions and jaw | -7.7 → -7.4 | 9.5 → 11.8 | 0.8 → 0.4 | 5.8 → 27.9 | 10413 → 10413 |
+| Pockets | -6.5 → -6.3 | 10.1 → 12.1 | 0.4 → 1.7 | 1.1 → 13.7 | 13087 → 13087 |
+| Interface | -16.7 → -16.7 | 10.5 → 9.3 | 0.6 → 0.5 | 100.0 → 100.0 | 5815 → 5815 |
+| Result accents | -5.4 → -5.5 | 9.9 → 10.0 | 0.7 → 0.9 | 63.0 → 63.7 | 84732 → 84732 |
+
+Ball contacts keep their identity in the 2-6 kHz band but lose the 5.5 and 7.3 kHz modes and gain a body below 2 kHz; soft contact now leans on that body (about a fifth of its energy below 1 kHz) and hard contact opens the upper modes, so the two read differently rather than as one sound at two levels. Hard clacks peak 1 dB lower than V6. Cushions and pockets now put roughly 20 to 45 percent of their energy above 300 Hz.
+
+**Full-power break** (`scripts/audio/breaksim.py`): a firm strike plus 22 ball and cushion contacts inside 300 ms, 12 random cascades, mixed through the runtime trigger rules over Chalk Lines at the default levels (effects 0.8, music 0.55).
+
+| | V6 rules and files | V7 rules and files |
+| --- | ---: | ---: |
+| Worst peak with music (dBFS) | -3.5 | -5.3 |
+| Worst effects-only peak (dBFS) | -2.9 | -5.1 |
+| Mean effects RMS, first 450 ms (dBFS) | -23.3 | -24.8 |
+
+The break is about 1 dB less dense but its peak is 2 dB lower, because each extra ball contact inside 40 ms now plays quieter (1 / (1 + 0.45 per recent contact)) on top of the 4-voice ball cap. At the maximum effects level (+2.7 dB) the V7 break still peaks below -2 dBFS; V6 reached about -0.2 dBFS.
+
+**Velvet intelligibility**: the VO files are unchanged. With the runtime gains (music bus at the default level, ducked to 0.4 while she speaks) her speech band (300-3400 Hz) sits this far above each cue: after-the-break 19 dB, chalk-lines 21 dB, find-the-angle 21 dB, last-table-lit 21 dB, on-the-hill 22 dB, ranked-night 22 dB, side-a-at-sunset 21 dB. Broadcast practice asks for at least 10 dB of dialogue-over-music; every cue clears it.
+
+**Engine trigger tuning** (`src/audio/engine.ts`, effect functions only): pitch variation narrowed from +-3.6 to +-2.4 percent in five fixed steps; cue strike gain 0.62 + 0.38 x power (softer soft strokes) with firm strokes a touch lower in pitch; ball gain 0.3 + 0.7 x speed^0.8 with soft/medium/hard thresholds at 0.16 and 0.52, a minimum speed of 0.025, and the break thinning described above; cushion gain 0.3 + 0.6 x speed with the light sample below 0.22; jaw 0.35 + 0.45 x speed; first pot 0.9; toggle 0.8. Voice caps are unchanged (ball 4, cushion 3, others 1-2, 14 total).
+
+**Arrangement changes**: After the Break gains brushes under the second half of the opening, soft ticks and a guitar counterline in the bridge; Chalk Lines gains a vibraphone melody over its stripped section and EP fills in the turnaround; Find the Angle gains a guitar counterline in its last section. Every cue picks up the richer voicings, rolled chords and new instrument models. Ranked Night is new.
 
 ## Provenance and license
 

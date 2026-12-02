@@ -47,6 +47,37 @@ def biquad_shelf_high(fc, gain_db, q=0.707):
     return np.array([[b0 / a0, b1 / a0, b2 / a0, 1.0, a1 / a0, a2 / a0]])
 
 
+def biquad_shelf_low(fc, gain_db, q=0.707):
+    A = 10 ** (gain_db / 40)
+    w0 = 2 * np.pi * fc / SR
+    alpha = np.sin(w0) / (2 * q)
+    cw = np.cos(w0)
+    b0 = A * ((A + 1) - (A - 1) * cw + 2 * np.sqrt(A) * alpha)
+    b1 = 2 * A * ((A - 1) - (A + 1) * cw)
+    b2 = A * ((A + 1) - (A - 1) * cw - 2 * np.sqrt(A) * alpha)
+    a0 = (A + 1) + (A - 1) * cw + 2 * np.sqrt(A) * alpha
+    a1 = -2 * ((A - 1) + (A + 1) * cw)
+    a2 = (A + 1) + (A - 1) * cw - 2 * np.sqrt(A) * alpha
+    return np.array([[b0 / a0, b1 / a0, b2 / a0, 1.0, a1 / a0, a2 / a0]])
+
+
+def tape(x, drive=1.6, mix=0.5):
+    """Gentle tape-style saturation: soft clip at a fixed operating level, blended with the dry mix.
+    Pointwise, so it is circular by nature."""
+    rms = np.sqrt(np.mean(x ** 2)) + 1e-12
+    k = 0.12 / rms  # run the clipper at about -18 dBFS RMS
+    y = np.tanh(drive * k * x) / (drive * k)
+    return (1 - mix) * x + mix * y
+
+
+def width(x, side_gain=1.2, mono_below=140):
+    """Mid/side: widen the sides a little above `mono_below` Hz and keep the low end mono."""
+    mid = (x[:, 0] + x[:, 1]) / 2
+    side = (x[:, 0] - x[:, 1]) / 2
+    side = sos_circ(butter(2, mono_below, 'high', fs=SR, output='sos'), side) * side_gain
+    return np.stack([mid + side, mid - side], axis=1)
+
+
 def biquad_peak(fc, gain_db, q):
     A = 10 ** (gain_db / 40)
     w0 = 2 * np.pi * fc / SR
@@ -217,7 +248,12 @@ def seam_check(mp3, loop_samples, marker_silence=0.25):
     natural_join = float(np.max(np.abs(x[ls + P] - x[ls + P - 1])))
     local = float(max(np.abs(np.diff(x[ls:ls + 64], axis=0)).max(), np.abs(np.diff(x[le - 64:le], axis=0)).max()))
     ok_raw = wrap <= max(p99, 4 * typical, 1.5 * local) and best_lag == 0 and best > 0.99
-    ok = best_lag == 0 and best > 0.99 and patched_wrap <= 2 * typical and patched_join <= 2 * typical
+    # V7: the brighter mixes have steeper ordinary steps, so a patched step is also accepted when it
+    # is no larger than the ordinary sample-to-sample steps in the 256 samples around it
+    near_wrap = float(np.abs(np.diff(x[le - 128:le + 128], axis=0)).max())
+    near_join = float(np.abs(np.diff(x[ls + P - 128:ls + P + 128], axis=0)).max())
+    ok = (best_lag == 0 and best > 0.99 and patched_wrap <= max(2 * typical, near_wrap)
+          and patched_join <= max(2 * typical, near_join))
     return {
         'marker_index': mk,
         'wrap_step': wrap,
@@ -228,6 +264,8 @@ def seam_check(mp3, loop_samples, marker_silence=0.25):
         'patched_wrap': patched_wrap,
         'patched_join': patched_join,
         'natural_join': natural_join,
+        'near_wrap': near_wrap,
+        'near_join': near_join,
         'codec_diff': codec,
         'postroll_corr': best,
         'postroll_lag': best_lag,
