@@ -39,7 +39,7 @@ const M = MANIFEST as unknown as { music: TrackInfo[]; sfx: SfxInfo[]; credits?:
 export const TRACKS: TrackInfo[] = M.music ?? [];
 export const AUDIO_CREDITS: Record<string, string> = M.credits ?? {};
 
-export type MusicContext = 'menu' | 'academy' | 'cup' | 'results' | 'silent' | { venue: string };
+export type MusicContext = 'menu' | 'academy' | 'cup' | 'ranked' | 'results' | 'silent' | { venue: string };
 
 /** venue → table track, per the production brief */
 const TABLE_TRACK: Record<string, string> = {
@@ -63,6 +63,8 @@ export function trackFor(c: MusicContext): string | null {
   if (c === 'menu') return 'after-the-break';
   if (c === 'academy') return 'find-the-angle';
   if (c === 'cup') return 'on-the-hill';
+  // the Ranked theme ships with V7; until its file exists the cup track carries ranked racks
+  if (c === 'ranked') return TRACKS.some((t) => t.id === 'ranked-night') ? 'ranked-night' : 'on-the-hill';
   if (c === 'results') return null; // keep whatever is playing, ducked
   return TABLE_TRACK[c.venue] ?? 'chalk-lines';
 }

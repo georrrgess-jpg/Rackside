@@ -36,6 +36,7 @@ const inZone = (b: Ball, z: Zone) => b.on && Math.hypot(b.x - z.x, b.y - z.y) <=
  */
 export function judgeLesson(l: Lesson, events: SimEvent[], post: Ball[], ctx: LessonCtx = { step: 0, call: -1 }): LessonOutcome {
   const g = l.goal;
+  if (g.kind === 'free') return { success: true, message: 'Shot played.' };
   const pks = events.filter((e) => e.t === 'pk') as Extract<SimEvent, { t: 'pk' }>[];
   const cus = events.filter((e) => e.t === 'cu') as Extract<SimEvent, { t: 'cu' }>[];
   const scratched = pks.some((e) => e.a === 0) || !post[0].on;

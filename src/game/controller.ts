@@ -31,6 +31,8 @@ export interface Host {
   recordShot(shot: { pre: Ball[]; strike: Strike; mode: Mode; lessonId: string | null; step: number }): void;
   /** tutorial step settled */
   finishTutorialStep?(success: boolean, message: string): void;
+  /** sandbox stroke settled (Turning Point, Table Workshop): the host decides what happens next */
+  finishSandbox?(r: SandboxResult): void;
   /** coach hooks: the onboarding layer listens, gameplay never waits on it */
   coach?(ev: CoachEvent): void;
   recordPractice(shots: number, pots: number): void;
@@ -42,7 +44,33 @@ export interface Host {
 
 export type CoachEvent = { t: 'turn'; bih: boolean; brk?: boolean; on8: boolean; shots: number } | { t: 'aimed' } | { t: 'shot' } | { t: 'group' };
 
+/** one settled sandbox stroke */
+export interface SandboxResult {
+  success: boolean;
+  /** the objective continues with another shot */
+  next: boolean;
+  message: string;
+  step: number;
+  pre: Ball[];
+  post: Ball[];
+  strike: Strike;
+  events: SimEvent[];
+  /** called pocket for the 8 (-1 when none) */
+  call: number;
+}
+/** a self-contained table to play: positions, an objective (or 'free'), titles */
+export interface SandboxOpts {
+  lesson: Lesson;
+  title: string;
+  subtitle: string;
+  /** label of the leave button in the pause sheet */
+  leaveLabel?: string;
+  /** extra HUD toggles: [action, label][] (actions route to the app) */
+  toggles?: [string, string][];
+}
+
 export interface StartOpts {
+  sandbox?: SandboxOpts;
   /** tutorial step (mode 'tutorial') */
   step?: number;
   mode: Mode;
@@ -117,6 +145,7 @@ export class MatchController {
   private practicePots = 0;
   private lessonAttempt = 0;
   night: Night | null = null;
+  sandbox: SandboxOpts | null = null;
   tutorialStep = 0;
   private playerShots = 0;
   private aimedSent = false;
@@ -151,6 +180,10 @@ export class MatchController {
     if (opts.mode === 'academy') {
       this.lesson = getLesson(opts.lessonId!) ?? null;
       this.balls = lessonBalls(this.lesson!);
+    } else if (opts.mode === 'sandbox' && opts.sandbox) {
+      this.sandbox = opts.sandbox;
+      this.lesson = opts.sandbox.lesson;
+      this.balls = lessonBalls(this.lesson);
     } else if (opts.mode === 'tutorial') {
       this.tutorialStep = opts.step ?? 0;
       this.lesson = TUTORIAL[this.tutorialStep];
@@ -256,11 +289,12 @@ export class MatchController {
     const rv = this.live ? rival(this.live.rivalId) : null;
     const isNight = this.mode === 'night';
     const isTut = this.mode === 'tutorial';
-    const isLesson = this.mode === 'academy' || isNight || isTut;
+    const isSandbox = this.mode === 'sandbox';
+    const isLesson = this.mode === 'academy' || isNight || isTut || isSandbox;
     const isPractice = this.mode === 'practice';
     const shootBtn = s.settings.input === 'shoot' ? `<button class="btn btn-primary shoot" data-act="shoot">Shoot</button>` : '';
     const top = isLesson || isPractice
-      ? `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${isTut ? 'Lesson with Velvet' : isNight ? this.night!.name : isLesson ? 'Academy' : 'Practice'}</div><div class="muted small">${isTut ? `Step ${this.tutorialStep + 1} of ${TUTORIAL.length} · ${this.lesson!.skill}` : isNight ? `Club Night · encounter ${this.encounter + 1} of 3` : isLesson ? this.lesson!.name : 'Free table · no awards'}</div></div></div></div>`
+      ? `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${isSandbox ? esc(this.sandbox!.title) : isTut ? 'Lesson with Velvet' : isNight ? this.night!.name : isLesson ? 'Academy' : 'Practice'}</div><div class="muted small">${isSandbox ? esc(this.sandbox!.subtitle) : isTut ? `Step ${this.tutorialStep + 1} of ${TUTORIAL.length} · ${this.lesson!.skill}` : isNight ? `Club Night · encounter ${this.encounter + 1} of 3` : isLesson ? this.lesson!.name : 'Free table · no awards'}</div></div></div></div>`
       : `<div class="scoreboard">
           <div class="sb-side me"><div class="avatar" style="background-image:url('${art('avatar_player')}')"></div><div class="sb-info"><div class="nm">${esc(s.onboarding.name || 'You')}</div><div class="mini-balls mine"></div></div></div>
           <div class="sb-mid"><span class="turn-badge">Your turn</span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>
@@ -269,11 +303,13 @@ export class MatchController {
     const lessonCard = isTut
       ? `<div class="card lesson-card hud coach-slot" aria-live="polite"></div>`
       : isLesson
-      ? `<div class="card lesson-card hud"><div class="lesson-row" style="grid-template-columns:44px 1fr"><div class="badge" style="width:44px;height:44px"><b>${lessonTarget(this.lesson!)}</b></div><div><div class="kicker">${isNight ? `Encounter ${this.encounter + 1} · <span class="night-shots">${this.shotsLabel()}</span>` : `${this.lesson!.skill}${this.lesson!.precision === 'precise' ? ' · precise' : ''}`}</div><div class="lc-text">${this.lesson!.text}</div></div></div></div>`
+      ? `<div class="card lesson-card hud"><div class="lesson-row" style="grid-template-columns:44px 1fr"><div class="badge" style="width:44px;height:44px"><b>${lessonTarget(this.lesson!) >= 0 ? lessonTarget(this.lesson!) : '•'}</b></div><div><div class="kicker">${isNight ? `Encounter ${this.encounter + 1} · <span class="night-shots">${this.shotsLabel()}</span>` : `${this.lesson!.skill}${this.lesson!.precision === 'precise' ? ' · precise' : ''}`}</div><div class="lc-text">${this.lesson!.text}</div></div></div></div>`
       : '';
     const toggles = isPractice
       ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="rerack">Re-rack</button><button class="tg" data-act="undo">Undo shot</button><button class="tg" data-act="review">Review</button>`
-      : isTut
+      : isSandbox
+        ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="retry">Retry</button>${(this.sandbox!.toggles ?? []).map(([a, l]) => `<button class="tg" data-act="${a}">${esc(l)}</button>`).join('')}`
+        : isTut
         ? `<button class="tg" data-act="tutorial-skip">Skip tutorial</button>`
         : isNight
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="skip-encounter">Skip</button>`
@@ -539,7 +575,25 @@ export class MatchController {
       }
     } else if (this.lesson) {
       const out = judgeLesson(this.lesson, sim.events, this.balls, { step: this.lessonStep, call: this.pocket8 });
+      const preShot = this.reviewPre;
       this.pushReview();
+      if (this.mode === 'sandbox') {
+        const r: SandboxResult = { success: out.success, next: !!(out.success && out.next), message: out.message, step: this.lessonStep, pre: preShot ? cloneBalls(preShot) : cloneBalls(this.balls), post: cloneBalls(this.balls), strike: this.lastStrike ? { ...this.lastStrike } : { ang: this.ang, pow: 0, a: 0, b: 0 }, events: sim.events.slice(), call: this.pocket8 };
+        if (r.next) {
+          this.lessonStep++;
+          sfx.chime();
+          this.announce(out.message, 'good');
+          this.phase = 'pace';
+          this.pace = { t: 0, dur: 0.35, next: () => this.beginTurn() };
+        } else {
+          this.phase = 'lesson-end';
+          if (out.success) sfx.chime();
+          else sfx.foul();
+        }
+        this.updateHud();
+        setTimeout(() => this.host.finishSandbox?.(r), r.next ? 0 : 450);
+        return;
+      }
       if (this.mode === 'tutorial') {
         if (out.success && out.next) {
           this.lessonStep++;
@@ -849,7 +903,8 @@ export class MatchController {
       let legal = true;
       if (this.core && g.hit.kind === 'ball') legal = legalTargets(this.core.rules, this.balls, 0).includes(g.hit.ball);
       if (this.lesson && g.hit.kind === 'ball') {
-        legal = g.hit.ball === lessonTarget(this.lesson, this.lessonStep);
+        const tgt = lessonTarget(this.lesson, this.lessonStep);
+        legal = tgt < 0 || g.hit.ball === tgt;
       }
       const mode = this.guideMode();
       // Full guide: if the object ball is heading into a pocket, say so (green line + glowing pocket)

@@ -8,7 +8,8 @@ import { enterScreen, animateResults, screenDir, closeSheetAnimated, tabFade, so
 import { Title } from './ui/title';
 import { levelOf } from './game/economy';
 import { Coach, welcomeScreen } from './ui/onboarding';
-import type { CoachEvent } from './game/controller';
+import { SCREENS, ACTIONS, type PluginHost } from './ui/plugins';
+import type { CoachEvent, SandboxResult } from './game/controller';
 import { tableLook } from './render/look';
 import { recommendation } from './game/economy';
 import { ensureDaily, claimQuest, openChest } from './game/daily';
@@ -17,7 +18,7 @@ import { sfx, audio, TRACKS as MUSIC, AUDIO_CREDITS } from './audio/engine';
 declare const __BUILD_COMMIT__: string;
 declare const __BUILD_TARGET__: string;
 
-type Screen = 'home' | 'career' | 'academy' | 'club' | 'settings' | 'results' | 'match' | 'nights' | 'welcome';
+type Screen = 'home' | 'career' | 'academy' | 'club' | 'settings' | 'results' | 'match' | 'nights' | 'welcome' | (string & {});
 
 export class App implements Host {
   store: Store;
@@ -239,8 +240,20 @@ export class App implements Host {
     this.endMatch();
     this.go('home');
   }
+  /** the feature that owns the running sandbox match (Turning Point, Workshop) */
+  sandboxOwner: { onResult(r: SandboxResult): void; onExit(): void } | null = null;
+  finishSandbox(r: SandboxResult): void {
+    this.sandboxOwner?.onResult(r);
+  }
   leaveMatch(): void {
     if (this.ctl?.mode === 'tutorial') return this.coachMgr.skip();
+    if (this.ctl?.mode === 'sandbox') {
+      const own = this.sandboxOwner;
+      this.endMatch();
+      if (own) own.onExit();
+      else this.go('home');
+      return;
+    }
     const academy = this.ctl?.mode === 'academy' || this.ctl?.mode === 'practice';
     const nightMode = this.ctl?.mode === 'night';
     this.endMatch();
@@ -273,10 +286,12 @@ export class App implements Host {
       const c = this.ctl;
       if (!c) return;
       if (c.mode === 'cup') audio.setContext('cup');
-      else if (c.mode === 'academy' || c.mode === 'practice' || c.mode === 'night' || c.mode === 'tutorial') audio.setContext('academy');
+      else if (c.mode === 'ranked') audio.setContext('ranked');
+      else if (c.mode === 'academy' || c.mode === 'practice' || c.mode === 'night' || c.mode === 'tutorial' || c.mode === 'sandbox') audio.setContext('academy');
       else audio.setContext({ venue: c.live?.venueId ?? 'neighborhood' });
     } else if (sc === 'results') audio.setContext('results');
     else if (sc === 'academy' || sc === 'nights') audio.setContext('academy');
+    else if (SCREENS[sc]?.music) audio.setContext(SCREENS[sc].music!);
     else audio.setContext('menu');
   }
   reducedMotion(): boolean {
@@ -338,6 +353,10 @@ export class App implements Host {
       case 'welcome':
         html = welcomeScreen(s, this.welcomeStep);
         break;
+      default: {
+        const plug = SCREENS[this.screen];
+        html = plug ? plug.render(this as unknown as PluginHost) : homeScreen(s, this.store.available);
+      }
     }
     const scroll = this.root.querySelector('.screen:not(.leaving)')?.scrollTop ?? 0;
     const prev = this.root.dataset.screen ?? '';
@@ -364,9 +383,10 @@ export class App implements Host {
     }
     this.updateRotateCard();
     revealSelectedChip(this.root);
+    SCREENS[this.screen]?.after?.(this as unknown as PluginHost);
   }
 
-  private showResults(): void {
+  showResults(): void {
     this.resultsAt = performance.now();
     this.go('results');
     animateResults(this.root, this.reducedMotion());
@@ -444,6 +464,11 @@ export class App implements Host {
   action(act: string, el?: HTMLElement): void {
     const [a, b, c] = act.split(':');
     const s = this.data;
+    const plugAct = ACTIONS[a];
+    if (plugAct) {
+      plugAct(this as unknown as PluginHost, act.split(':').slice(1), el);
+      return;
+    }
     switch (a) {
       case 'noop':
         return;
@@ -854,7 +879,7 @@ export class App implements Host {
       if (!t) return;
       const act = t.dataset.act!;
       // match HUD actions are handled by the controller unless they are app-level
-      if (this.screen === 'match' && this.ctl && t.closest('.match') && !/^(nav|close-sheet|lesson-retry|practice-lesson|confirm-yes|night-|review|tutorial-|coach-)/.test(act)) return;
+      if (this.screen === 'match' && this.ctl && t.closest('.match') && !/^(nav|close-sheet|lesson-retry|practice-lesson|confirm-yes|night-|review|tutorial-|coach-|rk-|tp-|ws-)/.test(act)) return;
       if (t.getAttribute('aria-disabled') === 'true') return;
       audio.ui(/^(close-sheet|now-playing-close|night-leave)/.test(act) || t.getAttribute('aria-label') === 'Back' ? 'back' : act.startsWith('set:') ? 'toggle' : t.classList.contains('btn-primary') ? 'confirm' : 'select');
       this.action(act, t);

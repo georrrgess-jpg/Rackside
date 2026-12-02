@@ -14,6 +14,7 @@ import type { SaveData, ResultSummary } from '../game/save';
 import { art, bg } from '../art';
 import { icon } from './icons';
 import { cueSvg } from './cue';
+import { slot } from './plugins';
 import { BALL_COLORS } from '../render/balls';
 import { DAILY, chestReady, chestCoins, questText, questAct } from '../game/daily';
 import { bakeTable } from '../render/table';
@@ -149,6 +150,7 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
     <div class="column">
       ${wallet(s)}
       <div class="home-actions">${primary}${secondary}</div>
+      ${slot('home-play', s)}
       <div class="play-tiles"><button class="tile" data-act="nav:academy">${icon('cap')}<span><b>Academy</b><small>${LESSONS.filter((l) => s.lessons[l.id]?.cleared).length}/${LESSONS.length} drills</small></span></button><button class="tile" data-act="practice">${icon('cue')}<span><b>Practice</b><small>Free table</small></span></button><button class="tile tile-wide" data-act="nav:nights">${icon('star')}<span><b>Club Nights</b><small>${s.nightRun ? `Resume ${esc(night(s.nightRun.nightId)!.name)}` : `${Object.values(s.nights).filter((r) => r.best >= 3).length}/${NIGHTS.length} Gold · three short challenges`}</small></span></button></div>
       ${dailyCard(s)}
       ${objective}
@@ -563,12 +565,14 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
   return `<div class="screen results has-foot"><div class="column">
     <div class="hero" style="background:${bg(heroArt)};background-size:cover;background-position:center 40%"><div class="res-head${won ? ' won' : ''}"><span class="kicker">${esc(r.kind === 'rack' ? (r.mode === 'cup' ? 'Cup rack' : rv ? `vs ${rv.name}` : 'Rack') : r.kind === 'lesson' ? 'Academy' : 'Club Night')}</span><h1>${esc(head)}</h1><p>${esc(r.detail)}</p></div></div>
     ${gains}
+    ${slot('results-top', s, r)}
     ${feature}
     ${featureAct}
     ${r.daily?.length ? `<button class="btn btn-secondary daily-done" data-act="nav:home">${icon('star')}Daily quest done · claim on Home</button>` : ''}
+    ${slot('results-detail', s, r)}
     ${progress}
   </div>
-  <footer class="res-foot">${primary}<div class="res-links">${review}${back}<button class="btn btn-ghost btn-sm" data-act="nav:home">${icon('home2')}Home</button></div></footer>
+  <footer class="res-foot">${slot('results-primary', s, r) || primary}<div class="res-links">${slot('results-links', s, r)}${review}${back}<button class="btn btn-ghost btn-sm" data-act="nav:home">${icon('home2')}Home</button></div></footer>
   </div>`;
 }
 

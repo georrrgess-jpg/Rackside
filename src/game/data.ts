@@ -196,7 +196,9 @@ export type LessonGoal =
   /** pot the ball, the cue ball contacts the cluster and the open ball ends clear of its neighbours */
   | { kind: 'breakout'; ball: number; pocket: number; cluster: number[]; open: number }
   /** pot these balls on consecutive shots (any pocket), optionally then call and pot the 8; optional final leave */
-  | { kind: 'sequence'; balls: number[]; eight?: boolean; zone?: Zone };
+  | { kind: 'sequence'; balls: number[]; eight?: boolean; zone?: Zone }
+  /** sandbox shot with no objective (Turning Point retries): any legal stroke settles */
+  | { kind: 'free' };
 
 export interface Zone {
   x: number;
@@ -395,6 +397,7 @@ export function lessonTarget(l: Lesson, step = 0): number {
   if (g.kind === 'call8') return 8;
   if (g.kind === 'pattern') return step === 0 ? g.ball : 8;
   if (g.kind === 'sequence') return step < g.balls.length ? g.balls[step] : 8;
+  if (g.kind === 'free') return -1;
   return g.ball;
 }
 /** shots a drill needs */

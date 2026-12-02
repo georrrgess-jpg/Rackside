@@ -8,7 +8,7 @@ export const SAVE_KEY = 'rackside.save';
 export const BACKUP_KEY = 'rackside.save.bak';
 
 export type GuideMode = 'full' | 'short' | 'pro';
-export type Mode = 'career' | 'quick' | 'cup' | 'academy' | 'practice' | 'night' | 'tutorial';
+export type Mode = 'career' | 'quick' | 'cup' | 'academy' | 'practice' | 'night' | 'tutorial' | 'ranked' | 'sandbox';
 
 export interface Settings {
   /** effects level (named sfx since v1) */
@@ -219,7 +219,7 @@ function ballsOk(B: unknown): boolean {
 export function liveOk(l: unknown): l is LiveMatch {
   if (!l || typeof l !== 'object') return false;
   const o = l as LiveMatch;
-  if (!['career', 'quick', 'cup'].includes(o.mode)) return false;
+  if (!['career', 'quick', 'cup', 'ranked'].includes(o.mode)) return false;
   if (typeof o.rivalId !== 'string' || typeof o.venueId !== 'string') return false;
   const c = o.core as MatchCore;
   if (!c || typeof c !== 'object' || c.engine !== ENGINE_VERSION) return false;
