@@ -117,7 +117,8 @@ export function analyseLeave(balls: Ball[], targets: number[]): { shots: number;
  * Classify one stroke from its events, the way the rules would (scratch, no contact, wrong first ball,
  * no rail), plus pots, the 8 and the cue-ball leave. Used for both the original and every retry.
  */
-export function classify(events: SimEvent[], post: Ball[], group: Group | null, onEight: boolean): Outcome {
+/** call8: the pocket called for the 8 (-1 when no call was made, as in a practice retake) */
+export function classify(events: SimEvent[], post: Ball[], group: Group | null, onEight: boolean, call8 = -1): Outcome {
   const pks = events.filter((e) => e.t === 'pk') as Extract<SimEvent, { t: 'pk' }>[];
   const first = events.find((e) => e.t === 'bb' && (e.a === 0 || e.b === 0)) as Extract<SimEvent, { t: 'bb' }> | undefined;
   const fb = first ? (first.a === 0 ? first.b : first.a) : -1;
@@ -130,7 +131,8 @@ export function classify(events: SimEvent[], post: Ball[], group: Group | null, 
   else if (!pks.length && !events.some((e) => e.t === 'cu' && first && e.k > first.k)) foul = 'no-rail';
   const pottedNums = pks.filter((e) => e.a !== 0).map((e) => e.a);
   const pots = pottedNums.filter((n) => n !== 8 && (group ? groupOf(n) === group : true));
-  const eight = pottedNums.includes(8) ? onEight && !foul : null;
+  const pk8 = pks.find((e) => e.a === 8);
+  const eight = pk8 ? onEight && !foul && (call8 < 0 || pk8.p === call8) : null;
   // after the stroke the player's group may have just been assigned by the first pot
   const g2 = group ?? (pots.length ? groupOf(pots[0]) : null);
   const ownLeft = post.some((b) => b.on && b.n !== 0 && b.n !== 8 && (g2 ? groupOf(b.n) === g2 : true));
@@ -157,7 +159,7 @@ export function candidateFrom(shot: TurnShot, runBefore: number): Moment | null 
   if (r.isBreak || shot.engine !== ENGINE_VERSION) return null;
   const group = (r.groups[0] === 'solid' || r.groups[0] === 'stripe' ? r.groups[0] : null) as Group | null;
   const onEight = r.onEight;
-  const result = classify(shot.events, shot.post, group, onEight);
+  const result = classify(shot.events, shot.post, group, onEight, shot.call.pocket8);
   const ownBefore = shot.pre.filter((b) => b.on && b.n !== 0 && b.n !== 8 && (group ? groupOf(b.n) === group : false)).length;
   let kind: MomentKind | null = null;
   let score = 0;

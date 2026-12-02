@@ -217,7 +217,7 @@ function homeView(app: PluginHost): string {
       return `<article class="card ws-item">
         <img class="ws-thumb" src="${thumb(app, t)}" alt="${esc(t.name)} layout">
         <div class="ws-body"><div class="ws-row1"><b>${esc(t.name)}</b><span class="chip sm">${e.source === 'made' ? 'Made by you' : 'Imported'}</span></div>${kindChip(t.kind)}<small>${e.clears ? `Cleared ${e.clears}×` : 'Not cleared yet'}</small>
-          <div class="ws-acts"><button class="btn btn-primary btn-sm" data-act="ws-play:item:${e.id}">${icon('play')}Play</button><button class="btn btn-ghost btn-sm" data-act="ws-copy:item:${e.id}">Copy code</button><button class="btn btn-ghost btn-sm${del ? ' danger' : ''}" data-act="ws-del:${e.id}">${del ? 'Tap again to delete' : 'Delete'}</button></div></div>
+          <div class="ws-acts"><button class="btn btn-primary btn-sm" data-act="ws-play:item:${esc(e.id)}">${icon('play')}Play</button><button class="btn btn-ghost btn-sm" data-act="ws-copy:item:${esc(e.id)}">Copy code</button><button class="btn btn-ghost btn-sm${del ? ' danger' : ''}" data-act="ws-del:${esc(e.id)}">${del ? 'Tap again to delete' : 'Delete'}</button></div></div>
       </article>`;
     })
     .join('');

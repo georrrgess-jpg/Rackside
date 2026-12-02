@@ -639,7 +639,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
   s.processed.push(id);
   if (s.processed.length > 300) s.processed = s.processed.slice(-300);
   s.lastResult = summary;
-  s.lastRival = live.rivalId;
+  if (live.mode !== 'ranked') s.lastRival = live.rivalId;
   s.live = null;
   s.log.push(`${new Date(now).toISOString()} ${id} ${summary.outcome} +${summary.coins}c +${xp}xp`);
   if (s.log.length > 30) s.log = s.log.slice(-30);

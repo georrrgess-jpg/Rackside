@@ -326,7 +326,7 @@ export function readStore(raw: unknown): WStore {
     for (const it of o.items.slice(0, MAX_ITEMS)) {
       if (!it || typeof it !== 'object') continue;
       const e = it as Record<string, unknown>;
-      if (typeof e.code !== 'string' || e.code.length > LIMITS.codeMax || typeof e.id !== 'string' || e.id.length > 40) continue;
+      if (typeof e.code !== 'string' || e.code.length > LIMITS.codeMax || typeof e.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(e.id)) continue;
       if (!decode(e.code).ok) continue;
       s.items.push({ id: e.id, code: e.code, source: e.source === 'imported' ? 'imported' : 'made', added: Number.isFinite(e.added) ? (e.added as number) : 0, clears: Number.isInteger(e.clears) ? Math.max(0, Math.min(9999, e.clears as number)) : 0 });
     }

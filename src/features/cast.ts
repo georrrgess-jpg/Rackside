@@ -28,12 +28,17 @@ function matchEl(): HTMLElement | null {
   return host?.root.querySelector('.match') as HTMLElement | null;
 }
 
+type Holdable = { hold?(on: boolean): void } | null;
+/** intro state lives here, not in the DOM: a remount can drop the card without a close */
+let introTimer = 0;
+let introCtl: Holdable = null;
+
 function closeIntro(): void {
-  const el = host?.root.querySelector('.cast-intro');
-  if (!el) return;
-  el.remove();
-  const ctl = host?.ctl as { suspend?(on: boolean): void } | null;
-  ctl?.suspend?.(false);
+  window.clearTimeout(introTimer);
+  introTimer = 0;
+  host?.root.querySelector('.cast-intro')?.remove();
+  introCtl?.hold?.(false);
+  introCtl = null;
 }
 
 function showIntro(app: PluginHost, live: LiveMatch): void {
@@ -66,16 +71,17 @@ function showIntro(app: PluginHost, live: LiveMatch): void {
   m.appendChild(el);
   (el.querySelector('.ci-go') as HTMLElement).focus();
   // hold the table (and an AI break) until the player is ready; let the first frame paint first
+  const ctl = app.ctl as Holdable;
+  introCtl = ctl;
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
-      if (el.isConnected) (app.ctl as { suspend?(on: boolean): void } | null)?.suspend?.(true);
+      if (introCtl === ctl && el.isConnected) ctl?.hold?.(true);
     }),
   );
-  const auto = window.setTimeout(closeIntro, 4200);
+  introTimer = window.setTimeout(closeIntro, 4200);
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      window.clearTimeout(auto);
       closeIntro();
     }
   });
@@ -104,6 +110,7 @@ function react(kind: 'good' | 'bad', line: string): void {
 }
 
 registerHook('match-start', (p: { mode: string; live: LiveMatch | null; app: PluginHost }) => {
+  closeIntro();
   host = p.app;
   cur = null;
   if (!p.live || !RACK_MODES.includes(p.mode)) return;

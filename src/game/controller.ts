@@ -516,7 +516,7 @@ export class MatchController {
 
   /** player shot */
   shoot(power: number): void {
-    if (this.phase !== 'aim' || this.paused || this.suspended) return;
+    if (this.phase !== 'aim' || this.paused || this.suspended || this.held) return;
     if (!this.balls[0].on) return;
     const pow = Math.max(0.02, Math.min(1, power));
     const call: ShotCall = { pocket8: this.pocket8, safety: this.safety, bankPocket: this.bankOn ? this.bankPocket : -1 };
@@ -797,7 +797,7 @@ export class MatchController {
 
   // ---------------------------------------------------------------- frame
   frame(dtRaw: number): void {
-    if (this.suspended || !this.scene) return;
+    if (this.suspended || this.held || !this.scene) return;
     const t0 = performance.now();
     const dt = Math.min(0.1, dtRaw);
     this.time += dt;
@@ -1116,7 +1116,8 @@ export class MatchController {
   private pushReview(): void {
     if (!this.reviewPre || !this.sim) return;
     const strike = this.lastStrike;
-    if (strike) this.host.recordShot({ pre: this.reviewPre, strike, mode: this.mode, lessonId: this.lesson?.id ?? null, step: this.lessonStep });
+    // sandbox retakes never replace the rack's last shot shown by Results "Review"
+    if (strike && this.mode !== 'sandbox') this.host.recordShot({ pre: this.reviewPre, strike, mode: this.mode, lessonId: this.lesson?.id ?? null, step: this.lessonStep });
     this.reviewPre = null;
   }
 
@@ -2003,6 +2004,13 @@ export class MatchController {
   }
 
   // ---------------------------------------------------------------- lifecycle
+  /** a feature overlay (rival intro) holding the table; independent of app-level suspend */
+  private held = false;
+  hold(on: boolean): void {
+    if (on) this.cancelGestures();
+    this.held = on;
+  }
+
   suspend(on: boolean): void {
     if (on) this.cancelGestures();
     this.suspended = on;

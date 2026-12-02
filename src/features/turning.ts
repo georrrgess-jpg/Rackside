@@ -124,7 +124,7 @@ registerAction('tp-start', (app) => {
   app.sandboxOwner = {
     onResult(r: SandboxResult) {
       const ctl = app.ctl as Ctl;
-      const retry = classify(r.events, r.post, m.group, m.onEight);
+      const retry = classify(r.events, r.post, m.group, m.onEight, r.call >= 0 ? r.call : m.call8);
       const st = recordRetry(app.data.ext, retry);
       app.persist();
       lastRetry = { pre: cloneBalls(r.pre), strike: { ...r.strike } };
