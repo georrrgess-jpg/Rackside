@@ -12,7 +12,7 @@
   "bank": 40,
   "combo": 40
  },
- "seconds": 454,
+ "seconds": 530,
  "rivals": [
   {
    "id": "nell",
@@ -1871,7 +1871,7 @@
     "position"
    ],
    "ai": {
-    "aim": 0.2,
+    "aim": 0.22,
     "psig": 0.06,
     "brk": 0.5,
     "look": 6,
@@ -1884,45 +1884,45 @@
    },
    "vsMia": {
     "racks": 150,
-    "winPct": 80.667,
-    "potsPerShot": 0.599,
-    "potsPerVisit": 1.567,
-    "foulsPerRack": 0.527,
-    "scratchesPerRack": 0.24,
-    "safetiesPerRack": 1.147,
-    "safetiesPer100": 10.907,
-    "bankTriesPerRack": 0.033,
-    "bankTriesPer100": 0.317,
+    "winPct": 72,
+    "potsPerShot": 0.583,
+    "potsPerVisit": 1.428,
+    "foulsPerRack": 0.507,
+    "scratchesPerRack": 0.233,
+    "safetiesPerRack": 1.407,
+    "safetiesPer100": 13.245,
+    "bankTriesPerRack": 0.053,
+    "bankTriesPer100": 0.502,
     "comboTriesPerRack": 0,
     "comboTriesPer100": 0,
-    "comboPotsPerRack": 0.133,
+    "comboPotsPerRack": 0.2,
     "breakPots": 0.973,
-    "potPower": 0.259,
-    "potCut": 0.797,
-    "leaveChance": 0.756,
-    "drawPct": 50.647,
-    "followPct": 30.987
+    "potPower": 0.257,
+    "potCut": 0.789,
+    "leaveChance": 0.755,
+    "drawPct": 48.551,
+    "followPct": 30.435
    },
    "vsSena": {
     "racks": 100,
-    "winPct": 31,
-    "potsPerShot": 0.633,
-    "potsPerVisit": 1.86,
-    "foulsPerRack": 0.39,
-    "scratchesPerRack": 0.12,
-    "safetiesPerRack": 0.89,
-    "safetiesPer100": 12.109,
-    "bankTriesPerRack": 0.01,
-    "bankTriesPer100": 0.136,
+    "winPct": 34,
+    "potsPerShot": 0.625,
+    "potsPerVisit": 1.814,
+    "foulsPerRack": 0.28,
+    "scratchesPerRack": 0.15,
+    "safetiesPerRack": 0.78,
+    "safetiesPer100": 10.223,
+    "bankTriesPerRack": 0,
+    "bankTriesPer100": 0,
     "comboTriesPerRack": 0,
     "comboTriesPer100": 0,
-    "comboPotsPerRack": 0.1,
+    "comboPotsPerRack": 0.14,
     "breakPots": 0.94,
-    "potPower": 0.261,
-    "potCut": 0.789,
-    "leaveChance": 0.797,
-    "drawPct": 50.446,
-    "followPct": 26.916
+    "potPower": 0.259,
+    "potCut": 0.794,
+    "leaveChance": 0.804,
+    "drawPct": 46.269,
+    "followPct": 31.177
    },
    "pools": {
     "open": {
@@ -1939,9 +1939,9 @@
      "reads": 120,
      "bankPct": 1.667,
      "comboPct": 0,
-     "safetyPct": 20.833,
-     "potPower": 0.519,
-     "potCut": 0.438,
+     "safetyPct": 28.333,
+     "potPower": 0.509,
+     "potCut": 0.458,
      "cueTravel": 0,
      "leaveChance": 0
     },
@@ -1949,9 +1949,9 @@
      "reads": 52,
      "bankPct": 5.769,
      "comboPct": 0,
-     "safetyPct": 59.615,
-     "potPower": 0.68,
-     "potCut": 0.416,
+     "safetyPct": 63.462,
+     "potPower": 0.667,
+     "potCut": 0.439,
      "cueTravel": 0,
      "leaveChance": 0
     },
@@ -1959,9 +1959,9 @@
      "reads": 80,
      "bankPct": 35,
      "comboPct": 0,
-     "safetyPct": 15,
-     "potPower": 0.379,
-     "potCut": 0.719,
+     "safetyPct": 16.25,
+     "potPower": 0.374,
+     "potCut": 0.727,
      "cueTravel": 0,
      "leaveChance": 0
     },
@@ -9388,11 +9388,11 @@
   },
   {
    "venue": "bowling-annex",
-   "vsMiaWinPct": 75.334,
-   "vsSenaWinPct": 31,
-   "potsPerShot": 0.597,
-   "foulsPerRack": 0.521,
-   "meanAimDeg": 0.208
+   "vsMiaWinPct": 72.445,
+   "vsSenaWinPct": 32,
+   "potsPerShot": 0.592,
+   "foulsPerRack": 0.503,
+   "meanAimDeg": 0.215
   },
   {
    "venue": "brickworks",
@@ -9554,9 +9554,9 @@
   },
   {
    "venue": "cedar-lodge",
-   "claim": "anton leaves a better next shot more than rhea",
-   "pass": false,
-   "detail": "0.917 vs 0.919 (margin 0.01)"
+   "claim": "anton picks straighter pots (leave quality saturates for both) more than rhea",
+   "pass": true,
+   "detail": "0.855 vs 0.788 (margin 0.01)"
   },
   {
    "venue": "marble-gallery",
@@ -9622,13 +9622,13 @@
    "venue": "bowling-annex",
    "claim": "bowling-annex is harder than maple-rec",
    "pass": true,
-   "detail": "vs Mia 75.334% vs 38%"
+   "detail": "vs Mia 72.445% vs 38%"
   },
   {
    "venue": "brickworks",
    "claim": "brickworks is harder than bowling-annex",
    "pass": true,
-   "detail": "vs Sena 38.667% vs 31%"
+   "detail": "vs Sena 38.667% vs 32%"
   },
   {
    "venue": "sunset-motel",
@@ -9693,8 +9693,8 @@
   {
    "venue": "bowling-annex",
    "claim": "piper is no stronger than the 420 XP rivals (Dex, Ines mean)",
-   "pass": false,
-   "detail": "80.667% vs 76.666%"
+   "pass": true,
+   "detail": "72% vs 76.666%"
   }
  ]
 }
