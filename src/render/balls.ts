@@ -11,7 +11,7 @@ export const BALL_COLORS: Record<number, string> = {
   4: '#8b3ce0',
   5: '#ff6a12',
   6: '#0fae58',
-  7: '#a52a1c',
+  7: '#7a1230',
   8: '#16141c',
   9: '#ffc61a',
   10: '#1f5cff',
@@ -19,7 +19,7 @@ export const BALL_COLORS: Record<number, string> = {
   12: '#8b3ce0',
   13: '#ff6a12',
   14: '#0fae58',
-  15: '#a52a1c',
+  15: '#7a1230',
 };
 
 type M3 = Float64Array; // row-major 3x3, ball frame -> screen frame
@@ -348,6 +348,7 @@ export class BallPainter {
     const wg = 248;
     const wb = 239;
     const stripe = n >= 9;
+    const capT = 0.44; // stripe band edge: a slightly narrower band keeps stripes distinct from solids
     const cue = n === 0;
     const eight = n === 8;
     const m = s.m;
@@ -356,6 +357,40 @@ export class BallPainter {
     const nd = num ? num.data : null;
     const disc = stripe ? 0.79 : 0.82;
     const discR = Math.sqrt(1 - disc * disc);
+    // keep numerals upright on screen: each disc gets a reading frame (U right, V down) projected
+    // onto its plane, so the glyph never reads sideways or upside down however the ball has rolled
+    const D0 = m[2], D1 = m[5], D2 = m[8];
+    const frame = (s: number) => {
+      const dx = D0 * s, dy = D1 * s, dz = D2 * s;
+      let ux = 1 - dx * dx, uy = -dx * dy, uz = -dx * dz;
+      let ul = Math.hypot(ux, uy, uz);
+      if (ul < 0.2) {
+        // the pole points sideways: build U from the screen's vertical instead
+        const vx0 = -dy * dx, vy0 = 1 - dy * dy, vz0 = -dy * dz;
+        const vl0 = Math.hypot(vx0, vy0, vz0);
+        const Vx = vx0 / vl0, Vy = vy0 / vl0, Vz = vz0 / vl0;
+        // U = V x D (right-handed with screen x right, y down)
+        ux = Vy * dz - Vz * dy;
+        uy = Vz * dx - Vx * dz;
+        uz = Vx * dy - Vy * dx;
+        ul = Math.hypot(ux, uy, uz);
+        return [ux / ul, uy / ul, uz / ul, Vx, Vy, Vz];
+      }
+      ux /= ul;
+      uy /= ul;
+      uz /= ul;
+      let vx = -dy * dx,
+        vy = 1 - dy * dy,
+        vz = -dy * dz;
+      const du = vx * ux + vy * uy + vz * uz;
+      vx -= du * ux;
+      vy -= du * uy;
+      vz -= du * uz;
+      const vl = Math.hypot(vx, vy, vz) || 1;
+      return [ux, uy, uz, vx / vl, vy / vl, vz / vl];
+    };
+    const fP = frame(1);
+    const fN = frame(-1);
     const fr = this.felt[0];
     const fg = this.felt[1];
     const fb = this.felt[2];
@@ -375,7 +410,6 @@ export class BallPainter {
       const e = this.edge[k];
       // screen -> ball frame: q = M^T p
       const qx = m[0] * x + m[3] * y + m[6] * z;
-      const qy = m[1] * x + m[4] * y + m[7] * z;
       const qz = m[2] * x + m[5] * y + m[8] * z;
       const az = qz < 0 ? -qz : qz;
       let r: number, g: number, b: number;
@@ -388,14 +422,14 @@ export class BallPainter {
         b = wb + (52 - wb) * spot;
       } else {
         // white amount: stripe caps, then the number disc
-        let wht = stripe ? smooth(0.5 - e, 0.5 + e, az) : 0;
+        let wht = stripe ? smooth(capT - e, capT + e, az) : 0;
         const dk = smooth(disc - e, disc + e, az);
         if (dk > wht) wht = dk;
         r = br + (wr - br) * wht;
         g = bg + (wg - bg) * wht;
         b = bb + (wb - bb) * wht;
         // a fine printed ring around the number disc (only where the disc meets the ball colour)
-        if (!stripe || az > 0.5 + e) {
+        if (!stripe || az > capT + e) {
           const ring = 1 - smooth(0, 0.014 + e, Math.abs(az - (disc + 0.004)));
           if (ring > 0) {
             const k2 = ring * 0.35;
@@ -406,9 +440,9 @@ export class BallPainter {
         }
         if (dk > 0 && nd) {
           // bilinear numeral lookup on the disc
-          const sgn = qz < 0 ? 1 : -1; // the face toward the viewer reads unmirrored
-          const u = (((qx * sgn) / discR) * 0.5 + 0.5) * nw - 0.5;
-          const v = ((qy / discR) * 0.5 + 0.5) * nw - 0.5;
+          const f = qz > 0 ? fP : fN;
+          const u = (((x * f[0] + y * f[1] + z * f[2]) / discR) * 0.5 + 0.5) * nw - 0.5;
+          const v = (((x * f[3] + y * f[4] + z * f[5]) / discR) * 0.5 + 0.5) * nw - 0.5;
           const ix = Math.floor(u);
           const iy = Math.floor(v);
           if (ix >= 0 && iy >= 0 && ix < nw - 1 && iy < nw - 1) {

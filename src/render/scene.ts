@@ -378,24 +378,26 @@ export class Scene {
         }
       }
       if (this.trailN > 1) {
-        ctx.lineCap = 'round';
-        let px = st.px[0];
-        let py = st.py[0];
-        for (let i = 1; i <= this.trailN; i++) {
-          const idx = (this.trailHead - i + TRAIL) % TRAIL;
-          const a = this.trailA[idx] * (1 - i / (this.trailN + 1));
-          const x = this.trailX[idx];
-          const y = this.trailY[idx];
-          if (a > 0.02 && Math.abs(x - px) + Math.abs(y - py) < 160) {
-            ctx.strokeStyle = `rgba(255,248,230,${(a * 0.32).toFixed(3)})`;
-            ctx.lineWidth = R * 1.1 * (1 - i / (TRAIL + 2));
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            ctx.lineTo(x, y);
-            ctx.stroke();
+        // one soft, short streak behind the cue ball (a single path, so no overlapping round caps)
+        const n = Math.min(this.trailN, 5);
+        const i1 = (this.trailHead - n + TRAIL) % TRAIL;
+        const a = this.trailA[(this.trailHead - 1 + TRAIL) % TRAIL];
+        const tx = this.trailX[i1];
+        const ty = this.trailY[i1];
+        if (a > 0.04 && Math.hypot(st.px[0] - tx, st.py[0] - ty) < 220) {
+          const gr = ctx.createLinearGradient(st.px[0], st.py[0], tx, ty);
+          gr.addColorStop(0, `rgba(255,248,230,${(a * 0.22).toFixed(3)})`);
+          gr.addColorStop(1, 'rgba(255,248,230,0)');
+          ctx.strokeStyle = gr;
+          ctx.lineCap = 'round';
+          ctx.lineWidth = R * 1.3;
+          ctx.beginPath();
+          ctx.moveTo(st.px[0], st.py[0]);
+          for (let i = 1; i <= n; i++) {
+            const idx = (this.trailHead - i + TRAIL) % TRAIL;
+            ctx.lineTo(this.trailX[idx], this.trailY[idx]);
           }
-          px = x;
-          py = y;
+          ctx.stroke();
         }
       }
     } else this.trailN = 0;
@@ -678,7 +680,7 @@ export class Scene {
     ctx.beginPath();
     ctx.moveTo(sx, sy);
     ctx.lineTo(ex, ey);
-    this.haloStroke(legal ? 'rgba(255,248,232,0.95)' : 'rgba(255,248,232,0.45)', 2.2, 1.4, legal ? 0.42 : 0.25);
+    this.haloStroke(legal ? 'rgba(255,250,238,0.97)' : 'rgba(255,250,238,0.45)', 2.5, 1.2, legal ? 0.55 : 0.3);
     ctx.setLineDash([]);
     if (hit.kind === 'ball') {
       const ob = st.balls[hit.ball];
@@ -697,7 +699,7 @@ export class Scene {
       ctx.fill();
       ctx.beginPath();
       ctx.arc(hit.x, hit.y, R, 0, Math.PI * 2);
-      this.haloStroke(`rgba(255,248,232,${mode === 'pro' ? 0.6 : 0.88 + 0.1 * pulse})`, 1.8, 1.2, 0.45);
+      this.haloStroke(`rgba(110,240,226,${mode === 'pro' ? 0.65 : 0.9 + 0.1 * pulse})`, 2, 1.1, 0.5);
       if (mode === 'pro') return;
       // object ball heading: a solid line that fades out; a soft tint when it is lined up on a pocket
       const pot = st.guide!.pot ?? -1;
@@ -706,22 +708,23 @@ export class Scene {
       const y0 = ob.y + g.oy * (R + 1);
       const x1 = ob.x + g.ox * L;
       const y1 = ob.y + g.oy * L;
-      const col = pot >= 0 ? '170,255,190' : '96,236,222';
+      const col = pot >= 0 ? '176,255,196' : '255,250,238';
       const halo = ctx.createLinearGradient(x0, y0, x1, y1);
-      halo.addColorStop(0, 'rgba(8,6,14,0.5)');
+      halo.addColorStop(0, 'rgba(8,6,14,0.6)');
+      halo.addColorStop(0.75, 'rgba(8,6,14,0.35)');
       halo.addColorStop(1, 'rgba(8,6,14,0)');
       const grad = ctx.createLinearGradient(x0, y0, x1, y1);
       grad.addColorStop(0, `rgba(${col},1)`);
-      grad.addColorStop(0.7, `rgba(${col},0.7)`);
+      grad.addColorStop(0.75, `rgba(${col},0.85)`);
       grad.addColorStop(1, `rgba(${col},0)`);
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.lineTo(x1, y1);
       ctx.strokeStyle = halo;
-      ctx.lineWidth = 5.4 * px;
+      ctx.lineWidth = 5 * px;
       ctx.stroke();
       ctx.strokeStyle = grad;
-      ctx.lineWidth = 2.8 * px;
+      ctx.lineWidth = 2.6 * px;
       ctx.stroke();
       if (pot >= 0) {
         // subtle: a soft rim of light on the pocket lip, no neon ring
@@ -731,16 +734,21 @@ export class Scene {
         ctx.arc(P.x, P.y, rr, 0, Math.PI * 2);
         this.haloStroke(`rgba(170,255,190,${0.55 + 0.2 * pulse})`, 2, 1, 0.35);
       }
-      // cue ball after contact
-      if (g.cx || g.cy) {
-        const cx1 = hit.x + g.cx * cueLen;
-        const cy1 = hit.y + g.cy * cueLen;
+      // cue ball after contact: only for a real cut (on a near-full hit the tangent line points at nothing),
+      // and as long as the cut sends it (the tangent speed grows with the cut angle)
+      const adx = (hit.x - c.x) / ad;
+      const ady = (hit.y - c.y) / ad;
+      const sinCut = Math.abs(adx * g.oy - ady * g.ox);
+      if ((g.cx || g.cy) && sinCut > 0.14) {
+        const cl = cueLen * Math.min(1, 0.35 + sinCut * 1.1);
+        const cx1 = hit.x + g.cx * cl;
+        const cy1 = hit.y + g.cy * cl;
         const h2 = ctx.createLinearGradient(hit.x, hit.y, cx1, cy1);
         h2.addColorStop(0, 'rgba(8,6,14,0.42)');
         h2.addColorStop(1, 'rgba(8,6,14,0)');
         const g2 = ctx.createLinearGradient(hit.x, hit.y, cx1, cy1);
-        g2.addColorStop(0, 'rgba(255,248,232,0.9)');
-        g2.addColorStop(1, 'rgba(255,248,232,0)');
+        g2.addColorStop(0, 'rgba(255,250,238,0.85)');
+        g2.addColorStop(1, 'rgba(255,250,238,0)');
         ctx.beginPath();
         ctx.moveTo(hit.x + g.cx * (R * 0.6), hit.y + g.cy * (R * 0.6));
         ctx.lineTo(cx1, cy1);

@@ -3,7 +3,7 @@ import { Ball, Sim, SimEvent, Strike, newSim, step, cloneBalls, applyStrike, str
 import { legalTargets, onEight, ShotCall, Judgement } from '../core/rules';
 import { MatchCore, newRack, beginShot, resolveShot, abortPending, finishPending, placeCueBall, timeoutFoul } from '../core/match';
 import { think, thinkSync, Decision, AiProfile } from '../core/ai';
-import { guideGeometry, suggestPocket, castRail, nearestPocket, predictPocket, GuideGeom } from '../core/geometry';
+import { guideGeometry, suggestPocket, castRail, nearestPocket, GuideGeom } from '../core/geometry';
 import type { Zone as LZone } from './data';
 import { mixSeed } from '../core/rng';
 import { Scene, CueLook, DrawState, Zone } from '../render/scene';
@@ -14,6 +14,7 @@ import type { SaveData, LiveMatch, GuideMode, Mode } from './save';
 import { sfx } from '../audio/engine';
 import { art } from '../art';
 import { tableLook } from '../render/look';
+import { PotPredictor } from '../render/potcheck';
 import { icon } from '../ui/icons';
 import { esc } from '../ui/screens';
 
@@ -124,6 +125,8 @@ export class MatchController {
   nightShots = 0;
   private reviewPre: Ball[] | null = null;
   private praisePre: Ball[] | null = null;
+  /** simulation-checked 'this pots' signal for the Full guide */
+  private potOracle = new PotPredictor();
   private clutch = false;
   /** current time scale while balls roll (slow motion near pockets on big shots) */
   private slow = 1;
@@ -359,6 +362,7 @@ export class MatchController {
   }
 
   private beginTurn(): void {
+    this.potOracle.reset();
     this.sim = null;
     this.stroke = null;
     this.pace = null;
@@ -849,7 +853,7 @@ export class MatchController {
       }
       const mode = this.guideMode();
       // Full guide: if the object ball is heading into a pocket, say so (green line + glowing pocket)
-      const pot = legal && mode === 'full' && g.hit.kind === 'ball' ? predictPocket(this.balls[g.hit.ball].x, this.balls[g.hit.ball].y, g.ox, g.oy, g.oLen) : -1;
+      const pot = legal && mode === 'full' && g.hit.kind === 'ball' ? this.potOracle.get(this.balls, { ang: this.ang, pow: this.power, a: this.spinA, b: this.spinB }) : -1;
       guide = { g, mode, legal, pot };
       if (this.core && !this.core.rules.open) {
         const grp = this.core.rules.groups[0];
