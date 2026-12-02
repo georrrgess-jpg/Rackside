@@ -4,7 +4,9 @@ import { rival, venue, VENUES, LESSONS, item, cup as getCup, cupRival, night, en
 import { MatchController, Host, StartOpts } from './game/controller';
 import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, CareerUi, ClubUi } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
-import { enterScreen, animateResults } from './ui/fx';
+import { enterScreen, animateResults, screenDir, closeSheetAnimated, tabFade } from './ui/fx';
+import { Title } from './ui/title';
+import { levelOf } from './game/economy';
 import { Coach, welcomeScreen } from './ui/onboarding';
 import type { CoachEvent } from './game/controller';
 import { tableLook } from './render/look';
@@ -42,6 +44,8 @@ export class App implements Host {
   private welcomeStep = 0;
   /** the once-a-day welcome-back line waits for the first tap (audio needs a gesture) */
   private pendingGreet = false;
+  /** start-up title sequence (shown once per launch, above the already-rendered menu) */
+  title: Title | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -63,6 +67,21 @@ export class App implements Host {
     this.bindGlobal();
     this.applyMotion();
     this.render();
+    this.title = new Title(document.body, {
+      reduced: this.reducedMotion(),
+      name: this.data.onboarding.name,
+      level: levelOf(this.data.xp),
+      isNew: !this.data.onboarding.welcomed,
+      onPlay: () => {
+        // the Play tap is the gesture that lets audio start: the menu theme begins as the menu appears
+        audio.unlock();
+        if (this.pendingGreet && this.screen === 'home') {
+          this.pendingGreet = false;
+          if (this.data.settings.voice) setTimeout(() => audio.voice('daily'), 600);
+        }
+        this.title = null;
+      },
+    });
     if (r.status === 'recovered-backup' || r.status === 'reset-corrupt' || r.status === 'repaired') {
       this.toast(r.status === 'reset-corrupt' ? 'Your save could not be read, so a fresh one was started.' : r.status === 'repaired' ? 'Your save was updated for this version.' : 'Your save was restored from the last good backup.');
     }
@@ -320,14 +339,29 @@ export class App implements Host {
         html = welcomeScreen(s, this.welcomeStep);
         break;
     }
-    const scroll = this.root.querySelector('.screen')?.scrollTop ?? 0;
-    const keepScroll = this.root.dataset.screen === this.screen;
+    const scroll = this.root.querySelector('.screen:not(.leaving)')?.scrollTop ?? 0;
+    const prev = this.root.dataset.screen ?? '';
+    const keepScroll = prev === this.screen;
+    const reduced = this.reducedMotion();
+    // fast navigation: drop any screen still dissolving out
+    this.root.querySelectorAll('.screen.leaving').forEach((e) => e.remove());
+    const old = !keepScroll && !reduced && prev && prev !== 'match' ? (this.root.querySelector('.screen') as HTMLElement | null) : null;
     this.root.innerHTML = html + '<div class="toast app-toast" role="status" aria-live="polite"></div>';
     this.root.dataset.screen = this.screen;
     if (keepScroll) {
       const sc = this.root.querySelector('.screen');
       if (sc) sc.scrollTop = scroll;
-    } else enterScreen(this.root, this.reducedMotion());
+    } else {
+      const dir = screenDir(prev, this.screen);
+      if (old) {
+        old.classList.add('leaving', `leave-${dir}`);
+        old.setAttribute('aria-hidden', 'true');
+        old.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+        this.root.insertBefore(old, this.root.firstChild);
+        window.setTimeout(() => old.remove(), 240);
+      }
+      enterScreen(this.root, reduced, dir);
+    }
     this.updateRotateCard();
   }
 
@@ -413,6 +447,9 @@ export class App implements Host {
     const s = this.data;
     switch (a) {
       case 'noop':
+        return;
+      case 'title-go':
+        this.title?.play();
         return;
       case 'review':
         this.openReview();
@@ -587,10 +624,11 @@ export class App implements Host {
       case 'filter':
         this.clubUi.filter = b;
         this.render();
+        tabFade(this.root, this.reducedMotion());
         return;
       case 'close-sheet': {
-        const sh = el?.closest('.sheet-wrap');
-        sh?.remove();
+        const sh = el?.closest('.sheet-wrap') as HTMLElement | null;
+        if (sh) closeSheetAnimated(sh, this.reducedMotion());
         this.pendingConfirm = null;
         this.ctl?.resumeFromOverlay();
         return;
@@ -622,6 +660,7 @@ export class App implements Host {
         if (!isVenueOpen(s, b)) return;
         this.resetCareerSel(b);
         this.render();
+        tabFade(this.root, this.reducedMotion());
         return;
       case 'rival':
         this.careerSel.rival = b;
@@ -723,6 +762,9 @@ export class App implements Host {
       case 'tab':
         this.clubUi = { tab: b, sel: null, filter: 'all' };
         this.render();
+        const sc = this.root.querySelector('.screen');
+        if (sc) sc.scrollTop = 0;
+        tabFade(this.root, this.reducedMotion());
         return;
       case 'sel':
         this.clubUi.sel = b;
@@ -851,7 +893,7 @@ export class App implements Host {
         if (e.key === 'Escape') {
           const sh = this.root.querySelector('.sheet-wrap');
           if (sh?.getAttribute('data-sheet') === 'now-playing') audio.stopPreview();
-          if (sh) sh.remove();
+          if (sh) closeSheetAnimated(sh as HTMLElement, this.reducedMotion());
           else if (this.screen !== 'home') this.go('home');
         }
         return;

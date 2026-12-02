@@ -4161,3 +4161,199 @@ body {
   opacity: 0.75;
   color: var(--lav);
 }
+
+/* =====================================================================
+ * V6 menus: directional transitions, sheets, buttons
+ * Content slides by direction (tabs sideways, drill-ins push, Results rises) while fixed bars
+ * (bottom nav, the Career play button) stay put; the old screen dissolves out underneath.
+ * ===================================================================== */
+.screen.enter {
+  animation: none;
+}
+.screen.enter > .column > :not(.sticky-cta),
+.screen.enter > .home-band {
+  animation: scr-fade 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.screen.enter-fwd > .column > :not(.sticky-cta),
+.screen.enter-fwd > .home-band {
+  animation-name: scr-fwd;
+}
+.screen.enter-back > .column > :not(.sticky-cta),
+.screen.enter-back > .home-band {
+  animation-name: scr-back;
+}
+.screen.enter-left > .column > :not(.sticky-cta),
+.screen.enter-left > .home-band {
+  animation-name: scr-left;
+}
+.screen.enter-right > .column > :not(.sticky-cta),
+.screen.enter-right > .home-band {
+  animation-name: scr-right;
+}
+.screen.enter-rise > .column > :not(.sticky-cta) {
+  animation-name: scr-rise;
+  animation-duration: 0.32s;
+}
+/* a gentle cascade down the screen */
+.screen.enter > .column > :nth-child(2) { animation-delay: 0.02s; }
+.screen.enter > .column > :nth-child(3) { animation-delay: 0.04s; }
+.screen.enter > .column > :nth-child(4) { animation-delay: 0.06s; }
+.screen.enter > .column > :nth-child(5) { animation-delay: 0.08s; }
+.screen.enter > .column > :nth-child(n + 6) { animation-delay: 0.1s; }
+.screen.enter .sticky-cta {
+  animation: scr-cta 0.3s cubic-bezier(0.2, 1.2, 0.35, 1) 0.08s both;
+}
+@keyframes scr-fade {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes scr-fwd {
+  0% { opacity: 0; transform: translateX(32px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes scr-back {
+  0% { opacity: 0; transform: translateX(-32px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes scr-left {
+  0% { opacity: 0; transform: translateX(40px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes scr-right {
+  0% { opacity: 0; transform: translateX(-40px); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes scr-rise {
+  0% { opacity: 0; transform: translateY(28px) scale(0.98); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes scr-cta {
+  0% { opacity: 0; transform: translate(-50%, 16px); }
+  100% { opacity: 1; transform: translate(-50%, 0); }
+}
+.screen.leaving {
+  z-index: 0;
+  pointer-events: none;
+  animation: scr-leave 0.2s ease-in forwards;
+}
+.screen.leaving .bottom-nav,
+.screen.leaving .sticky-cta,
+.screen.leaving .rotate-card {
+  display: none;
+}
+.screen.leave-fwd { --lx: -20px; }
+.screen.leave-back { --lx: 20px; }
+.screen.leave-left { --lx: -28px; }
+.screen.leave-right { --lx: 28px; }
+@keyframes scr-leave {
+  0% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateX(var(--lx, 0)) scale(0.985); }
+}
+
+/* sheets: backdrop fades, card slides up with a little spring; reverse on close */
+#app > .sheet-wrap {
+  animation: sw-in 0.2s ease-out both;
+}
+#app > .sheet-wrap > .sheet {
+  animation: sheet-in 0.3s cubic-bezier(0.2, 1, 0.3, 1.06) both;
+}
+#app > .sheet-wrap.closing {
+  animation: sw-out 0.17s ease-in forwards;
+}
+#app > .sheet-wrap.closing > .sheet {
+  animation: sheet-out 0.17s ease-in forwards;
+}
+@keyframes sw-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes sw-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes sheet-in {
+  0% { opacity: 0; transform: translateY(36px) scale(0.97); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes sheet-out {
+  0% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(24px) scale(0.98); }
+}
+
+/* buttons: consistent icon alignment, focus ring, disabled look, tactile press on everything tappable */
+.screen .btn,
+.sheet-wrap .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.screen .btn svg,
+.sheet-wrap .btn svg {
+  flex: none;
+}
+.screen .btn:focus-visible,
+.sheet-wrap .btn:focus-visible,
+.screen .chip-btn:focus-visible,
+.screen .tab:focus-visible {
+  outline: 3px solid var(--turq);
+  outline-offset: 3px;
+}
+.screen [aria-disabled='true'].btn,
+.sheet-wrap [aria-disabled='true'].btn {
+  filter: grayscale(0.5) brightness(0.85);
+  box-shadow: none;
+  cursor: default;
+}
+.screen [aria-disabled='true'].btn::before {
+  display: none;
+}
+.screen .chip-btn,
+.screen .tab,
+.screen .linkish,
+.screen .icon-btn,
+.bottom-nav .nav-btn {
+  transition: transform 0.1s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.screen .chip-btn:active,
+.screen .tab:active,
+.screen .icon-btn:active,
+.bottom-nav .nav-btn:active {
+  transform: scale(0.94);
+}
+.screen .linkish:active {
+  opacity: 0.7;
+}
+
+.reduced .screen.enter > .column > *,
+.reduced .screen.enter > .home-band,
+.reduced .screen.enter .sticky-cta,
+.reduced .screen.leaving,
+.reduced #app > .sheet-wrap,
+.reduced #app > .sheet-wrap > .sheet {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen.enter > .column > *,
+  .screen.enter > .home-band,
+  .screen.enter .sticky-cta,
+  #app > .sheet-wrap,
+  #app > .sheet-wrap > .sheet {
+    animation: none !important;
+  }
+}
+.screen.tabfade .tabs ~ :not(.sticky-cta),
+.screen.tabfade .chip-row ~ :not(.sticky-cta),
+.screen.tabfade .venue-hero {
+  animation: scr-fade 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.reduced .screen.tabfade * {
+  animation: none !important;
+}
+/* Velvet's speech bubble stays cream: the glass card style must not override it */
+.screen.welcome .wl-bubble.card {
+  background: #fff7e8;
+  border: 0;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  color: #2a1d3f;
+}
