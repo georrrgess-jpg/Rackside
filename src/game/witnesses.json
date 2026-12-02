@@ -714,5 +714,200 @@
    }
   ],
   "precision": "precise"
+ },
+ "home-corner": {
+  "witness": [
+   {
+    "ang": 0.32826,
+    "pow": 0.464,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "follow-lane": {
+  "witness": [
+   {
+    "ang": -0.63103,
+    "pow": 0.381,
+    "a": 0,
+    "b": 0.5
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "split-lane": {
+  "witness": [
+   {
+    "ang": -2.4897,
+    "pow": 0.574,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "headpin-leave": {
+  "witness": [
+   {
+    "ang": 2.0134,
+    "pow": 0.303,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "corner-iron": {
+  "witness": [
+   {
+    "ang": 1.23469,
+    "pow": 0.404,
+    "a": 0,
+    "b": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "short-rail-stop": {
+  "witness": [
+   {
+    "ang": 1.90422,
+    "pow": 0.324,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "deep-end": {
+  "witness": [
+   {
+    "ang": 0.64842,
+    "pow": 0.455,
+    "a": 0,
+    "b": -0.5
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "postcard-route": {
+  "witness": [
+   {
+    "ang": -1.15385,
+    "pow": 0.394,
+    "a": 0,
+    "b": -1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "shelter": {
+  "witness": [
+   {
+    "ang": 0.628,
+    "pow": 0.178,
+    "a": 0,
+    "b": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "cabin-escape": {
+  "witness": [
+   {
+    "ang": 0.89455,
+    "pow": 0.365,
+    "a": 0,
+    "b": 0.5
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "traffic-study": {
+  "witness": [
+   {
+    "ang": -3.01669,
+    "pow": 0.662,
+    "a": 0,
+    "b": -0.5
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "clean-frame": {
+  "witness": [
+   {
+    "ang": 0.42394,
+    "pow": 0.437,
+    "a": 0,
+    "b": -0.5
+   },
+   {
+    "ang": -0.64433,
+    "pow": 0.545,
+    "a": 0,
+    "b": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "twin-wake": {
+  "witness": [
+   {
+    "ang": -0.62063,
+    "pow": 0.65,
+    "a": 0,
+    "b": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "docking-angle": {
+  "witness": [
+   {
+    "ang": -2.1729,
+    "pow": 0.579,
+    "a": 0,
+    "b": 0.5
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "private-room": {
+  "witness": [
+   {
+    "ang": 0.23953,
+    "pow": 0.591,
+    "a": 0,
+    "b": -0.5
+   },
+   {
+    "ang": -2.08747,
+    "pow": 0.709,
+    "a": 0,
+    "b": -1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "grand-closeout": {
+  "witness": [
+   {
+    "ang": 0.48625,
+    "pow": 0.593,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -1.78205,
+    "pow": 0.574,
+    "a": 0,
+    "b": 0,
+    "call": 1
+   }
+  ],
+  "precision": "relaxed"
  }
 }

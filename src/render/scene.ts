@@ -39,19 +39,30 @@ export interface CueLook {
   accent2?: string;
   /** material tier; looked up from the cue catalog by colours when not given */
   tier?: CueTier;
+  /** V8 material and grip; looked up from the catalog when not given */
+  mat?: string;
+  grip?: string;
 }
 
-const tierMemo = new Map<string, CueTier>();
-/** the equipped cue's tier, found by matching its look against the catalog (memoised) */
-export function tierOfLook(l: CueLook): CueTier {
-  if (l.tier) return l.tier;
+const tierMemo = new Map<string, { tier: CueTier; mat?: string; grip?: string }>();
+function lookInfo(l: CueLook): { tier: CueTier; mat?: string; grip?: string } {
   const key = `${l.butt}|${l.wrap}|${l.accent}|${l.pattern ?? ''}`;
   let t = tierMemo.get(key);
   if (t) return t;
   const it = ITEMS.find((i) => i.slot === 'cue' && i.colors && i.colors.butt === l.butt && i.colors.wrap === l.wrap && i.colors.accent === l.accent && (i.pattern ?? '') === (l.pattern ?? ''));
-  t = it ? cueTier(it) : 'standard';
+  t = { tier: it ? cueTier(it) : 'standard', mat: it?.mat, grip: it?.grip };
   tierMemo.set(key, t);
   return t;
+}
+/** the equipped cue's tier, found by matching its look against the catalog (memoised) */
+export function tierOfLook(l: CueLook): CueTier {
+  return l.tier ?? lookInfo(l).tier;
+}
+/** the equipped cue's material and grip (the match look carries colours only) */
+export function buildOfLook(l: CueLook): { mat?: string; grip?: string } {
+  if (l.mat || l.grip) return { mat: l.mat, grip: l.grip };
+  const i = lookInfo(l);
+  return { mat: i.mat, grip: i.grip };
 }
 
 export interface Zone {
@@ -149,7 +160,15 @@ export class Scene {
   private trailT = 0;
   /** last visible cue, kept for the follow-through after contact */
   private lastCue: { ang: number; pull: number; drop: number; look: CueLook; alpha: number; x: number; y: number } | null = null;
-  private follow: { ang: number; look: CueLook; x: number; y: number; t: number; alpha: number } | null = null;
+  private follow: { ang: number; look: CueLook; x: number; y: number; t: number; alpha: number; pow: number } | null = null;
+  /**
+   * Stroke presentation (never changes timing): the controller's pull is authoritative. The scene only
+   * eases the pull-back while aiming and the return after a cancelled pull; a forward stroke is drawn
+   * exactly, so the tip meets the cue ball on the contact frame.
+   */
+  private cueAnim = { shown: 0, prev: 0, stroke: false, peak: 0, easing: false, t: -1 };
+  /** Table Clarity: stronger guide contrast (balls are handled by the painter) */
+  private clarity = false;
   private glow: HTMLCanvasElement | null = null;
   private glowGold: HTMLCanvasElement | null = null;
   private hidden = new Set<number>();
@@ -238,7 +257,9 @@ export class Scene {
 
   setLook(look: TableLook): void {
     this.look = look;
+    this.clarity = !!look.clarity;
     this.painter.setFelt(look.felt);
+    this.painter.setSet(look.balls, this.clarity);
     this.layerKey = '';
     this.lastSig = NaN;
   }
@@ -254,6 +275,8 @@ export class Scene {
       this.canvas.width = w;
       this.canvas.height = h;
     }
+    // an orientation change drops any stroke in flight (it would be drawn in the old frame)
+    if (portrait !== this.view.portrait) this.resetCue();
     this.view.fit(slot, portrait);
     this.painter.resize(2 * R * this.view.s * dpr);
     this.layerKey = '';
@@ -262,7 +285,8 @@ export class Scene {
 
   private ensureLayer(): void {
     const scale = this.view.s * this.dpr;
-    const key = `${scale.toFixed(4)}|${this.look.felt}|${this.look.brass}`;
+    const tr = this.look.trim;
+    const key = `${scale.toFixed(4)}|${this.look.felt}|${this.look.feltDark}|${this.look.brass}|${this.look.weave ?? ''}|${tr ? tr.wood + tr.wood2 + tr.metal + tr.dia : ''}`;
     if (key === this.layerKey && this.layer) return;
     this.layer = bakeTable(scale, this.look);
     this.layerKey = key;
@@ -326,8 +350,15 @@ export class Scene {
     this.drops = [];
     this.floats = [];
     this.trailN = 0;
+    this.resetCue();
+    this.lastSig = NaN;
+  }
+
+  /** drop the follow-through and any eased pull (reset, replay, resume, orientation change) */
+  resetCue(): void {
     this.follow = null;
     this.lastCue = null;
+    this.cueAnim = { shown: 0, prev: 0, stroke: false, peak: 0, easing: false, t: -1 };
     this.lastSig = NaN;
   }
 
@@ -348,7 +379,7 @@ export class Scene {
       this.confetti = this.confetti.filter((c) => c.t < 2.6 && c.y < this.cssH + 40);
     }
     if (this.follow) this.follow.t += dt;
-    if (this.follow && this.follow.t > 0.26) this.follow = null;
+    if (this.follow && this.follow.t > Scene.followDur(this.follow.pow)) this.follow = null;
     this.trailT += dt;
     for (let i = 0; i < TRAIL; i++) this.trailA[i] = Math.max(0, this.trailA[i] - dt * 3.2);
     if (this.sparks.length && this.sparks[0].t >= SPARK_T) this.sparks = this.sparks.filter((s) => s.t < SPARK_T);
@@ -364,7 +395,7 @@ export class Scene {
    * idle frame is mostly the compositor uploading the full-screen canvas, not the drawing itself.
    */
   private frameSig(st: DrawState): number {
-    if (this.sparks.length || this.rings.length || this.drops.length || this.floats.length || this.confetti.length || this.follow || this.shake > 0) return NaN;
+    if (this.sparks.length || this.rings.length || this.drops.length || this.floats.length || this.confetti.length || this.follow || this.shake > 0 || this.cueAnim.easing) return NaN;
     if (this.trailN > 1 && this.trailA[(this.trailHead - 1 + TRAIL) % TRAIL] > 0.04) return NaN;
     if (this.painter.pending((n) => st.balls[n].on && !this.hidden.has(n))) return NaN;
     const v = this.view;
@@ -421,6 +452,7 @@ export class Scene {
     }
     mix(st.targetPocket + 7);
     mix(st.reducedMotion ? 1 : 0);
+    mix(this.clarity ? 1 : 0);
     // the only idle animation left: a slow pulse on a called / target pocket, at 15 fps
     if (!st.reducedMotion && (st.targetPocket >= 0 || (st.callPocket >= 0 && st.callKind))) mix(Math.floor(st.time * 15));
     return h;
@@ -635,7 +667,8 @@ export class Scene {
     // cue stick
     T(ctx);
     if (st.cue && st.cue.show && st.balls[0].on) {
-      this.drawCue(st.cue.ang, st.cue.pull, st.cue.look, st.cue.alpha, st.px[0], st.py[0]);
+      const shown = this.strokePull(st.cue.pull, st.time, st.reducedMotion || this.lite);
+      this.drawCue(st.cue.ang, shown, st.cue.look, st.cue.alpha, st.px[0], st.py[0]);
       const lc = this.lastCue;
       if (lc) {
         lc.ang = st.cue.ang;
@@ -647,16 +680,25 @@ export class Scene {
         lc.y = st.py[0];
       } else this.lastCue = { ang: st.cue.ang, pull: st.cue.pull, drop: 0, look: st.cue.look, alpha: st.cue.alpha, x: st.px[0], y: st.py[0] };
     } else if (this.lastCue) {
-      // the cue just struck: push through the contact point, then ease back and fade
-      // only after a stroke (the cue was moving forward), never when it is simply hidden
-      if (this.lastCue.drop > 0.5 && this.lastCue.pull < 12 && !st.reducedMotion) this.follow = { ang: this.lastCue.ang, look: this.lastCue.look, x: this.lastCue.x, y: this.lastCue.y, t: 0, alpha: this.lastCue.alpha };
+      // the cue just struck: push through the contact point, then recover and fade. Only after a stroke
+      // (the cue was moving forward), never when it is simply hidden; never in reduced motion or low quality.
+      const a = this.cueAnim;
+      const struck = (a.stroke || this.lastCue.drop > 0.5) && this.lastCue.pull < 14;
+      if (struck && !st.reducedMotion && !this.lite) {
+        const pow = Math.max(0, Math.min(1, (a.peak - 20) / 70));
+        this.follow = { ang: this.lastCue.ang, look: this.lastCue.look, x: this.lastCue.x, y: this.lastCue.y, t: 0, alpha: this.lastCue.alpha, pow };
+      }
       this.lastCue = null;
+      this.cueAnim = { shown: 0, prev: 0, stroke: false, peak: 0, easing: false, t: -1 };
     }
     if (this.follow) {
+      // contact (tip on the ball, pull -4), a short power-scaled push through, then ease back and fade
       const f = this.follow;
-      const k = Math.min(1, f.t / 0.26);
-      const push = k < 0.35 ? easeOut(k / 0.35) : 1 - easeInOut((k - 0.35) / 0.65) * 0.6;
-      this.drawCue(f.ang, -4 - 13 * push, f.look, f.alpha * (1 - easeInOut(k)), f.x, f.y);
+      const k = Math.min(1, f.t / Scene.followDur(f.pow));
+      const reach = 6 + 16 * f.pow;
+      const push = k < 0.32 ? easeOut(k / 0.32) : 1 - easeInOut((k - 0.32) / 0.68) * 0.65;
+      const fade = k < 0.45 ? 1 : 1 - easeInOut((k - 0.45) / 0.55);
+      this.drawCue(f.ang, -4 - reach * push, f.look, f.alpha * fade, f.x, f.y);
     }
 
     // effects
@@ -748,6 +790,53 @@ export class Scene {
     }
   }
 
+  static followDur(pow: number): number {
+    return 0.22 + 0.1 * pow;
+  }
+
+  /**
+   * The pull to draw this frame. While aiming, the visible cue eases toward the controller's pull (a short
+   * 35 ms smoothing, presentation only); a forward stroke is drawn exactly as given so the visible tip
+   * reaches the cue ball on the contact frame; a cancelled pull (the controller drops to 0 from a held
+   * pull) eases back to the aim position. Static mode (reduced motion, low quality): no lead-in, the cue
+   * follows the input directly and stays still through the stroke.
+   */
+  private strokePull(raw: number, time: number, still: boolean): number {
+    const a = this.cueAnim;
+    const dt = a.t < 0 ? 0 : Math.max(0, Math.min(0.1, time - a.t));
+    a.t = time;
+    const prev = a.prev;
+    a.prev = raw;
+    // the cue at rest (or a cancelled pull) is exactly 0; a stroke in flight never is
+    if (raw === 0) {
+      a.stroke = false;
+      a.peak = 0;
+    }
+    // stroke start: a jump back (Power + Shoot, or the release of a held pull), or a fast forward move from a
+    // held pull that does not land exactly on 0 (0 from a held pull is a cancel)
+    if (!a.stroke && ((raw - prev > 10 && dt > 0) || (prev >= 6 && raw < prev - 6 && raw !== 0))) {
+      a.stroke = true;
+      a.peak = Math.max(raw, prev);
+    }
+    if (a.stroke) {
+      a.peak = Math.max(a.peak, raw);
+      a.easing = false;
+      if (still) return (a.shown = 0);
+      return (a.shown = raw);
+    }
+    if (still) {
+      a.easing = false;
+      return (a.shown = raw);
+    }
+    const cancel = raw === 0 && a.shown > 0.05;
+    const tau = cancel ? 0.09 : 0.035;
+    const k = dt > 0 ? 1 - Math.exp(-dt / tau) : 1;
+    a.shown += (raw - a.shown) * k;
+    if (Math.abs(raw - a.shown) < 0.05) a.shown = raw;
+    a.easing = a.shown !== raw;
+    return a.shown;
+  }
+
   /** soft pocket glow, baked once per ball size */
   private glowSprite(gold: boolean): HTMLCanvasElement {
     const key = gold ? 'glowGold' : 'glow';
@@ -804,6 +893,12 @@ export class Scene {
   /** stroke a path twice: a dark halo, then the colour on top, so lines read on every felt */
   private haloStroke(color: string, widthPx: number, haloPx: number, haloAlpha = 0.5): void {
     const ctx = this.ctx;
+    if (this.clarity) {
+      // Table Clarity: wider line and a darker, wider halo
+      widthPx *= 1.3;
+      haloPx += 0.9;
+      haloAlpha = Math.min(0.92, haloAlpha + 0.3);
+    }
     const px = 1 / this.view.s;
     const keep = ctx.strokeStyle;
     ctx.strokeStyle = `rgba(8,6,14,${haloAlpha})`;
@@ -826,7 +921,7 @@ export class Scene {
     // static: an idle aim frame costs nothing to redraw (see frameSig)
     const pulse = 0.5;
     // widths are in screen pixels so the guide stays readable on small phones and dark cloths
-    const px = 1 / this.view.s;
+    const px = (this.clarity ? 1.3 : 1) / this.view.s;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     // aim line to the first contact: a dashed cream line with a dark halo
@@ -1007,7 +1102,8 @@ export class Scene {
   private cueSprite(look: CueLook): { img: HTMLCanvasElement | null; shadow: HTMLCanvasElement } {
     const scale = Math.max(0.5, Math.round(this.view.s * this.dpr * 1.5 * 8) / 8);
     const tier = tierOfLook(look);
-    const key = `${look.butt}|${look.wrap}|${look.shaft}|${look.accent}|${look.accent2 ?? ''}|${look.ferrule}|${look.tip}|${look.pattern ?? ''}|${tier}|${scale}`;
+    const build = buildOfLook(look);
+    const key = `${look.butt}|${look.wrap}|${look.shaft}|${look.accent}|${look.accent2 ?? ''}|${look.ferrule}|${look.tip}|${look.pattern ?? ''}|${tier}|${build.mat ?? ''}|${build.grip ?? ''}|${scale}`;
     let e = this.cueCache.get(key);
     if (e) return e;
     const L = Scene.CUE_L;
@@ -1018,6 +1114,7 @@ export class Scene {
       { len: L, tipHalf: Scene.CUE_TIP, buttHalf: Scene.CUE_BUTT, pad },
       'm',
       tier,
+      build,
     );
     // soft shadow: a tapered silhouette drawn small, then scaled up (a cheap blur), baked once
     const sw = Math.ceil(L * scale * 0.25);

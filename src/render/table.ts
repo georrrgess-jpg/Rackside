@@ -7,6 +7,11 @@ export interface TableLook {
   brass: boolean;
   /** Table Trim: outer rail material and small accents only (cloth, cushions and pockets never change) */
   trim?: { wood: string; wood2: string; metal: string; dia: string } | null;
+  /** cloth weave texture (plain, twill, herringbone, fine, wool); presentation only */
+  weave?: string;
+  /** equipped ball set (render spec) and Table Clarity; read by the scene, not baked into the table */
+  balls?: { finish: string; band?: string; edge?: string; pin?: string };
+  clarity?: boolean;
 }
 
 const CUSH = 14;
@@ -44,6 +49,66 @@ function clothNoise(): HTMLCanvasElement {
     }
   g.putImageData(img, 0, 0);
   clothTile = c;
+  return c;
+}
+
+const weaveTiles = new Map<string, HTMLCanvasElement>();
+/**
+ * A restrained weave over the felt colour, one texel per device pixel. Light and dark threads only
+ * (no hue), alpha kept under ~7% so guides, balls and pockets read the same on every cloth.
+ */
+function weaveTile(weave: string): HTMLCanvasElement | null {
+  if (!weave || !['plain', 'twill', 'herringbone', 'fine', 'wool'].includes(weave)) return null;
+  const hit = weaveTiles.get(weave);
+  if (hit) return hit;
+  const n = weave === 'herringbone' ? 48 : weave === 'wool' ? 128 : 32;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(n, n);
+  const r = rng(weave.length * 131 + 17);
+  // wool: a smooth low-frequency mottle from a few summed waves
+  const mottle = (x: number, y: number) => {
+    const t = (2 * Math.PI) / n;
+    return Math.sin(x * t * 2 + Math.sin(y * t * 3) * 1.4) * 0.5 + Math.sin(y * t * 2 - x * t + 1.3) * 0.35 + Math.sin((x + y) * t * 5) * 0.15;
+  };
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const o = (y * n + x) * 4;
+      let v = 0; // -1 dark thread .. +1 light thread
+      switch (weave) {
+        case 'plain':
+          // over-under: alternate light and dark every 2 px in both directions
+          v = ((x >> 1) + (y >> 1)) % 2 ? 0.7 : -0.55;
+          break;
+        case 'twill': {
+          // diagonal ribs (2/1 twill)
+          const d = (x + y) % 4;
+          v = d === 0 ? 0.85 : d === 2 ? -0.75 : 0;
+          break;
+        }
+        case 'herringbone': {
+          // twill that flips direction every 8 px column band
+          const flip = (x >> 3) % 2;
+          const d = (flip ? x - y + 64 : x + y) % 4;
+          v = d === 0 ? 0.8 : d === 2 ? -0.7 : 0;
+          if (x % 8 === 0) v -= 0.4;
+          break;
+        }
+        case 'fine':
+          // tournament cloth: almost nothing, a faint fine grain
+          v = (r() - 0.5) * 0.7 + ((x + y) % 2 ? 0.15 : -0.15);
+          break;
+        case 'wool':
+          v = mottle(x, y) * 0.9 + (r() - 0.5) * 0.6;
+          break;
+      }
+      const a = weave === 'fine' ? 7 : weave === 'wool' ? 13 : 14;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = v > 0 ? 255 : 0;
+      img.data[o + 3] = Math.round(Math.min(1, Math.abs(v)) * a);
+    }
+  g.putImageData(img, 0, 0);
+  weaveTiles.set(weave, c);
   return c;
 }
 
@@ -214,6 +279,14 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
   if (tile) {
     tile.setTransform(new DOMMatrix().scale(1 / scale));
     g.fillStyle = tile;
+    g.fillRect(-CUSH, -CUSH, W + 2 * CUSH, H + 2 * CUSH);
+  }
+  // the felt's weave (cached tile, device-pixel scale so it never shimmers)
+  const wt = look.weave ? weaveTile(look.weave) : null;
+  const wp = wt ? g.createPattern(wt, 'repeat') : null;
+  if (wp) {
+    wp.setTransform(new DOMMatrix().scale(1 / scale));
+    g.fillStyle = wp;
     g.fillRect(-CUSH, -CUSH, W + 2 * CUSH, H + 2 * CUSH);
   }
 

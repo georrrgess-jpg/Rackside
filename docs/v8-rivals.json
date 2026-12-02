@@ -1,0 +1,8303 @@
+{
+ "generated": "npx vite-node scripts/rival-check.ts 60",
+ "racksPerPairing": 60,
+ "references": {
+  "early": "mia",
+  "mid": "sena"
+ },
+ "midRackPositions": 30,
+ "seconds": 232,
+ "rivals": [
+  {
+   "id": "nell",
+   "venue": "maple-rec",
+   "tags": [
+    "straight-pots",
+    "soft-speed"
+   ],
+   "ai": {
+    "aim": 0.37,
+    "psig": 0.1,
+    "brk": 1.3,
+    "look": 3,
+    "pos": 0.3,
+    "safe": 0.05,
+    "sTry": 2,
+    "bank": 0.2,
+    "spin": false,
+    "power": 0.82,
+    "thin": 0.85
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 36.667,
+    "potsPerShot": 0.413,
+    "potsPerVisit": 0.704,
+    "foulsPerRack": 1.283,
+    "safetiesPerRack": 1.9,
+    "bankTriesPerRack": 0,
+    "banksMadePerRack": 1.35,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.183,
+    "breakPots": 0.867,
+    "potPower": 0.199,
+    "potCut": 0.853,
+    "drawPct": 9.013,
+    "followPct": 69.742
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 25,
+    "power": 0.222,
+    "cueTravel": 381,
+    "drawPct": 5,
+    "followPct": 95,
+    "potCut": 0.867
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.144,
+      "spin": 0.6,
+      "cut": 0.9989276187930293,
+      "travel": 211
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.144,
+      "spin": 0.6,
+      "cut": 0.9989276187930293,
+      "travel": 211
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.144,
+      "spin": 0.6,
+      "cut": 0.9989276187930293,
+      "travel": 211
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.249,
+      "spin": 0.56,
+      "cut": 0,
+      "travel": 394
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.227,
+      "spin": -0.17,
+      "cut": 0,
+      "travel": 320
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.19,
+      "spin": -0.17,
+      "cut": 0,
+      "travel": 295
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "kick",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.45,
+      "spin": 0,
+      "cut": 0,
+      "travel": 462
+     },
+     {
+      "kind": "kick",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.45,
+      "spin": 0,
+      "cut": 0,
+      "travel": 462
+     },
+     {
+      "kind": "kick",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.45,
+      "spin": 0,
+      "cut": 0,
+      "travel": 462
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.239,
+      "spin": 0.17,
+      "cut": 0,
+      "travel": 732
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.227,
+      "spin": -0.17,
+      "cut": 0,
+      "travel": 699
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.196,
+      "spin": 0.01,
+      "cut": 0,
+      "travel": 721
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.239,
+      "spin": 0.17,
+      "cut": 0,
+      "travel": 363
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.227,
+      "spin": -0.17,
+      "cut": 0,
+      "travel": 250
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.65,
+      "spin": 0,
+      "cut": 0.19859190460787762,
+      "travel": 1731
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.195,
+      "spin": 0.6,
+      "cut": 0.9797941940044768,
+      "travel": 380
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.195,
+      "spin": 0.6,
+      "cut": 0.9797941940044768,
+      "travel": 380
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.195,
+      "spin": 0.6,
+      "cut": 0.9797941940044768,
+      "travel": 380
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.981,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1490
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.227,
+      "spin": -0.17,
+      "cut": 0,
+      "travel": 477
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.981,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1490
+     }
+    ]
+   },
+   "venueIndex": 0
+  },
+  {
+   "id": "benny",
+   "venue": "maple-rec",
+   "tags": [
+    "banks",
+    "loose-leaves"
+   ],
+   "ai": {
+    "aim": 0.35,
+    "psig": 0.12,
+    "brk": 1.2,
+    "look": 3,
+    "pos": 0.12,
+    "safe": 0.03,
+    "sTry": 2,
+    "bank": 1.7,
+    "spin": false,
+    "power": 1.12
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 51.667,
+    "potsPerShot": 0.548,
+    "potsPerVisit": 1.222,
+    "foulsPerRack": 0.883,
+    "safetiesPerRack": 0.8,
+    "bankTriesPerRack": 0.033,
+    "banksMadePerRack": 2.2,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.15,
+    "breakPots": 0.767,
+    "potPower": 0.262,
+    "potCut": 0.822,
+    "drawPct": 45.109,
+    "followPct": 38.225
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.253,
+    "cueTravel": 433,
+    "drawPct": 44,
+    "followPct": 48,
+    "potCut": 0.813
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.207,
+      "spin": -0.6,
+      "cut": 0.9989276187930293,
+      "travel": 164
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.207,
+      "spin": -0.6,
+      "cut": 0.9989276187930293,
+      "travel": 164
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.207,
+      "spin": -0.6,
+      "cut": 0.9989276187930293,
+      "travel": 164
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.507,
+      "spin": 0.6,
+      "cut": 0.313396924413842,
+      "travel": 1534
+     },
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.507,
+      "spin": 0.6,
+      "cut": 0.313396924413842,
+      "travel": 1534
+     },
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.507,
+      "spin": 0.6,
+      "cut": 0.313396924413842,
+      "travel": 1534
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.43,
+      "spin": 0,
+      "cut": 0.65602146223817,
+      "travel": 1145
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.43,
+      "spin": 0,
+      "cut": 0.65602146223817,
+      "travel": 1145
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.43,
+      "spin": 0,
+      "cut": 0.65602146223817,
+      "travel": 1145
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.239,
+      "spin": 0.17,
+      "cut": 0,
+      "travel": 732
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.227,
+      "spin": -0.17,
+      "cut": 0,
+      "travel": 699
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.196,
+      "spin": 0.01,
+      "cut": 0,
+      "travel": 721
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.402,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1242
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.402,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1242
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.402,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1242
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.276,
+      "spin": -0.6,
+      "cut": 0.9797941940044768,
+      "travel": 280
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.276,
+      "spin": -0.6,
+      "cut": 0.9797941940044768,
+      "travel": 280
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.276,
+      "spin": -0.6,
+      "cut": 0.9797941940044768,
+      "travel": 280
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1493
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.227,
+      "spin": -0.17,
+      "cut": 0,
+      "travel": 477
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1493
+     }
+    ]
+   },
+   "venueIndex": 0
+  },
+  {
+   "id": "jo",
+   "venue": "maple-rec",
+   "tags": [
+    "follow",
+    "position"
+   ],
+   "ai": {
+    "aim": 0.33,
+    "psig": 0.08,
+    "brk": 1.1,
+    "look": 4,
+    "pos": 0.72,
+    "safe": 0.08,
+    "sTry": 4,
+    "bank": 0.5,
+    "spin": false,
+    "power": 0.95
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 56.667,
+    "potsPerShot": 0.546,
+    "potsPerVisit": 1.213,
+    "foulsPerRack": 1,
+    "safetiesPerRack": 1.25,
+    "bankTriesPerRack": 0.05,
+    "banksMadePerRack": 1.917,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.133,
+    "breakPots": 0.6,
+    "potPower": 0.234,
+    "potCut": 0.803,
+    "drawPct": 47.985,
+    "followPct": 31.862
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.239,
+    "cueTravel": 426,
+    "drawPct": 36,
+    "followPct": 52,
+    "potCut": 0.795
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.171,
+      "spin": -0.6,
+      "cut": 0.9989276187930293,
+      "travel": 167
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.171,
+      "spin": -0.6,
+      "cut": 0.9989276187930293,
+      "travel": 167
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.171,
+      "spin": -0.6,
+      "cut": 0.9989276187930293,
+      "travel": 167
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.249,
+      "spin": 0.56,
+      "cut": 0,
+      "travel": 394
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.227,
+      "spin": -0.17,
+      "cut": 0,
+      "travel": 320
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.17,
+      "spin": 0.52,
+      "cut": 0,
+      "travel": 621
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.361,
+      "spin": 0.6,
+      "cut": 0.65602146223817,
+      "travel": 1787
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.361,
+      "spin": 0.6,
+      "cut": 0.65602146223817,
+      "travel": 1787
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.361,
+      "spin": 0.6,
+      "cut": 0.65602146223817,
+      "travel": 1787
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.205,
+      "spin": 0.35,
+      "cut": 0,
+      "travel": 744
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.179,
+      "spin": 0.01,
+      "cut": 0,
+      "travel": 695
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.17,
+      "spin": 0.52,
+      "cut": 0,
+      "travel": 707
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.757,
+      "spin": 0.6,
+      "cut": 0.19859190460787762,
+      "travel": 2791
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.757,
+      "spin": 0.6,
+      "cut": 0.19859190460787762,
+      "travel": 2791
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.757,
+      "spin": 0.6,
+      "cut": 0.19859190460787762,
+      "travel": 2791
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.205,
+      "spin": 0.35,
+      "cut": 0,
+      "travel": 269
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.168,
+      "spin": -0.01,
+      "cut": 0,
+      "travel": 185
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.196,
+      "spin": 0.01,
+      "cut": 0,
+      "travel": 341
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.205,
+      "spin": 0.35,
+      "cut": 0,
+      "travel": 501
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.164,
+      "spin": 0.2,
+      "cut": 0,
+      "travel": 425
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 0
+  },
+  {
+   "id": "kitra",
+   "venue": "bowling-annex",
+   "tags": [
+    "cuts",
+    "firm-speed"
+   ],
+   "ai": {
+    "aim": 0.215,
+    "psig": 0.08,
+    "brk": 0.8,
+    "look": 4,
+    "pos": 0.35,
+    "safe": 0.06,
+    "sTry": 4,
+    "bank": 0.6,
+    "spin": true,
+    "power": 1.14,
+    "thin": 0
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 65,
+    "potsPerShot": 0.573,
+    "potsPerVisit": 1.404,
+    "foulsPerRack": 0.767,
+    "safetiesPerRack": 0.883,
+    "bankTriesPerRack": 0.033,
+    "banksMadePerRack": 1.967,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.15,
+    "breakPots": 1.1,
+    "potPower": 0.268,
+    "potCut": 0.805,
+    "drawPct": 48.866,
+    "followPct": 29.691
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 35,
+    "potsPerShot": 0.636,
+    "potsPerVisit": 1.873,
+    "foulsPerRack": 0.45,
+    "safetiesPerRack": 0.917,
+    "bankTriesPerRack": 0.033,
+    "banksMadePerRack": 1.717,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.15,
+    "breakPots": 0.967,
+    "potPower": 0.261,
+    "potCut": 0.807,
+    "drawPct": 46.933,
+    "followPct": 33.067
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.254,
+    "cueTravel": 440,
+    "drawPct": 40,
+    "followPct": 44,
+    "potCut": 0.808
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.211,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 169
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.211,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 169
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.211,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 169
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.697,
+      "spin": 0,
+      "cut": 0.313396924413842,
+      "travel": 1659
+     },
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.697,
+      "spin": 0,
+      "cut": 0.313396924413842,
+      "travel": 1659
+     },
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.697,
+      "spin": 0,
+      "cut": 0.313396924413842,
+      "travel": 1659
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.438,
+      "spin": 0,
+      "cut": 0.65602146223817,
+      "travel": 1135
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.438,
+      "spin": 0,
+      "cut": 0.65602146223817,
+      "travel": 1135
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.438,
+      "spin": 0,
+      "cut": 0.65602146223817,
+      "travel": 1135
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.205,
+      "spin": 0.35,
+      "cut": 0,
+      "travel": 744
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.179,
+      "spin": 0.01,
+      "cut": 0,
+      "travel": 695
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.17,
+      "spin": 0.52,
+      "cut": 0,
+      "travel": 707
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.676,
+      "spin": 0.7,
+      "cut": 0.19859190460787762,
+      "travel": 2574
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.676,
+      "spin": 0.7,
+      "cut": 0.19859190460787762,
+      "travel": 2574
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.676,
+      "spin": 0.7,
+      "cut": 0.19859190460787762,
+      "travel": 2574
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.282,
+      "spin": -0.7,
+      "cut": 0.9797941940044768,
+      "travel": 296
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.282,
+      "spin": -0.7,
+      "cut": 0.9797941940044768,
+      "travel": 296
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.282,
+      "spin": -0.7,
+      "cut": 0.9797941940044768,
+      "travel": 296
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.164,
+      "spin": 0.2,
+      "cut": 0,
+      "travel": 425
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 1
+  },
+  {
+   "id": "milo",
+   "venue": "bowling-annex",
+   "tags": [
+    "combos"
+   ],
+   "ai": {
+    "aim": 0.21,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 4,
+    "pos": 0.45,
+    "safe": 0.08,
+    "sTry": 4,
+    "bank": 0.6,
+    "spin": true,
+    "power": 1,
+    "combo": true
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 66.667,
+    "potsPerShot": 0.6,
+    "potsPerVisit": 1.573,
+    "foulsPerRack": 0.583,
+    "safetiesPerRack": 0.917,
+    "bankTriesPerRack": 0.05,
+    "banksMadePerRack": 1.95,
+    "comboTriesPerRack": 0.283,
+    "combosMadePerRack": 0.333,
+    "breakPots": 0.767,
+    "potPower": 0.259,
+    "potCut": 0.798,
+    "drawPct": 45.51,
+    "followPct": 30.408
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 40,
+    "potsPerShot": 0.627,
+    "potsPerVisit": 1.764,
+    "foulsPerRack": 0.583,
+    "safetiesPerRack": 0.85,
+    "bankTriesPerRack": 0,
+    "banksMadePerRack": 1.817,
+    "comboTriesPerRack": 0.167,
+    "combosMadePerRack": 0.2,
+    "breakPots": 0.967,
+    "potPower": 0.25,
+    "potCut": 0.801,
+    "drawPct": 48.031,
+    "followPct": 30.709
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.256,
+    "cueTravel": 420,
+    "drawPct": 60,
+    "followPct": 24,
+    "potCut": 0.783
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.261,
+      "spin": -0.7,
+      "cut": 0.794103954648219,
+      "travel": 478
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.261,
+      "spin": -0.7,
+      "cut": 0.794103954648219,
+      "travel": 478
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.261,
+      "spin": -0.7,
+      "cut": 0.794103954648219,
+      "travel": 478
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.251,
+      "spin": 0,
+      "cut": 0.6767538363418353,
+      "travel": 911
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.251,
+      "spin": 0,
+      "cut": 0.6767538363418353,
+      "travel": 911
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.251,
+      "spin": 0,
+      "cut": 0.6767538363418353,
+      "travel": 911
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.244,
+      "spin": -0.7,
+      "cut": 0.9797941940044768,
+      "travel": 268
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.244,
+      "spin": -0.7,
+      "cut": 0.9797941940044768,
+      "travel": 268
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.244,
+      "spin": -0.7,
+      "cut": 0.9797941940044768,
+      "travel": 268
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.164,
+      "spin": 0.2,
+      "cut": 0,
+      "travel": 425
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 1
+  },
+  {
+   "id": "piper",
+   "venue": "bowling-annex",
+   "tags": [
+    "break",
+    "position"
+   ],
+   "ai": {
+    "aim": 0.2,
+    "psig": 0.06,
+    "brk": 0.5,
+    "look": 6,
+    "pos": 0.85,
+    "safe": 0.12,
+    "sTry": 6,
+    "bank": 0.8,
+    "spin": true,
+    "power": 1.02
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 66.667,
+    "potsPerShot": 0.59,
+    "potsPerVisit": 1.476,
+    "foulsPerRack": 0.617,
+    "safetiesPerRack": 1.217,
+    "bankTriesPerRack": 0.083,
+    "banksMadePerRack": 2.55,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.117,
+    "breakPots": 0.933,
+    "potPower": 0.266,
+    "potCut": 0.781,
+    "drawPct": 51.452,
+    "followPct": 29.876
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 43.333,
+    "potsPerShot": 0.64,
+    "potsPerVisit": 1.925,
+    "foulsPerRack": 0.233,
+    "safetiesPerRack": 1.033,
+    "bankTriesPerRack": 0.033,
+    "banksMadePerRack": 1.75,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.067,
+    "breakPots": 0.867,
+    "potPower": 0.255,
+    "potCut": 0.786,
+    "drawPct": 44.947,
+    "followPct": 31.383
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.266,
+    "cueTravel": 448,
+    "drawPct": 48,
+    "followPct": 36,
+    "potCut": 0.773
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.186,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.186,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.186,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.249,
+      "spin": 0.56,
+      "cut": 0,
+      "travel": 394
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.227,
+      "spin": -0.17,
+      "cut": 0,
+      "travel": 320
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.218,
+      "spin": 0.55,
+      "cut": 0,
+      "travel": 389
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.389,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 1032
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.389,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 1032
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.389,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 1032
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.205,
+      "spin": 0.35,
+      "cut": 0,
+      "travel": 744
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.17,
+      "spin": 0.52,
+      "cut": 0,
+      "travel": 707
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.814,
+      "spin": -0.7,
+      "cut": 0.19859190460787762,
+      "travel": 2908
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.814,
+      "spin": -0.7,
+      "cut": 0.19859190460787762,
+      "travel": 2908
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.814,
+      "spin": -0.7,
+      "cut": 0.19859190460787762,
+      "travel": 2908
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.249,
+      "spin": -0.7,
+      "cut": 0.9797941940044768,
+      "travel": 271
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.249,
+      "spin": -0.7,
+      "cut": 0.9797941940044768,
+      "travel": 271
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.249,
+      "spin": -0.7,
+      "cut": 0.9797941940044768,
+      "travel": 271
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.164,
+      "spin": 0.2,
+      "cut": 0,
+      "travel": 425
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 1
+  },
+  {
+   "id": "rue",
+   "venue": "brickworks",
+   "tags": [
+    "banks",
+    "soft-speed"
+   ],
+   "ai": {
+    "aim": 0.135,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 5,
+    "pos": 0.55,
+    "safe": 0.12,
+    "sTry": 8,
+    "bank": 1.55,
+    "spin": true,
+    "power": 0.9
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 25,
+    "potsPerShot": 0.609,
+    "potsPerVisit": 1.675,
+    "foulsPerRack": 0.45,
+    "safetiesPerRack": 0.75,
+    "bankTriesPerRack": 0.017,
+    "banksMadePerRack": 1.4,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.067,
+    "breakPots": 0.567,
+    "potPower": 0.218,
+    "potCut": 0.809,
+    "drawPct": 30.473,
+    "followPct": 42.604
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.233,
+    "cueTravel": 399,
+    "drawPct": 36,
+    "followPct": 48,
+    "potCut": 0.793
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.119,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 197
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.119,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 197
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.119,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 197
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.545,
+      "spin": 0.7,
+      "cut": 0.313396924413842,
+      "travel": 1808
+     },
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.545,
+      "spin": 0.7,
+      "cut": 0.313396924413842,
+      "travel": 1808
+     },
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.545,
+      "spin": 0.7,
+      "cut": 0.313396924413842,
+      "travel": 1808
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.284,
+      "spin": 0.5,
+      "cut": 0,
+      "travel": 802
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.431,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1309
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.431,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1309
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.431,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1309
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.217,
+      "spin": 0,
+      "cut": 0.9797941940044768,
+      "travel": 350
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.217,
+      "spin": 0,
+      "cut": 0.9797941940044768,
+      "travel": 350
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.217,
+      "spin": 0,
+      "cut": 0.9797941940044768,
+      "travel": 350
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 2
+  },
+  {
+   "id": "cal",
+   "venue": "brickworks",
+   "tags": [
+    "stun",
+    "position"
+   ],
+   "ai": {
+    "aim": 0.13,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 6,
+    "pos": 0.82,
+    "safe": 0.15,
+    "sTry": 8,
+    "bank": 0.8,
+    "spin": true,
+    "power": 0.9
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 23.333,
+    "potsPerShot": 0.581,
+    "potsPerVisit": 1.457,
+    "foulsPerRack": 0.733,
+    "safetiesPerRack": 0.9,
+    "bankTriesPerRack": 0,
+    "banksMadePerRack": 1.267,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.133,
+    "breakPots": 0.833,
+    "potPower": 0.228,
+    "potCut": 0.794,
+    "drawPct": 33.431,
+    "followPct": 37.243
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.235,
+    "cueTravel": 398,
+    "drawPct": 36,
+    "followPct": 44,
+    "potCut": 0.788
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.119,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 197
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.119,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 197
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.119,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 197
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.545,
+      "spin": 0.7,
+      "cut": 0.313396924413842,
+      "travel": 1808
+     },
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.545,
+      "spin": 0.7,
+      "cut": 0.313396924413842,
+      "travel": 1808
+     },
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.545,
+      "spin": 0.7,
+      "cut": 0.313396924413842,
+      "travel": 1808
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.284,
+      "spin": 0.5,
+      "cut": 0,
+      "travel": 802
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.431,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1309
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.431,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1309
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.431,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1309
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.217,
+      "spin": 0,
+      "cut": 0.9797941940044768,
+      "travel": 350
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.217,
+      "spin": 0,
+      "cut": 0.9797941940044768,
+      "travel": 350
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.217,
+      "spin": 0,
+      "cut": 0.9797941940044768,
+      "travel": 350
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 2
+  },
+  {
+   "id": "vera",
+   "venue": "brickworks",
+   "tags": [
+    "safeties",
+    "two-way"
+   ],
+   "ai": {
+    "aim": 0.125,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 6,
+    "pos": 0.75,
+    "safe": 0.36,
+    "sTry": 14,
+    "bank": 0.8,
+    "spin": true,
+    "power": 1
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 38.333,
+    "potsPerShot": 0.633,
+    "potsPerVisit": 1.873,
+    "foulsPerRack": 0.333,
+    "safetiesPerRack": 1.267,
+    "bankTriesPerRack": 0.017,
+    "banksMadePerRack": 1.85,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.033,
+    "breakPots": 0.8,
+    "potPower": 0.253,
+    "potCut": 0.796,
+    "drawPct": 55.495,
+    "followPct": 24.451
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 16.667,
+    "power": 0.254,
+    "cueTravel": 406,
+    "drawPct": 70.833,
+    "followPct": 20.833,
+    "potCut": 0.798
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.249,
+      "spin": 0.56,
+      "cut": 0,
+      "travel": 394
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 609
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.327,
+      "spin": 0.47,
+      "cut": 0,
+      "travel": 527
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.261,
+      "spin": -0.45,
+      "cut": 0,
+      "travel": 772
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.47,
+      "cut": 0,
+      "travel": 241
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.227,
+      "spin": -0.17,
+      "cut": 0,
+      "travel": 250
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 442
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.194,
+      "spin": 0.3,
+      "cut": 0,
+      "travel": 180
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.168,
+      "spin": -0.01,
+      "cut": 0,
+      "travel": 185
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 558
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.325,
+      "spin": 0.37,
+      "cut": 0,
+      "travel": 503
+     }
+    ]
+   },
+   "venueIndex": 2
+  },
+  {
+   "id": "skye",
+   "venue": "sunset-motel",
+   "tags": [
+    "draw",
+    "soft-speed"
+   ],
+   "ai": {
+    "aim": 0.1,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 5,
+    "pos": 0.72,
+    "safe": 0.15,
+    "sTry": 8,
+    "bank": 0.8,
+    "spin": true,
+    "power": 0.84
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 28.333,
+    "potsPerShot": 0.576,
+    "potsPerVisit": 1.45,
+    "foulsPerRack": 0.6,
+    "safetiesPerRack": 1,
+    "bankTriesPerRack": 0,
+    "banksMadePerRack": 1.233,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.05,
+    "breakPots": 0.9,
+    "potPower": 0.226,
+    "potCut": 0.782,
+    "drawPct": 12.567,
+    "followPct": 61.497
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 20,
+    "power": 0.228,
+    "cueTravel": 476,
+    "drawPct": 4.348,
+    "followPct": 86.957,
+    "potCut": 0.803
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.149,
+      "spin": 0,
+      "cut": 0.9989276187930293,
+      "travel": 193
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.149,
+      "spin": 0,
+      "cut": 0.9989276187930293,
+      "travel": 193
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.149,
+      "spin": 0,
+      "cut": 0.9989276187930293,
+      "travel": 193
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.249,
+      "spin": 0.56,
+      "cut": 0,
+      "travel": 394
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.315,
+      "spin": 0.38,
+      "cut": 0,
+      "travel": 834
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.218,
+      "spin": 0.55,
+      "cut": 0,
+      "travel": 389
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "kick",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.45,
+      "spin": 0,
+      "cut": 0,
+      "travel": 462
+     },
+     {
+      "kind": "kick",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.45,
+      "spin": 0,
+      "cut": 0,
+      "travel": 462
+     },
+     {
+      "kind": "kick",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.45,
+      "spin": 0,
+      "cut": 0,
+      "travel": 462
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.284,
+      "spin": 0.5,
+      "cut": 0,
+      "travel": 802
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.401,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1236
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.401,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1236
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.401,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1236
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.201,
+      "spin": 0.7,
+      "cut": 0.9797941940044768,
+      "travel": 394
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.201,
+      "spin": 0.7,
+      "cut": 0.9797941940044768,
+      "travel": 394
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.201,
+      "spin": 0.7,
+      "cut": 0.9797941940044768,
+      "travel": 394
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 3
+  },
+  {
+   "id": "marcel",
+   "venue": "sunset-motel",
+   "tags": [
+    "rail-position",
+    "position"
+   ],
+   "ai": {
+    "aim": 0.097,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 7,
+    "pos": 0.88,
+    "safe": 0.15,
+    "sTry": 8,
+    "bank": 1.1,
+    "spin": true,
+    "power": 1
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 40,
+    "potsPerShot": 0.652,
+    "potsPerVisit": 2.069,
+    "foulsPerRack": 0.333,
+    "safetiesPerRack": 0.833,
+    "bankTriesPerRack": 0.017,
+    "banksMadePerRack": 1.867,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.067,
+    "breakPots": 0.833,
+    "potPower": 0.262,
+    "potCut": 0.778,
+    "drawPct": 55.525,
+    "followPct": 24.862
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.262,
+    "cueTravel": 448,
+    "drawPct": 72,
+    "followPct": 20,
+    "potCut": 0.779
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.249,
+      "spin": 0.56,
+      "cut": 0,
+      "travel": 394
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.315,
+      "spin": 0.38,
+      "cut": 0,
+      "travel": 834
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.218,
+      "spin": 0.55,
+      "cut": 0,
+      "travel": 389
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "bank",
+      "target": 1,
+      "pocket": 5,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.418,
+      "spin": -0.7,
+      "cut": 0.9571448677827706,
+      "travel": 777
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 3
+  },
+  {
+   "id": "tali",
+   "venue": "sunset-motel",
+   "tags": [
+    "cuts",
+    "safeties"
+   ],
+   "ai": {
+    "aim": 0.092,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 5,
+    "pos": 0.7,
+    "safe": 0.28,
+    "sTry": 12,
+    "bank": 0.8,
+    "spin": true,
+    "power": 1,
+    "thin": 0.15
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 58.333,
+    "potsPerShot": 0.665,
+    "potsPerVisit": 2.215,
+    "foulsPerRack": 0.433,
+    "safetiesPerRack": 0.95,
+    "bankTriesPerRack": 0.017,
+    "banksMadePerRack": 1.8,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.033,
+    "breakPots": 0.967,
+    "potPower": 0.235,
+    "potCut": 0.86,
+    "drawPct": 48.579,
+    "followPct": 32.817
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.263,
+    "cueTravel": 465,
+    "drawPct": 44,
+    "followPct": 36,
+    "potCut": 0.791
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": -0.7,
+      "cut": 0.9989276187930293,
+      "travel": 163
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.249,
+      "spin": 0.56,
+      "cut": 0,
+      "travel": 394
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 609
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.327,
+      "spin": 0.47,
+      "cut": 0,
+      "travel": 527
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.261,
+      "spin": -0.45,
+      "cut": 0,
+      "travel": 772
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.194,
+      "spin": 0.3,
+      "cut": 0,
+      "travel": 180
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.168,
+      "spin": -0.01,
+      "cut": 0,
+      "travel": 185
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 558
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.325,
+      "spin": 0.37,
+      "cut": 0,
+      "travel": 503
+     }
+    ]
+   },
+   "venueIndex": 3
+  },
+  {
+   "id": "rhea",
+   "venue": "cedar-lodge",
+   "tags": [
+    "safeties",
+    "traps"
+   ],
+   "ai": {
+    "aim": 0.075,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 5,
+    "pos": 0.7,
+    "safe": 0.44,
+    "sTry": 18,
+    "bank": 0.8,
+    "spin": true,
+    "power": 0.9
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 38.333,
+    "potsPerShot": 0.594,
+    "potsPerVisit": 1.62,
+    "foulsPerRack": 0.55,
+    "safetiesPerRack": 0.967,
+    "bankTriesPerRack": 0,
+    "banksMadePerRack": 1.367,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.05,
+    "breakPots": 1,
+    "potPower": 0.231,
+    "potCut": 0.801,
+    "drawPct": 33.03,
+    "followPct": 32.121
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.232,
+    "cueTravel": 387,
+    "drawPct": 44,
+    "followPct": 40,
+    "potCut": 0.791
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.16,
+      "spin": 0.7,
+      "cut": 0.9686953948025874,
+      "travel": 383
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.16,
+      "spin": 0.7,
+      "cut": 0.9686953948025874,
+      "travel": 383
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.16,
+      "spin": 0.7,
+      "cut": 0.9686953948025874,
+      "travel": 383
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.545,
+      "spin": 0.7,
+      "cut": 0.313396924413842,
+      "travel": 1808
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.257,
+      "spin": 0.38,
+      "cut": 0,
+      "travel": 550
+     },
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.545,
+      "spin": 0.7,
+      "cut": 0.313396924413842,
+      "travel": 1808
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.261,
+      "spin": -0.45,
+      "cut": 0,
+      "travel": 772
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.47,
+      "cut": 0,
+      "travel": 241
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.431,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1309
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 442
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.217,
+      "spin": 0,
+      "cut": 0.9797941940044768,
+      "travel": 350
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.217,
+      "spin": 0,
+      "cut": 0.9797941940044768,
+      "travel": 350
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.217,
+      "spin": 0,
+      "cut": 0.9797941940044768,
+      "travel": 350
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 558
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.325,
+      "spin": 0.37,
+      "cut": 0,
+      "travel": 503
+     }
+    ]
+   },
+   "venueIndex": 4
+  },
+  {
+   "id": "hollis",
+   "venue": "cedar-lodge",
+   "tags": [
+    "kicks",
+    "banks"
+   ],
+   "ai": {
+    "aim": 0.072,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 5,
+    "pos": 0.75,
+    "safe": 0.26,
+    "sTry": 12,
+    "bank": 1.3,
+    "spin": true,
+    "power": 1
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 46.667,
+    "potsPerShot": 0.651,
+    "potsPerVisit": 1.994,
+    "foulsPerRack": 0.417,
+    "safetiesPerRack": 0.967,
+    "bankTriesPerRack": 0.067,
+    "banksMadePerRack": 1.967,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.033,
+    "breakPots": 0.9,
+    "potPower": 0.261,
+    "potCut": 0.797,
+    "drawPct": 67.424,
+    "followPct": 18.434
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.257,
+    "cueTravel": 436,
+    "drawPct": 72,
+    "followPct": 20,
+    "potCut": 0.799
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.249,
+      "spin": 0.56,
+      "cut": 0,
+      "travel": 394
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 609
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.327,
+      "spin": 0.47,
+      "cut": 0,
+      "travel": 527
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.261,
+      "spin": -0.45,
+      "cut": 0,
+      "travel": 772
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 558
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.325,
+      "spin": 0.37,
+      "cut": 0,
+      "travel": 503
+     }
+    ]
+   },
+   "venueIndex": 4
+  },
+  {
+   "id": "anton",
+   "venue": "cedar-lodge",
+   "tags": [
+    "position",
+    "patterns"
+   ],
+   "ai": {
+    "aim": 0.068,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 8,
+    "pos": 1,
+    "safe": 0.22,
+    "sTry": 8,
+    "bank": 0.8,
+    "spin": true,
+    "power": 1,
+    "thin": 0.5
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 45,
+    "potsPerShot": 0.67,
+    "potsPerVisit": 2.204,
+    "foulsPerRack": 0.367,
+    "safetiesPerRack": 0.95,
+    "bankTriesPerRack": 0.033,
+    "banksMadePerRack": 2,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.083,
+    "breakPots": 0.8,
+    "potPower": 0.246,
+    "potCut": 0.866,
+    "drawPct": 42.897,
+    "followPct": 37.047
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.268,
+    "cueTravel": 532,
+    "drawPct": 44,
+    "followPct": 48,
+    "potCut": 0.808
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.249,
+      "spin": 0.56,
+      "cut": 0,
+      "travel": 394
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.196,
+      "spin": -0.37,
+      "cut": 0,
+      "travel": 332
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.285,
+      "spin": -0.01,
+      "cut": 0,
+      "travel": 443
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "bank",
+      "target": 1,
+      "pocket": 5,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.418,
+      "spin": -0.7,
+      "cut": 0.9571448677827706,
+      "travel": 777
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 4
+  },
+  {
+   "id": "dahlia",
+   "venue": "marble-gallery",
+   "tags": [
+    "draw",
+    "stun"
+   ],
+   "ai": {
+    "aim": 0.048,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 7,
+    "pos": 0.9,
+    "safe": 0.2,
+    "sTry": 8,
+    "bank": 0.8,
+    "spin": true,
+    "power": 0.9
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 35,
+    "potsPerShot": 0.631,
+    "potsPerVisit": 1.935,
+    "foulsPerRack": 0.567,
+    "safetiesPerRack": 0.8,
+    "bankTriesPerRack": 0,
+    "banksMadePerRack": 1.517,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.083,
+    "breakPots": 1.2,
+    "potPower": 0.254,
+    "potCut": 0.759,
+    "drawPct": 46.524,
+    "followPct": 20.856
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.235,
+    "cueTravel": 430,
+    "drawPct": 36,
+    "followPct": 40,
+    "potCut": 0.807
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.16,
+      "spin": 0.7,
+      "cut": 0.9686953948025874,
+      "travel": 383
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.16,
+      "spin": 0.7,
+      "cut": 0.9686953948025874,
+      "travel": 383
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.16,
+      "spin": 0.7,
+      "cut": 0.9686953948025874,
+      "travel": 383
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.545,
+      "spin": 0.7,
+      "cut": 0.313396924413842,
+      "travel": 1808
+     },
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.545,
+      "spin": 0.7,
+      "cut": 0.313396924413842,
+      "travel": 1808
+     },
+     {
+      "kind": "pot",
+      "target": 4,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.545,
+      "spin": 0.7,
+      "cut": 0.313396924413842,
+      "travel": 1808
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.34,
+      "spin": 0.7,
+      "cut": 0.65602146223817,
+      "travel": 1761
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.239,
+      "spin": 0.17,
+      "cut": 0,
+      "travel": 732
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.431,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1309
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.431,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1309
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.431,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1309
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.566,
+      "spin": 0,
+      "cut": 0.3288442772979888,
+      "travel": 1854
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.566,
+      "spin": 0,
+      "cut": 0.3288442772979888,
+      "travel": 1854
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.566,
+      "spin": 0,
+      "cut": 0.3288442772979888,
+      "travel": 1854
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 5
+  },
+  {
+   "id": "ivo",
+   "venue": "marble-gallery",
+   "tags": [
+    "combos",
+    "breakouts"
+   ],
+   "ai": {
+    "aim": 0.046,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 7,
+    "pos": 0.82,
+    "safe": 0.2,
+    "sTry": 8,
+    "bank": 0.8,
+    "spin": true,
+    "power": 1.05,
+    "combo": true
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 60,
+    "potsPerShot": 0.709,
+    "potsPerVisit": 2.664,
+    "foulsPerRack": 0.283,
+    "safetiesPerRack": 0.833,
+    "bankTriesPerRack": 0.033,
+    "banksMadePerRack": 2.25,
+    "comboTriesPerRack": 0.05,
+    "combosMadePerRack": 0.183,
+    "breakPots": 1,
+    "potPower": 0.285,
+    "potCut": 0.791,
+    "drawPct": 69.737,
+    "followPct": 13.947
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.259,
+    "cueTravel": 462,
+    "drawPct": 76,
+    "followPct": 20,
+    "potCut": 0.822
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.256,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 313
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.256,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 313
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.256,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 313
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.275,
+      "spin": -0.7,
+      "cut": 0.794103954648219,
+      "travel": 524
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.275,
+      "spin": -0.7,
+      "cut": 0.794103954648219,
+      "travel": 524
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.275,
+      "spin": -0.7,
+      "cut": 0.794103954648219,
+      "travel": 524
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.401,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 971
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.401,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 971
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.401,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 971
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.358,
+      "spin": -0.7,
+      "cut": 0.6767538363418353,
+      "travel": 830
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.358,
+      "spin": -0.7,
+      "cut": 0.6767538363418353,
+      "travel": 830
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.358,
+      "spin": -0.7,
+      "cut": 0.6767538363418353,
+      "travel": 830
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.839,
+      "spin": -0.7,
+      "cut": 0.19859190460787762,
+      "travel": 2298
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.839,
+      "spin": -0.7,
+      "cut": 0.19859190460787762,
+      "travel": 2298
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.839,
+      "spin": -0.7,
+      "cut": 0.19859190460787762,
+      "travel": 2298
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.665,
+      "spin": 0,
+      "cut": 0.3288442772979888,
+      "travel": 1926
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.665,
+      "spin": 0,
+      "cut": 0.3288442772979888,
+      "travel": 1926
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.665,
+      "spin": 0,
+      "cut": 0.3288442772979888,
+      "travel": 1926
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 5
+  },
+  {
+   "id": "zuri",
+   "venue": "marble-gallery",
+   "tags": [
+    "patterns",
+    "no-banks"
+   ],
+   "ai": {
+    "aim": 0.043,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 8,
+    "pos": 1,
+    "safe": 0.24,
+    "sTry": 12,
+    "bank": 0.35,
+    "spin": true,
+    "power": 1
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 45,
+    "potsPerShot": 0.667,
+    "potsPerVisit": 2.162,
+    "foulsPerRack": 0.483,
+    "safetiesPerRack": 0.717,
+    "bankTriesPerRack": 0.033,
+    "banksMadePerRack": 1.733,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.117,
+    "breakPots": 0.9,
+    "potPower": 0.284,
+    "potCut": 0.762,
+    "drawPct": 75,
+    "followPct": 14.205
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.265,
+    "cueTravel": 478,
+    "drawPct": 80,
+    "followPct": 16,
+    "potCut": 0.805
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.239,
+      "spin": 0.17,
+      "cut": 0,
+      "travel": 400
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 609
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.327,
+      "spin": 0.47,
+      "cut": 0,
+      "travel": 527
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.261,
+      "spin": -0.45,
+      "cut": 0,
+      "travel": 772
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 558
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.325,
+      "spin": 0.37,
+      "cut": 0,
+      "travel": 503
+     }
+    ]
+   },
+   "venueIndex": 5
+  },
+  {
+   "id": "lark",
+   "venue": "seabreak-ferry",
+   "tags": [
+    "rail-position",
+    "position"
+   ],
+   "ai": {
+    "aim": 0.03,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 8,
+    "pos": 0.96,
+    "safe": 0.22,
+    "sTry": 8,
+    "bank": 1.1,
+    "spin": true,
+    "power": 1
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 63.333,
+    "potsPerShot": 0.694,
+    "potsPerVisit": 2.527,
+    "foulsPerRack": 0.4,
+    "safetiesPerRack": 0.583,
+    "bankTriesPerRack": 0.05,
+    "banksMadePerRack": 1.85,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.083,
+    "breakPots": 1.033,
+    "potPower": 0.29,
+    "potCut": 0.763,
+    "drawPct": 75.718,
+    "followPct": 9.138
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.263,
+    "cueTravel": 474,
+    "drawPct": 80,
+    "followPct": 12,
+    "potCut": 0.813
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.239,
+      "spin": 0.17,
+      "cut": 0,
+      "travel": 400
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.168,
+      "spin": -0.01,
+      "cut": 0,
+      "travel": 335
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.196,
+      "spin": 0.01,
+      "cut": 0,
+      "travel": 453
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "bank",
+      "target": 1,
+      "pocket": 5,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.418,
+      "spin": -0.7,
+      "cut": 0.9571448677827706,
+      "travel": 777
+     },
+     {
+      "kind": "bank",
+      "target": 1,
+      "pocket": 5,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.418,
+      "spin": -0.7,
+      "cut": 0.9571448677827706,
+      "travel": 777
+     },
+     {
+      "kind": "bank",
+      "target": 1,
+      "pocket": 5,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.418,
+      "spin": -0.7,
+      "cut": 0.9571448677827706,
+      "travel": 777
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     }
+    ]
+   },
+   "venueIndex": 6
+  },
+  {
+   "id": "bram",
+   "venue": "seabreak-ferry",
+   "tags": [
+    "kicks",
+    "safeties"
+   ],
+   "ai": {
+    "aim": 0.029,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 5,
+    "pos": 0.85,
+    "safe": 0.34,
+    "sTry": 16,
+    "bank": 1.2,
+    "spin": true,
+    "power": 1
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 48.333,
+    "potsPerShot": 0.697,
+    "potsPerVisit": 2.527,
+    "foulsPerRack": 0.433,
+    "safetiesPerRack": 0.8,
+    "bankTriesPerRack": 0.05,
+    "banksMadePerRack": 2,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.033,
+    "breakPots": 0.8,
+    "potPower": 0.287,
+    "potCut": 0.757,
+    "drawPct": 76.471,
+    "followPct": 10.428
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.266,
+    "cueTravel": 475,
+    "drawPct": 80,
+    "followPct": 8,
+    "potCut": 0.813
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.239,
+      "spin": 0.17,
+      "cut": 0,
+      "travel": 400
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 609
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.327,
+      "spin": 0.47,
+      "cut": 0,
+      "travel": 527
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.261,
+      "spin": -0.45,
+      "cut": 0,
+      "travel": 772
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 558
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.325,
+      "spin": 0.37,
+      "cut": 0,
+      "travel": 503
+     }
+    ]
+   },
+   "venueIndex": 6
+  },
+  {
+   "id": "uma",
+   "venue": "seabreak-ferry",
+   "tags": [
+    "two-way",
+    "closeouts"
+   ],
+   "ai": {
+    "aim": 0.027,
+    "psig": 0.035,
+    "brk": 0.8,
+    "look": 8,
+    "pos": 0.98,
+    "safe": 0.3,
+    "sTry": 16,
+    "bank": 0.8,
+    "spin": true,
+    "power": 1
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 58.333,
+    "potsPerShot": 0.705,
+    "potsPerVisit": 2.61,
+    "foulsPerRack": 0.2,
+    "safetiesPerRack": 0.867,
+    "bankTriesPerRack": 0.017,
+    "banksMadePerRack": 2.083,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.117,
+    "breakPots": 1.167,
+    "potPower": 0.3,
+    "potCut": 0.749,
+    "drawPct": 76.901,
+    "followPct": 11.549
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.265,
+    "cueTravel": 485,
+    "drawPct": 88,
+    "followPct": 8,
+    "potCut": 0.812
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.239,
+      "spin": 0.17,
+      "cut": 0,
+      "travel": 400
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 609
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.327,
+      "spin": 0.47,
+      "cut": 0,
+      "travel": 527
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.261,
+      "spin": -0.45,
+      "cut": 0,
+      "travel": 772
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 558
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.325,
+      "spin": 0.37,
+      "cut": 0,
+      "travel": 503
+     }
+    ]
+   },
+   "venueIndex": 6
+  },
+  {
+   "id": "celeste",
+   "venue": "gilded-hotel",
+   "tags": [
+    "straight-pots",
+    "position"
+   ],
+   "ai": {
+    "aim": 0.026,
+    "psig": 0.035,
+    "brk": 0.8,
+    "look": 8,
+    "pos": 0.96,
+    "safe": 0.25,
+    "sTry": 12,
+    "bank": 0.8,
+    "spin": true,
+    "power": 1,
+    "thin": 0.65
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 58.333,
+    "potsPerShot": 0.686,
+    "potsPerVisit": 2.279,
+    "foulsPerRack": 0.283,
+    "safetiesPerRack": 1.1,
+    "bankTriesPerRack": 0.083,
+    "banksMadePerRack": 1.983,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.167,
+    "breakPots": 0.8,
+    "potPower": 0.254,
+    "potCut": 0.864,
+    "drawPct": 41.24,
+    "followPct": 36.119
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.26,
+    "cueTravel": 542,
+    "drawPct": 28,
+    "followPct": 52,
+    "potCut": 0.824
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 251
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 251
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 251
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.47,
+      "cut": 0,
+      "travel": 298
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 609
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.285,
+      "spin": -0.01,
+      "cut": 0,
+      "travel": 443
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.261,
+      "spin": -0.45,
+      "cut": 0,
+      "travel": 772
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.225,
+      "spin": -0.06,
+      "cut": 0,
+      "travel": 760
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.237,
+      "spin": 0.25,
+      "cut": 0,
+      "travel": 799
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 558
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.325,
+      "spin": 0.37,
+      "cut": 0,
+      "travel": 503
+     }
+    ]
+   },
+   "venueIndex": 7
+  },
+  {
+   "id": "dorian",
+   "venue": "gilded-hotel",
+   "tags": [
+    "banks",
+    "safeties"
+   ],
+   "ai": {
+    "aim": 0.025,
+    "psig": 0.035,
+    "brk": 0.8,
+    "look": 5,
+    "pos": 0.9,
+    "safe": 0.33,
+    "sTry": 16,
+    "bank": 1.5,
+    "spin": true,
+    "power": 1
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 60,
+    "potsPerShot": 0.711,
+    "potsPerVisit": 2.784,
+    "foulsPerRack": 0.25,
+    "safetiesPerRack": 0.733,
+    "bankTriesPerRack": 0.017,
+    "banksMadePerRack": 2.167,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.1,
+    "breakPots": 0.967,
+    "potPower": 0.292,
+    "potCut": 0.769,
+    "drawPct": 84.11,
+    "followPct": 6.575
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.265,
+    "cueTravel": 485,
+    "drawPct": 88,
+    "followPct": 8,
+    "potCut": 0.812
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.242,
+      "spin": -0.7,
+      "cut": 0.9686953948025874,
+      "travel": 307
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.239,
+      "spin": 0.17,
+      "cut": 0,
+      "travel": 400
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 609
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.327,
+      "spin": 0.47,
+      "cut": 0,
+      "travel": 527
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "bank",
+      "target": 1,
+      "pocket": 5,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.418,
+      "spin": -0.7,
+      "cut": 0.9571448677827706,
+      "travel": 777
+     },
+     {
+      "kind": "bank",
+      "target": 1,
+      "pocket": 5,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.418,
+      "spin": -0.7,
+      "cut": 0.9571448677827706,
+      "travel": 777
+     },
+     {
+      "kind": "bank",
+      "target": 1,
+      "pocket": 5,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.418,
+      "spin": -0.7,
+      "cut": 0.9571448677827706,
+      "travel": 777
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 558
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.325,
+      "spin": 0.37,
+      "cut": 0,
+      "travel": 503
+     }
+    ]
+   },
+   "venueIndex": 7
+  },
+  {
+   "id": "esme",
+   "venue": "gilded-hotel",
+   "tags": [
+    "patterns",
+    "safeties",
+    "combos"
+   ],
+   "ai": {
+    "aim": 0.021,
+    "psig": 0.03,
+    "brk": 0.5,
+    "look": 8,
+    "pos": 1,
+    "safe": 0.32,
+    "sTry": 18,
+    "bank": 1.15,
+    "spin": true,
+    "power": 1,
+    "combo": true,
+    "thin": 0.25
+   },
+   "vsSena": {
+    "racks": 60,
+    "winPct": 60,
+    "potsPerShot": 0.707,
+    "potsPerVisit": 2.724,
+    "foulsPerRack": 0.217,
+    "safetiesPerRack": 0.667,
+    "bankTriesPerRack": 0.067,
+    "banksMadePerRack": 2.317,
+    "comboTriesPerRack": 0.067,
+    "combosMadePerRack": 0.2,
+    "breakPots": 1.167,
+    "potPower": 0.26,
+    "potCut": 0.864,
+    "drawPct": 37.435,
+    "followPct": 37.173
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.259,
+    "cueTravel": 541,
+    "drawPct": 28,
+    "followPct": 52,
+    "potCut": 0.824
+   },
+   "authoredSpots": {
+    "open-pot": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 251
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 251
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.182,
+      "spin": 0.7,
+      "cut": 0.9989276187930293,
+      "travel": 251
+     }
+    ],
+    "combo-look": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.261,
+      "spin": -0.7,
+      "cut": 0.794103954648219,
+      "travel": 478
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.261,
+      "spin": -0.7,
+      "cut": 0.794103954648219,
+      "travel": 478
+     },
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.261,
+      "spin": -0.7,
+      "cut": 0.794103954648219,
+      "travel": 478
+     }
+    ],
+    "bank-early": [
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     },
+     {
+      "kind": "bank",
+      "target": 6,
+      "pocket": 4,
+      "bank": true,
+      "combo": false,
+      "safety": false,
+      "pow": 0.381,
+      "spin": -0.7,
+      "cut": 0.65602146223817,
+      "travel": 996
+     }
+    ],
+    "bank-late": [
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.339,
+      "spin": -0.7,
+      "cut": 0.6767538363418353,
+      "travel": 868
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.339,
+      "spin": -0.7,
+      "cut": 0.6767538363418353,
+      "travel": 868
+     },
+     {
+      "kind": "pot",
+      "target": 6,
+      "pocket": 3,
+      "bank": false,
+      "combo": true,
+      "safety": false,
+      "pow": 0.339,
+      "spin": -0.7,
+      "cut": 0.6767538363418353,
+      "travel": 868
+     }
+    ],
+    "safety-mid": [
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     },
+     {
+      "kind": "pot",
+      "target": 2,
+      "pocket": 2,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.482,
+      "spin": 0,
+      "cut": 0.4896691482515779,
+      "travel": 1406
+     }
+    ],
+    "safety-sunset": [
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     },
+     {
+      "kind": "pot",
+      "target": 7,
+      "pocket": 5,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 0.632,
+      "spin": -0.7,
+      "cut": 0.3288442772979888,
+      "travel": 2345
+     }
+    ],
+    "safety-late": [
+     {
+      "kind": "pot",
+      "target": 5,
+      "pocket": 0,
+      "bank": false,
+      "combo": false,
+      "safety": false,
+      "pow": 1,
+      "spin": 0,
+      "cut": 0.20365252362757796,
+      "travel": 1491
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.298,
+      "spin": 0.16,
+      "cut": 0,
+      "travel": 558
+     },
+     {
+      "kind": "safety",
+      "target": -1,
+      "pocket": -1,
+      "bank": false,
+      "combo": false,
+      "safety": true,
+      "pow": 0.325,
+      "spin": 0.37,
+      "cut": 0,
+      "travel": 503
+     }
+    ]
+   },
+   "venueIndex": 7
+  }
+ ],
+ "early": [
+  {
+   "id": "mia",
+   "gate": 0,
+   "ai": {
+    "aim": 0.34,
+    "psig": 0.08,
+    "brk": 1.2,
+    "look": 3,
+    "pos": 0.5,
+    "safe": 0.1,
+    "sTry": 4,
+    "bank": 0.3,
+    "spin": false,
+    "power": 0.95
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 40,
+    "potsPerShot": 0.479,
+    "potsPerVisit": 0.935,
+    "foulsPerRack": 1.283,
+    "safetiesPerRack": 1.833,
+    "bankTriesPerRack": 0.017,
+    "banksMadePerRack": 1.75,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.067,
+    "breakPots": 0.767,
+    "potPower": 0.23,
+    "potCut": 0.818,
+    "drawPct": 47.253,
+    "followPct": 30.403
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.237,
+    "cueTravel": 409,
+    "drawPct": 40,
+    "followPct": 52,
+    "potCut": 0.796
+   }
+  },
+  {
+   "id": "jay",
+   "gate": 0,
+   "ai": {
+    "aim": 0.36,
+    "psig": 0.12,
+    "brk": 1,
+    "look": 3,
+    "pos": 0.25,
+    "safe": 0.04,
+    "sTry": 2,
+    "bank": 1.4,
+    "spin": false,
+    "power": 1.15
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 46.667,
+    "potsPerShot": 0.518,
+    "potsPerVisit": 1.062,
+    "foulsPerRack": 1.2,
+    "safetiesPerRack": 1.133,
+    "bankTriesPerRack": 0.1,
+    "banksMadePerRack": 2.05,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.167,
+    "breakPots": 0.733,
+    "potPower": 0.272,
+    "potCut": 0.804,
+    "drawPct": 47.059,
+    "followPct": 33.155
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.252,
+    "cueTravel": 434,
+    "drawPct": 40,
+    "followPct": 44,
+    "potCut": 0.807
+   }
+  },
+  {
+   "id": "mara",
+   "gate": 280,
+   "ai": {
+    "aim": 0.25,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 4,
+    "pos": 0.5,
+    "safe": 0.08,
+    "sTry": 8,
+    "bank": 0.3,
+    "spin": true,
+    "power": 0.84
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 41.667,
+    "potsPerShot": 0.515,
+    "potsPerVisit": 1.066,
+    "foulsPerRack": 0.85,
+    "safetiesPerRack": 1.567,
+    "bankTriesPerRack": 0.017,
+    "banksMadePerRack": 1.767,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.25,
+    "breakPots": 0.8,
+    "potPower": 0.21,
+    "potCut": 0.798,
+    "drawPct": 7.738,
+    "followPct": 74.008
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 20,
+    "power": 0.219,
+    "cueTravel": 420,
+    "drawPct": 4.348,
+    "followPct": 91.304,
+    "potCut": 0.833
+   }
+  },
+  {
+   "id": "leo",
+   "gate": 280,
+   "ai": {
+    "aim": 0.24,
+    "psig": 0.1,
+    "brk": 0.8,
+    "look": 3,
+    "pos": 0.15,
+    "safe": 0.03,
+    "sTry": 8,
+    "bank": 0.8,
+    "spin": true,
+    "power": 1.2,
+    "thin": 0.5
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 56.667,
+    "potsPerShot": 0.579,
+    "potsPerVisit": 1.417,
+    "foulsPerRack": 0.8,
+    "safetiesPerRack": 1.017,
+    "bankTriesPerRack": 0.067,
+    "banksMadePerRack": 1.917,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.1,
+    "breakPots": 0.9,
+    "potPower": 0.277,
+    "potCut": 0.835,
+    "drawPct": 50.203,
+    "followPct": 28.049
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.264,
+    "cueTravel": 436,
+    "drawPct": 40,
+    "followPct": 52,
+    "potCut": 0.818
+   }
+  },
+  {
+   "id": "dani",
+   "gate": 280,
+   "ai": {
+    "aim": 0.23,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 4,
+    "pos": 0.55,
+    "safe": 0.12,
+    "sTry": 8,
+    "bank": 1.15,
+    "spin": true,
+    "power": 1
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 75,
+    "potsPerShot": 0.581,
+    "potsPerVisit": 1.433,
+    "foulsPerRack": 0.733,
+    "safetiesPerRack": 1.433,
+    "bankTriesPerRack": 0.017,
+    "banksMadePerRack": 2.4,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.083,
+    "breakPots": 0.967,
+    "potPower": 0.244,
+    "potCut": 0.81,
+    "drawPct": 51.515,
+    "followPct": 27.879
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.259,
+    "cueTravel": 473,
+    "drawPct": 60,
+    "followPct": 32,
+    "potCut": 0.783
+   }
+  },
+  {
+   "id": "dex",
+   "gate": 420,
+   "ai": {
+    "aim": 0.19,
+    "psig": 0.06,
+    "brk": 0.8,
+    "look": 5,
+    "pos": 0.65,
+    "safe": 0.18,
+    "sTry": 6,
+    "bank": 1.6,
+    "spin": true,
+    "power": 1
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 81.667,
+    "potsPerShot": 0.595,
+    "potsPerVisit": 1.541,
+    "foulsPerRack": 0.583,
+    "safetiesPerRack": 1.183,
+    "bankTriesPerRack": 0.017,
+    "banksMadePerRack": 2.233,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.167,
+    "breakPots": 1,
+    "potPower": 0.259,
+    "potCut": 0.79,
+    "drawPct": 52.236,
+    "followPct": 29.878
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 13.333,
+    "power": 0.265,
+    "cueTravel": 471,
+    "drawPct": 52,
+    "followPct": 28,
+    "potCut": 0.782
+   }
+  },
+  {
+   "id": "ines",
+   "gate": 420,
+   "ai": {
+    "aim": 0.17,
+    "psig": 0.05,
+    "brk": 0.8,
+    "look": 6,
+    "pos": 0.75,
+    "safe": 0.38,
+    "sTry": 12,
+    "bank": 0.8,
+    "spin": true,
+    "power": 0.95
+   },
+   "vsMia": {
+    "racks": 60,
+    "winPct": 75,
+    "potsPerShot": 0.552,
+    "potsPerVisit": 1.276,
+    "foulsPerRack": 0.767,
+    "safetiesPerRack": 2.017,
+    "bankTriesPerRack": 0,
+    "banksMadePerRack": 2.05,
+    "comboTriesPerRack": 0,
+    "combosMadePerRack": 0.067,
+    "breakPots": 0.967,
+    "potPower": 0.239,
+    "potCut": 0.802,
+    "drawPct": 51.753,
+    "followPct": 29.897
+   },
+   "spots": {
+    "reads": 60,
+    "bankPct": 0,
+    "comboPct": 0,
+    "safetyPct": 16.667,
+    "power": 0.243,
+    "cueTravel": 398,
+    "drawPct": 50,
+    "followPct": 37.5,
+    "potCut": 0.801
+   }
+  }
+ ],
+ "difficulty": [
+  {
+   "venue": "maple-rec",
+   "vsMiaWinPct": 48.334,
+   "vsSenaWinPct": null,
+   "potsPerShot": 0.502,
+   "meanAimDeg": 0.35
+  },
+  {
+   "venue": "bowling-annex",
+   "vsMiaWinPct": 66.111,
+   "vsSenaWinPct": 39.444,
+   "potsPerShot": 0.634,
+   "meanAimDeg": 0.208
+  },
+  {
+   "venue": "brickworks",
+   "vsMiaWinPct": null,
+   "vsSenaWinPct": 28.889,
+   "potsPerShot": 0.608,
+   "meanAimDeg": 0.13
+  },
+  {
+   "venue": "sunset-motel",
+   "vsMiaWinPct": null,
+   "vsSenaWinPct": 42.222,
+   "potsPerShot": 0.631,
+   "meanAimDeg": 0.096
+  },
+  {
+   "venue": "cedar-lodge",
+   "vsMiaWinPct": null,
+   "vsSenaWinPct": 43.333,
+   "potsPerShot": 0.638,
+   "meanAimDeg": 0.072
+  },
+  {
+   "venue": "marble-gallery",
+   "vsMiaWinPct": null,
+   "vsSenaWinPct": 46.667,
+   "potsPerShot": 0.669,
+   "meanAimDeg": 0.046
+  },
+  {
+   "venue": "seabreak-ferry",
+   "vsMiaWinPct": null,
+   "vsSenaWinPct": 56.666,
+   "potsPerShot": 0.699,
+   "meanAimDeg": 0.029
+  },
+  {
+   "venue": "gilded-hotel",
+   "vsMiaWinPct": null,
+   "vsSenaWinPct": 59.444,
+   "potsPerShot": 0.701,
+   "meanAimDeg": 0.024
+  }
+ ],
+ "checks": [
+  {
+   "venue": "maple-rec",
+   "claim": "benny banks more than nell",
+   "pass": false,
+   "detail": "0.033 vs 0"
+  },
+  {
+   "venue": "maple-rec",
+   "claim": "benny hits harder (planned power) more than nell",
+   "pass": true,
+   "detail": "0.253 vs 0.222"
+  },
+  {
+   "venue": "maple-rec",
+   "claim": "nell picks straighter pots (cut cosine) more than benny",
+   "pass": true,
+   "detail": "0.867 vs 0.813"
+  },
+  {
+   "venue": "maple-rec",
+   "claim": "jo runs more balls per visit more than benny",
+   "pass": false,
+   "detail": "1.213 vs 1.222"
+  },
+  {
+   "venue": "bowling-annex",
+   "claim": "milo takes combinations more than kitra",
+   "pass": false,
+   "detail": "0.167 vs 0"
+  },
+  {
+   "venue": "bowling-annex",
+   "claim": "milo takes combinations more than piper",
+   "pass": false,
+   "detail": "0.167 vs 0"
+  },
+  {
+   "venue": "bowling-annex",
+   "claim": "kitra hits harder (planned power) more than milo",
+   "pass": false,
+   "detail": "0.254 vs 0.256"
+  },
+  {
+   "venue": "bowling-annex",
+   "claim": "piper runs more balls per visit more than kitra",
+   "pass": true,
+   "detail": "1.925 vs 1.873"
+  },
+  {
+   "venue": "brickworks",
+   "claim": "rue banks more than cal",
+   "pass": false,
+   "detail": "0.017 vs 0"
+  },
+  {
+   "venue": "brickworks",
+   "claim": "vera plays safeties more than rue",
+   "pass": true,
+   "detail": "2.934 vs 2.083"
+  },
+  {
+   "venue": "brickworks",
+   "claim": "vera plays safeties more than cal",
+   "pass": true,
+   "detail": "2.934 vs 2.233"
+  },
+  {
+   "venue": "brickworks",
+   "claim": "vera hits harder (Cal plays softer stun pace) more than cal",
+   "pass": true,
+   "detail": "0.254 vs 0.235"
+  },
+  {
+   "venue": "sunset-motel",
+   "claim": "marcel hits harder (Skye: soft pace) more than skye",
+   "pass": true,
+   "detail": "0.262 vs 0.228"
+  },
+  {
+   "venue": "sunset-motel",
+   "claim": "tali plays safeties more than skye",
+   "pass": false,
+   "detail": "2.283 vs 3"
+  },
+  {
+   "venue": "sunset-motel",
+   "claim": "marcel banks more than skye",
+   "pass": false,
+   "detail": "0.017 vs 0"
+  },
+  {
+   "venue": "sunset-motel",
+   "claim": "marcel moves the cue ball further (cushion routes vs short leaves) more than skye",
+   "pass": false,
+   "detail": "448 vs 476"
+  },
+  {
+   "venue": "cedar-lodge",
+   "claim": "rhea plays safeties more than anton",
+   "pass": false,
+   "detail": "2.3 vs 2.283"
+  },
+  {
+   "venue": "cedar-lodge",
+   "claim": "rhea plays safeties more than hollis",
+   "pass": false,
+   "detail": "2.3 vs 2.3"
+  },
+  {
+   "venue": "cedar-lodge",
+   "claim": "hollis banks more than anton",
+   "pass": false,
+   "detail": "0.067 vs 0.033"
+  },
+  {
+   "venue": "marble-gallery",
+   "claim": "ivo takes combinations more than dahlia",
+   "pass": false,
+   "detail": "0.05 vs 0"
+  },
+  {
+   "venue": "marble-gallery",
+   "claim": "ivo takes combinations more than zuri",
+   "pass": false,
+   "detail": "0.05 vs 0"
+  },
+  {
+   "venue": "marble-gallery",
+   "claim": "dahlia banks (Zuri avoids banks) more than zuri",
+   "pass": false,
+   "detail": "0 vs 0.033"
+  },
+  {
+   "venue": "marble-gallery",
+   "claim": "ivo hits harder (Dahlia: stop and draw) more than dahlia",
+   "pass": true,
+   "detail": "0.259 vs 0.235"
+  },
+  {
+   "venue": "seabreak-ferry",
+   "claim": "bram plays safeties more than lark",
+   "pass": false,
+   "detail": "2.133 vs 1.916"
+  },
+  {
+   "venue": "seabreak-ferry",
+   "claim": "lark banks (rail routes) more than uma",
+   "pass": false,
+   "detail": "0.05 vs 0.017"
+  },
+  {
+   "venue": "seabreak-ferry",
+   "claim": "uma plays safeties (two-way) more than lark",
+   "pass": true,
+   "detail": "2.2 vs 1.916"
+  },
+  {
+   "venue": "gilded-hotel",
+   "claim": "dorian banks more than celeste",
+   "pass": false,
+   "detail": "0.017 vs 0.083"
+  },
+  {
+   "venue": "gilded-hotel",
+   "claim": "esme takes combinations more than celeste",
+   "pass": false,
+   "detail": "0.067 vs 0"
+  },
+  {
+   "venue": "gilded-hotel",
+   "claim": "celeste picks straighter pots (refuses thin cuts) more than dorian",
+   "pass": true,
+   "detail": "0.824 vs 0.812"
+  },
+  {
+   "venue": "bowling-annex",
+   "claim": "bowling-annex is harder than maple-rec",
+   "pass": true,
+   "detail": "vs Mia 66.111% vs 48.334%"
+  },
+  {
+   "venue": "brickworks",
+   "claim": "brickworks is harder than bowling-annex",
+   "pass": false,
+   "detail": "vs Sena 28.889% vs 39.444%"
+  },
+  {
+   "venue": "sunset-motel",
+   "claim": "sunset-motel is harder than brickworks",
+   "pass": true,
+   "detail": "vs Sena 42.222% vs 28.889%"
+  },
+  {
+   "venue": "cedar-lodge",
+   "claim": "cedar-lodge is harder than sunset-motel",
+   "pass": true,
+   "detail": "vs Sena 43.333% vs 42.222%"
+  },
+  {
+   "venue": "marble-gallery",
+   "claim": "marble-gallery is harder than cedar-lodge",
+   "pass": true,
+   "detail": "vs Sena 46.667% vs 43.333%"
+  },
+  {
+   "venue": "seabreak-ferry",
+   "claim": "seabreak-ferry is harder than marble-gallery",
+   "pass": true,
+   "detail": "vs Sena 56.666% vs 46.667%"
+  },
+  {
+   "venue": "gilded-hotel",
+   "claim": "gilded-hotel is harder than seabreak-ferry",
+   "pass": true,
+   "detail": "vs Sena 59.444% vs 56.666%"
+  },
+  {
+   "venue": "maple-rec",
+   "claim": "nell is no stronger than the 280 XP rivals (Mara, Leo, Dani)",
+   "pass": true,
+   "detail": "36.667% vs best 75%"
+  },
+  {
+   "venue": "maple-rec",
+   "claim": "benny is no stronger than the 280 XP rivals (Mara, Leo, Dani)",
+   "pass": true,
+   "detail": "51.667% vs best 75%"
+  },
+  {
+   "venue": "maple-rec",
+   "claim": "jo is no stronger than the 280 XP rivals (Mara, Leo, Dani)",
+   "pass": true,
+   "detail": "56.667% vs best 75%"
+  },
+  {
+   "venue": "bowling-annex",
+   "claim": "kitra is no stronger than the 420 XP rivals (Dex, Ines)",
+   "pass": true,
+   "detail": "65% vs best 81.667%"
+  },
+  {
+   "venue": "bowling-annex",
+   "claim": "milo is no stronger than the 420 XP rivals (Dex, Ines)",
+   "pass": true,
+   "detail": "66.667% vs best 81.667%"
+  },
+  {
+   "venue": "bowling-annex",
+   "claim": "piper is no stronger than the 420 XP rivals (Dex, Ines)",
+   "pass": true,
+   "detail": "66.667% vs best 81.667%"
+  }
+ ]
+}

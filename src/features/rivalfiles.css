@@ -1,0 +1,176 @@
+/* Rival Files: compact detail sheet from the Career rival card */
+.rc-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.rc-wrap .rival-card.sel {
+  padding-bottom: 56px;
+}
+.rc-wrap .rf-open {
+  position: absolute;
+  left: 96px;
+  bottom: 10px;
+  min-height: 40px;
+  padding: 0 14px;
+  gap: 6px;
+  font-size: 15px;
+}
+.rc-wrap .rf-open svg {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 359px) {
+  .rc-wrap .rf-open {
+    left: 12px;
+  }
+}
+
+.sheet.rfile {
+  width: min(100%, 460px);
+  gap: 12px;
+  text-align: left;
+  font-size: 15px;
+}
+.rfile .small,
+.rfile .muted {
+  font-size: 14px;
+}
+.rf-head {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.rf-head .avatar.lg {
+  width: 64px;
+  height: 64px;
+}
+.rf-head h2 {
+  text-align: left;
+  font-size: 28px;
+  margin: 0;
+  line-height: 1;
+}
+.rf-str {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+.rf-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(201, 189, 230, 0.18);
+}
+.rf-sec h3 {
+  margin: 0;
+}
+.rf-sec p {
+  margin: 0;
+  line-height: 1.4;
+}
+.rf-tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rf-tags li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.35;
+}
+.rf-tags b {
+  font-family: var(--display);
+  font-size: 17px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--amber);
+}
+.rf-prof summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--lav);
+}
+.rf-prof ul {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rf-prof li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+.rf-prof li span:last-child {
+  text-align: right;
+}
+.rf-rec {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+.rf-rec div {
+  background: rgba(23, 15, 41, 0.55);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.rf-rec dt {
+  font-size: 13px;
+  color: var(--lav);
+}
+.rf-rec dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+  font-size: 16px;
+}
+.rf-strip {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rf-strip li {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 16px;
+}
+/* letter + shape carry the meaning; color only reinforces it */
+.rf-strip .rf-W {
+  background: #1f7a5c;
+  color: #eafff6;
+  border: 2px solid #5fd3a0;
+}
+.rf-strip .rf-L {
+  background: transparent;
+  color: #ffd2d2;
+  border: 2px dashed #c86a6a;
+}
+.rf-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}

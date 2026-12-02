@@ -16,6 +16,7 @@ import type { SaveData, LiveMatch, GuideMode, Mode } from './save';
 import { sfx } from '../audio/engine';
 import { art } from '../art';
 import { tableLook } from '../render/look';
+import { rackEquipped } from '../features/studio';
 import { PotPredictor } from '../render/potcheck';
 import { icon } from '../ui/icons';
 import { esc } from '../ui/screens';
@@ -103,6 +104,54 @@ export interface StartOpts {
   encounter?: number;
   /** District Tour stop (mode 'tour') */
   tour?: { tourId: string; stop: number };
+  /** local, unsettled rack (modes 'versus' and 'breaklab'): never touches s.live, never settles */
+  local?: LocalOpts;
+}
+
+/** one settled Break Lab break, read straight from the real judge */
+export interface BreakShot {
+  pre: Ball[];
+  post: Ball[];
+  events: SimEvent[];
+  judgement: Judgement;
+  strike: Strike;
+  /** cue ball position at contact */
+  cue: { x: number; y: number };
+}
+
+/**
+ * Local rack hooks (V8 Local Versus and Break Lab). The feature owns persistence and the end of the
+ * rack: the controller never calls host.setLive or host.finishRack for a local rack.
+ */
+export interface LocalOpts {
+  kind: 'versus' | 'breaklab';
+  /** the rack to play (a fresh newRack or a restored session) */
+  live: LiveMatch;
+  /** side names (versus) */
+  names?: [string, string];
+  title?: string;
+  subtitle?: string;
+  leaveLabel?: string;
+  /** shared guide (versus): overrides the settings guide while this rack runs */
+  guide?(): GuideMode;
+  setGuide?(g: GuideMode): void;
+  /** extra HUD toggles: [action, label][] */
+  toggles?: [string, string][];
+  /** series score text for the scoreboard */
+  score?(): string;
+  /** ball in hand: restrict the cue ball to an allowed circle (Break Lab presets) */
+  zone?: { x: number; y: number; r: number };
+  /** Break Lab: inputs to restore on start (one-tap Retry keeps the last setup) */
+  prefill?: { x: number; y: number; ang: number; pow: number; a: number; b: number };
+  /** persist the rack state (instead of s.live) */
+  save(live: LiveMatch): void;
+  /** versus: a turn is ready to aim (the feature shows the handoff and holds input) */
+  onTurn?(side: 0 | 1): void;
+  /** versus: the rack has a result */
+  finish?(live: LiveMatch): void;
+  /** Break Lab: the break settled */
+  onBreak?(r: BreakShot): void;
+  onLeave?(): void;
 }
 
 type Phase = 'aim' | 'stroke' | 'roll' | 'pace' | 'ai' | 'ai-move' | 'done' | 'lesson-end';
@@ -196,6 +245,10 @@ export class MatchController {
   private longFrames = 0;
   private statsT = 0;
   rackOverAt = 0;
+  /** V8 local rack (Local Versus, Break Lab) */
+  local: LocalOpts | null = null;
+  /** input ignored until this time (a handoff's Continue gesture never aims or shoots) */
+  private inputAfter = 0;
 
   constructor(host: Host, opts: StartOpts) {
     this.host = host;
@@ -223,6 +276,12 @@ export class MatchController {
         this.balls = rack(opts.seed ?? (Date.now() & 0xffffff));
         this.balls[0].x = HEAD_STRING - 40;
       }
+    } else if (opts.local) {
+      // local rack: the feature supplies (and persists) the rack; s.live is never read or written
+      this.local = opts.local;
+      this.live = opts.local.live;
+      this.core = this.live.core;
+      this.balls = this.core.balls;
     } else if (opts.live) {
       this.live = opts.live;
       this.core = opts.live.core;
@@ -262,13 +321,33 @@ export class MatchController {
     return !!this.core;
   }
   get rivalName(): string {
+    if (this.versus) return this.local!.names?.[1] ?? 'Player 2';
     return this.live ? rival(this.live.rivalId).name : '';
+  }
+  /** Local Versus: both sides are human, the AI never runs */
+  private get versus(): boolean {
+    return this.local?.kind === 'versus';
+  }
+  private isHuman(side: number): boolean {
+    return side === 0 || this.versus;
+  }
+  /** display name of a side ('You' / rival, or the two local player names) */
+  private nameOf(side: number): string {
+    if (this.versus) return this.local!.names?.[side] ?? `Player ${side + 1}`;
+    return side === 0 ? 'You' : this.rivalName;
+  }
+  /** persist the rack: s.live for ordinary racks, the feature's own store for local racks */
+  private saveLive(): void {
+    if (this.local) {
+      if (this.live) this.local.save(this.live);
+    } else this.host.setLive(this.live);
   }
   private settings() {
     return this.host.save().settings;
   }
   private guideMode(): GuideMode {
     if (this.mode === 'tutorial') return 'full';
+    if (this.local?.guide) return this.local.guide();
     let g = this.settings().guide;
     const c = this.live?.cupId ? getCup(this.live.cupId) : null;
     if (c && GUIDE_ORDER.indexOf(g) < GUIDE_ORDER.indexOf(c.guideMax)) g = c.guideMax;
@@ -308,7 +387,9 @@ export class MatchController {
     };
     this.scene = new Scene(this.els.canvas as HTMLCanvasElement);
     this.scene.setBackground(q('.table-canvas') as HTMLCanvasElement);
-    this.scene.setLook(tableLook(s));
+    // a resumed rack keeps the cloth and rails it started with (rack-start snapshot, see features/studio)
+    const eq0 = rackEquipped(s, this.live);
+    this.scene.setLook(tableLook(s, { felt: eq0.felt ?? undefined, trim: eq0.trim ?? undefined, balls: eq0.balls ?? undefined }));
     this.bind();
     this.layout();
     this.start();
@@ -336,7 +417,9 @@ export class MatchController {
       : isLesson
       ? `<div class="card lesson-card hud"><div class="lesson-row" style="grid-template-columns:44px 1fr"><div class="badge" style="width:44px;height:44px"><b>${lessonTarget(this.lesson!) >= 0 ? lessonTarget(this.lesson!) : '•'}</b></div><div><div class="kicker">${isNight ? `Encounter ${this.encounter + 1} · <span class="night-shots">${this.shotsLabel()}</span>` : `${this.lesson!.skill}${this.lesson!.precision === 'precise' ? ' · precise' : ''}`}</div><div class="lc-text">${this.lesson!.text}</div></div></div></div>`
       : '';
-    const toggles = isPractice
+    const toggles = this.local?.kind === 'breaklab'
+      ? `<button class="tg" data-act="guide">Guide</button>${(this.local.toggles ?? []).map(([a, l]) => `<button class="tg" data-act="${a}">${esc(l)}</button>`).join('')}`
+      : isPractice
       ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="rerack">Re-rack</button><button class="tg" data-act="undo">Undo shot</button><button class="tg" data-act="review">Review</button>`
       : isSandbox
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="retry">Retry</button>${(this.sandbox!.toggles ?? []).map(([a, l]) => `<button class="tg" data-act="${a}">${esc(l)}</button>`).join('')}`
@@ -352,7 +435,7 @@ export class MatchController {
       <canvas class="match-canvas" aria-label="Pool table. Drag on the table to aim."></canvas>
       <header class="mt-top hud">
         <button class="icon-btn" data-act="pause" aria-label="Pause">${icon('pause')}</button>
-        ${top}
+        ${this.local ? this.localTop() : top}
         <button class="icon-btn" data-act="rules" aria-label="Rules">${icon('info')}</button>
       </header>
       ${lessonCard}
@@ -379,6 +462,14 @@ export class MatchController {
       <div class="toast" role="status" aria-live="polite"></div>
       <div class="stats-overlay" style="display:${s.settings.showStats ? 'block' : 'none'}"></div>
     `.replace('<div class="ctrl hud">', `<div class="ctrl hud ${hand}">`);
+  }
+
+  /** scoreboard for a local rack: a titled single card (Break Lab) or two named players (Local Versus) */
+  private localTop(): string {
+    const l = this.local!;
+    if (l.kind === 'breaklab') return `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${esc(l.title ?? 'Break Lab')}</div><div class="muted small">${esc(l.subtitle ?? 'Practice · no awards')}</div></div></div></div>`;
+    const side = (i: 0 | 1) => `<div class="sb-side ${i ? 'r them' : 'me'}"><div class="avatar vs-av" aria-hidden="true">P${i + 1}</div><div class="sb-info"><div class="nm">${esc(this.nameOf(i))}</div><div class="mini-balls ${i ? 'theirs' : 'mine'}"></div></div></div>`;
+    return `<div class="scoreboard vs-board">${side(0)}<div class="sb-mid"><span class="turn-badge"></span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>${side(1)}</div>`;
   }
 
   layout(): void {
@@ -415,7 +506,9 @@ export class MatchController {
       if (this.core.pending) {
         // reloaded mid-roll: finish the committed stroke silently, exactly once
         const j = finishPending(this.core);
-        this.host.setLive(this.live);
+        // finishPending replays from a copy of the pre-shot table: draw the settled balls, not the stale array
+        this.balls = this.core.balls;
+        this.saveLive();
         if (j) this.feedback(j, true);
       }
       if (this.core.result) {
@@ -457,14 +550,27 @@ export class MatchController {
       }
       this.power = c.rules.isBreak ? 0.8 : 0.55;
       this.defaultAim();
-      this.host.setLive(this.live);
-      if (c.rules.turn === 0) {
+      const pf = this.local?.prefill;
+      if (pf && c.rules.isBreak) {
+        // Break Lab Retry: the same setup as last time, still snapped to a legal spot in the zone
+        const z = this.clampZone(pf.x, pf.y);
+        placeCueBall(c, z.x, z.y);
+        this.ang = pf.ang;
+        this.aimMoved = true;
+        this.power = Math.max(0.02, Math.min(1, pf.pow));
+        this.spinA = pf.a;
+        this.spinB = pf.b;
+      }
+      this.saveLive();
+      if (this.isHuman(c.rules.turn)) {
         this.phase = 'aim';
         this.aimedSent = false;
         queueMicrotask(() => this.phase === 'aim' && this.host.coach?.({ t: 'turn', bih: this.bihActive() && !this.core?.rules.isBreak, brk: !!this.core?.rules.isBreak, on8: this.isOn8(), shots: this.playerShots }));
         const cupDef = this.live?.cupId ? getCup(this.live.cupId) : null;
         this.clock = cupDef && cupDef.clock > 0 ? cupDef.clock : -1;
         this.updateCall();
+        // Local Versus: the feature shows the handoff card and holds input until Continue
+        if (this.versus) this.local!.onTurn?.(c.rules.turn);
       } else {
         this.startAi();
       }
@@ -515,13 +621,13 @@ export class MatchController {
     if (this.phase !== 'aim') return false;
     if (this.mode === 'practice') return true;
     if (this.lesson) return !!this.lesson.place && this.lessonStep === 0;
-    if (this.core) return this.core.rules.turn === 0 && this.core.rules.bih !== 'none';
+    if (this.core) return this.isHuman(this.core.rules.turn) && this.core.rules.bih !== 'none';
     return false;
   }
 
   /** player shot */
   shoot(power: number): void {
-    if (this.phase !== 'aim' || this.paused || this.suspended || this.held) return;
+    if (this.phase !== 'aim' || this.paused || this.suspended || this.held || performance.now() < this.inputAfter) return;
     if (!this.balls[0].on) return;
     const pow = Math.max(0.02, Math.min(1, power));
     const call: ShotCall = { pocket8: this.pocket8, safety: this.safety, bankPocket: this.bankOn ? this.bankPocket : -1 };
@@ -552,7 +658,7 @@ export class MatchController {
     if (this.core) {
       beginShot(this.core, st.strike, st.call);
       // persist the pre-shot snapshot and stroke at cue contact, before advancing
-      this.host.setLive(this.live);
+      this.saveLive();
     } else {
       this.lastShotPre = cloneBalls(this.balls);
       applyStrike(this.balls, strikeVec(st.strike));
@@ -579,7 +685,7 @@ export class MatchController {
         console.warn('[rackside] shot hit the 16 s safety bound; restoring the pre-shot table', c.id, c.shotNo);
         abortPending(c);
         this.balls = c.balls;
-        this.host.setLive(this.live);
+        this.saveLive();
         this.toast('That shot ran too long and was reset. Take it again.', 'foul');
         this.beginTurn();
         return;
@@ -591,23 +697,37 @@ export class MatchController {
       const turnRules = pend ? { open: pend.rules.open, groups: [pend.rules.groups[0], pend.rules.groups[1]] as [string | null, string | null], bih: pend.rules.bih, isBreak: pend.rules.isBreak, onEight: onEight(pend.rules, pend.pre, 0) } : null;
       const turnCall = pend ? { ...pend.call } : null;
       const j = resolveShot(c, sim);
-      if (turnPre && turnRules && turnCall && this.lastStrike) {
+      if (this.local?.kind === 'breaklab' && pend && pend.rules.isBreak) {
+        // Break Lab: one break, judged by the real rules, then the feature shows the read-out
+        this.pushReview();
+        this.balls = c.balls;
+        this.saveLive();
+        this.phase = 'lesson-end';
+        if (j.legalBreak) sfx.chime();
+        else sfx.foul();
+        const cue = pend.pre[0];
+        const r: BreakShot = { pre: cloneBalls(pend.pre), post: cloneBalls(c.balls), events: sim.events.slice(), judgement: j, strike: this.lastStrike ? { ...this.lastStrike } : { ...pend.strike }, cue: { x: cue.x, y: cue.y } };
+        this.updateHud();
+        setTimeout(() => this.local?.onBreak?.(r), 350);
+        return;
+      }
+      if (!this.local && turnPre && turnRules && turnCall && this.lastStrike) {
         const shot: TurnShot = { matchId: c.id, mode: this.mode, shotNo: c.shotNo, engine: ENGINE_VERSION, pre: turnPre, post: cloneBalls(c.balls), strike: { ...this.lastStrike }, call: turnCall, guide: this.guideMode(), rules: turnRules, judgement: j, events: sim.events.slice() };
         emit('turn-shot', shot);
       }
       this.pushReview();
-      if (shooterSide === 0 && !brk) this.praise(j);
+      if (this.isHuman(shooterSide) && !brk) this.praise(j);
       else this.showStreak(0);
       this.balls = c.balls;
-      this.host.setLive(this.live);
+      this.saveLive();
       this.feedback(j, false);
       if (c.result) {
         this.phase = 'pace';
-        const won = c.result.winner === 0 && c.result.reason !== 'conceded';
+        const won = (c.result.winner === 0 || this.versus) && c.result.reason !== 'conceded';
         this.root.classList.add('rack-over');
         if (won) {
           if (!this.host.reducedMotion()) this.scene.addConfetti(110);
-          this.root.insertAdjacentHTML('beforeend', `<div class="win-banner hud" role="status"><span>Rack won</span></div>`);
+          this.root.insertAdjacentHTML('beforeend', `<div class="win-banner hud" role="status"><span>${this.versus ? `${esc(this.nameOf(c.result.winner))} wins the rack` : 'Rack won'}</span></div>`);
           this.haptic(30);
         }
         this.pace = { t: 0, dur: won ? 2.0 : 1.1, next: () => this.endRack() };
@@ -734,6 +854,23 @@ export class MatchController {
       if (j.calledBank) this.scene.addFloat('CALLED BANK ✓', fx, fy, '#ffc45f');
       if (j.goldenBreak) this.scene.addFloat('GOLDEN BREAK!', W / 2, H / 2);
     }
+    if (this.versus) {
+      // Local Versus: both players by name, the same fouls, groups, respot and safety lines
+      const nx = c.rules.turn;
+      if (j.foul && j.foulReason) {
+        const bih = c.rules.bih === 'kitchen' ? 'ball in hand behind the line' : 'ball in hand';
+        this.toast(`${this.nameOf(shooter)} fouled: ${FOUL_TEXT[j.foulReason]}. ${this.nameOf(nx)} has ${bih}.`, 'foul');
+        if (!silent) sfx.foul();
+      } else if (j.assigned) {
+        const g0 = c.rules.groups[0];
+        this.toast(`${this.nameOf(0)} is ${g0 === 'solid' ? 'solids (1‑7)' : 'stripes (9‑15)'}. ${this.nameOf(1)} is ${g0 === 'solid' ? 'stripes (9‑15)' : 'solids (1‑7)'}.`, 'good');
+      } else if (j.respot8) {
+        this.toast('The 8 dropped with a scratch on the break, so it goes back on the spot.', 'foul');
+      } else if (j.safetyCalled) {
+        this.toast(`${this.nameOf(shooter)} played a safety. ${this.nameOf(nx)} to shoot.`, 'good');
+      }
+      return;
+    }
     if (j.foul && j.foulReason) {
       const t = FOUL_TEXT[j.foulReason];
       const bih = c.rules.bih === 'kitchen' ? 'ball in hand behind the line' : 'ball in hand';
@@ -755,6 +892,12 @@ export class MatchController {
     if (!this.live || !this.core) return;
     this.phase = 'done';
     this.rackOverAt = performance.now();
+    if (this.local) {
+      // a local rack is never settled: no coins, XP, records or rating
+      this.updateHud();
+      this.local.finish?.(this.live);
+      return;
+    }
     this.host.finishRack(this.live);
   }
 
@@ -918,15 +1061,17 @@ export class MatchController {
       this.iy[b.n] = live ? this.prevY[b.n] + (b.y - this.prevY[b.n]) * alpha : b.y;
     }
     const s = this.host.save();
-    const cueItem = item(s.equipped.cue ?? 'cue-house')?.colors ?? {};
+    // the rack-start equipment (Collection Studio snapshot): equipping mid-rack waits for the next rack
+    const eqd = rackEquipped(s, this.live);
+    const cueItem = item(eqd.cue ?? 'cue-house')?.colors ?? {};
     const look: CueLook = {
       butt: cueItem.butt ?? '#5a3420',
       wrap: cueItem.wrap ?? '#2a1810',
       shaft: cueItem.shaft ?? '#e9c98f',
       accent: cueItem.accent ?? '#c48a4a',
-      ferrule: s.equipped.ferrule === 'brass-ferrule' ? '#d9b36a' : '#f4efe4',
-      tip: s.equipped.chalk === 'brass-chalk' ? '#d9a441' : '#3f78c8',
-      pattern: item(s.equipped.cue ?? 'cue-house')?.pattern,
+      ferrule: eqd.ferrule === 'brass-ferrule' ? '#d9b36a' : '#f4efe4',
+      tip: eqd.chalk === 'brass-chalk' ? '#d9a441' : '#3f78c8',
+      pattern: item(eqd.cue ?? 'cue-house')?.pattern,
       accent2: cueItem.accent2,
     };
     let pull = 0;
@@ -939,13 +1084,13 @@ export class MatchController {
       const k = this.stroke.t / this.stroke.dur;
       pull = this.stroke.pull * (1 - k) - 4 * k;
     }
-    const playerAim = this.phase === 'aim' && (!this.core || this.core.rules.turn === 0);
+    const playerAim = this.phase === 'aim' && (!this.core || this.isHuman(this.core.rules.turn));
     let guide: DrawState['guide'] = null;
     let own: number[] = [];
     if (playerAim && this.balls[0].on) {
       const g = this.guide();
       let legal = true;
-      if (this.core && g.hit.kind === 'ball') legal = legalTargets(this.core.rules, this.balls, 0).includes(g.hit.ball);
+      if (this.core && g.hit.kind === 'ball') legal = legalTargets(this.core.rules, this.balls, this.core.rules.turn).includes(g.hit.ball);
       if (this.lesson && g.hit.kind === 'ball') {
         const tgt = lessonTarget(this.lesson, this.lessonStep);
         legal = tgt < 0 || g.hit.ball === tgt;
@@ -963,12 +1108,14 @@ export class MatchController {
       const pot = legal && mode === 'full' && g.hit.kind === 'ball' && settled ? this.potOracle.get(this.balls, { ang: this.ang, pow: this.power, a: this.spinA, b: this.spinB }) : -1;
       guide = { g, mode, legal, pot };
       if (this.core && !this.core.rules.open) {
-        const grp = this.core.rules.groups[0];
+        const grp = this.core.rules.groups[this.core.rules.turn];
         own = this.balls.filter((b) => b.on && groupOf(b.n) === grp).map((b) => b.n);
       }
     }
     const zones: Zone[] = [];
     let targetPocket = -1;
+    const lz = this.local?.zone;
+    if (lz && lz.r > 0 && this.bihActive()) zones.push({ ...lz, color: 'rgba(73,228,210,1)' });
     if (this.lesson) {
       const g = this.lesson.goal;
       const z = (g as { zone?: LZone }).zone;
@@ -1128,7 +1275,7 @@ export class MatchController {
 
   private isOn8(): boolean {
     if (this.lesson) return this.phase !== 'ai' && lessonOn8(this.lesson, this.lessonStep);
-    return !!this.core && this.core.rules.turn === 0 && onEight(this.core.rules, this.balls, 0);
+    return !!this.core && this.isHuman(this.core.rules.turn) && onEight(this.core.rules, this.balls, this.core.rules.turn);
   }
 
   /** auto-suggest the 8 call or bank pocket from geometry unless the player overrode it */
@@ -1141,7 +1288,7 @@ export class MatchController {
       }
       return;
     }
-    if (!this.core || this.core.rules.turn !== 0) return;
+    if (!this.core || !this.isHuman(this.core.rules.turn)) return;
     const g = this.guide();
     if (this.isOn8()) {
       if (!this.pocket8Manual) {
@@ -1163,7 +1310,7 @@ export class MatchController {
     if (!this.core) return;
     this.cancelGestures();
     timeoutFoul(this.core);
-    this.host.setLive(this.live);
+    this.saveLive();
     this.toast(`Foul: the shot clock ran out. ${this.rivalName} has ball in hand.`, 'foul');
     sfx.foul();
     this.phase = 'pace';
@@ -1339,6 +1486,14 @@ export class MatchController {
         }
         break;
       case 'guide': {
+        if (this.local?.guide && this.local.setGuide) {
+          // Local Versus: one guide shared by both players
+          const nx = GUIDE_ORDER[(GUIDE_ORDER.indexOf(this.local.guide()) + 1) % 3];
+          this.local.setGuide(nx);
+          this.toast(`Guide for both players: ${cap(nx)}`, 'good');
+          this.updateHud();
+          break;
+        }
         const i = GUIDE_ORDER.indexOf(this.settings().guide);
         const next = GUIDE_ORDER[(i + 1) % 3];
         this.host.setSetting('guide', next);
@@ -1399,7 +1554,8 @@ export class MatchController {
       }
       case 'leave':
         this.closeSheet();
-        this.host.leaveMatch();
+        if (this.local?.onLeave) this.local.onLeave();
+        else this.host.leaveMatch();
         break;
       case 'pause-rules':
         this.closeSheet();
@@ -1480,7 +1636,7 @@ export class MatchController {
       <button class="btn btn-secondary" data-act="pause-rules">Rules</button>
       <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Pull strip</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
       <div class="set-row"><label>Controls side</label><div class="seg"><button class="${s.hand === 'left' ? 'on' : ''}" data-act="${s.hand === 'left' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'left'}">Left</button><button class="${s.hand === 'right' ? 'on' : ''}" data-act="${s.hand === 'right' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'right'}">Right</button></div></div>
-      ${isRack && this.mode === 'ranked' ? `<button class="btn btn-ghost" data-act="leave">${this.core && this.core.shotNo === 0 ? 'Leave · no loss, pairing kept' : 'Leave · rack stays saved'}</button><button class="btn btn-ghost btn-concede" data-act="concede-ask">Concede · counts as a rated loss</button>` : isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost btn-concede" data-act="concede-ask">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : this.sandbox?.leaveLabel ?? 'Leave practice'}</button>`}
+      ${this.local ? `<button class="btn btn-ghost" data-act="leave">${esc(this.local.leaveLabel ?? 'Leave')}</button>${this.versus && this.core && !this.core.result ? `<button class="btn btn-ghost btn-concede" data-act="concede-ask">${esc(this.nameOf(this.core.rules.turn))} concedes the rack</button>` : ''}` : isRack && this.mode === 'ranked' ? `<button class="btn btn-ghost" data-act="leave">${this.core && this.core.shotNo === 0 ? 'Leave · no loss, pairing kept' : 'Leave · rack stays saved'}</button><button class="btn btn-ghost btn-concede" data-act="concede-ask">Concede · counts as a rated loss</button>` : isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost btn-concede" data-act="concede-ask">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : this.sandbox?.leaveLabel ?? 'Leave practice'}</button>`}
     </div>`;
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) this.closeSheet();
@@ -1501,14 +1657,17 @@ export class MatchController {
   private concede(): void {
     if (!this.core || !this.live) return;
     if (this.phase === 'roll' || this.phase === 'stroke') return;
-    this.core.result = { winner: 1, reason: 'conceded', selfInflicted: true, breakAndRun: false };
+    // Local Versus: the player at the table concedes; everywhere else the player concedes to the rival
+    this.core.result = { winner: this.versus ? (this.core.rules.turn === 0 ? 1 : 0) : 1, reason: 'conceded', selfInflicted: true, breakAndRun: false };
     this.ai = null;
     this.aiToken++;
     this.endRack();
   }
 
   private playerTurn(): boolean {
-    return !this.core || this.core.rules.turn === 0;
+    // a held table (handoff card, rival intro) and the moment after Continue take no aim or shot input
+    if (this.held || performance.now() < this.inputAfter) return false;
+    return !this.core || this.isHuman(this.core.rules.turn);
   }
 
   private toTable(e: PointerEvent): { x: number; y: number; inside: boolean } {
@@ -1637,6 +1796,7 @@ export class MatchController {
 
   private moveCueBall(x: number, y: number): void {
     let p: { x: number; y: number };
+    if (this.local?.zone) ({ x, y } = this.clampZone(x, y));
     if (this.core) {
       p = placeCueBall(this.core, x, y);
     } else {
@@ -1649,6 +1809,16 @@ export class MatchController {
     this.bihWant = Math.hypot(p.x - x, p.y - y) > 6 ? { x, y } : null;
     this.guideCache = null;
     this.updateCall();
+  }
+
+  /** Break Lab: keep a requested cue ball spot inside the preset's allowed circle */
+  private clampZone(x: number, y: number): { x: number; y: number } {
+    const z = this.local?.zone;
+    if (!z) return { x, y };
+    const d = Math.hypot(x - z.x, y - z.y);
+    if (d <= z.r) return { x, y };
+    if (z.r <= 0 || d === 0) return { x: z.x, y: z.y };
+    return { x: z.x + ((x - z.x) * z.r) / d, y: z.y + ((y - z.y) * z.r) / d };
   }
 
   setAim(a: number): void {
@@ -1766,7 +1936,7 @@ export class MatchController {
 
   // ---------------------------------------------------------------- keys
   onKey(e: KeyboardEvent, down: boolean): boolean {
-    if (this.paused) return false;
+    if (this.paused || (this.held && this.local)) return false;
     const k = e.key;
     if (!down) {
       if (k === ' ' || k === 'Enter') this.ff = false;
@@ -1857,7 +2027,30 @@ export class MatchController {
     let text = '';
     let foul = false;
     const playerAim = this.phase === 'aim' && this.playerTurn();
-    if (c) {
+    if (c && this.versus) {
+      // Local Versus: every line names the player; the active side is also marked in the scoreboard
+      const side = c.rules.turn;
+      const nm = this.nameOf(side);
+      const g = c.rules.groups[side];
+      const grp = g ? (g === 'solid' ? 'Solids' : 'Stripes') : 'Open table';
+      if (this.held) text = `Pass to ${nm}`;
+      else if (this.phase === 'roll' || this.phase === 'pace' || this.phase === 'stroke') text = `${nm} · shot in play`;
+      else if (playerAim) {
+        if (c.rules.isBreak) text = `${nm} to break · drag the cue ball behind the line`;
+        else if (c.rules.bih !== 'none') text = `${nm} · ${grp} · ball in hand: drag the cue ball`;
+        else if (this.isOn8()) text = this.pocket8 >= 0 ? `${nm} on the 8 · ${this.pocketName(this.pocket8)} called · tap a pocket to change` : `${nm} on the 8 · tap a pocket to call it`;
+        else if (this.bankOn) text = this.bankPocket >= 0 ? `${nm} · bank called to the ${this.pocketName(this.bankPocket)}` : `${nm} · tap a pocket to call the bank`;
+        else if (this.safety) text = `${nm} · ${grp} · safety called`;
+        else text = `${nm} · ${grp}`;
+      }
+      if (this.phase === 'done') text = c.result ? `${this.nameOf(c.result.winner)} wins the rack` : 'Rack over';
+      this.els.me?.classList.toggle('active', side === 0 && this.phase !== 'done');
+      this.els.them?.classList.toggle('active', side === 1 && this.phase !== 'done');
+      this.els.me?.setAttribute('aria-current', String(side === 0 && this.phase !== 'done'));
+      this.els.them?.setAttribute('aria-current', String(side === 1 && this.phase !== 'done'));
+      this.renderMiniBalls();
+      if (this.els.cupscore) this.els.cupscore.textContent = this.local!.score?.() ?? '';
+    } else if (c) {
       const g = c.rules.groups[0];
       const grp = g ? (g === 'solid' ? 'Solids' : 'Stripes') : 'Open table';
       if (this.phase === 'ai' || this.phase === 'ai-move' || (this.phase === 'stroke' && this.stroke?.ai)) text = `${this.rivalName} is thinking · tap to skip`;
@@ -1891,6 +2084,7 @@ export class MatchController {
     } else {
       text = this.phase === 'aim' ? 'Practice · drag the cue ball anywhere' : 'Rolling…';
     }
+    if (this.local?.kind === 'breaklab' && this.phase === 'lesson-end') text = 'Break settled · see the read-out';
     if (!this.announcing) {
       st.textContent = text;
       st.classList.toggle('foul', foul);
@@ -1898,7 +2092,7 @@ export class MatchController {
     const tb = this.root.querySelector('.turn-badge') as HTMLElement | null;
     if (tb && c) {
       const mine = c.rules.turn === 0;
-      const t = this.phase === 'done' ? 'Rack over' : mine ? 'Your turn' : `${this.rivalName}'s turn`;
+      const t = this.phase === 'done' ? 'Rack over' : this.versus ? `${mine ? '◀ ' : ''}${this.nameOf(c.rules.turn)}'s turn${mine ? '' : ' ▶'}` : mine ? 'Your turn' : `${this.rivalName}'s turn`;
       if (tb.textContent !== t) tb.textContent = t;
       tb.classList.toggle('them', !mine);
     }
@@ -2013,7 +2207,17 @@ export class MatchController {
   private held = false;
   hold(on: boolean): void {
     if (on) this.cancelGestures();
+    else if (this.held) {
+      // the gesture that released the hold (Continue) is consumed: nothing aims or fires for a moment
+      this.cancelGestures();
+      this.inputAfter = performance.now() + 250;
+      setTimeout(() => this.updateHud(), 270);
+    }
     this.held = on;
+    this.updateHud();
+  }
+  get isHeld(): boolean {
+    return this.held;
   }
 
   suspend(on: boolean): void {
@@ -2065,7 +2269,7 @@ export class MatchController {
   debugAutoShot(prof: AiProfile = rival('vale').ai): boolean {
     if (this.phase !== 'aim' || !this.playerTurn() || !this.core) return false;
     const c = this.core;
-    const d = thinkSync(c.balls, c.rules, 0, prof, mixSeed(c.seed, c.shotNo, 0x51));
+    const d = thinkSync(c.balls, c.rules, c.rules.turn, prof, mixSeed(c.seed, c.shotNo, 0x51));
     if (d.place) placeCueBall(c, d.place.x, d.place.y);
     this.setAim(d.strike.ang);
     this.setSpin(d.strike.a, d.strike.b);

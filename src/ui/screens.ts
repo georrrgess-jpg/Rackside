@@ -1,4 +1,4 @@
-import { RIVALS, VENUES, LESSONS, ITEMS, GOALS, CUPS, TRACKS, DECOR_SETS, NIGHTS, NIGHT_TIERS, night, rival, venue, item, goal, cup, ECONOMY, Item, Lesson, Night, lessonTarget } from '../game/data';
+import { RIVALS, VENUES, LESSONS, ITEMS, GOALS, CUPS, TRACKS, DECOR_SETS, NIGHTS, NIGHT_TIERS, V8_ROOM, tour as getTour, night, rival, venue, item, goal, cup, ECONOMY, Item, Lesson, Night, lessonTarget } from '../game/data';
 
 const lessonBall = (l: Lesson): number => (l.goal.kind === 'combo' ? l.goal.ball : lessonTarget(l));
 /** a small pool ball (solid or stripe) so a drill's target reads as a ball, not a step number */
@@ -120,7 +120,8 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
   let secondary: string;
   if (live) {
     const r = rival(live.rivalId);
-    primary = `<button class="btn btn-primary" data-act="resume">Resume rack ${icon('play')}</button><p class="under">vs ${esc(r.name)} · ${live.mode === 'cup' ? esc(cup(live.cupId ?? '')?.name ?? 'Cup') : esc(venue(live.venueId).name)}</p>`;
+    const liveTour = live.mode === 'tour' && live.tour ? getTour(live.tour.tourId) : undefined;
+    primary = `<button class="btn btn-primary" data-act="resume">Resume rack ${icon('play')}</button><p class="under">vs ${esc(r.name)} · ${live.mode === 'cup' ? esc(cup(live.cupId ?? '')?.name ?? 'Cup') : liveTour ? `${esc(liveTour.name)} · stop ${live.tour!.stop + 1}` : esc(venue(live.venueId).name)}</p>`;
     secondary = `<button class="btn btn-secondary" data-act="quick-new">${icon('play')}New quick rack</button>`;
   } else if (fresh) {
     primary = `<button class="btn btn-primary" data-act="quick">Start rack ${icon('play')}</button><p class="under">Free · against Mia</p>`;
@@ -151,11 +152,10 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
       ${wallet(s)}
       <div class="home-actions">${primary}${secondary}</div>
       ${slot('home-play', s)}
-      <div class="play-tiles"><button class="tile" data-act="nav:academy">${icon('cap')}<span><b>Academy</b><small>${LESSONS.filter((l) => s.lessons[l.id]?.cleared).length}/${LESSONS.length} drills</small></span></button><button class="tile" data-act="practice">${icon('cue')}<span><b>Practice</b><small>Free table</small></span></button><button class="tile tile-wide" data-act="nav:nights">${icon('star')}<span><b>Club Nights</b><small>${s.nightRun ? `Resume ${esc(night(s.nightRun.nightId)!.name)}` : `${Object.values(s.nights).filter((r) => r.best >= 3).length}/${NIGHTS.length} Gold · three short challenges`}</small></span></button></div>
+      <div class="play-tiles"><button class="tile" data-act="nav:academy">${icon('cap')}<span><b>Academy</b><small>${LESSONS.filter((l) => s.lessons[l.id]?.cleared).length}/${LESSONS.length} drills</small></span></button><button class="tile" data-act="practice">${icon('cue')}<span><b>Practice</b><small>Free table</small></span></button><button class="tile" data-act="nav:breaklab">${icon('target')}<span><b>Break Lab</b><small>Practise the break</small></span></button><button class="tile" data-act="nav:versus">${icon('club')}<span><b>Local Versus</b><small>Two players · one device</small></span></button><button class="tile tile-wide" data-act="nav:nights">${icon('star')}<span><b>Club Nights</b><small>${s.nightRun ? `Resume ${esc(night(s.nightRun.nightId)!.name)}` : `${Object.values(s.nights).filter((r) => r.best >= 3).length}/${NIGHTS.length} Gold · three short challenges`}</small></span></button></div>
       ${dailyCard(s)}
       ${objective}
-      ${goalLine}
-      ${recLine}
+      ${slot('home-goals', s) || goalLine + recLine}
       ${storageOk ? '' : `<p class="muted small center">This browser view can't save progress. Full racks still play this session.</p>`}
     </div>
     ${bottomNav('play')}
@@ -192,8 +192,12 @@ export function dailyCard(s: SaveData): string {
 }
 
 // ---------------------------------------------------------------- career
+/** venue shown by the last Career render (read by Career slots, which only receive the save) */
+export let careerVenueId = 'neighborhood';
 export function careerScreen(s: SaveData, ui: CareerUi): string {
   const v = venue(ui.venue);
+  careerVenueId = v.id;
+  const room = V8_ROOM[v.id];
   const open = openVenues(s.xp);
   const led = venueLedger(s, v.id);
   const nv = nextVenue(s.xp);
@@ -206,12 +210,17 @@ export function careerScreen(s: SaveData, ui: CareerUi): string {
       const sel = ui.rival === id;
       const reward = r.reward ? item(r.reward)! : null;
       const traits = (r.traits ?? [r.tag]).slice(0, 2).map((t) => `<span class="trait">${esc(t)}</span>`).join('');
+      // V8 Rival Files: the selected card carries a Rival File button (a sibling: buttons cannot nest)
+      if (sel) return `<div class="rc-wrap">${rivalCard(true)}<button class="btn btn-secondary btn-sm rf-open" data-act="rf-open:${id}" aria-label="Rival File: ${esc(r.name)}">${icon('info')}Rival File</button></div>`;
+      return rivalCard(false);
+      function rivalCard(sel: boolean): string {
       return `<button class="rival-card${sel ? ' sel' : ''}" data-act="rival:${id}" aria-pressed="${sel}">
         <span class="avatar lg" style="background-image:url('${art(r.portrait)}')"></span>
         <span class="rc-body"><span class="rc-name">${esc(r.name)}${beaten ? `<span class="chip open sm">${icon('check')}Beaten</span>` : `<span class="chip gold sm">New</span>`}</span><span class="traits">${traits}</span>
         ${sel ? `<span class="muted small">${esc(r.style)}</span>${reward ? `<span class="reward-line">${s.owned.includes(reward.id) ? 'Earned' : 'First win'}: ${esc(reward.name)} cue</span>` : ''}` : ''}</span>
         <span class="chev">${icon('right')}</span>
       </button>`;
+      }
     })
     .join('');
   const c = v.cup ? cup(v.cup) : null;
@@ -227,11 +236,12 @@ export function careerScreen(s: SaveData, ui: CareerUi): string {
   return `<div class="screen has-nav has-cta"><div class="column">
     ${topBar('Career')}
     ${wallet(s)}
-    <div class="venue-hero" style="background:${bg(v.art)}"><div class="vh-text"><span class="kicker">Venue</span><span class="vh-name">${esc(v.name)}</span><span class="muted small">${esc(v.blurb)}</span></div><button class="ledger-pill${led.complete ? ' complete' : ''}" data-act="ledger:${v.id}" aria-label="Venue completion ${led.done} of ${led.total}">${led.complete ? icon('check') : `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${(94.2 * led.done) / Math.max(1, led.total)} 94.2"/></svg>`}<span class="tnum">${led.done} of ${led.total}</span></button></div>
+    <div class="venue-hero${room ? ' v8-room' : ''}" style="background:${bg(v.art)}${room ? `;--room-bg:${room.bg};--room-ink:${room.ink};--room-accent:${room.accent};--room-glow:${room.glow}` : ''}"><div class="vh-text"><span class="kicker">Venue</span><span class="vh-name">${esc(v.name)}</span><span class="muted small">${esc(v.blurb)}</span></div><button class="ledger-pill${led.complete ? ' complete' : ''}" data-act="ledger:${v.id}" aria-label="Venue completion ${led.done} of ${led.total}">${led.complete ? icon('check') : `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${(94.2 * led.done) / Math.max(1, led.total)} 94.2"/></svg>`}<span class="tnum">${led.done} of ${led.total}</span></button></div>
     <div class="chip-row" role="group" aria-label="Open venues">${chips}</div>
     <h2 class="section-h">Select rival</h2>
     <div class="rival-list">${rivals}</div>
     ${cupCard}
+    ${slot('career-venue', s)}
     ${nv ? `<div class="card next-venue"><span class="mini-pic" style="background:${bg(nv.art)}"></span><span><span class="kicker">Next venue</span><b>${esc(nv.name)}</b><span class="muted small tnum">${(nv.xp - s.xp).toLocaleString()} XP to go · ${esc(nv.opens.split(',')[0])}</span>${bar(s.xp, nv.xp)}</span></div>` : ''}
     <details class="all-venues" ${ui.allOpen ? 'open' : ''}><summary>All venues</summary><ul>${all}</ul></details>
     <div class="spacer"></div>
@@ -272,7 +282,7 @@ export function academyScreen(s: SaveData): string {
   }).join('');
   return `<div class="screen has-nav"><div class="column">
     ${topBar('Academy', 'home')}
-    <div class="card acad-head"><div><b class="tnum">${cleared} of ${LESSONS.length} drills cleared</b><small>One skill per drill. First clears pay ${ECONOMY.academyFirst.coins} coins and ${ECONOMY.academyFirst.xp} XP; retries are free.</small>${bar(cleared, LESSONS.length)}</div><div class="acad-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="lesson:${next.id}" aria-label="${cleared ? 'Next drill' : 'Start'}: ${esc(next.name)}">${icon('play')}${cleared ? 'Next drill' : 'Start drills'}</button>` : ''}<button class="btn btn-secondary btn-sm" data-act="practice">${icon('cue')}Free practice</button></div></div>
+    <div class="card acad-head"><div><b class="tnum">${cleared} of ${LESSONS.length} drills cleared</b><small>One skill per drill. First clears pay ${ECONOMY.academyFirst.coins} coins and ${ECONOMY.academyFirst.xp} XP; retries are free.</small>${bar(cleared, LESSONS.length)}</div><div class="acad-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="lesson:${next.id}" aria-label="${cleared ? 'Next drill' : 'Start'}: ${esc(next.name)}">${icon('play')}${cleared ? 'Next drill' : 'Start drills'}</button>` : ''}<button class="btn btn-secondary btn-sm" data-act="practice">${icon('cue')}Free practice</button><button class="btn btn-ghost btn-sm" data-act="nav:breaklab">${icon('target')}Break Lab</button></div></div>
     ${groups}
   </div>${bottomNav('play')}</div>`;
 }
@@ -437,6 +447,7 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
   return `<div class="screen has-nav"><div class="column">
     ${topBar('My Club')}
     ${wallet(s)}
+    ${slot('club-top', s)}
     ${tabBar}
     ${body}
   </div>${bottomNav('club')}</div>`;
@@ -469,6 +480,8 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: 
     <div class="card">
       <div class="set-row"><label>Motion</label>${seg('motion', st.motion, [['system', 'System'], ['reduced', 'Reduced'], ['full', 'Full']])}</div>
       <div class="set-row"><label>Quality</label>${seg('quality', st.quality, [['auto', 'Auto'], ['high', 'High'], ['low', 'Battery']])}</div>
+      <div class="set-row"><label>Table Clarity</label>${seg('clarity', String(!!st.clarity), [['false', 'Off'], ['true', 'On']])}</div>
+      <p class="muted small preview">Bolder ball outlines, ringed stripes and darker numbers, plus a higher-contrast aim guide. Works with every ball set and cloth.</p>
       <div class="set-row"><label>Performance stats</label>${seg('showStats', String(st.showStats), [['false', 'Off'], ['true', 'On']])}</div>
     </div>
     <h2 class="section-h">Audio</h2>

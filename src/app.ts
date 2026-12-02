@@ -1,6 +1,6 @@
 import { makeStore, load, persist, Store, SaveData, LiveMatch, newSave, exportSave, importSave, Mode, ResultSummary } from './game/save';
 import { settleRack, settleLesson, settleNight, buy, equip, unequip, pin, isVenueOpen, clone } from './game/economy';
-import { rival, venue, VENUES, LESSONS, item, cup as getCup, cupRival, night, encounterById } from './game/data';
+import { rival, venue, VENUES, LESSONS, ITEMS, item, cup as getCup, cupRival, night, encounterById } from './game/data';
 import { MatchController, Host, StartOpts } from './game/controller';
 import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, CareerUi, ClubUi } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
@@ -11,6 +11,7 @@ import { Coach, welcomeScreen } from './ui/onboarding';
 import { SCREENS, ACTIONS, emit, type PluginHost } from './ui/plugins';
 import type { CoachEvent, SandboxResult } from './game/controller';
 import { tableLook } from './render/look';
+import { rackEquipped } from './features/studio';
 import { recommendation } from './game/economy';
 import { ensureDaily, claimQuest, openChest } from './game/daily';
 import { sfx, audio, TRACKS as MUSIC, AUDIO_CREDITS } from './audio/engine';
@@ -257,9 +258,10 @@ export class App implements Host {
     }
     const academy = this.ctl?.mode === 'academy' || this.ctl?.mode === 'practice';
     const nightMode = this.ctl?.mode === 'night';
+    const tourMode = this.ctl?.mode === 'tour' && !!SCREENS.tour;
     this.endMatch();
     this.nightPreview = null;
-    this.go(nightMode ? 'nights' : academy ? 'academy' : 'home');
+    this.go(nightMode ? 'nights' : academy ? 'academy' : tourMode ? 'tour' : 'home');
   }
   openRules(): void {
     const host = this.ctl ? this.ctl.root : this.root;
@@ -274,6 +276,11 @@ export class App implements Host {
     this.persist();
     if (k === 'sfx' || k === 'music' || k === 'ambience' || k === 'muted') this.applyAudio();
     if (k === 'motion') this.applyMotion();
+    if (k === 'clarity' && this.ctl) {
+      // a live rack keeps its rack-start cloth, rails and balls (Collection Studio snapshot)
+      const eq = rackEquipped(this.data, this.ctl.live);
+      this.ctl.scene.setLook(tableLook(this.data, { felt: eq.felt ?? undefined, trim: eq.trim ?? undefined, balls: eq.balls ?? undefined }));
+    }
     if (k === 'voice') audio.setVoice(!!v);
   }
   private applyAudio(): void {
@@ -401,6 +408,7 @@ export class App implements Host {
     this.updateRotateCard();
     revealSelectedChip(this.root);
     SCREENS[this.screen]?.after?.(this as unknown as PluginHost);
+    emit('screen-render', { screen: this.screen, app: this });
   }
 
   /** per-screen scroll memory: restored on back, tab return and after a match */
@@ -913,7 +921,7 @@ export class App implements Host {
       if (!t) return;
       const act = t.dataset.act!;
       // match HUD actions are handled by the controller unless they are app-level
-      if (this.screen === 'match' && this.ctl && t.closest('.match') && !/^(nav|close-sheet|lesson-retry|practice-lesson|confirm-yes|night-|review|tutorial-|coach-|rk-|tp-|ws-)/.test(act)) return;
+      if (this.screen === 'match' && this.ctl && t.closest('.match') && !/^(nav|close-sheet|lesson-retry|practice-lesson|confirm-yes|night-|review|tutorial-|coach-|rk-|tp-|ws-|bl-|vs-)/.test(act)) return;
       if (t.getAttribute('aria-disabled') === 'true') return;
       audio.ui(/^(close-sheet|now-playing-close|night-leave)/.test(act) || t.getAttribute('aria-label') === 'Back' ? 'back' : act.startsWith('set:') ? 'toggle' : t.classList.contains('btn-primary') ? 'confirm' : 'select');
       this.action(act, t);
@@ -1005,6 +1013,7 @@ export function debugApi(app: App) {
     audio,
     save: () => clone(app.data),
     venues: VENUES.map((v) => v.id),
+    items: ITEMS.map((i) => ({ id: i.id, slot: i.slot })),
   };
 }
 

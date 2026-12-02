@@ -1,0 +1,925 @@
+/**
+ * Collection Studio (Club → Studio): browse every collectible with search and filters, see its price or
+ * exact earning condition up front, preview cue + ball set + felt + trim together on a real-rendered
+ * table, inspect cues, keep three named loadouts and pin an item's goal.
+ *
+ * - Previewing never touches the save: the preview lives in this module's UI state only.
+ * - Buying goes through economy.buy (with a price confirmation); equipping through economy.equip.
+ * - Live racks keep their look: at rack start the equipped cue/balls/felt/trim are snapshotted into
+ *   s.ext['rackLook'] (see the 'match-start' hook below). The match controller reads that snapshot for
+ *   the rack it belongs to, so equipping here mid-rack only changes the next rack.
+ * - Rendering goes through the small adapter section ("render adapter") so newer render exports can
+ *   replace the fallbacks without touching the rest of the file.
+ */
+import { registerScreen, registerAction, registerSlot, registerHook, ACTIONS, type PluginHost } from '../ui/plugins';
+import { ITEMS, VENUES, GOALS, TRACKS, DEFAULT_EQUIPPED, item, venue, goal, type Item } from '../game/data';
+import { buy, equip, pin, canPin, isVenueOpen, saveLoadout, applyLoadout, restoreDefaultLook, venueLedger, tourBests, tourTotal, trackValue, currentTarget, clone } from '../game/economy';
+import { LOADOUT_SLOTS, type SaveData, type LoadoutSlot, type LiveMatch } from '../game/save';
+import { tableLook } from '../render/look';
+import { Scene, type CueLook } from '../render/scene';
+import { drawBallPreview } from '../render/balls';
+import { cueInspectSvg } from '../ui/cue';
+import { cueTier } from '../render/cuemodel';
+import { rack } from '../core/physics';
+import { HEAD_STRING, PHY } from '../core/table';
+import { RAIL } from '../render/view';
+import { icon } from '../ui/icons';
+import { esc } from '../ui/screens';
+import './studio.css';
+
+// ---------------------------------------------------------------- catalog model (pure, tested)
+export type Cat = 'cue' | 'balls' | 'felt' | 'trim' | 'card' | 'decor';
+export const CAT_LABEL: Record<Cat, string> = {
+  cue: 'Cues',
+  balls: 'Ball sets',
+  felt: 'Felts',
+  trim: 'Table trims',
+  card: 'Player card',
+  decor: 'Room decor',
+};
+export type Src = 'shop' | 'rival' | 'cup' | 'rivals' | 'ledger' | 'tour' | 'track' | 'night' | 'ranked' | 'other';
+export const SRC_LABEL: Record<Src, string> = {
+  shop: 'Shop',
+  rival: 'Rival reward',
+  cup: 'Cup title',
+  rivals: 'Venue rivals',
+  ledger: 'Venue ledger',
+  tour: 'District Tour',
+  track: 'Technique track',
+  night: 'Club Night',
+  ranked: 'Ranked',
+  other: 'Other',
+};
+const PREVIEW_SLOTS: readonly LoadoutSlot[] = LOADOUT_SLOTS;
+
+export function catOf(it: Item): Cat {
+  if (it.slot === 'cue' || it.slot === 'balls' || it.slot === 'felt' || it.slot === 'trim') return it.slot;
+  if (it.slot === 'emblem' || it.slot === 'frame') return 'card';
+  return 'decor';
+}
+export function sourceOf(it: Item): Src {
+  if (it.price > 0) return 'shop';
+  const k = it.earn?.kind;
+  if (k === 'rival' || k === 'cup' || k === 'rivals' || k === 'ledger' || k === 'tour' || k === 'track' || k === 'night') return k;
+  if (k === 'rank' || k === 'milestone') return 'ranked';
+  return 'other';
+}
+
+/** the item's price or its precise earning condition, before any commitment (never empty) */
+export function conditionText(it: Item): string {
+  if (it.price > 0) return `${it.price.toLocaleString()} coins · sold at ${venue(it.venue).name}`;
+  if (it.price === 0) return 'Starter item: every player owns it';
+  if (it.earn?.text) return it.earn.text;
+  return it.desc || 'Earned in play';
+}
+
+/** progress toward the condition, where the economy can measure it ('' when it cannot) */
+export function progressText(s: SaveData, it: Item): string {
+  if (s.owned.includes(it.id)) return '';
+  if (it.price > 0) return s.coins >= it.price ? 'You can afford it' : `${s.coins.toLocaleString()} / ${it.price.toLocaleString()} coins`;
+  const e = it.earn;
+  if (!e) return '';
+  try {
+    switch (e.kind) {
+      case 'ledger': {
+        const L = venueLedger(s, e.id);
+        return `${L.done} / ${L.total} venue tasks done`;
+      }
+      case 'rivals': {
+        const rv = venue(e.id).rivals;
+        return `${rv.filter((r) => (s.rivalWins[r] ?? 0) > 0).length} / ${rv.length} rivals beaten`;
+      }
+      case 'rival':
+        return (s.rivalWins[e.id] ?? 0) > 0 ? 'Already beaten: the cue arrives with an eligible win' : 'Not beaten yet';
+      case 'cup': {
+        if (s.cupsWon.includes(e.id)) return 'Title won';
+        const run = s.cupRun?.cupId === e.id ? s.cupRun : null;
+        return run ? `Cup in progress · ${run.wins}–${run.losses}` : 'Title not won yet';
+      }
+      case 'tour': {
+        const [tid, part] = e.id.split(':');
+        const bests = tourBests(s, tid);
+        if (/^\d$/.test(part)) return `Best at this stop: ${bests[Number(part)] ?? 0} / 2 points`;
+        if (part === 'patch') return `${bests.filter((b) => b > 0).length} / 3 stops scored`;
+        const need = goal(`tour-${tid}`)?.need ?? 8;
+        return `${tourTotal(s, tid)} / ${part === 'silver' ? 5 : need} Tour points`;
+      }
+      case 'track': {
+        const t = TRACKS.find((x) => x.id === e.id);
+        return t ? `${trackValue(s, t)} / ${t.tiers[2]} for Gold` : '';
+      }
+      case 'milestone':
+        return `${s.ranked.steps} / ${e.id} Milestone steps`;
+      case 'streak':
+        return `Best streak so far: ${s.daily.streak} / ${e.id} days`;
+      case 'night':
+        return `${s.nights[e.id]?.paid ?? 0} / 3 star tiers paid`;
+    }
+  } catch {
+    /* unreadable progress: show the condition alone */
+  }
+  return '';
+}
+
+/** the goal that pins this item: its `item-<id>` coin goal, or the ledger / Tour / track goal that earns it */
+export function pinGoalFor(it: Item): string | null {
+  if (goal(`item-${it.id}`)) return `item-${it.id}`;
+  const e = it.earn;
+  if (e?.kind === 'ledger' && goal(`ledger-${e.id}`)) return `ledger-${e.id}`;
+  if (e?.kind === 'tour') {
+    const tid = e.id.split(':')[0];
+    if (goal(`tour-${tid}`)) return `tour-${tid}`;
+  }
+  if (e?.kind === 'track' && goal(`track-${e.id}`)) return `track-${e.id}`;
+  return GOALS.find((g) => g.reward === it.id)?.id ?? null;
+}
+
+/** where "Show me" goes for an earned item (an existing app or plugin action) */
+export function routeFor(it: Item): string | null {
+  const e = it.earn;
+  if (!e) return null;
+  switch (e.kind) {
+    case 'rival':
+      return `career-rival:${e.id}`;
+    case 'cup':
+      return `cup:${e.id}`;
+    case 'rivals':
+      return `visit:${e.id}`;
+    case 'ledger':
+      return `ledger:${e.id}`;
+    case 'tour':
+      return ACTIONS['tr-open'] ? `tr-open:${e.id.split(':')[0]}` : 'nav:career';
+    case 'track':
+      return 'nav:club:goals';
+    case 'night':
+      return `night-sheet:${e.id}`;
+    case 'rank':
+    case 'milestone':
+      return 'nav:ranked';
+    case 'drills':
+      return 'nav:academy';
+    case 'streak':
+      return 'nav:home';
+  }
+  return null;
+}
+
+export interface Filters {
+  q: string;
+  cat: Cat | 'all';
+  src: Src | 'all';
+  venue: string;
+  own: 'all' | 'owned' | 'not';
+}
+export const DEFAULT_FILTERS: Filters = {
+  q: '',
+  cat: 'all',
+  src: 'all',
+  venue: 'all',
+  own: 'all',
+};
+const VENUE_ORDER = new Map([...VENUES].sort((a, b) => a.xp - b.xp).map((v, i) => [v.id, i]));
+const CAT_ORDER: Cat[] = ['cue', 'balls', 'felt', 'trim', 'card', 'decor'];
+const SORTED = [...ITEMS].sort((a, b) => (VENUE_ORDER.get(a.venue) ?? 99) - (VENUE_ORDER.get(b.venue) ?? 99) || CAT_ORDER.indexOf(catOf(a)) - CAT_ORDER.indexOf(catOf(b)) || b.price - a.price);
+const norm = (x: string) => x.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '');
+const HAY = new Map(SORTED.map((it) => [it.id, norm(`${it.name} ${venue(it.venue).name}`)]));
+
+export function filterItems(s: SaveData, f: Filters): Item[] {
+  const q = norm(f.q.trim());
+  return SORTED.filter((it) => {
+    if (f.cat !== 'all' && catOf(it) !== f.cat) return false;
+    if (f.src !== 'all' && sourceOf(it) !== f.src) return false;
+    if (f.venue !== 'all' && it.venue !== f.venue) return false;
+    const own = s.owned.includes(it.id);
+    if (f.own === 'owned' && !own) return false;
+    if (f.own === 'not' && own) return false;
+    if (q && !q.split(/\s+/).every((w) => HAY.get(it.id)!.includes(w))) return false;
+    return true;
+  });
+}
+
+export type Preview = Partial<Record<LoadoutSlot, string>>;
+/** the look shown on the Studio table: equipped gear with any previewed slots on top (pure: never writes the save) */
+export function previewEq(s: SaveData, pv: Preview): Record<LoadoutSlot, string> {
+  const out = {} as Record<LoadoutSlot, string>;
+  for (const sl of PREVIEW_SLOTS) {
+    const id = pv[sl];
+    out[sl] = id && item(id)?.slot === sl ? id : (s.equipped[sl] ?? (DEFAULT_EQUIPPED[sl] as string));
+  }
+  return out;
+}
+/** add or toggle an item in a preview (returns a new preview) */
+export function togglePreview(pv: Preview, it: Item): Preview {
+  const sl = it.slot as LoadoutSlot;
+  if (!PREVIEW_SLOTS.includes(sl)) return pv;
+  const n = { ...pv };
+  if (n[sl] === it.id) delete n[sl];
+  else n[sl] = it.id;
+  return n;
+}
+export function isPreviewing(s: SaveData, pv: Preview): boolean {
+  return PREVIEW_SLOTS.some((sl) => pv[sl] && pv[sl] !== s.equipped[sl]);
+}
+
+const SLOT_NAME: Record<LoadoutSlot, string> = {
+  cue: 'Cue',
+  balls: 'Balls',
+  felt: 'Felt',
+  trim: 'Trim',
+};
+/** apply a loadout and say, in words, which slot fell back to what */
+export function swapLoadout(s: SaveData, i: number): { save: SaveData; message: string } {
+  const lo = s.loadouts[i];
+  if (!lo) return { save: s, message: 'That loadout is empty.' };
+  const r = applyLoadout(s, i);
+  const fb = r.fellBack.map((sl) => `${SLOT_NAME[sl]} fell back to ${item(DEFAULT_EQUIPPED[sl] as string)?.name ?? 'the default'} (the saved ${sl === 'balls' ? 'set' : sl} is no longer available)`);
+  return {
+    save: r.save,
+    message: `${lo.name} applied.${fb.length ? ` ${fb.join('. ')}.` : ''}`,
+  };
+}
+export function renameLoadout(s0: SaveData, i: number, name: string): SaveData {
+  if (!s0.loadouts[i]) return s0;
+  const s = clone(s0);
+  s.loadouts[i].name =
+    name
+      .replace(/[<>&"']/g, '')
+      .trim()
+      .slice(0, 18) || `Loadout ${i + 1}`;
+  return s;
+}
+
+// ---------------------------------------------------------------- live-rack look snapshot
+export const RACK_LOOK_KEY = 'rackLook';
+export interface RackLook {
+  id: string;
+  eq: Partial<Record<'cue' | 'balls' | 'felt' | 'trim' | 'ferrule' | 'chalk' | 'rail', string>>;
+}
+/** the equipment a given live rack is drawn with: its rack-start snapshot, or the current equipment */
+export function rackEquipped(s: SaveData, live: LiveMatch | null | undefined): SaveData['equipped'] {
+  const snap = s.ext[RACK_LOOK_KEY] as RackLook | undefined;
+  if (!live || !snap || snap.id !== live.core.id || typeof snap.eq !== 'object') return s.equipped;
+  const out = { ...s.equipped };
+  for (const [sl, id] of Object.entries(snap.eq)) {
+    const it = typeof id === 'string' ? item(id) : undefined;
+    if (it && it.slot === sl) (out as Record<string, string | null>)[sl] = id as string;
+    else if (id === null) (out as Record<string, string | null>)[sl] = null;
+  }
+  return out;
+}
+/** take the snapshot once per rack (a resumed rack keeps the one it started with) */
+export function snapshotRackLook(s: SaveData, live: LiveMatch | null | undefined): boolean {
+  if (!live?.core?.id) return false;
+  const snap = s.ext[RACK_LOOK_KEY] as RackLook | undefined;
+  if (snap && snap.id === live.core.id) return false;
+  const eq: RackLook['eq'] = {};
+  for (const sl of ['cue', 'balls', 'felt', 'trim', 'ferrule', 'chalk', 'rail'] as const) {
+    const id = s.equipped[sl];
+    if (id) eq[sl] = id;
+  }
+  s.ext[RACK_LOOK_KEY] = { id: live.core.id, eq } satisfies RackLook;
+  return true;
+}
+
+registerHook('match-start', (p: { live?: LiveMatch | null; app?: PluginHost }) => {
+  const app = p?.app;
+  if (!app || !p.live) return;
+  if (snapshotRackLook(app.data, p.live)) app.persist();
+});
+registerHook('rack-settled', (p: { live?: LiveMatch; app?: PluginHost }) => {
+  const app = p?.app;
+  const snap = app?.data.ext[RACK_LOOK_KEY] as RackLook | undefined;
+  if (app && snap && p.live && snap.id === p.live.core.id && !app.data.live) {
+    delete app.data.ext[RACK_LOOK_KEY];
+    app.persist();
+  }
+});
+
+// ---------------------------------------------------------------- render adapter
+// Everything that touches the game's renderers is here: the ball-set preview painter (drawBallPreview),
+// the cue inspect artwork (cueInspectSvg) and the match Scene for the table.
+export type CueView = 'full' | 'grip' | 'inlay' | 'tip';
+const CUE_VIEWS: readonly CueView[] = ['full', 'grip', 'inlay', 'tip'];
+
+function cueLookFor(id: string): CueLook {
+  const it = item(id) ?? item('cue-house')!;
+  const c = it.colors ?? {};
+  return {
+    butt: c.butt ?? '#5a3420',
+    wrap: c.wrap ?? '#2a1810',
+    shaft: c.shaft ?? '#e9c98f',
+    accent: c.accent ?? '#c48a4a',
+    accent2: c.accent2,
+    ferrule: '#f4efe4',
+    tip: '#3f78c8',
+    pattern: it.pattern,
+    tier: cueTier(it),
+    mat: it.mat,
+    grip: it.grip,
+  };
+}
+
+/** a large close-up of ball n in a ball set on a felt (drawBallPreview caches its sprites per set and size) */
+function ballCloseup(cv: HTMLCanvasElement, setId: string, felt: string, n: number, css: number, clarity: boolean): void {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const px = Math.round(css * dpr);
+  if (cv.width !== px || cv.height !== px) {
+    cv.width = px;
+    cv.height = px;
+  }
+  const g = cv.getContext('2d')!;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, css, css);
+  // a slight turn so stripes and numbers read like a ball, not a sticker
+  drawBallPreview(g, item(setId) ?? null, n, css / 2, css / 2, css * 0.44, n >= 9 ? { x: 0.25 } : undefined, { felt, clarity });
+}
+
+/** full cue artwork or a close-up of the grip, forearm inlay or tip, from the same cue model the match draws */
+const CUE_SVG = new Map<string, string>();
+function cueInspect(id: string, view: CueView): string {
+  const key = `${id}|${view}`;
+  let s = CUE_SVG.get(key);
+  if (s) return s;
+  const it = item(id) ?? item('cue-house')!;
+  const label = view === 'full' ? `${it.name}, full cue` : `${it.name}, ${view} close-up`;
+  s = `<span class="st-cue-svg ${view}" role="img" aria-label="${esc(label)}">${cueInspectSvg(it, view === 'full' ? undefined : view)}</span>`;
+  if (CUE_SVG.size > 64) CUE_SVG.delete(CUE_SVG.keys().next().value!);
+  CUE_SVG.set(key, s);
+  return s;
+}
+
+/** the table still (rack, cue at address) for a look; cached per look and size */
+const TABLE_CACHE = new Map<string, HTMLCanvasElement>();
+let stageScene: {
+  scene: Scene;
+  canvas: HTMLCanvasElement;
+  size: string;
+  look: string;
+} | null = null;
+const PREVIEW_BALLS = (() => {
+  const b = rack(20240801);
+  b[0].x = HEAD_STRING - 30;
+  b[0].y = PHY.H / 2;
+  return b;
+})();
+const TW = PHY.W + 2 * RAIL;
+const TH = PHY.H + 2 * RAIL;
+
+function drawStage(target: HTMLCanvasElement, eq: Record<LoadoutSlot, string>, s: SaveData, pull: number, useCache: boolean): void {
+  const cssW = Math.max(200, Math.round(target.clientWidth || 360));
+  const cssH = Math.round((cssW * TH) / TW);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const key = `${eq.cue}|${eq.balls}|${eq.felt}|${eq.trim}|${s.equipped.rail ?? ''}|${!!s.settings?.clarity}|${cssW}|${dpr}`;
+  const w = Math.round(cssW * dpr);
+  const h = Math.round(cssH * dpr);
+  if (target.width !== w || target.height !== h) {
+    target.width = w;
+    target.height = h;
+  }
+  const out = target.getContext('2d')!;
+  const cached = useCache ? TABLE_CACHE.get(key) : undefined;
+  if (cached) {
+    out.clearRect(0, 0, w, h);
+    out.drawImage(cached, 0, 0);
+    return;
+  }
+  if (!stageScene) {
+    const canvas = document.createElement('canvas');
+    stageScene = { scene: new Scene(canvas), canvas, size: '', look: '' };
+  }
+  const { scene, canvas } = stageScene;
+  // re-layout / re-bake only when the size or the cloth and rails change (the stroke demo reuses both)
+  const sizeKey = `${cssW}x${cssH}@${dpr}`;
+  const lookKey = `${eq.felt}|${eq.trim}|${eq.balls}|${s.equipped.rail ?? ''}|${!!s.settings?.clarity}`;
+  if (stageScene.size !== sizeKey) {
+    scene.layout(cssW, cssH, { x: 0, y: 0, w: cssW, h: cssH }, false, dpr);
+    stageScene.size = sizeKey;
+    stageScene.look = '';
+  }
+  if (stageScene.look !== lookKey) {
+    scene.setLook(tableLook(s, { felt: eq.felt, trim: eq.trim, balls: eq.balls }));
+    stageScene.look = lookKey;
+  }
+  const px = new Float64Array(16);
+  const py = new Float64Array(16);
+  for (const b of PREVIEW_BALLS) {
+    px[b.n] = b.x;
+    py[b.n] = b.y;
+  }
+  const look = cueLookFor(eq.cue);
+  const st = {
+    balls: PREVIEW_BALLS,
+    px,
+    py,
+    cue: { show: true, ang: 0, pull, alpha: 1, look },
+    guide: null,
+    ownBalls: [],
+    callPocket: -1,
+    callKind: null,
+    bih: 'none' as const,
+    bihActive: false,
+    zones: [],
+    targetPocket: -1,
+    time: 0,
+    reducedMotion: true,
+  };
+  // repaint until every ball sprite is done (the painter works in small budgets)
+  for (let k = 0; k < 10; k++) {
+    scene.draw(st);
+    if (!scene.painter.pending((n) => PREVIEW_BALLS[n].on)) break;
+  }
+  out.clearRect(0, 0, w, h);
+  out.drawImage(canvas, 0, 0);
+  if (useCache) {
+    const copy = document.createElement('canvas');
+    copy.width = w;
+    copy.height = h;
+    copy.getContext('2d')!.drawImage(canvas, 0, 0);
+    if (TABLE_CACHE.size > 12) TABLE_CACHE.delete(TABLE_CACHE.keys().next().value!);
+    TABLE_CACHE.set(key, copy);
+  }
+}
+
+// ---------------------------------------------------------------- UI state (session only)
+interface Ui {
+  f: Filters;
+  sel: string | null;
+  pv: Preview;
+  cueView: CueView;
+  scroll: number;
+  /** list position to return to after jumping up to the table preview */
+  listScroll: number | null;
+  renaming: number | null;
+  focus: string | null;
+  msg: string;
+}
+const ui: Ui = {
+  f: { ...DEFAULT_FILTERS },
+  sel: null,
+  pv: {},
+  cueView: 'full',
+  scroll: 0,
+  listScroll: null,
+  renaming: null,
+  focus: null,
+  msg: '',
+};
+let demoRaf = 0;
+
+function coin(n: number): string {
+  return `<span class="st-coin tnum"><i class="coin sm" aria-hidden="true"></i>${n.toLocaleString()}<span class="sr-only">coins</span></span>`;
+}
+
+/** cheap list swatch: colours only (the real renderers are used in the preview and inspection) */
+function rowSwatch(it: Item): string {
+  const c = it.colors ?? {};
+  switch (it.slot) {
+    case 'cue':
+      return `<span class="st-sw cue" style="--a:${c.butt ?? '#5a3420'};--b:${c.wrap ?? '#2a1810'};--c:${c.accent ?? '#c48a4a'};--d:${c.shaft ?? '#e9c98f'}"></span>`;
+    case 'balls':
+      return `<span class="st-sw balls" style="--band:${c.band ?? '#f7f3e8'};--edge:${c.edge ?? c.pin ?? 'transparent'}"><i></i><i></i><i></i></span>`;
+    case 'felt':
+      return `<span class="st-sw felt" style="--a:${c.felt ?? '#137d73'};--b:${c.dark ?? '#0d5c55'}"></span>`;
+    case 'trim':
+      return `<span class="st-sw trim" style="--a:${c.wood ?? '#5a3420'};--b:${c.wood2 ?? '#2a1810'};--c:${c.metal ?? '#d9b36a'}"></span>`;
+    case 'emblem':
+    case 'frame':
+      return `<span class="st-sw card" style="--a:${c.a ?? '#c9bde6'};--b:${c.b ?? '#2e214b'}"></span>`;
+    default:
+      return `<span class="st-sw decor" aria-hidden="true">${icon('star')}</span>`;
+  }
+}
+
+function status(s: SaveData, it: Item): { label: string; cls: string } {
+  if (s.equipped[it.slot] === it.id) return { label: 'Equipped', cls: 'eq' };
+  if (s.owned.includes(it.id)) return { label: 'Owned', cls: 'own' };
+  if (!isVenueOpen(s, it.venue)) return { label: `Opens with ${venue(it.venue).name}`, cls: 'locked' };
+  if (it.price > 0) return { label: `${it.price.toLocaleString()} coins`, cls: 'price' };
+  return { label: 'Earn it', cls: 'earn' };
+}
+
+function detail(s: SaveData, it: Item): string {
+  const owned = s.owned.includes(it.id);
+  const eqd = s.equipped[it.slot] === it.id;
+  const open = isVenueOpen(s, it.venue);
+  const prog = progressText(s, it);
+  const canPreview = PREVIEW_SLOTS.includes(it.slot as LoadoutSlot);
+  const previewing = ui.pv[it.slot as LoadoutSlot] === it.id;
+  const acts: string[] = [];
+  if (canPreview && !eqd)
+    acts.push(`<button class="btn btn-secondary btn-sm" data-act="st-pv:${it.id}" aria-pressed="${previewing}">${icon('target')}${previewing ? 'Previewing · stop' : 'Preview on table'}</button>`);
+  if (owned && !eqd) acts.push(`<button class="btn btn-primary btn-sm" data-act="st-equip:${it.id}">${icon('check')}Equip</button>`);
+  if (eqd) acts.push(`<span class="chip open sm">${icon('check')}Equipped</span>`);
+  if (!owned && it.price > 0) {
+    if (!open) acts.push(`<span class="st-why">${icon('lock')}Opens with ${esc(venue(it.venue).name)} at ${venue(it.venue).xp.toLocaleString()} XP</span>`);
+    else if (s.coins < it.price) acts.push(`<span class="st-why tnum">Needs ${(it.price - s.coins).toLocaleString()} more coins</span>`);
+    else acts.push(`<button class="btn btn-primary btn-sm" data-act="st-buy:${it.id}">Buy · ${it.price.toLocaleString()}</button>`);
+  }
+  const route = !owned && it.price <= 0 ? routeFor(it) : null;
+  if (route && open) acts.push(`<button class="btn btn-ghost btn-sm" data-act="${route}">Show me ${icon('right')}</button>`);
+  const gid = !owned ? pinGoalFor(it) : null;
+  if (gid) {
+    const pinned = s.pin === gid;
+    if (pinned) acts.push(`<button class="btn btn-ghost btn-sm" data-act="st-pin:none" aria-pressed="true">${icon('target')}Pinned · unpin</button>`);
+    else if (canPin(s, gid)) acts.push(`<button class="btn btn-ghost btn-sm" data-act="st-pin:${gid}">${icon('target')}Pin goal</button>`);
+  }
+  let art = '';
+  if (it.slot === 'cue') art = `<div class="st-dcue">${cueInspect(it.id, 'full')}</div>`;
+  else if (it.slot === 'balls')
+    art = `<div class="st-dballs" data-balls="${it.id}"><canvas data-n="1" aria-hidden="true"></canvas><canvas data-n="9" aria-hidden="true"></canvas><canvas data-n="8" aria-hidden="true"></canvas></div>`;
+  const pinNote = gid && s.pin === gid ? `<p class="st-note">${icon('target')} Pinned: ${esc(goal(gid)!.name)} shows on Home and in Club goals.</p>` : '';
+  return `<div class="st-detail" id="st-detail-${it.id}">
+    ${art}
+    <p class="st-desc">${esc(it.desc)}</p>
+    <dl class="st-cond"><div><dt>${it.price > 0 ? 'Price' : 'How to get it'}</dt><dd>${it.price > 0 ? coin(it.price) + ` · ${esc(venue(it.venue).name)}` : esc(conditionText(it))}</dd></div>${prog ? `<div><dt>Progress</dt><dd class="tnum">${esc(prog)}</dd></div>` : ''}<div><dt>Status</dt><dd>${eqd ? 'Equipped' : owned ? 'Owned' : 'Not owned'}${s.live && owned && !eqd ? ' · equipping applies from your next rack' : ''}</dd></div></dl>
+    <div class="st-acts">${acts.join('')}</div>${pinNote}
+  </div>`;
+}
+
+function row(s: SaveData, it: Item): string {
+  const st = status(s, it);
+  const open = ui.sel === it.id;
+  const pv = ui.pv[it.slot as LoadoutSlot] === it.id;
+  return `<li class="st-item${open ? ' open' : ''}"><button class="st-row ${st.cls}" data-act="st-sel:${it.id}" aria-expanded="${open}" aria-controls="st-detail-${it.id}">
+      ${rowSwatch(it)}
+      <span class="st-rt"><b>${esc(it.name)}</b><span class="st-sub">${esc(CAT_LABEL[catOf(it)])} · ${esc(venue(it.venue).name)}${pv ? ' · <em>previewing</em>' : ''}</span><span class="st-cnd">${it.price > 0 ? `${it.price.toLocaleString()} coins` : esc(conditionText(it))}</span></span>
+      <span class="st-st ${st.cls}">${st.cls === 'eq' ? icon('check') : st.cls === 'locked' ? icon('lock') : ''}${esc(st.cls === 'price' ? (s.coins >= it.price ? 'Buy' : 'Save up') : st.label)}</span>
+    </button>${open ? detail(s, it) : ''}</li>`;
+}
+
+function select(name: keyof Filters, label: string, opts: [string, string][], value: string): string {
+  return `<label class="st-f"><span>${label}</span><select data-f="${name}">${opts.map(([v, l]) => `<option value="${v}"${v === value ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+}
+
+/** one nearby objective and one aspirational reward (pinned goal first; nothing that expires) */
+function objectives(s: SaveData): string {
+  let near = '';
+  const t = currentTarget(s);
+  if (t) {
+    const g = goal(t.id)!;
+    const act = t.id.startsWith('item-')
+      ? `st-sel:${t.id.slice(5)}`
+      : g.kind === 'ledger'
+        ? `ledger:${g.venue}`
+        : g.kind === 'tour' && ACTIONS['tr-open']
+          ? `tr-open:${t.id.slice(5)}`
+          : 'nav:club:goals';
+    near = `<button class="st-obj" data-act="${act}"><span class="kicker">${icon('target')}Pinned</span><b>${esc(t.name)}</b><span class="tnum">${esc(t.label)}</span></button>`;
+  } else {
+    const shop = SORTED.filter((it) => it.price > 0 && !s.owned.includes(it.id) && isVenueOpen(s, it.venue) && PREVIEW_SLOTS.includes(it.slot as LoadoutSlot)).sort((a, b) => a.price - b.price)[0];
+    if (shop)
+      near = `<button class="st-obj" data-act="st-sel:${shop.id}"><span class="kicker">Next up</span><b>${esc(shop.name)}</b><span class="tnum">${s.coins >= shop.price ? 'Affordable now' : `${(shop.price - s.coins).toLocaleString()} coins to go`}</span></button>`;
+  }
+  const open = [...VENUES].filter((v) => isVenueOpen(s, v.id)).sort((a, b) => b.xp - a.xp);
+  let asp: Item | undefined;
+  for (const v of open) {
+    asp = SORTED.find((it) => it.venue === v.id && it.slot === 'cue' && it.earn?.kind === 'cup' && !s.owned.includes(it.id));
+    if (asp) break;
+  }
+  asp ??= SORTED.filter((it) => !s.owned.includes(it.id) && isVenueOpen(s, it.venue) && it.slot === 'cue').sort((a, b) => b.price - a.price)[0];
+  const aspHtml = asp
+    ? `<button class="st-obj asp" data-act="st-sel:${asp.id}"><span class="kicker">${icon('star')}Aim high</span><b>${esc(asp.name)}</b><span>${esc(conditionText(asp))}</span></button>`
+    : '';
+  if (!near && !aspHtml) return '';
+  return `<section class="st-objs" aria-label="Objectives">${near}${aspHtml}</section>`;
+}
+
+function stage(s: SaveData): string {
+  const eq = previewEq(s, ui.pv);
+  const pv = isPreviewing(s, ui.pv);
+  const slots = PREVIEW_SLOTS.map((sl) => {
+    const it = item(eq[sl]);
+    const isPv = !!ui.pv[sl] && ui.pv[sl] !== s.equipped[sl];
+    const owned = it ? s.owned.includes(it.id) : false;
+    return `<li class="${isPv ? 'pv' : ''}"><span>${SLOT_NAME[sl]}</span><b>${esc(it?.name ?? '')}</b>${isPv ? `<em>${owned ? 'preview · owned' : 'preview · not owned'}</em>` : '<em>equipped</em>'}</li>`;
+  }).join('');
+  const live = s.live ? `<p class="st-note">${icon('info')} Rack in progress: it keeps the look it started with. Changes here apply from your next rack.</p>` : '';
+  const cueId = eq.cue;
+  const cv = ui.cueView;
+  return `<section class="card st-stage${pv ? ' previewing' : ''}" aria-label="Table preview">
+    <div class="st-mode" role="status">${pv ? `<span class="st-badge pv">${icon('target')}Previewing</span><span>Not equipped. Your equipped look is unchanged.</span>` : `<span class="st-badge eq">${icon('check')}Equipped look</span><span>This is what your next rack uses.</span>`}</div>
+    <canvas class="st-table" role="img" aria-label="Table preview: ${esc(PREVIEW_SLOTS.map((sl) => `${SLOT_NAME[sl]} ${item(eq[sl])?.name ?? ''}`).join(', '))}"></canvas>
+    <ul class="st-slots">${slots}</ul>
+    <div class="st-closeups" data-balls="${eq.balls}" aria-label="Close-up of the 1, 9 and 8 in ${esc(item(eq.balls)?.name ?? '')}"><figure><canvas data-n="1" aria-hidden="true"></canvas><figcaption>1 · solid</figcaption></figure><figure><canvas data-n="9" aria-hidden="true"></canvas><figcaption>9 · stripe</figcaption></figure><figure><canvas data-n="8" aria-hidden="true"></canvas><figcaption>8</figcaption></figure></div>
+    <div class="st-inspect" aria-label="Cue inspection">
+      <div class="st-cuebox">${cueInspect(cueId, cv)}</div>
+      <div class="st-seg" role="group" aria-label="Cue view">${CUE_VIEWS.map((v) => `<button class="chip-btn${cv === v ? ' on' : ''}" data-act="st-cueview:${v}" aria-pressed="${cv === v}">${v === 'full' ? 'Full cue' : v === 'grip' ? 'Grip' : v === 'inlay' ? 'Inlay' : 'Tip'}</button>`).join('')}<button class="chip-btn" data-act="st-demo">${icon('play')}Stroke demo</button></div>
+    </div>
+    ${live}
+    <div class="st-stage-acts">${pv ? `<button class="btn btn-secondary btn-sm" data-act="st-pv-clear">Back to equipped look</button>` : ''}${ui.listScroll !== null ? `<button class="btn btn-ghost btn-sm" data-act="st-tolist">Back to list ${icon('right')}</button>` : ''}</div>
+  </section>`;
+}
+
+function loadouts(s: SaveData): string {
+  const cards = [0, 1, 2]
+    .map((i) => {
+      const lo = s.loadouts[i];
+      const names = lo ? PREVIEW_SLOTS.map((sl) => `${SLOT_NAME[sl]}: ${lo.eq[sl] ? (item(lo.eq[sl]!)?.name ?? 'missing') : 'default'}`).join(' · ') : 'Empty';
+      const renaming = ui.renaming === i && lo;
+      return `<li class="st-lo">
+        ${renaming ? `<label class="st-ren"><span class="sr-only">Loadout name</span><input id="st-ren-${i}" maxlength="18" value="${esc(lo!.name)}" autocomplete="off"></label><button class="btn btn-primary btn-sm" data-act="st-lo-ren-ok:${i}">Save name</button>` : `<b>${esc(lo?.name ?? `Loadout ${i + 1}`)}</b>`}
+        <span class="st-lo-c">${esc(names)}</span>
+        <span class="st-lo-acts">${lo ? `<button class="btn btn-primary btn-sm" data-act="st-lo-apply:${i}">Apply</button>` : ''}<button class="btn btn-secondary btn-sm" data-act="st-lo-save:${i}">${lo ? 'Save current here' : 'Save current'}</button>${lo && !renaming ? `<button class="btn btn-ghost btn-sm" data-act="st-lo-ren:${i}">Rename</button>` : ''}</span>
+      </li>`;
+    })
+    .join('');
+  return `<section class="card st-los" aria-label="Loadouts"><h2 class="section-h">Loadouts <small>cue · balls · felt · trim</small></h2><ul>${cards}</ul>
+    <button class="btn btn-ghost btn-sm" data-act="st-default">${icon('retry')}Restore default look</button><p class="st-hint">Default look: ${esc(item(DEFAULT_EQUIPPED.balls!)?.name ?? '')} balls on ${esc(item(DEFAULT_EQUIPPED.felt!)?.name ?? '')} felt.</p></section>`;
+}
+
+function studioScreen(app: PluginHost): string {
+  const s = app.data;
+  const list = filterItems(s, ui.f);
+  const f = ui.f;
+  const venues: [string, string][] = [['all', 'All venues'], ...[...VENUES].sort((a, b) => a.xp - b.xp).map((v) => [v.id, v.name] as [string, string])];
+  const filtersHtml = `<section class="st-filters" aria-label="Search and filters">
+    <label class="st-q"><span class="sr-only">Search by name</span><input id="st-q" type="search" placeholder="Search by name or venue" value="${esc(f.q)}" autocomplete="off" enterkeyhint="search"></label>
+    <div class="st-fs">
+      ${select('cat', 'Category', [['all', 'All'], ...CAT_ORDER.map((c) => [c, CAT_LABEL[c]] as [string, string])], f.cat)}
+      ${select('src', 'Unlock', [['all', 'Any source'], ...(Object.keys(SRC_LABEL) as Src[]).map((k) => [k, SRC_LABEL[k]] as [string, string])], f.src)}
+      ${select('venue', 'Venue', venues, f.venue)}
+      ${select(
+        'own',
+        'Owned',
+        [
+          ['all', 'All'],
+          ['owned', 'Owned'],
+          ['not', 'Not owned'],
+        ],
+        f.own,
+      )}
+    </div>
+    <p class="st-count tnum" role="status">${list.length} item${list.length === 1 ? '' : 's'}${JSON.stringify(f) !== JSON.stringify(DEFAULT_FILTERS) ? ` · <button class="linkish" data-act="st-reset">Clear filters</button>` : ''}</p>
+  </section>`;
+  return `<div class="screen studio"><div class="column">
+    <div class="top-bar"><button class="icon-btn" data-act="nav:club" aria-label="Back">${icon('back')}</button><h1 class="screen-title">Collection Studio</h1><span class="st-wallet">${coin(s.coins)}</span></div>
+    ${objectives(s)}
+    ${stage(s)}
+    ${loadouts(s)}
+    <h2 class="section-h" id="st-list-h">Collection <small class="tnum">${s.owned.filter((id) => item(id)).length}/${ITEMS.length} owned</small></h2>
+    ${filtersHtml}
+    <ul class="st-list" aria-labelledby="st-list-h">${list.map((it) => row(s, it)).join('') || '<li class="st-empty">Nothing matches. Try clearing a filter.</li>'}</ul>
+  </div></div>`;
+}
+
+function paintCloseups(root: HTMLElement, s: SaveData): void {
+  const felt = item(previewEq(s, ui.pv).felt)?.colors?.felt ?? '#137d73';
+  const clarity = !!s.settings?.clarity;
+  root.querySelectorAll<HTMLElement>('[data-balls]').forEach((box) => {
+    const setId = box.dataset.balls!;
+    box.querySelectorAll<HTMLCanvasElement>('canvas[data-n]').forEach((cv) => {
+      ballCloseup(cv, setId, felt, Number(cv.dataset.n), Math.max(40, Math.round(cv.clientWidth || 64)), clarity);
+    });
+  });
+}
+
+function mount(app: PluginHost): void {
+  const root = app.root;
+  const s = app.data;
+  const sc = root.querySelector('.screen.studio:not(.leaving)') as HTMLElement | null;
+  if (!sc) return;
+  cancelAnimationFrame(demoRaf);
+  // Back from any screen restores the list where it was (filters live in `ui`)
+  sc.scrollTop = ui.scroll;
+  sc.addEventListener(
+    'scroll',
+    () => {
+      // a screen sliding out is re-inserted by the app (which zeroes its scroll): ignore that
+      if (!sc.classList.contains('leaving') && sc.isConnected) ui.scroll = sc.scrollTop;
+    },
+    { passive: true },
+  );
+  const cv = root.querySelector('.st-table') as HTMLCanvasElement | null;
+  if (cv) {
+    try {
+      drawStage(cv, previewEq(s, ui.pv), s, 8, true);
+    } catch (e) {
+      console.warn('[rackside] studio preview failed', e);
+    }
+  }
+  paintCloseups(root, s);
+  const q = root.querySelector('#st-q') as HTMLInputElement | null;
+  let t = 0;
+  q?.addEventListener('input', () => {
+    clearTimeout(t);
+    t = window.setTimeout(() => {
+      ui.f = { ...ui.f, q: q.value.slice(0, 40) };
+      ui.focus = '#st-q';
+      app.render();
+    }, 140);
+  });
+  root.querySelectorAll<HTMLSelectElement>('select[data-f]').forEach((sel) =>
+    sel.addEventListener('change', () => {
+      ui.f = { ...ui.f, [sel.dataset.f!]: sel.value } as Filters;
+      ui.focus = `select[data-f="${sel.dataset.f}"]`;
+      app.render();
+    }),
+  );
+  const ren = ui.renaming !== null ? (root.querySelector(`#st-ren-${ui.renaming}`) as HTMLInputElement | null) : null;
+  ren?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') app.root.querySelector<HTMLElement>(`[data-act="st-lo-ren-ok:${ui.renaming}"]`)?.click();
+  });
+  // keep focus where the player was across re-renders
+  if (ui.focus) {
+    const el = root.querySelector(ui.focus) as HTMLElement | null;
+    if (el) {
+      el.focus({ preventScroll: true });
+      if (el instanceof HTMLInputElement && el.type !== 'checkbox') el.setSelectionRange(el.value.length, el.value.length);
+    }
+    ui.focus = null;
+  } else if (ren) ren.focus({ preventScroll: true });
+}
+
+function rerender(app: PluginHost, focusAct?: string): void {
+  if (focusAct) ui.focus = `[data-act="${focusAct}"]`;
+  app.render();
+}
+
+function stageEl(app: PluginHost): HTMLElement | null {
+  return app.root.querySelector('.st-stage');
+}
+
+// ---------------------------------------------------------------- screen, entry, actions
+registerScreen('studio', { render: studioScreen, after: mount, tab: 'club' });
+
+registerSlot('club-top', (s) => {
+  const owned = s.owned.filter((id) => item(id)).length;
+  return `<button class="card st-entry" data-act="nav:studio"><span class="st-entry-ico" aria-hidden="true">${icon('brush')}</span><span><b>Collection Studio</b><span>Preview, compare and save loadouts · <span class="tnum">${owned}/${ITEMS.length}</span> owned</span></span>${icon('right')}</button>`;
+});
+
+registerAction('st-sel', (app, [id]) => {
+  if (!item(id)) return;
+  ui.sel = ui.sel === id ? null : id;
+  // make sure the item is in the list (objectives can point past the current filters)
+  if (ui.sel && !filterItems(app.data, ui.f).some((x) => x.id === id)) ui.f = { ...DEFAULT_FILTERS };
+  rerender(app, `st-sel:${id}`);
+  if (ui.sel)
+    app.root
+      .querySelector(`#st-detail-${id}`)
+      ?.closest('.st-item')
+      ?.scrollIntoView({
+        block: 'nearest',
+        behavior: app.reducedMotion() ? 'auto' : 'smooth',
+      });
+});
+
+registerAction('st-pv', (app, [id]) => {
+  const it = item(id);
+  if (!it) return;
+  ui.pv = togglePreview(ui.pv, it);
+  const sc = app.root.querySelector('.screen.studio') as HTMLElement | null;
+  const previewingNow = ui.pv[it.slot as LoadoutSlot] === id;
+  if (previewingNow && sc) ui.listScroll = sc.scrollTop;
+  rerender(app, previewingNow ? 'st-pv-clear' : `st-pv:${id}`);
+  if (previewingNow)
+    stageEl(app)?.scrollIntoView({
+      block: 'start',
+      behavior: app.reducedMotion() ? 'auto' : 'smooth',
+    });
+});
+registerAction('st-pv-clear', (app) => {
+  ui.pv = {};
+  rerender(app);
+});
+registerAction('st-tolist', (app) => {
+  const sc = app.root.querySelector('.screen.studio') as HTMLElement | null;
+  const y = ui.listScroll;
+  ui.listScroll = null;
+  rerender(app, ui.sel ? `st-sel:${ui.sel}` : undefined);
+  if (sc && y !== null) {
+    const nsc = app.root.querySelector('.screen.studio') as HTMLElement | null;
+    if (nsc) nsc.scrollTop = ui.scroll = y;
+  }
+});
+registerAction('st-cueview', (app, [v]) => {
+  if (!CUE_VIEWS.includes(v as CueView)) return;
+  ui.cueView = v as CueView;
+  const box = app.root.querySelector('.st-cuebox');
+  if (box) box.innerHTML = cueInspect(previewEq(app.data, ui.pv).cue, ui.cueView);
+  app.root.querySelectorAll<HTMLElement>('.st-seg [data-act^="st-cueview:"]').forEach((b) => {
+    const on = b.dataset.act === `st-cueview:${v}`;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+});
+registerAction('st-demo', (app) => {
+  const cv = app.root.querySelector('.st-table') as HTMLCanvasElement | null;
+  if (!cv) return;
+  const s = app.data;
+  const eq = previewEq(s, ui.pv);
+  cancelAnimationFrame(demoRaf);
+  if (app.reducedMotion()) {
+    // static: show the cue drawn back, then at address, with no motion
+    drawStage(cv, eq, s, 46, false);
+    app.toast('Stroke demo: cue drawn back. Motion is reduced, so it stays still.');
+    return;
+  }
+  const t0 = performance.now();
+  const dur = 2400;
+  const step = (t: number) => {
+    if (!cv.isConnected) return;
+    const k = Math.min(1, (t - t0) / dur);
+    // three smooth strokes: slow backswing, quicker delivery to the cue ball, brief pause
+    const ph = (k * 3) % 1;
+    const pull = ph < 0.55 ? 6 + 44 * Math.sin((ph / 0.55) * (Math.PI / 2)) : ph < 0.75 ? 50 - 54 * ((ph - 0.55) / 0.2) : -4;
+    drawStage(cv, eq, s, k >= 1 ? 8 : pull, false);
+    if (k < 1) demoRaf = requestAnimationFrame(step);
+  };
+  demoRaf = requestAnimationFrame(step);
+});
+
+registerAction('st-equip', (app, [id]) => {
+  const s = app.data;
+  const it = item(id);
+  if (!it || !s.owned.includes(id)) return;
+  app.data = equip(s, id);
+  if (ui.pv[it.slot as LoadoutSlot] === id) {
+    const n = { ...ui.pv };
+    delete n[it.slot as LoadoutSlot];
+    ui.pv = n;
+  }
+  app.persist();
+  rerender(app, `st-sel:${id}`);
+  app.toast(`${it.name} equipped.${app.data.live ? ' Your rack in progress keeps its look; this applies from the next rack.' : ' You will see it in your next rack.'}`);
+});
+
+registerAction('st-buy', (app, [id]) => {
+  const s = app.data;
+  const it = item(id);
+  if (!it || it.price <= 0 || s.owned.includes(id) || !isVenueOpen(s, it.venue) || s.coins < it.price) return;
+  app.root.querySelector('[data-sheet="st-buy"]')?.remove();
+  app.root.insertAdjacentHTML(
+    'beforeend',
+    `<div class="sheet-wrap" data-sheet="st-buy"><div class="card sheet st-confirm" role="dialog" aria-modal="true" aria-labelledby="st-buy-h">
+      <h2 id="st-buy-h">Buy ${esc(it.name)}?</h2>
+      <p class="tnum">Price ${coin(it.price)}. You have ${coin(s.coins)}; ${coin(s.coins - it.price)} left after buying.</p>
+      <button class="btn btn-primary" data-act="st-buy-yes:${id}">Buy for ${it.price.toLocaleString()}</button>
+      <button class="btn btn-ghost" data-act="close-sheet">Cancel</button>
+    </div></div>`,
+  );
+  (app.root.querySelector('[data-act^="st-buy-yes"]') as HTMLElement | null)?.focus({ preventScroll: true });
+});
+registerAction('st-buy-yes', (app, [id]) => {
+  app.root.querySelector('[data-sheet="st-buy"]')?.remove();
+  const r = buy(app.data, id);
+  if (!r.ok) {
+    app.toast(r.reason);
+    return;
+  }
+  app.data = r.save;
+  app.persist();
+  ui.sel = id;
+  rerender(app, `st-equip:${id}`);
+  app.toast(`Bought ${item(id)?.name}. Equip it when you are ready.`);
+});
+
+registerAction('st-pin', (app, [gid]) => {
+  const next = pin(app.data, gid === 'none' ? null : gid);
+  app.data = next;
+  app.persist();
+  rerender(app, ui.sel ? `st-sel:${ui.sel}` : undefined);
+  if (gid !== 'none') app.toast(next.pin === gid ? `Pinned: ${goal(gid)?.name}. It shows on Home and in Club goals.` : 'That goal cannot be pinned right now.');
+});
+
+registerAction('st-lo-save', (app, [i]) => {
+  const n = Number(i);
+  const name = app.data.loadouts[n]?.name ?? `Loadout ${n + 1}`;
+  app.data = saveLoadout(app.data, n, name);
+  app.persist();
+  rerender(app, `st-lo-apply:${n}`);
+  app.toast(`Saved your equipped look as ${app.data.loadouts[n]?.name ?? name}.`);
+});
+registerAction('st-lo-apply', (app, [i]) => {
+  const r = swapLoadout(app.data, Number(i));
+  app.data = r.save;
+  app.persist();
+  ui.pv = {};
+  rerender(app, `st-lo-apply:${i}`);
+  app.toast(r.message + (app.data.live ? ' Your rack in progress keeps its look.' : ''));
+});
+registerAction('st-lo-ren', (app, [i]) => {
+  ui.renaming = Number(i);
+  app.render();
+});
+registerAction('st-lo-ren-ok', (app, [i]) => {
+  const n = Number(i);
+  const inp = app.root.querySelector(`#st-ren-${n}`) as HTMLInputElement | null;
+  app.data = renameLoadout(app.data, n, inp?.value ?? '');
+  app.persist();
+  ui.renaming = null;
+  rerender(app, `st-lo-ren:${n}`);
+});
+registerAction('st-default', (app) => {
+  app.data = restoreDefaultLook(app.data);
+  app.persist();
+  ui.pv = {};
+  rerender(app, 'st-default');
+  app.toast(`Default look restored: ${item(DEFAULT_EQUIPPED.balls!)?.name} balls on ${item(DEFAULT_EQUIPPED.felt!)?.name}.${app.data.live ? ' Your rack in progress keeps its look.' : ''}`);
+});
+registerAction('st-reset', (app) => {
+  ui.f = { ...DEFAULT_FILTERS };
+  rerender(app);
+});
+
+// test surface
+export const __studio = { ui };

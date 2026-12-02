@@ -1,0 +1,65 @@
+/* Local Versus (V8) */
+.screen.vs-screen .column { gap: 12px; }
+.vs-saved { display: grid; gap: 4px; padding: 14px; }
+.vs-saved b { font: 700 22px/1.1 var(--display); color: var(--cream); }
+.vs-saved .row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 6px; }
+.vs-setup { display: grid; gap: 12px; padding: 14px; }
+.vs-lead { margin: 0; font-size: 15px; line-height: 1.45; }
+.vs-names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vs-names label { display: grid; gap: 4px; font-size: 14px; color: var(--lav); }
+.vs-names input { font: 600 16px var(--ui); color: var(--cream); background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.vs-names input:focus-visible { outline: 2px solid var(--turq); outline-offset: 1px; }
+.vs-field { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.vs-field legend { font: 700 15px/1.2 var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--lav); padding: 0; margin-bottom: 6px; }
+.vs-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.vs-opt { position: relative; }
+.vs-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.vs-opt span { display: grid; place-items: center; min-height: 44px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); font-weight: 600; font-size: 14px; text-align: center; }
+.vs-opt input:checked + span { border-color: var(--turq); background: rgba(73, 228, 210, 0.14); color: var(--cream); box-shadow: inset 0 0 0 1px var(--turq); }
+.vs-opt input:checked + span::before { content: '✓ '; }
+.vs-opt input:focus-visible + span { outline: 2px solid var(--turq); outline-offset: 2px; }
+@media (max-width: 360px) { .vs-names { grid-template-columns: 1fr; } }
+
+.vs-home { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; text-align: left; width: 100%; color: inherit; font: inherit; }
+.vs-home-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--amber); background: rgba(255, 196, 95, 0.14); }
+.vs-home-ico svg { width: 22px; height: 22px; }
+.vs-home-txt { display: grid; gap: 1px; min-width: 0; }
+.vs-home-txt b { font: 700 19px/1.1 var(--display); color: var(--cream); }
+
+/* table: two named players; whose turn it is is also spelled out in the turn badge and status line */
+.match .sb-side .avatar.vs-av { display: grid; place-items: center; font: 800 16px/1 var(--display); color: var(--cream); background: var(--plum-2); }
+.match .vs-board .sb-side.active .vs-av { background: var(--turq); color: var(--ink); }
+
+.match .vs-handoff {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--sat) + 12px) calc(var(--sar) + 12px) calc(var(--sab) + 12px) calc(var(--sal) + 12px);
+  background: rgba(10, 6, 18, 0.78);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  touch-action: none;
+}
+.vs-ho-card { width: min(100%, 380px); display: grid; gap: 8px; padding: 18px 16px; text-align: center; }
+.vs-ho-card h2 { margin: 0; display: flex; align-items: center; justify-content: center; gap: 10px; font: 800 italic 34px/1.05 var(--display); text-transform: uppercase; color: var(--cream); overflow-wrap: anywhere; }
+.vs-tag { font: 800 15px/1 var(--display); padding: 5px 8px; border-radius: 8px; background: var(--turq); color: var(--ink); font-style: normal; }
+.vs-ho-grp { margin: 0; font-size: 15px; color: var(--lav); }
+.vs-ho-grp b { color: var(--amber); font-weight: 700; }
+.vs-ho-score { margin: 0; font-size: 14px; color: var(--lav-2); font-variant-numeric: tabular-nums; }
+.vs-ho-card .btn { margin-top: 6px; border-radius: 24px; }
+
+.vs-over .vs-why { margin: 0; text-align: center; color: var(--lav); font-size: 15px; }
+.vs-board-big { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.vs-board-big > span { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.vs-board-big small { color: var(--lav-2); font-weight: 700; }
+.vs-board-big b { font: 700 18px/1.1 var(--display); color: var(--cream); overflow-wrap: anywhere; text-align: center; }
+.vs-board-big i { font: 800 normal 40px/1 var(--display); color: var(--amber); }
+.vs-board-big .vs-dash { font: 700 28px/1 var(--display); color: var(--lav-2); }
+.vs-fmt, .vs-free { margin: 0; text-align: center; }
+.vs-sum { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.vs-sum li { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); font-size: 14px; }
+.vs-sum li span:first-child { color: var(--lav-2); }
+.vs-sum li span:nth-child(2) { font-weight: 700; color: var(--cream); }
+.vs-sum li small { grid-column: 1 / -1; color: var(--lav); }

@@ -1,0 +1,50 @@
+/* Break Lab (V8) */
+.screen.breaklab .column { gap: 12px; }
+.bl-intro p { margin: 0 0 6px; font-size: 15px; line-height: 1.45; }
+.bl-intro p:last-child { margin: 0; }
+.bl-list { display: grid; gap: 10px; }
+.bl-preset { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; text-align: left; padding: 12px 14px; color: inherit; font: inherit; }
+.bl-preset > svg { grid-column: 2; grid-row: 1 / span 3; width: 22px; height: 22px; color: var(--turq); }
+.bl-p-head { display: grid; gap: 2px; }
+.bl-p-head b { font: 700 21px/1.05 var(--display); color: var(--cream); letter-spacing: 0.02em; }
+.bl-p-goal { font-size: 14px; line-height: 1.35; color: var(--lav); }
+.bl-p-best { font-size: 13px; color: var(--lav-2); font-variant-numeric: tabular-nums; }
+
+/* read-out on the table: a compact card that leaves the settled table visible */
+.match .bl-sheet {
+  position: absolute;
+  z-index: 70;
+  left: 50%;
+  bottom: calc(var(--sab) + 10px);
+  transform: translateX(-50%);
+  width: min(calc(100% - 20px), 440px);
+  max-height: calc(100% - 90px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  font-size: 14px;
+}
+.match.landscape .bl-sheet { left: auto; right: calc(var(--sar) + 10px); transform: none; width: min(46%, 400px); top: calc(var(--sat) + 10px); bottom: auto; }
+.bl-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bl-verdict { display: inline-flex; align-items: center; gap: 6px; font: 800 italic 22px/1 var(--display); text-transform: uppercase; letter-spacing: 0.04em; }
+.bl-verdict svg { width: 20px; height: 20px; }
+.bl-verdict.ok { color: var(--turq); }
+.bl-verdict.bad { color: var(--red); }
+.bl-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 0; }
+.bl-stats div { display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); padding: 3px 0; }
+.bl-stats dt { color: var(--lav); }
+.bl-stats dd { margin: 0; font-weight: 700; color: var(--cream); text-align: right; font-variant-numeric: tabular-nums; }
+.bl-stats .bl-spread { grid-column: 1 / -1; }
+.bl-goal { margin: 0; font-size: 14px; color: var(--lav); }
+.bl-goal b { color: var(--cream); }
+.bl-cmp { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.bl-cmp th, .bl-cmp td { padding: 3px 6px; text-align: right; }
+.bl-cmp th[scope='row'] { text-align: left; color: var(--lav); font-weight: 500; }
+.bl-cmp thead th { font: 700 14px/1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--lav-2); }
+.bl-cmp td { color: var(--cream); }
+.bl-tip { margin: 0; padding: 8px 10px; border-radius: 12px; background: rgba(73, 228, 210, 0.1); border-left: 3px solid var(--turq); font-size: 14px; line-height: 1.4; }
+.bl-note { margin: 0; }
+.bl-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bl-acts .btn { border-radius: 24px; }

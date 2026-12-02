@@ -1,0 +1,87 @@
+/* World Tour: arrival cards, V8 venue card, Home objective + reward */
+
+/* Career hero for World Tour venues: the room palette frames the art (menus only, never the felt) */
+.venue-hero.v8-room { border-color: color-mix(in srgb, var(--room-accent) 70%, transparent); }
+.venue-hero.v8-room::before { background: linear-gradient(180deg, transparent 20%, color-mix(in srgb, var(--room-bg) 94%, transparent) 100%); }
+.venue-hero.v8-room .kicker { color: var(--room-glow); }
+.venue-hero.v8-room .vh-name { color: var(--room-ink); }
+
+/* arrival sheet */
+.wt-arrive { gap: 12px; width: min(100%, 460px); }
+.wt-arrive h2 { font-size: 26px; }
+.wt-arrive-card { border-radius: 16px; overflow: hidden; background: var(--room-bg); color: var(--room-ink); border: 1.5px solid color-mix(in srgb, var(--room-accent) 60%, transparent); flex: none; }
+.wt-arrive-art { position: relative; height: 128px; background-size: cover !important; display: flex; align-items: flex-end; overflow: hidden; }
+.wt-arrive-art::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, var(--room-bg) 100%); }
+/* optional ambient light drift: on the art only, never over a table, and off under reduced motion */
+.wt-arrive-art::after { content: ''; position: absolute; inset: -20% -40%; background: radial-gradient(40% 60% at 30% 30%, color-mix(in srgb, var(--room-glow) 28%, transparent), transparent 70%); animation: wt-drift 9s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes wt-drift { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
+.wt-arrive-wrap .wt-arrive { animation: wt-rise 0.24s ease-out both; }
+@keyframes wt-rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+.wt-arrive-wrap.still .wt-arrive,
+.wt-arrive-wrap.still .wt-arrive-art::after,
+.reduced .wt-arrive-wrap .wt-arrive,
+.reduced .wt-arrive-art::after { animation: none; }
+.wt-arrive-wrap.still .wt-arrive-art::after,
+.reduced .wt-arrive-art::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .wt-arrive-wrap .wt-arrive, .wt-arrive-art::after { animation: none; }
+}
+.wt-arrive-name { position: relative; z-index: 1; display: grid; gap: 2px; padding: 10px 12px; }
+.wt-arrive-name .kicker { color: var(--room-glow); }
+.wt-arrive-name b { font: italic 800 28px/1 var(--display); text-transform: uppercase; color: var(--room-ink); }
+.wt-arrive-body { padding: 4px 12px 12px; display: grid; gap: 8px; }
+.wt-arrive-body p { margin: 0; font-size: 14.5px; line-height: 1.4; }
+.wt-gate { color: var(--room-glow); }
+.wt-rivals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.wt-rivals li { display: grid; justify-items: center; text-align: center; gap: 2px; min-width: 0; }
+.wt-rivals .avatar { width: 56px; height: 56px; border-radius: 14px; border-color: color-mix(in srgb, var(--room-accent) 70%, transparent); }
+.wt-rivals b { font: italic 800 17px/1 var(--display); text-transform: uppercase; }
+.wt-rivals small { font-size: 12px; line-height: 1.2; opacity: 0.85; }
+.wt-line { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px !important; }
+.wt-line .trophy { flex: none; margin-top: 2px; }
+.wt-sh { display: flex; gap: 3px; flex: none; }
+.wt-arrive-card .btn-primary { background: var(--room-accent); color: var(--room-bg); border-color: var(--room-accent); }
+
+/* swatches */
+.wt-sw { display: inline-block; width: 26px; height: 26px; border-radius: 7px; flex: none; background: rgba(255, 255, 255, 0.08); }
+.wt-sw.cue { width: 60px; height: 14px; border-radius: 0; background: none; align-self: center; }
+.wt-sw.cue svg { width: 100%; height: 100%; display: block; }
+.wt-sw.balls { display: inline-flex; gap: 1px; align-items: center; background: none; width: auto; }
+.wt-sw.balls i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+.wt-sh .wt-sw.cue { width: 36px; }
+
+/* Career venue card */
+.wt-venue { padding: 12px 14px; display: grid; gap: 6px; border-left: 4px solid var(--room-accent); }
+.wt-h { margin: 4px 0 0; font: 700 15px/1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--room-glow); }
+.wt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wt-list > li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+.wt-list > li > span { display: grid; gap: 1px; min-width: 0; }
+.wt-list small { font-size: 12.5px; color: var(--lav); }
+.wt-drills > li { grid-template-columns: 1fr auto; }
+.wt-own { display: inline-flex; gap: 3px; align-items: center; color: var(--turq); font-weight: 700; font-size: 13px; }
+.wt-own svg { width: 15px; height: 15px; }
+.wt-shelf-list > li { display: block; }
+.wt-shelf-item { width: 100%; display: grid; grid-template-columns: 60px 1fr auto; gap: 10px; align-items: center; min-height: 44px; padding: 4px 6px; border-radius: 10px; text-align: left; background: rgba(255, 255, 255, 0.04); }
+.wt-shelf-item > span:nth-child(2) { display: grid; gap: 1px; min-width: 0; }
+.wt-shelf-item .wt-sw:not(.cue) { justify-self: center; }
+.wt-price { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+
+/* Home: objective + reward */
+.wt-home-row { display: grid; gap: 8px; }
+.wt-home { display: grid; grid-template-columns: 1fr auto; align-items: stretch; padding: 0; overflow: hidden; }
+.wt-home-go { display: grid; grid-template-columns: auto 1fr 20px; gap: 10px; align-items: center; padding: 10px 12px; text-align: left; min-height: 56px; min-width: 0; }
+.wt-home-go > svg { width: 20px; height: 20px; color: var(--lav); }
+.wt-home-txt { display: grid; gap: 2px; min-width: 0; }
+.wt-home-txt b { font-size: 15px; }
+.wt-home-txt small { font-size: 13px; color: var(--lav); }
+.wt-home-txt .bar { margin-top: 3px; height: 6px; }
+.wt-thumb { width: 52px; height: 40px; border-radius: 10px; background-size: cover !important; display: grid; place-items: center; flex: none; }
+.wt-thumb.ico svg { width: 22px; height: 22px; color: var(--turq); }
+.wt-home .wt-sw.cue { width: 52px; }
+.wt-pin { display: grid; place-items: center; align-content: center; gap: 2px; min-width: 56px; padding: 6px; border-left: 1px solid var(--line); font-size: 12px; color: var(--lav); }
+.wt-pin svg { width: 18px; height: 18px; }
+.wt-pin.on { color: var(--turq); font-weight: 700; }
+.wt-home.aim { border-color: color-mix(in srgb, var(--amber) 40%, var(--line)); }
+@media (min-width: 700px) {
+  .wt-home-row { grid-template-columns: 1fr 1fr; }
+}
