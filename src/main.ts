@@ -1,5 +1,6 @@
 import './styles.css';
 import './match.css';
+import './features';
 import { App, debugApi } from './app';
 import { audio } from './audio/engine';
 import { installNoBounce } from './ui/nobounce';

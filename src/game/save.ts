@@ -147,6 +147,11 @@ export interface SaveData {
   daily: DailyState;
   /** first-run welcome, tutorial and one-time coach tips (v5) */
   onboarding: Onboarding;
+  /**
+   * Feature data (v6): each feature owns one key (e.g. 'turning', 'workshop') and validates its own
+   * value on read. Kept JSON-only and size-capped on repair.
+   */
+  ext: Record<string, unknown>;
   stats: { racks: number; wins: number; losses: number; pots: number; banks: number; combos: number; breakAndRuns: number; goldenBreaks: number; fouls: number };
   processed: string[];
   lastRival: string;
@@ -186,6 +191,7 @@ export function newSave(now = Date.now()): SaveData {
     nightRun: null,
     daily: newDaily(),
     onboarding: { welcomed: false, tutorial: 'pending', name: '', tips: [] },
+    ext: {},
     stats: { racks: 0, wins: 0, losses: 0, pots: 0, banks: 0, combos: 0, breakAndRuns: 0, goldenBreaks: 0, fouls: 0 },
     processed: [],
     lastRival: 'mia',
@@ -327,6 +333,18 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     name: str(ob.name, '').replace(/[<>&"']/g, '').slice(0, 14),
     tips: strArr(ob.tips).slice(0, 40),
   };
+  s.ext = {};
+  if (o.ext && typeof o.ext === 'object' && !Array.isArray(o.ext)) {
+    for (const [k, v] of Object.entries(o.ext as Record<string, unknown>)) {
+      if (!/^[a-z][a-z0-9-]{0,23}$/.test(k)) continue;
+      try {
+        const j = JSON.stringify(v);
+        if (j !== undefined && j.length <= 64_000) s.ext[k] = JSON.parse(j);
+      } catch {
+        /* drop anything that is not plain JSON */
+      }
+    }
+  }
   const st = (o.stats ?? {}) as Record<string, unknown>;
   (Object.keys(d.stats) as (keyof SaveData['stats'])[]).forEach((k) => (s.stats[k] = int(st[k], 0)));
   s.stats = { ...s.stats };

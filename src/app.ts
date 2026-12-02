@@ -8,7 +8,7 @@ import { enterScreen, animateResults, screenDir, closeSheetAnimated, tabFade, so
 import { Title } from './ui/title';
 import { levelOf } from './game/economy';
 import { Coach, welcomeScreen } from './ui/onboarding';
-import { SCREENS, ACTIONS, type PluginHost } from './ui/plugins';
+import { SCREENS, ACTIONS, emit, type PluginHost } from './ui/plugins';
 import type { CoachEvent, SandboxResult } from './game/controller';
 import { tableLook } from './render/look';
 import { recommendation } from './game/economy';
@@ -113,6 +113,7 @@ export class App implements Host {
   finishRack(l: LiveMatch): void {
     const r = settleRack(this.data, l);
     this.commit(r.save);
+    if (!r.duplicate) emit('rack-settled', { summary: r.summary, live: l, app: this });
     this.endMatch();
     audio.setContext('results');
     audio.outcome(r.summary.trophy ? 'cup-title' : r.summary.earned.length ? 'unlock' : r.summary.outcome === 'win' ? 'win' : 'loss');
@@ -418,6 +419,7 @@ export class App implements Host {
     this.root.appendChild(el);
     this.ctl = new MatchController(this, opts);
     this.ctl.mount(el);
+    emit('match-start', { mode: opts.mode, live: this.ctl.live, app: this });
     this.musicFor();
     this.lastT = performance.now();
     cancelAnimationFrame(this.raf);

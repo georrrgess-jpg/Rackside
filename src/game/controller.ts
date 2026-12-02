@@ -1,4 +1,5 @@
-import { PHY, POCKETS, HEAD_STRING, groupOf, FOOT_SPOT } from '../core/table';
+import { PHY, POCKETS, HEAD_STRING, groupOf, FOOT_SPOT, ENGINE_VERSION } from '../core/table';
+import { emit } from '../ui/plugins';
 import { Ball, Sim, SimEvent, Strike, newSim, step, cloneBalls, applyStrike, strikeVec, rack, canPlace, nearestFree } from '../core/physics';
 import { legalTargets, onEight, ShotCall, Judgement } from '../core/rules';
 import { MatchCore, newRack, beginShot, resolveShot, abortPending, finishPending, placeCueBall, timeoutFoul } from '../core/match';
@@ -43,6 +44,23 @@ export interface Host {
 }
 
 export type CoachEvent = { t: 'turn'; bih: boolean; brk?: boolean; on8: boolean; shots: number } | { t: 'aimed' } | { t: 'shot' } | { t: 'group' };
+
+/** a settled player shot in a rack, for features that learn from the player's own decisions */
+export interface TurnShot {
+  matchId: string;
+  mode: Mode;
+  shotNo: number;
+  engine: number;
+  pre: Ball[];
+  post: Ball[];
+  strike: Strike;
+  call: ShotCall;
+  guide: GuideMode;
+  /** rules state before the shot */
+  rules: { open: boolean; groups: [string | null, string | null]; bih: string; isBreak: boolean; onEight: boolean };
+  judgement: Judgement;
+  events: SimEvent[];
+}
 
 /** one settled sandbox stroke */
 export interface SandboxResult {
@@ -551,7 +569,15 @@ export class MatchController {
       }
       const shooterSide = c.pending?.side ?? c.rules.turn;
       const brk = !!c.pending?.rules.isBreak;
+      const pend = c.pending;
+      const turnPre = shooterSide === 0 && pend ? cloneBalls(pend.pre) : null;
+      const turnRules = pend ? { open: pend.rules.open, groups: [pend.rules.groups[0], pend.rules.groups[1]] as [string | null, string | null], bih: pend.rules.bih, isBreak: pend.rules.isBreak, onEight: onEight(pend.rules, pend.pre, 0) } : null;
+      const turnCall = pend ? { ...pend.call } : null;
       const j = resolveShot(c, sim);
+      if (turnPre && turnRules && turnCall && this.lastStrike) {
+        const shot: TurnShot = { matchId: c.id, mode: this.mode, shotNo: c.shotNo, engine: ENGINE_VERSION, pre: turnPre, post: cloneBalls(c.balls), strike: { ...this.lastStrike }, call: turnCall, guide: this.guideMode(), rules: turnRules, judgement: j, events: sim.events.slice() };
+        emit('turn-shot', shot);
+      }
       this.pushReview();
       if (shooterSide === 0 && !brk) this.praise(j);
       else this.showStreak(0);

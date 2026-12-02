@@ -69,3 +69,23 @@ export function slot(name: string, s: SaveData, r?: ResultSummary): string {
   }
   return out;
 }
+
+// ---------------------------------------------------------------- event hooks
+export type HookFn = (payload: any) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
+const HOOKS: Record<string, HookFn[]> = {};
+/**
+ * Events: 'turn-shot' (a settled player shot in a rack: see TurnShot in game/controller),
+ * 'rack-settled' ({ summary, live }), 'match-start' ({ mode, live }).
+ */
+export function registerHook(name: string, fn: HookFn): void {
+  (HOOKS[name] ??= []).push(fn);
+}
+export function emit(name: string, payload: unknown): void {
+  for (const f of HOOKS[name] ?? []) {
+    try {
+      f(payload);
+    } catch (e) {
+      console.warn('[rackside] hook failed', name, e);
+    }
+  }
+}
