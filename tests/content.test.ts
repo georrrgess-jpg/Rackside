@@ -26,9 +26,9 @@ describe('content catalog', () => {
     expect(NIGHTS.length).toBe(8);
     expect(NIGHTS.flatMap((n) => n.encounters).length).toBe(24);
     const trims = ITEMS.filter((i) => i.slot === 'trim');
-    expect(trims.length).toBe(13);
+    expect(trims.length).toBe(15);
     expect(trims.filter((t) => t.price > 0).length).toBe(6);
-    expect(trims.filter((t) => t.earn).length).toBe(6);
+    expect(trims.filter((t) => t.earn).length).toBe(8);
   });
   it('keeps legacy content and prices intact', () => {
     expect(item('cue-club-colors')!.price).toBe(200);
