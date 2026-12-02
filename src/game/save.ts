@@ -3,7 +3,7 @@ import { ENGINE_VERSION } from '../core/table';
 import { newDaily, type DailyState } from './daily';
 import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, RIVALS, TRACKS, NIGHTS, item } from './data';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const SAVE_KEY = 'rackside.save';
 export const BACKUP_KEY = 'rackside.save.bak';
 
@@ -40,6 +40,54 @@ export interface LiveMatch {
   pinAtStart: string | null;
   core: MatchCore;
   startedAt: number;
+  /** Ranked: the committed pairing this rack was played under (fixed for the whole rack) */
+  ranked?: { matchId: string; profileId: string; oppRating: number };
+}
+
+/** a committed Ranked pairing: stable through reload until the rack settles */
+export interface RankedPending {
+  matchId: string;
+  profileId: string;
+  oppRating: number;
+  expected: number;
+  label: string;
+  seed: number;
+  breaker: 0 | 1;
+  startRating: number;
+  placement: boolean;
+  rules: string;
+  createdAt: number;
+}
+export interface RankedResultRow {
+  id: string;
+  opp: string;
+  oppRating: number;
+  before: number;
+  after: number;
+  /** W, L, or C (conceded: rated loss) */
+  r: 'W' | 'L' | 'C';
+  at: number;
+}
+export interface RankedState {
+  rating: number;
+  /** rated racks completed (placement included) */
+  games: number;
+  /** placement racks completed (0-5) */
+  placement: number;
+  peak: number;
+  /** tier ids whose first-promotion rewards were credited */
+  tiers: string[];
+  /** Ranked Milestones steps (2 per eligible win, 1 per eligible completed loss) */
+  steps: number;
+  /** milestone step thresholds already rewarded */
+  stepRewards: number[];
+  history: RankedResultRow[];
+  pending: RankedPending | null;
+  lossStreak: number;
+  recent: string[];
+}
+export function newRanked(): RankedState {
+  return { rating: 800, games: 0, placement: 0, peak: 800, tiers: [], steps: 0, stepRewards: [], history: [], pending: null, lossStreak: 0, recent: [] };
 }
 
 export interface CupRun {
@@ -152,6 +200,8 @@ export interface SaveData {
    * value on read. Kept JSON-only and size-capped on repair.
    */
   ext: Record<string, unknown>;
+  /** Ranked Rivals ladder (v6) */
+  ranked: RankedState;
   stats: { racks: number; wins: number; losses: number; pots: number; banks: number; combos: number; breakAndRuns: number; goldenBreaks: number; fouls: number };
   processed: string[];
   lastRival: string;
@@ -192,6 +242,7 @@ export function newSave(now = Date.now()): SaveData {
     daily: newDaily(),
     onboarding: { welcomed: false, tutorial: 'pending', name: '', tips: [] },
     ext: {},
+    ranked: newRanked(),
     stats: { racks: 0, wins: 0, losses: 0, pots: 0, banks: 0, combos: 0, breakAndRuns: 0, goldenBreaks: 0, fouls: 0 },
     processed: [],
     lastRival: 'mia',
@@ -227,6 +278,7 @@ export function liveOk(l: unknown): l is LiveMatch {
   const o = l as LiveMatch;
   if (!['career', 'quick', 'cup', 'ranked'].includes(o.mode)) return false;
   if (typeof o.rivalId !== 'string' || typeof o.venueId !== 'string') return false;
+  if (o.mode === 'ranked' && (!o.ranked || typeof o.ranked.matchId !== 'string' || typeof o.ranked.profileId !== 'string' || typeof o.ranked.oppRating !== 'number')) return false;
   const c = o.core as MatchCore;
   if (!c || typeof c !== 'object' || c.engine !== ENGINE_VERSION) return false;
   if (typeof c.id !== 'string' || !Number.isFinite(c.seed) || !Number.isFinite(c.shotNo)) return false;
@@ -345,6 +397,7 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
       }
     }
   }
+  s.ranked = repairRanked(o.ranked);
   const st = (o.stats ?? {}) as Record<string, unknown>;
   (Object.keys(d.stats) as (keyof SaveData['stats'])[]).forEach((k) => (s.stats[k] = int(st[k], 0)));
   s.stats = { ...s.stats };
@@ -511,4 +564,48 @@ export function importSave(text: string): SaveData | null {
   } catch {
     return null;
   }
+}
+
+function repairRanked(v: unknown): RankedState {
+  const d = newRanked();
+  if (!v || typeof v !== 'object') return d;
+  const o = v as Record<string, unknown>;
+  const n = (x: unknown, def: number, min: number, max: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.max(min, Math.min(max, Math.round(x))) : def);
+  const r: RankedState = {
+    rating: n(o.rating, 800, 450, 4000),
+    games: n(o.games, 0, 0, 1e6),
+    placement: n(o.placement, 0, 0, 5),
+    peak: n(o.peak, 800, 450, 4000),
+    tiers: Array.isArray(o.tiers) ? (o.tiers as unknown[]).filter((t): t is string => typeof t === 'string' && /^[a-z]{3,10}$/.test(t)).slice(0, 6) : [],
+    steps: n(o.steps, 0, 0, 1e6),
+    stepRewards: Array.isArray(o.stepRewards) ? (o.stepRewards as unknown[]).filter((t): t is number => typeof t === 'number' && Number.isFinite(t)).slice(0, 10) : [],
+    history: [],
+    pending: null,
+    lossStreak: n(o.lossStreak, 0, 0, 1000),
+    recent: Array.isArray(o.recent) ? (o.recent as unknown[]).filter((t): t is string => typeof t === 'string').slice(-5) : [],
+  };
+  r.peak = Math.max(r.peak, r.rating);
+  if (Array.isArray(o.history))
+    for (const h of (o.history as Record<string, unknown>[]).slice(-20)) {
+      if (!h || typeof h !== 'object' || typeof h.id !== 'string' || typeof h.opp !== 'string') continue;
+      const res = h.r === 'W' || h.r === 'L' || h.r === 'C' ? h.r : null;
+      if (!res) continue;
+      r.history.push({ id: h.id, opp: h.opp, oppRating: n(h.oppRating, 800, 0, 4000), before: n(h.before, 800, 0, 4000), after: n(h.after, 800, 0, 4000), r: res, at: n(h.at, 0, 0, 9e15) });
+    }
+  const p = o.pending as Record<string, unknown> | null;
+  if (p && typeof p === 'object' && typeof p.matchId === 'string' && typeof p.profileId === 'string')
+    r.pending = {
+      matchId: p.matchId.slice(0, 40),
+      profileId: p.profileId.slice(0, 40),
+      oppRating: n(p.oppRating, 800, 0, 4000),
+      expected: typeof p.expected === 'number' && p.expected > 0 && p.expected < 1 ? p.expected : 0.5,
+      label: typeof p.label === 'string' ? p.label.slice(0, 20) : 'Even match',
+      seed: n(p.seed, 1, 0, 2 ** 32),
+      breaker: p.breaker === 1 ? 1 : 0,
+      startRating: n(p.startRating, r.rating, 450, 4000),
+      placement: p.placement === true,
+      rules: typeof p.rules === 'string' ? p.rules.slice(0, 30) : 'ranked-1',
+      createdAt: n(p.createdAt, 0, 0, 9e15),
+    };
+  return r;
 }

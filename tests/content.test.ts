@@ -12,7 +12,7 @@ describe('content catalog', () => {
     expect(VENUES.length).toBe(14);
     expect(RIVALS.length).toBe(37);
     const cues = ITEMS.filter((i) => i.slot === 'cue');
-    expect(cues.length).toBe(61); // 60 catalog finishes + the Daily Table streak cue
+    expect(cues.length).toBe(64); // 60 catalog finishes + the Daily Table streak cue + 3 Ranked cues
     expect(cues.filter((c) => !LEGACY_CUES.includes(c.id) && c.price > 0).length).toBe(30);
     expect(cues.filter((c) => c.earn?.kind === 'rival').length).toBe(10);
     expect(cues.filter((c) => c.earn?.kind === 'cup').length).toBe(4);

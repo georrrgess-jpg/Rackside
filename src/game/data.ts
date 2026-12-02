@@ -418,7 +418,7 @@ export function lesson(id: string): Lesson | undefined {
 
 // ---------- Items ----------
 
-export type Slot = 'cue' | 'felt' | 'ferrule' | 'chalk' | 'rail' | 'sign' | 'shelf' | 'prop' | 'trim';
+export type Slot = 'cue' | 'felt' | 'ferrule' | 'chalk' | 'rail' | 'sign' | 'shelf' | 'prop' | 'trim' | 'emblem' | 'frame';
 
 export interface Item {
   id: string;
@@ -435,7 +435,7 @@ export interface Item {
   /** art file for room props */
   art?: string;
   /** earned (not bought): rival win, technique track gold, or venue ledger */
-  earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills' | 'streak'; id: string; text: string };
+  earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills' | 'streak' | 'rank' | 'milestone'; id: string; text: string };
 }
 
 const LEGACY_ITEMS: Item[] = [
@@ -459,7 +459,20 @@ const LEGACY_ITEMS: Item[] = [
 const DAILY_ITEMS: Item[] = [
   { id: 'cue-hot-streak', name: 'Hot Streak', slot: 'cue', price: -1, venue: 'neighborhood', desc: 'Only for players who come back seven days running.', pattern: 'wave', colors: { butt: '#2a0d12', wrap: '#120406', shaft: '#f6e2b8', accent: '#ff5a2a', accent2: '#ffc45f' }, earn: { kind: 'streak', id: '7', text: 'Reach a seven-day Daily Table streak' } },
 ];
-export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS, ...DAILY_ITEMS];
+/** Ranked Rivals: first-promotion tier rewards and the permanent Ranked Milestones track */
+const RANKED_ITEMS: Item[] = [
+  { id: 'emblem-bronze', name: 'Bronze Emblem', slot: 'emblem', price: -1, venue: 'neighborhood', desc: 'Player-card emblem for reaching Bronze in Ranked.', colors: { a: '#d08a4e', b: '#6b3a1c', c: '#ffd3a8' }, pattern: 'shield', earn: { kind: 'rank', id: 'bronze', text: 'Finish Ranked placement' } },
+  { id: 'frame-brushed-silver', name: 'Brushed Silver', slot: 'frame', price: -1, venue: 'neighborhood', desc: 'Player-card frame for reaching Silver in Ranked.', colors: { a: '#e3e9f0', b: '#8a96a6', c: '#ffffff' }, pattern: 'brushed', earn: { kind: 'rank', id: 'silver', text: 'Reach Silver in Ranked' } },
+  { id: 'cue-gold-standard', name: 'Gold Standard', slot: 'cue', price: -1, venue: 'neighborhood', desc: 'Ranked Gold reward: gold leaf over black lacquer.', pattern: 'crown', colors: { butt: '#14110c', wrap: '#2a2214', shaft: '#f4e4bc', accent: '#ffcf5a', accent2: '#fff1b8' }, earn: { kind: 'rank', id: 'gold', text: 'Reach Gold in Ranked' } },
+  { id: 'trim-midnight-alloy', name: 'Midnight Alloy', slot: 'trim', price: -1, venue: 'neighborhood', desc: 'Ranked Platinum reward: dark alloy rail with platinum caps.', colors: { wood: '#1a1f2e', wood2: '#0a0d16', metal: '#d8e6f0', dia: '#8fe3d0' }, earn: { kind: 'rank', id: 'platinum', text: 'Reach Platinum in Ranked' } },
+  { id: 'cue-diamond-inlay', name: 'Diamond Inlay', slot: 'cue', price: -1, venue: 'neighborhood', desc: 'Ranked Diamond reward: ice-blue lacquer with diamond inlays.', pattern: 'diamond', colors: { butt: '#0d1f33', wrap: '#081220', shaft: '#f4e6c4', accent: '#9fd0ff', accent2: '#ffffff' }, earn: { kind: 'rank', id: 'diamond', text: 'Reach Diamond in Ranked' } },
+  { id: 'emblem-master-crest', name: 'Master Crest', slot: 'emblem', price: -1, venue: 'neighborhood', desc: 'The Ranked Master crest. Comes with a Club display trophy.', colors: { a: '#e7b6ff', b: '#4a1f6b', c: '#ffd76a' }, pattern: 'crest', earn: { kind: 'rank', id: 'master', text: 'Reach Master in Ranked' } },
+  { id: 'emblem-chalkline', name: 'Chalkline', slot: 'emblem', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 5 steps.', colors: { a: '#49e4d2', b: '#1a4b5a', c: '#e9fffb' }, pattern: 'chalk', earn: { kind: 'milestone', id: '5', text: 'Reach 5 Ranked Milestone steps' } },
+  { id: 'frame-dusk-circuit', name: 'Dusk Circuit', slot: 'frame', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 15 steps.', colors: { a: '#ff8ac2', b: '#4b2a7a', c: '#ffc45f' }, pattern: 'circuit', earn: { kind: 'milestone', id: '15', text: 'Reach 15 Ranked Milestone steps' } },
+  { id: 'cue-night-shift', name: 'Night Shift', slot: 'cue', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 35 steps.', pattern: 'circuit', colors: { butt: '#1c1430', wrap: '#0c0818', shaft: '#f2dfb4', accent: '#b68cff', accent2: '#49e4d2' }, earn: { kind: 'milestone', id: '35', text: 'Reach 35 Ranked Milestone steps' } },
+  { id: 'trim-copper-crown', name: 'Copper Crown', slot: 'trim', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 65 steps.', colors: { wood: '#3a1f14', wood2: '#1c0e08', metal: '#e8925a', dia: '#ffd76a' }, earn: { kind: 'milestone', id: '65', text: 'Reach 65 Ranked Milestone steps' } },
+];
+export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS, ...DAILY_ITEMS, ...RANKED_ITEMS];
 const ITEM_MAP = new Map(ITEMS.map((i) => [i.id, i]));
 
 export function item(id: string): Item | undefined {
@@ -477,6 +490,8 @@ export const DEFAULT_EQUIPPED: Record<Slot, string | null> = {
   shelf: null,
   prop: null,
   trim: 'trim-classic',
+  emblem: null,
+  frame: null,
 };
 
 // ---------- Goals (one can be pinned) ----------

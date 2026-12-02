@@ -1,0 +1,131 @@
+/**
+ * Ranked Rivals: the opponent roster, matchmaking and ladder state.
+ *
+ * Each ranked opponent is a real cast member's play style (look-ahead, position weight, safeties,
+ * banks, spin, power, thin-cut and combo habits) at a fixed skill level (aim/power precision).
+ * Ratings come from offline self-play calibration (scripts/calibrate-ranked.ts →
+ * ranked-ratings.json) and never change once a rack begins. Every shot uses the ordinary simulator
+ * and adjudicator: no artificial misses, boosts or forced outcomes.
+ */
+import type { AiProfile } from '../core/ai';
+import { rival } from './data';
+import CALIBRATED from './ranked-ratings.json';
+import { RATING, expected, ratingForOdds, difficultyLabel } from './rating';
+
+/** precision by skill level; style comes from the character */
+const LEVELS: { aim: number; psig: number; brk: number; lookCap: number }[] = [
+  { aim: 0.8, psig: 0.16, brk: 1.6, lookCap: 3 },
+  { aim: 0.58, psig: 0.13, brk: 1.3, lookCap: 3 },
+  { aim: 0.43, psig: 0.11, brk: 1.1, lookCap: 4 },
+  { aim: 0.33, psig: 0.09, brk: 0.95, lookCap: 4 },
+  { aim: 0.25, psig: 0.075, brk: 0.85, lookCap: 5 },
+  { aim: 0.18, psig: 0.065, brk: 0.8, lookCap: 6 },
+  { aim: 0.13, psig: 0.055, brk: 0.75, lookCap: 7 },
+  { aim: 0.092, psig: 0.048, brk: 0.7, lookCap: 8 },
+  { aim: 0.066, psig: 0.042, brk: 0.65, lookCap: 8 },
+  { aim: 0.047, psig: 0.036, brk: 0.6, lookCap: 8 },
+  { aim: 0.033, psig: 0.03, brk: 0.55, lookCap: 8 },
+];
+
+export interface RankedProfile {
+  id: string;
+  rival: string;
+  level: number;
+  /** calibrated rating (fixed) */
+  rating: number;
+  ai: AiProfile;
+  /** one-line style shown before play */
+  style: string;
+}
+
+const ROSTER: [string, number, string][] = [
+  ['jay', 0, 'Big swings, few safeties'],
+  ['leo', 0, 'Hits hard, leaves it loose'],
+  ['mia', 1, 'Steady, simple pots'],
+  ['dani', 1, 'Easygoing, tries the odd bank'],
+  ['noor', 2, 'Safety-minded, careful leaves'],
+  ['robin', 2, 'Hunts combinations'],
+  ['dex', 3, 'Cut-shot specialist'],
+  ['mara', 3, 'Patient, soft speed'],
+  ['ines', 4, 'Plays safe when in doubt'],
+  ['jae', 4, 'Smooth follow and position'],
+  ['june', 5, 'Stun routes, two balls ahead'],
+  ['vale', 5, 'Clean patterns, few risks'],
+  ['jules', 6, 'Avoids thin cuts, plans ahead'],
+  ['kit', 6, 'Deep planner, punishing leaves'],
+  ['sena', 7, 'Position first, pots second'],
+  ['cleo', 7, 'Safeties that leave nothing'],
+  ['rook', 8, 'Rarely misses, plays the long game'],
+  ['sol', 8, 'Run-out machine'],
+  ['cass', 9, 'Cold closer under pressure'],
+  ['dante', 9, 'Punishes every leave'],
+  ['kira', 10, 'Two-way shots, careful breakouts'],
+  ['sloane', 10, 'Precision with smart risk'],
+];
+
+function build(rid: string, level: number): AiProfile {
+  const base = rival(rid).ai;
+  const L = LEVELS[level];
+  return {
+    ...base,
+    aim: L.aim,
+    psig: L.psig,
+    brk: L.brk,
+    look: Math.min(base.look, L.lookCap),
+    // beginners rarely think defensively; experts keep their own habits
+    safe: level < 2 ? Math.min(base.safe, 0.06) : base.safe,
+    sTry: level < 2 ? Math.min(base.sTry, 6) : base.sTry,
+  };
+}
+
+const CAL = CALIBRATED as unknown as Record<string, number>;
+export const PROFILES: RankedProfile[] = ROSTER.map(([rid, level, style]) => {
+  const id = `${rid}-r${level}`;
+  return { id, rival: rid, level, rating: CAL[id] ?? 520 + level * 120, ai: build(rid, level), style };
+}).sort((a, b) => a.rating - b.rating);
+
+export function profile(id: string): RankedProfile | undefined {
+  return PROFILES.find((p) => p.id === id);
+}
+
+/** target odds: newer players get a reasonable edge, established players centre near even */
+export function targetOdds(games: number): number {
+  return games < 10 ? 0.58 : games < 25 ? 0.55 : 0.53;
+}
+
+/**
+ * Pick the next opponent: eligible profiles within 120 points of the target rating, weighted toward
+ * the target odds, rotating styles away from the last few opponents. If the band is empty, the
+ * nearest calibrated profile is used and the real difficulty is shown. Deterministic for a seed.
+ */
+export function pickOpponent(rating: number, games: number, recentRivals: string[], seed: number): { profile: RankedProfile; expected: number; label: string; cls: string; outOfBand: boolean } {
+  const target = ratingForOdds(rating, targetOdds(games));
+  let band = PROFILES.filter((p) => Math.abs(p.rating - target) <= 120);
+  const outOfBand = band.length === 0;
+  if (outOfBand) {
+    const best = PROFILES.reduce((a, b) => (Math.abs(b.rating - target) < Math.abs(a.rating - target) ? b : a));
+    band = [best];
+  }
+  const fresh = band.filter((p) => !recentRivals.slice(-3).includes(p.rival));
+  const pool = fresh.length ? fresh : band;
+  const weights = pool.map((p) => Math.exp(-Math.pow((p.rating - target) / 70, 2)));
+  const total = weights.reduce((a, b) => a + b, 0);
+  // seeded pick (mulberry-style hash) so a committed pairing is reproducible
+  let h = (seed ^ 0x9e3779b9) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  let r = ((h ^ (h >>> 16)) >>> 0) / 4294967296 * total;
+  let pick = pool[0];
+  for (let i = 0; i < pool.length; i++) {
+    r -= weights[i];
+    if (r <= 0) {
+      pick = pool[i];
+      break;
+    }
+  }
+  const e = expected(rating, pick.rating);
+  const d = difficultyLabel(e);
+  return { profile: pick, expected: e, label: d.label, cls: d.cls, outOfBand };
+}
+
+export { RATING };
