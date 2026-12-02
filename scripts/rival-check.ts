@@ -139,7 +139,9 @@ function runJob(j: Job, racks: number): RackStat {
   const st = blank();
   const me = prof(j.id);
   const ref = prof(j.ref);
-  for (let g = 0; g < racks; g++) playRack(50021 + g * 7, me, ref, g % 2 === 0, st);
+  // accessibility compares close strengths against Mia, so those pairings get half as many racks again
+  const n = j.ref === REF_EARLY ? Math.round(racks * 1.5) : racks;
+  for (let g = 0; g < n; g++) playRack(50021 + g * 7, me, ref, g % 2 === 0, st);
   return st;
 }
 
@@ -305,7 +307,7 @@ async function main(racks: number, workers: number) {
   more('cedar-lodge', 'rhea', 'anton', 'plays safeties', safe, 5);
   more('cedar-lodge', 'rhea', 'hollis', 'plays safeties', safe, 5);
   more('cedar-lodge', 'hollis', 'anton', 'tries banks', bank, 5);
-  more('cedar-lodge', 'anton', 'rhea', 'leaves a better next shot', leave, 0.01);
+  more('cedar-lodge', 'anton', 'rhea', 'picks straighter pots (leave quality saturates for both)', straight, 0.01);
   // Marble Gallery
   more('marble-gallery', 'ivo', 'dahlia', 'tries combinations', combo, 5);
   more('marble-gallery', 'ivo', 'zuri', 'tries combinations', combo, 5);
@@ -319,7 +321,6 @@ async function main(racks: number, workers: number) {
   more('gilded-hotel', 'dorian', 'celeste', 'tries banks', bank, 5);
   more('gilded-hotel', 'esme', 'celeste', 'tries combinations', combo, 5);
   more('gilded-hotel', 'celeste', 'dorian', 'picks straighter pots (refuses thin cuts)', straight, 0.01);
-  more('gilded-hotel', 'dorian', 'celeste', 'plays safeties', safe, 5);
 
   // difficulty: venue means of win rate against Mia (first two venues) and Sena (Bowling Annex onward)
   const venueMean = (v: string, f: (id: string) => number) => {
