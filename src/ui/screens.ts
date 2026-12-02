@@ -291,8 +291,10 @@ function itemState(s: SaveData, it: Item): St {
   if (owned) return { label: 'Owned', cls: 'own', action: `equip:${it.id}`, actionLabel: verb, note: '' };
   if (it.earn) {
     const k = it.earn.kind;
-    const label = { rival: 'Rival reward', track: 'Technique reward', ledger: 'Venue reward', cup: 'Cup title reward', night: 'Club Night reward', rivals: 'Venue rivals reward', drills: 'Drill reward', streak: 'Daily streak reward' }[k];
-    const action = k === 'rival' ? `career-rival:${it.earn.id}` : k === 'ledger' ? `ledger:${it.earn.id}` : k === 'cup' ? `cup:${it.earn.id}` : k === 'night' ? `night-sheet:${it.earn.id}` : k === 'rivals' ? `visit:${it.earn.id}` : k === 'drills' ? 'nav:academy' : k === 'streak' ? 'nav:home' : 'tab:trophies';
+    const labels: Record<string, string> = { rival: 'Rival reward', track: 'Technique reward', ledger: 'Venue reward', cup: 'Cup title reward', night: 'Club Night reward', rivals: 'Venue rivals reward', drills: 'Drill reward', streak: 'Daily streak reward', rank: 'Ranked reward', milestone: 'Ranked Milestone' };
+    // unknown kinds (new features) still render: generic label, and the item's own requirement text
+    const label = labels[k] ?? 'Reward';
+    const action = k === 'rival' ? `career-rival:${it.earn.id}` : k === 'ledger' ? `ledger:${it.earn.id}` : k === 'cup' ? `cup:${it.earn.id}` : k === 'night' ? `night-sheet:${it.earn.id}` : k === 'rivals' ? `visit:${it.earn.id}` : k === 'drills' ? 'nav:academy' : k === 'streak' ? 'nav:home' : k === 'rank' || k === 'milestone' ? 'nav:ranked' : 'tab:trophies';
     return { label, cls: 'earn', action, actionLabel: k === 'track' ? 'View goal' : 'Show me', note: it.earn.text + '.' };
   }
   if (!vOpen) return { label: `Opens at ${venue(it.venue).name}`, cls: 'locked', action: 'noop', actionLabel: 'Locked', note: `${venue(it.venue).name} opens at ${venue(it.venue).xp.toLocaleString()} XP.` };
@@ -321,9 +323,21 @@ function trimPreview(it: Item): string {
   return u ? `<span class="trim-sw full" style="background-image:url('${u}')" role="img" aria-label="${esc(it.name)} table trim"></span>` : `<span class="felt-sw" style="background:#137d73;border-color:${it.colors?.wood}"></span>`;
 }
 
+/** player-card emblem/frame preview: a small card in the item's colours (no image assets needed) */
+function cardSwatch(it: Item): string {
+  const c = it.colors ?? {};
+  const a = c.a ?? '#c9bde6';
+  const b = c.b ?? '#2e214b';
+  const hi = c.c ?? '#fff2d8';
+  return it.slot === 'emblem'
+    ? `<span class="card-sw emblem" style="--a:${a};--b:${b};--c:${hi}" role="img" aria-label="${esc(it.name)} emblem"><i></i></span>`
+    : `<span class="card-sw frame" style="--a:${a};--b:${b};--c:${hi}" role="img" aria-label="${esc(it.name)} card frame"><i></i></span>`;
+}
+
 function swatch(it: Item): string {
   if (it.slot === 'cue') return cueSvg(it);
   if (it.slot === 'trim') return trimPreview(it);
+  if (it.slot === 'emblem' || it.slot === 'frame') return cardSwatch(it);
   if (it.slot === 'felt' && it.colors) return `<span class="felt-sw" style="background:${it.colors.felt}"><i style="background:#f5c400"></i><i style="background:linear-gradient(180deg,#f7f3e8 30%,#1f4fc8 30% 70%,#f7f3e8 70%)"></i><i style="background:#151319"></i></span>`;
   if (it.slot === 'sign') return `<img src="${art('wall_sign')}" alt="" class="sw-img">`;
   if (it.slot === 'prop' && it.art) return `<img src="${art(it.art)}" alt="" class="sw-img">`;
@@ -379,10 +393,10 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
       return `<button class="set-row-btn" data-act="ledger:${d.venue}"><span><b>${esc(d.name)}</b><small>${esc(item(d.felt)!.name)} felt · ${esc(item(d.prop)!.name)}</small></span><span class="tnum muted small">${L.done}/${L.total}</span></button>`;
     }).join('');
     body = `${sel ? hero(s, sel) : `<div class="club-room" style="background:${bg('home_room')};background-size:cover;background-position:center 30%">${roomProps(s, 'room')}${s.equipped.shelf ? `<div class="shelf">${s.trophies.map(() => '<i class="trophy"></i>').join('')}</div>` : ''}</div>`}
-      ${['trim', 'felt', 'prop', 'sign', 'shelf', 'chalk', 'rail']
+      ${['trim', 'felt', 'emblem', 'frame', 'prop', 'sign', 'shelf', 'chalk', 'rail']
         .map((slot) => {
           const items = list.filter((i) => i.slot === slot);
-          return items.length ? `<h2 class="section-h">${{ trim: 'Table trim', felt: 'Felts', prop: 'Room pieces', sign: 'Sign', shelf: 'Shelf', chalk: 'Chalk', rail: 'Rail trim' }[slot]}</h2><div class="grid-items">${items.map((i) => tile(s, i, ui)).join('')}</div>` : '';
+          return items.length ? `<h2 class="section-h">${{ trim: 'Table trim', felt: 'Felts', emblem: 'Player card · emblems', frame: 'Player card · frames', prop: 'Room pieces', sign: 'Sign', shelf: 'Shelf', chalk: 'Chalk', rail: 'Rail trim' }[slot]}</h2><div class="grid-items">${items.map((i) => tile(s, i, ui)).join('')}</div>` : '';
         })
         .join('')}
       <h2 class="section-h">Venue decor sets</h2><div class="card list-card">${sets}</div>`;

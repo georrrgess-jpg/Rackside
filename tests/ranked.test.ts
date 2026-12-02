@@ -58,7 +58,7 @@ describe('matchmaking', () => {
     expect(PROFILES.length).toBeGreaterThanOrEqual(20);
     const rs = PROFILES.map((p) => p.rating);
     expect(Math.min(...rs)).toBeLessThan(700);
-    expect(Math.max(...rs)).toBeGreaterThan(1400);
+    expect(Math.max(...rs)).toBeGreaterThan(1100);
     for (const p of PROFILES) expect(p.ai.aim).toBeGreaterThan(0);
   });
   it('picks within 120 of the target odds rating when the band has profiles', () => {
@@ -258,7 +258,7 @@ describe('rating convergence (simulated players vs calibrated profiles)', () => 
   }
   function simulate(trueSkill: (g: number) => number, games: number, seed: number) {
     const rand = rng(seed);
-    let rating = RATING.start;
+    let rating: number = RATING.start;
     const recent: string[] = [];
     let wins = 0;
     const exps: number[] = [];

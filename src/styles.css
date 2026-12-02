@@ -4986,3 +4986,120 @@ body {
 .acad-actions .btn {
   flex: 1 1 auto;
 }
+
+/* ---------------------------------------------------------------- V7 menus: short landscape + robustness
+ * Short landscape (phones on their side): the bottom bar becomes a slim left rail and Career's
+ * fixed Play button becomes a compact pill at the bottom right, so fixed chrome takes ~60 px of
+ * height instead of ~150 px.
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  .bottom-nav {
+    left: calc(var(--sal) + 8px);
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: 74px;
+    height: auto;
+    grid-template-columns: 1fr;
+    grid-auto-rows: 58px;
+    gap: 4px;
+    padding: 5px;
+  }
+  .nav-btn {
+    font-size: 13px;
+  }
+  .bottom-nav .nav-btn.on::after {
+    bottom: 4px;
+  }
+  .screen.has-nav,
+  .screen.home {
+    padding-left: calc(var(--sal) + 92px);
+    padding-bottom: calc(var(--sab) + 18px);
+  }
+  .screen.has-nav::after {
+    display: none;
+  }
+  .screen.has-cta {
+    padding-bottom: calc(var(--sab) + 78px);
+  }
+  .screen.has-cta .sticky-cta,
+  .sticky-cta {
+    left: auto;
+    right: calc(var(--sar) + 14px);
+    bottom: calc(var(--sab) + 12px);
+    transform: none;
+    width: auto;
+    min-width: 0;
+  }
+  .screen.has-cta .sticky-cta::before {
+    left: -14px;
+    right: -14px;
+    top: -10px;
+    bottom: -14px;
+    border-radius: 24px;
+    background: radial-gradient(closest-side, rgba(18, 12, 31, 0.85), rgba(18, 12, 31, 0));
+  }
+  .sticky-cta .btn-primary {
+    min-height: 50px;
+    width: auto;
+    padding: 0 26px;
+    font-size: 22px;
+  }
+}
+
+/* narrow phones: tile titles shrink instead of breaking mid-word */
+.tile b,
+.play-tiles .tile b {
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
+}
+@media (max-width: 360px) {
+  .play-tiles .tile b {
+    font-size: 17px;
+  }
+  .play-tiles .tile {
+    padding-left: 8px;
+    padding-right: 8px;
+    gap: 6px;
+  }
+  .play-tiles .tile .ti,
+  .play-tiles .tile > svg {
+    flex: none;
+  }
+}
+/* big balances stay on one line and align */
+.wallet .pill {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* player-card emblem / frame swatches (Ranked rewards) */
+.card-sw {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #2b1f47, #171127);
+}
+.card-sw.emblem i {
+  width: 44%;
+  aspect-ratio: 1;
+  border-radius: 50% 50% 46% 46%;
+  background: radial-gradient(circle at 35% 30%, var(--c), var(--a) 45%, var(--b));
+  box-shadow: 0 0 0 2px var(--c), 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.card-sw.frame i {
+  width: 72%;
+  height: 70%;
+  border-radius: 10px;
+  border: 4px solid var(--a);
+  box-shadow: inset 0 0 0 2px var(--b), 0 0 0 1px var(--c), 0 6px 14px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.2));
+}
+
+/* V7 touch targets: filter/venue chips and settings segments reach 44px */
+.chip-btn,
+.seg button {
+  min-height: 44px;
+}

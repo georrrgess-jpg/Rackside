@@ -14,10 +14,13 @@ const DEPTH: Record<string, number> = { home: 0, career: 0, club: 0, academy: 1,
 /** which way a screen change should move: tabs slide sideways, drill-ins push, backs pop, Results rises */
 export function screenDir(from: string, to: string): Dir {
   if (!from || from === 'welcome' || to === 'welcome' || from === 'match') return to === 'results' ? 'rise' : 'fade';
-  if (to === 'results') return 'rise';
+  // Results rises in after a rack; coming back to it from a screen opened from Results is a "back"
+  if (to === 'results') return from in DEPTH ? 'rise' : 'back';
+  if (from === 'results' && !(to in DEPTH)) return 'fwd';
   if (from in TAB && to in TAB) return TAB[to] > TAB[from] ? 'left' : 'right';
-  const a = DEPTH[from] ?? 0;
-  const b = DEPTH[to] ?? 0;
+  // plugin screens (Ranked, Workshop, Turning Point…) are drill-ins from Play unless listed
+  const a = DEPTH[from] ?? 1;
+  const b = DEPTH[to] ?? 1;
   if (b > a) return 'fwd';
   if (b < a) return 'back';
   return 'fade';

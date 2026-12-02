@@ -1,0 +1,729 @@
+{
+ "racks": 2610,
+ "pairs": 87,
+ "anchor": "level-3 mean = 760",
+ "profiles": [
+  {
+   "id": "jay-r0",
+   "rating": 553,
+   "winPct": 34.7,
+   "potsPerShot": 0.407,
+   "foulsPerRack": 1.77,
+   "safetiesPerRack": 1.18,
+   "bestRun": 6
+  },
+  {
+   "id": "leo-r0",
+   "rating": 557,
+   "winPct": 35.3,
+   "potsPerShot": 0.403,
+   "foulsPerRack": 1.54,
+   "safetiesPerRack": 1.55,
+   "bestRun": 6
+  },
+  {
+   "id": "mia-r1",
+   "rating": 644,
+   "winPct": 45.2,
+   "potsPerShot": 0.423,
+   "foulsPerRack": 1.65,
+   "safetiesPerRack": 1.57,
+   "bestRun": 7
+  },
+  {
+   "id": "noor-r2",
+   "rating": 684,
+   "winPct": 45.9,
+   "potsPerShot": 0.445,
+   "foulsPerRack": 1.44,
+   "safetiesPerRack": 3.16,
+   "bestRun": 6
+  },
+  {
+   "id": "dani-r1",
+   "rating": 697,
+   "winPct": 53.8,
+   "potsPerShot": 0.44,
+   "foulsPerRack": 1.56,
+   "safetiesPerRack": 1.74,
+   "bestRun": 6
+  },
+  {
+   "id": "mara-r3",
+   "rating": 725,
+   "winPct": 40,
+   "potsPerShot": 0.456,
+   "foulsPerRack": 1.11,
+   "safetiesPerRack": 1.67,
+   "bestRun": 7
+  },
+  {
+   "id": "robin-r2",
+   "rating": 738,
+   "winPct": 54.1,
+   "potsPerShot": 0.488,
+   "foulsPerRack": 0.97,
+   "safetiesPerRack": 1.37,
+   "bestRun": 7
+  },
+  {
+   "id": "dex-r3",
+   "rating": 795,
+   "winPct": 50.4,
+   "potsPerShot": 0.502,
+   "foulsPerRack": 0.79,
+   "safetiesPerRack": 2.04,
+   "bestRun": 6
+  },
+  {
+   "id": "ines-r4",
+   "rating": 841,
+   "winPct": 47,
+   "potsPerShot": 0.506,
+   "foulsPerRack": 0.86,
+   "safetiesPerRack": 2.49,
+   "bestRun": 7
+  },
+  {
+   "id": "jae-r4",
+   "rating": 881,
+   "winPct": 53,
+   "potsPerShot": 0.555,
+   "foulsPerRack": 0.61,
+   "safetiesPerRack": 1.53,
+   "bestRun": 7
+  },
+  {
+   "id": "vale-r5",
+   "rating": 927,
+   "winPct": 48.1,
+   "potsPerShot": 0.593,
+   "foulsPerRack": 0.51,
+   "safetiesPerRack": 1.44,
+   "bestRun": 7
+  },
+  {
+   "id": "kit-r6",
+   "rating": 990,
+   "winPct": 47,
+   "potsPerShot": 0.598,
+   "foulsPerRack": 0.75,
+   "safetiesPerRack": 0.93,
+   "bestRun": 7
+  },
+  {
+   "id": "june-r5",
+   "rating": 1013,
+   "winPct": 60.7,
+   "potsPerShot": 0.596,
+   "foulsPerRack": 0.52,
+   "safetiesPerRack": 1.3,
+   "bestRun": 7
+  },
+  {
+   "id": "jules-r6",
+   "rating": 1021,
+   "winPct": 51.9,
+   "potsPerShot": 0.637,
+   "foulsPerRack": 0.37,
+   "safetiesPerRack": 1.27,
+   "bestRun": 7
+  },
+  {
+   "id": "sena-r7",
+   "rating": 1088,
+   "winPct": 54.1,
+   "potsPerShot": 0.668,
+   "foulsPerRack": 0.35,
+   "safetiesPerRack": 0.92,
+   "bestRun": 7
+  },
+  {
+   "id": "rook-r8",
+   "rating": 1102,
+   "winPct": 51.1,
+   "potsPerShot": 0.685,
+   "foulsPerRack": 0.27,
+   "safetiesPerRack": 0.92,
+   "bestRun": 7
+  },
+  {
+   "id": "cleo-r7",
+   "rating": 1107,
+   "winPct": 57,
+   "potsPerShot": 0.658,
+   "foulsPerRack": 0.29,
+   "safetiesPerRack": 0.96,
+   "bestRun": 7
+  },
+  {
+   "id": "dante-r9",
+   "rating": 1107,
+   "winPct": 48.1,
+   "potsPerShot": 0.708,
+   "foulsPerRack": 0.33,
+   "safetiesPerRack": 0.7,
+   "bestRun": 7
+  },
+  {
+   "id": "sol-r8",
+   "rating": 1109,
+   "winPct": 52.2,
+   "potsPerShot": 0.68,
+   "foulsPerRack": 0.33,
+   "safetiesPerRack": 0.88,
+   "bestRun": 7
+  },
+  {
+   "id": "kira-r10",
+   "rating": 1118,
+   "winPct": 48.7,
+   "potsPerShot": 0.701,
+   "foulsPerRack": 0.25,
+   "safetiesPerRack": 0.93,
+   "bestRun": 7
+  },
+  {
+   "id": "sloane-r10",
+   "rating": 1148,
+   "winPct": 54,
+   "potsPerShot": 0.687,
+   "foulsPerRack": 0.27,
+   "safetiesPerRack": 0.98,
+   "bestRun": 7
+  },
+  {
+   "id": "cass-r9",
+   "rating": 1155,
+   "winPct": 56.2,
+   "potsPerShot": 0.674,
+   "foulsPerRack": 0.24,
+   "safetiesPerRack": 1,
+   "bestRun": 7
+  }
+ ],
+ "results": [
+  {
+   "a": "jay-r0",
+   "b": "leo-r0",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "jay-r0",
+   "b": "robin-r2",
+   "winsA": 9,
+   "games": 30
+  },
+  {
+   "a": "leo-r0",
+   "b": "robin-r2",
+   "winsA": 13,
+   "games": 30
+  },
+  {
+   "a": "dani-r1",
+   "b": "dex-r3",
+   "winsA": 13,
+   "games": 30
+  },
+  {
+   "a": "mia-r1",
+   "b": "dex-r3",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "noor-r2",
+   "b": "mara-r3",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "robin-r2",
+   "b": "mara-r3",
+   "winsA": 18,
+   "games": 30
+  },
+  {
+   "a": "dex-r3",
+   "b": "ines-r4",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "mara-r3",
+   "b": "ines-r4",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "ines-r4",
+   "b": "jae-r4",
+   "winsA": 14,
+   "games": 30
+  },
+  {
+   "a": "ines-r4",
+   "b": "kit-r6",
+   "winsA": 6,
+   "games": 30
+  },
+  {
+   "a": "jae-r4",
+   "b": "kit-r6",
+   "winsA": 9,
+   "games": 30
+  },
+  {
+   "a": "june-r5",
+   "b": "cleo-r7",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "vale-r5",
+   "b": "cleo-r7",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "jules-r6",
+   "b": "sena-r7",
+   "winsA": 11,
+   "games": 30
+  },
+  {
+   "a": "kit-r6",
+   "b": "sena-r7",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "cleo-r7",
+   "b": "rook-r8",
+   "winsA": 15,
+   "games": 30
+  },
+  {
+   "a": "sena-r7",
+   "b": "rook-r8",
+   "winsA": 15,
+   "games": 30
+  },
+  {
+   "a": "rook-r8",
+   "b": "sol-r8",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "rook-r8",
+   "b": "sloane-r10",
+   "winsA": 11,
+   "games": 30
+  },
+  {
+   "a": "sol-r8",
+   "b": "sloane-r10",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "dante-r9",
+   "b": "kira-r10",
+   "winsA": 15,
+   "games": 30
+  },
+  {
+   "a": "jay-r0",
+   "b": "dani-r1",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "leo-r0",
+   "b": "dani-r1",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "dani-r1",
+   "b": "mia-r1",
+   "winsA": 19,
+   "games": 30
+  },
+  {
+   "a": "dani-r1",
+   "b": "mara-r3",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "mia-r1",
+   "b": "mara-r3",
+   "winsA": 9,
+   "games": 30
+  },
+  {
+   "a": "noor-r2",
+   "b": "ines-r4",
+   "winsA": 6,
+   "games": 30
+  },
+  {
+   "a": "robin-r2",
+   "b": "ines-r4",
+   "winsA": 14,
+   "games": 30
+  },
+  {
+   "a": "dex-r3",
+   "b": "jae-r4",
+   "winsA": 11,
+   "games": 30
+  },
+  {
+   "a": "mara-r3",
+   "b": "jae-r4",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "ines-r4",
+   "b": "june-r5",
+   "winsA": 5,
+   "games": 30
+  },
+  {
+   "a": "jae-r4",
+   "b": "june-r5",
+   "winsA": 11,
+   "games": 30
+  },
+  {
+   "a": "june-r5",
+   "b": "vale-r5",
+   "winsA": 17,
+   "games": 30
+  },
+  {
+   "a": "june-r5",
+   "b": "sena-r7",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "vale-r5",
+   "b": "sena-r7",
+   "winsA": 7,
+   "games": 30
+  },
+  {
+   "a": "jules-r6",
+   "b": "rook-r8",
+   "winsA": 9,
+   "games": 30
+  },
+  {
+   "a": "kit-r6",
+   "b": "rook-r8",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "cleo-r7",
+   "b": "sol-r8",
+   "winsA": 16,
+   "games": 30
+  },
+  {
+   "a": "sena-r7",
+   "b": "sol-r8",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "rook-r8",
+   "b": "cass-r9",
+   "winsA": 21,
+   "games": 30
+  },
+  {
+   "a": "sol-r8",
+   "b": "cass-r9",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "cass-r9",
+   "b": "dante-r9",
+   "winsA": 19,
+   "games": 30
+  },
+  {
+   "a": "dante-r9",
+   "b": "sloane-r10",
+   "winsA": 17,
+   "games": 30
+  },
+  {
+   "a": "jay-r0",
+   "b": "mia-r1",
+   "winsA": 9,
+   "games": 30
+  },
+  {
+   "a": "leo-r0",
+   "b": "mia-r1",
+   "winsA": 7,
+   "games": 30
+  },
+  {
+   "a": "dani-r1",
+   "b": "noor-r2",
+   "winsA": 15,
+   "games": 30
+  },
+  {
+   "a": "mia-r1",
+   "b": "noor-r2",
+   "winsA": 9,
+   "games": 30
+  },
+  {
+   "a": "noor-r2",
+   "b": "robin-r2",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "noor-r2",
+   "b": "jae-r4",
+   "winsA": 7,
+   "games": 30
+  },
+  {
+   "a": "robin-r2",
+   "b": "jae-r4",
+   "winsA": 9,
+   "games": 30
+  },
+  {
+   "a": "dex-r3",
+   "b": "june-r5",
+   "winsA": 6,
+   "games": 30
+  },
+  {
+   "a": "mara-r3",
+   "b": "june-r5",
+   "winsA": 4,
+   "games": 30
+  },
+  {
+   "a": "ines-r4",
+   "b": "vale-r5",
+   "winsA": 13,
+   "games": 30
+  },
+  {
+   "a": "jae-r4",
+   "b": "vale-r5",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "june-r5",
+   "b": "jules-r6",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "vale-r5",
+   "b": "jules-r6",
+   "winsA": 11,
+   "games": 30
+  },
+  {
+   "a": "jules-r6",
+   "b": "kit-r6",
+   "winsA": 17,
+   "games": 30
+  },
+  {
+   "a": "jules-r6",
+   "b": "sol-r8",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "kit-r6",
+   "b": "sol-r8",
+   "winsA": 14,
+   "games": 30
+  },
+  {
+   "a": "cleo-r7",
+   "b": "cass-r9",
+   "winsA": 16,
+   "games": 30
+  },
+  {
+   "a": "sena-r7",
+   "b": "cass-r9",
+   "winsA": 11,
+   "games": 30
+  },
+  {
+   "a": "rook-r8",
+   "b": "dante-r9",
+   "winsA": 16,
+   "games": 30
+  },
+  {
+   "a": "sol-r8",
+   "b": "dante-r9",
+   "winsA": 16,
+   "games": 30
+  },
+  {
+   "a": "cass-r9",
+   "b": "kira-r10",
+   "winsA": 21,
+   "games": 30
+  },
+  {
+   "a": "kira-r10",
+   "b": "sloane-r10",
+   "winsA": 13,
+   "games": 30
+  },
+  {
+   "a": "jay-r0",
+   "b": "noor-r2",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "leo-r0",
+   "b": "noor-r2",
+   "winsA": 5,
+   "games": 30
+  },
+  {
+   "a": "dani-r1",
+   "b": "robin-r2",
+   "winsA": 14,
+   "games": 30
+  },
+  {
+   "a": "mia-r1",
+   "b": "robin-r2",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "noor-r2",
+   "b": "dex-r3",
+   "winsA": 10,
+   "games": 30
+  },
+  {
+   "a": "robin-r2",
+   "b": "dex-r3",
+   "winsA": 13,
+   "games": 30
+  },
+  {
+   "a": "dex-r3",
+   "b": "mara-r3",
+   "winsA": 21,
+   "games": 30
+  },
+  {
+   "a": "dex-r3",
+   "b": "vale-r5",
+   "winsA": 14,
+   "games": 30
+  },
+  {
+   "a": "mara-r3",
+   "b": "vale-r5",
+   "winsA": 6,
+   "games": 30
+  },
+  {
+   "a": "ines-r4",
+   "b": "jules-r6",
+   "winsA": 9,
+   "games": 30
+  },
+  {
+   "a": "jae-r4",
+   "b": "jules-r6",
+   "winsA": 12,
+   "games": 30
+  },
+  {
+   "a": "june-r5",
+   "b": "kit-r6",
+   "winsA": 19,
+   "games": 30
+  },
+  {
+   "a": "vale-r5",
+   "b": "kit-r6",
+   "winsA": 14,
+   "games": 30
+  },
+  {
+   "a": "jules-r6",
+   "b": "cleo-r7",
+   "winsA": 15,
+   "games": 30
+  },
+  {
+   "a": "kit-r6",
+   "b": "cleo-r7",
+   "winsA": 8,
+   "games": 30
+  },
+  {
+   "a": "cleo-r7",
+   "b": "sena-r7",
+   "winsA": 13,
+   "games": 30
+  },
+  {
+   "a": "cleo-r7",
+   "b": "dante-r9",
+   "winsA": 17,
+   "games": 30
+  },
+  {
+   "a": "sena-r7",
+   "b": "dante-r9",
+   "winsA": 13,
+   "games": 30
+  },
+  {
+   "a": "rook-r8",
+   "b": "kira-r10",
+   "winsA": 7,
+   "games": 30
+  },
+  {
+   "a": "sol-r8",
+   "b": "kira-r10",
+   "winsA": 17,
+   "games": 30
+  },
+  {
+   "a": "cass-r9",
+   "b": "sloane-r10",
+   "winsA": 16,
+   "games": 30
+  }
+ ]
+}
