@@ -125,6 +125,8 @@ export class BallPainter {
   private spec!: Float32Array;
   private rim!: Float32Array;
   private bounce!: Float32Array;
+  /** clear-coat reflection of a soft window above the table (screen fixed) */
+  private env!: Float32Array;
   private alpha!: Float32Array;
   /** blend half-width in ball-frame units for one screen pixel at this point */
   private edge!: Float32Array;
@@ -168,6 +170,7 @@ export class BallPainter {
     this.spec = new Float32Array(N);
     this.rim = new Float32Array(N);
     this.bounce = new Float32Array(N);
+    this.env = new Float32Array(N);
     this.alpha = new Float32Array(N);
     this.edge = new Float32Array(N);
     const r = S / 2;
@@ -219,6 +222,11 @@ export class BallPainter {
         // cool rim from the room on the upper half, warm felt bounce on the lower half
         this.rim[k] = fres * 0.42 * smooth(-1, 0.3, -y);
         this.bounce[k] = fres * 0.55 * smooth(0, 1, y);
+        // clear coat: a soft rounded-rectangle window reflected on the upper half, stronger toward the limb
+        const wx = (x + 0.12) / 0.62;
+        const wy = (y + 0.5) / 0.2;
+        const win = (1 - smooth(0.55, 1, Math.abs(wx))) * (1 - smooth(0.4, 1, Math.abs(wy)));
+        this.env[k] = win * (0.1 + 0.22 * Math.pow(1 - Math.abs(z), 1.5));
         // one screen pixel spans 1/r in normal space; on the ball surface that stretches toward the limb
         this.edge[k] = Math.min(0.35, (0.9 / r) / Math.max(0.22, Math.abs(z)));
       }
@@ -264,7 +272,7 @@ export class BallPainter {
   private numeral(n: number): { data: Float32Array; w: number } {
     let m = this.numerals.get(n);
     if (m) return m;
-    const w = 64;
+    const w = 96;
     const c = document.createElement('canvas');
     c.width = w;
     c.height = w;
@@ -272,9 +280,9 @@ export class BallPainter {
     g.fillStyle = '#000';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = `800 ${n >= 10 ? 35 : 42}px "DM Sans", system-ui, sans-serif`;
-    g.fillText(String(n), w / 2, w / 2 + 3);
-    if (n === 6 || n === 9) g.fillRect(w / 2 - 10, w / 2 + 21, 20, 4);
+    g.font = `800 ${n >= 10 ? 52 : 64}px "DM Sans", "Helvetica Neue", Arial, sans-serif`;
+    g.fillText(String(n), w / 2, w / 2 + 4);
+    if (n === 6 || n === 9) g.fillRect(w / 2 - 14, w / 2 + 31, 28, 5);
     const raw = g.getImageData(0, 0, w, w).data;
     const data = new Float32Array(w * w);
     for (let i = 0; i < w * w; i++) data[i] = raw[i * 4 + 3] / 255;
@@ -386,6 +394,16 @@ export class BallPainter {
         r = br + (wr - br) * wht;
         g = bg + (wg - bg) * wht;
         b = bb + (wb - bb) * wht;
+        // a fine printed ring around the number disc (only where the disc meets the ball colour)
+        if (!stripe || az > 0.5 + e) {
+          const ring = 1 - smooth(0, 0.014 + e, Math.abs(az - (disc + 0.004)));
+          if (ring > 0) {
+            const k2 = ring * 0.35;
+            r *= 1 - k2;
+            g *= 1 - k2;
+            b *= 1 - k2;
+          }
+        }
         if (dk > 0 && nd) {
           // bilinear numeral lookup on the disc
           const sgn = qz < 0 ? 1 : -1; // the face toward the viewer reads unmirrored
@@ -411,10 +429,11 @@ export class BallPainter {
       const sp = this.spec[k] * 255 * specK;
       const rim = this.rim[k] * rimK;
       const bo = this.bounce[k];
+      const env = this.env[k] * 255;
       // cool room rim, warm felt bounce, then the specular on top
-      let R = r * d + rim * 150 + fr * bo + sp;
-      let G = g * d + rim * 175 + fg * bo + sp;
-      let B = b * d + rim * 225 + fb * bo + sp;
+      let R = r * d + rim * 150 + fr * bo + sp + env * 0.92;
+      let G = g * d + rim * 175 + fg * bo + sp + env * 0.96;
+      let B = b * d + rim * 225 + fb * bo + sp + env;
       // soft shoulder instead of a hard clip keeps highlights smooth
       if (R > 235) R = 235 + (R - 235) * 0.3;
       if (G > 235) G = 235 + (G - 235) * 0.3;

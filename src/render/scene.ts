@@ -4,6 +4,7 @@ import type { GuideGeom } from '../core/geometry';
 import { View, RAIL, Rect } from './view';
 import { BallPainter, BALL_COLORS } from './balls';
 import { bakeTable, TableLook } from './table';
+import { cueSvgString } from './cuemodel';
 
 const { R, W, H } = PHY;
 const SPARK_T = 0.32;
@@ -794,7 +795,92 @@ export class Scene {
     ctx.restore();
   }
 
+  /** rasterised cue sprites (from the shared cue model) and their soft shadows, per look and scale */
+  private cueCache = new Map<string, { img: HTMLCanvasElement | null; shadow: HTMLCanvasElement; loading: boolean }>();
+  private static readonly CUE_L = 470;
+  private static readonly CUE_TIP = 2.5;
+  private static readonly CUE_BUTT = 6.2;
+
+  private cueSprite(look: CueLook): { img: HTMLCanvasElement | null; shadow: HTMLCanvasElement } {
+    const scale = Math.max(0.5, Math.round(this.view.s * this.dpr * 1.5 * 8) / 8);
+    const key = `${look.butt}|${look.wrap}|${look.shaft}|${look.accent}|${look.accent2 ?? ''}|${look.ferrule}|${look.tip}|${look.pattern ?? ''}|${scale}`;
+    let e = this.cueCache.get(key);
+    if (e) return e;
+    const L = Scene.CUE_L;
+    const pad = 1;
+    const { svg, h } = cueSvgString(
+      { butt: look.butt, wrap: look.wrap, shaft: look.shaft, accent: look.accent, accent2: look.accent2, ferrule: look.ferrule, tip: look.tip },
+      look.pattern,
+      { len: L, tipHalf: Scene.CUE_TIP, buttHalf: Scene.CUE_BUTT, pad },
+      'm',
+    );
+    // soft shadow: a tapered silhouette drawn small, then scaled up (a cheap blur), baked once
+    const sw = Math.ceil(L * scale * 0.25);
+    const shh = Math.ceil(h * scale * 0.25) + 6;
+    const small = document.createElement('canvas');
+    small.width = sw;
+    small.height = shh;
+    const sg = small.getContext('2d')!;
+    sg.fillStyle = 'rgba(0,0,0,0.5)';
+    sg.beginPath();
+    const k = scale * 0.25;
+    const cy = shh / 2;
+    sg.moveTo(0, cy - Scene.CUE_BUTT * k);
+    sg.lineTo(sw, cy - Scene.CUE_TIP * k);
+    sg.lineTo(sw, cy + Scene.CUE_TIP * k);
+    sg.lineTo(0, cy + Scene.CUE_BUTT * k);
+    sg.fill();
+    const shadow = document.createElement('canvas');
+    shadow.width = Math.ceil(L * scale);
+    shadow.height = Math.ceil((h + 12) * scale);
+    shadow.getContext('2d')!.drawImage(small, 0, 0, shadow.width, shadow.height);
+    e = { img: null, shadow, loading: true };
+    this.cueCache.set(key, e);
+    if (this.cueCache.size > 12) this.cueCache.delete(this.cueCache.keys().next().value as string);
+    const im = new Image();
+    const entry = e;
+    im.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(L * scale);
+      c.height = Math.ceil(h * scale);
+      const g = c.getContext('2d')!;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(im, 0, 0, c.width, c.height);
+      entry.img = c;
+      entry.loading = false;
+    };
+    im.onerror = () => (entry.loading = false);
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    return e;
+  }
+
   private drawCue(ang: number, pull: number, look: CueLook, alpha: number, cx: number, cy: number): void {
+    const sp = this.cueSprite(look);
+    if (!sp.img) return this.drawCueFallback(ang, pull, look, alpha, cx, cy);
+    const ctx = this.ctx;
+    const L = Scene.CUE_L;
+    const tip = R + 4 + pull;
+    const h = (sp.img.height / sp.img.width) * L;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // shadow falls down-right of the cue in screen space, whatever the table orientation
+    const off = this.view.portrait ? { x: -7, y: 4 } : { x: 4, y: 7 };
+    ctx.save();
+    ctx.translate(cx + off.x, cy + off.y);
+    ctx.rotate(ang + Math.PI);
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.drawImage(sp.shadow, tip, -(sp.shadow.height / sp.shadow.width) * L / 2, L, (sp.shadow.height / sp.shadow.width) * L);
+    ctx.restore();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang + Math.PI);
+    // the sprite has the butt at x = 0; flip it so the tip faces the cue ball
+    ctx.translate(tip + L, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(sp.img, 0, -h / 2, L, h);
+    ctx.restore();
+  }
+
+  private drawCueFallback(ang: number, pull: number, look: CueLook, alpha: number, cx: number, cy: number): void {
     const ctx = this.ctx;
     ctx.save();
     ctx.globalAlpha = alpha;
