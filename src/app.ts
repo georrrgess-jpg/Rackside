@@ -477,6 +477,18 @@ export class App implements Host {
         (this.root.querySelector('[data-sheet="chest"] .btn-primary') as HTMLElement)?.focus({ preventScroll: true });
         return;
       }
+      case 'sound-toggle': {
+        audio.unlock();
+        // if the browser is holding audio back, the first tap enables it instead of muting
+        if (!s.settings.muted && audio.state !== 'running') {
+          this.toast('Sound on. If you still hear nothing, check the volume and the silent switch.');
+          return;
+        }
+        this.setSetting('muted', !s.settings.muted);
+        this.render();
+        this.toast(s.settings.muted ? 'Sound muted' : 'Sound on');
+        return;
+      }
       case 'now-playing':
         this.openNowPlaying();
         return;
@@ -830,6 +842,9 @@ export class App implements Host {
       }
     };
     window.addEventListener('pointerdown', gesture, { capture: true, passive: true });
+    // iOS only counts some events as user activation for audio: listen to all of them
+    window.addEventListener('touchend', gesture, { capture: true, passive: true });
+    window.addEventListener('click', gesture, { capture: true });
     window.addEventListener('keydown', gesture, { capture: true });
     window.addEventListener('keydown', (e) => {
       if (this.screen !== 'match' || !this.ctl) {

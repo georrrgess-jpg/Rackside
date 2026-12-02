@@ -4153,3 +4153,11 @@ body {
 .screen .tile-wide {
   background: linear-gradient(120deg, rgba(122, 63, 168, 0.55), rgba(44, 31, 74, 0.94) 55%), var(--glass);
 }
+.home-band-top .sound-btn {
+  grid-column: 1;
+  grid-row: 1;
+}
+.home-band-top .sound-btn.off {
+  opacity: 0.75;
+  color: var(--lav);
+}

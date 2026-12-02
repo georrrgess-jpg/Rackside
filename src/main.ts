@@ -2,11 +2,13 @@ import './styles.css';
 import './match.css';
 import { App, debugApi } from './app';
 import { audio } from './audio/engine';
+import { installNoBounce } from './ui/nobounce';
 
 declare const __BUILD_TARGET__: string;
 
 const root = document.getElementById('app')!;
 const app = new App(root);
+installNoBounce(root);
 (window as unknown as { __rackside: unknown }).__rackside = debugApi(app);
 
 // Hosted build: register the offline worker. The single-file artifact skips it.

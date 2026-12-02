@@ -121,9 +121,48 @@ export class AudioEngine {
   }
 
   /** call from a user gesture (pointerdown/keydown); safe to call repeatedly */
+  private sessionArmed = false;
+  private keepAlive: HTMLAudioElement | null = null;
+  /**
+   * iOS plays Web Audio through the "ambient" session by default, which the ring/silent switch mutes.
+   * Inside a user gesture: ask for the playback session (iOS 17+) and, on older iOS, start a silent
+   * looping media element, which moves the page to the playback session as well.
+   */
+  private armSession(): void {
+    if (this.sessionArmed) return;
+    this.sessionArmed = true;
+    try {
+      const nav = navigator as unknown as { audioSession?: { type: string } };
+      if (nav.audioSession) nav.audioSession.type = 'playback';
+    } catch {
+      /* not supported */
+    }
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!ios) return;
+    try {
+      const a = document.createElement('audio');
+      a.setAttribute('x-webkit-airplay', 'deny');
+      a.preload = 'auto';
+      a.loop = true;
+      a.src = silentWav();
+      a.volume = 0.01;
+      void a.play().catch(() => undefined);
+      this.keepAlive = a;
+    } catch {
+      /* the game still plays; sound may follow the silent switch */
+    }
+  }
+
+  /** call from a user gesture (pointerdown/touchend/click/keydown); safe to call repeatedly */
   unlock(): void {
+    this.armSession();
     if (this.ctx) {
-      if (this.ctx.state === 'suspended' && !this.hidden) void this.ctx.resume().then(() => this.onChange?.());
+      // 'suspended' or iOS 'interrupted' (calls, Siri, app switches): resume on the next gesture
+      if (this.ctx.state !== 'running' && !this.hidden) {
+        this.kick();
+        void this.ctx.resume().then(() => this.onChange?.(), () => undefined);
+        if (this.keepAlive?.paused) void this.keepAlive.play().catch(() => undefined);
+      }
       return;
     }
     try {
@@ -148,11 +187,28 @@ export class AudioEngine {
       this.ambBus.connect(this.master);
       this.applyLevels(true);
       c.onstatechange = () => this.onChange?.();
+      this.kick();
+      if (c.state !== 'running') void c.resume().catch(() => undefined);
       void this.loadEffects();
       this.startAmbience();
       this.setContext(this.context, true);
     } catch {
       this.ctx = null;
+    }
+  }
+
+  /** a one-sample silent buffer started inside the gesture: the classic iOS Web Audio unlock */
+  private kick(): void {
+    const c = this.ctx;
+    if (!c) return;
+    try {
+      const b = c.createBuffer(1, 1, c.sampleRate);
+      const src = c.createBufferSource();
+      src.buffer = b;
+      src.connect(c.destination);
+      src.start(0);
+    } catch {
+      /* ignore */
     }
   }
 
@@ -182,8 +238,13 @@ export class AudioEngine {
   suspend(hidden: boolean): void {
     this.hidden = hidden;
     if (!this.ctx) return;
-    if (hidden) void this.ctx.suspend();
-    else void this.ctx.resume().then(() => this.onChange?.());
+    if (hidden) {
+      void this.ctx.suspend();
+      this.keepAlive?.pause();
+    } else {
+      void this.ctx.resume().then(() => this.onChange?.(), () => undefined);
+      if (this.keepAlive && !this.levels.muted) void this.keepAlive.play().catch(() => undefined);
+    }
   }
 
   // ------------------------------------------------------------ loading
@@ -195,8 +256,7 @@ export class AudioEngine {
     if (hit) return Promise.resolve(hit);
     let p = this.loading.get(file);
     if (!p) {
-      p = fetch(url)
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      p = readBytes(url)
         .then((ab) => new Promise<AudioBuffer>((res, rej) => c.decodeAudioData(ab, res, rej)))
         .catch(() => {
           this.failures.push(file);
@@ -522,3 +582,50 @@ export class AudioEngine {
 export const audio = new AudioEngine();
 /** backwards-compatible name used by the match controller */
 export const sfx = audio;
+
+/** bytes of an audio file: data URIs are decoded locally (no fetch, so a strict connect-src cannot block them) */
+function readBytes(url: string): Promise<ArrayBuffer> {
+  if (url.startsWith('data:')) {
+    try {
+      const comma = url.indexOf(',');
+      const meta = url.slice(5, comma);
+      const body = url.slice(comma + 1);
+      if (meta.endsWith(';base64')) {
+        const bin = atob(body);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return Promise.resolve(out.buffer);
+      }
+      return Promise.resolve(new TextEncoder().encode(decodeURIComponent(body)).buffer as ArrayBuffer);
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  }
+  return fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))));
+}
+
+/** a short silent 8 kHz mono WAV as a data URI (for the iOS playback-session keep-alive) */
+function silentWav(): string {
+  const n = 800;
+  const buf = new ArrayBuffer(44 + n);
+  const v = new DataView(buf);
+  const w = (o: number, t: string) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  w(0, 'RIFF');
+  v.setUint32(4, 36 + n, true);
+  w(8, 'WAVE');
+  w(12, 'fmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true);
+  v.setUint32(28, 8000, true);
+  v.setUint16(32, 1, true);
+  v.setUint16(34, 8, true);
+  w(36, 'data');
+  v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  let bin = '';
+  const u = new Uint8Array(buf);
+  for (let i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]);
+  return 'data:audio/wav;base64,' + btoa(bin);
+}
