@@ -484,6 +484,14 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
   const core = live.core;
   const id = `${core.id}:${core.rackNo}`;
   if (s0.processed.includes(id) && s0.lastResult?.id === id) return { save: s0, summary: s0.lastResult, duplicate: true };
+  if (s0.processed.includes(id)) {
+    // paid earlier and a later result has replaced it (an old live rack from a backup or a second tab): pay nothing again
+    const again = settleRack({ ...clone(s0), processed: [] }, live, now).summary;
+    const s = clone(s0);
+    if (s.live?.core.id === core.id) s.live = null;
+    const summary: ResultSummary = { ...again, coins: 0, xp: 0, xpBefore: s0.xp, xpAfter: s0.xp, earned: [], cupBonus: 0, trophy: null, badge: null, venueOpened: null, venuesOpened: [], eligible: false, ranked: undefined, daily: [], records: [], rivalFirstWin: false, decor: null, detail: 'This rack was already settled. Nothing is paid twice.' };
+    return { save: s, summary, duplicate: true };
+  }
   const s = clone(s0);
   const el = rackEligibility(live);
   const xpBefore = s.xp;

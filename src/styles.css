@@ -2524,7 +2524,14 @@ textarea {
 .feature .hero-art .cue-art {
   transform: rotate(-20deg);
 }
-.hero-art .sw-img {
+.hero-art .ball-sw {
+  background: #1f5f58;
+}
+.ball-sw-cv {
+  width: 78px;
+  height: 26px;
+}
+.sw-img {
   max-height: 110px;
 }
 .hero-text {
@@ -4921,6 +4928,15 @@ body {
 .res-links .btn svg {
   width: 16px;
   height: 16px;
+}
+/* four links (Tour or Ranked plus Replay, Career, Home) do not fit one row on phones: two by two */
+@media (max-width: 520px) {
+  .res-links {
+    flex-wrap: wrap;
+  }
+  .res-links:has(> :nth-child(4)) .btn {
+    flex: 1 1 calc(50% - 4px);
+  }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .screen.results .hero {

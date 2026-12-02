@@ -371,3 +371,20 @@ describe('legacy in-flight rack', () => {
     expect(r.save.coins).toBe(10 + 125);
   });
 });
+
+describe('settlement replay after a later result', () => {
+  it('never pays an already processed rack again, even when lastResult has moved on', () => {
+    const l = live({ winner: 0 });
+    const first = settleRack(newSave(), l);
+    expect(first.duplicate).toBe(false);
+    const s = first.save;
+    s.lastResult = { ...s.lastResult!, id: 'lesson:other' };
+    const again = settleRack(s, l);
+    expect(again.duplicate).toBe(true);
+    expect(again.save.coins).toBe(s.coins);
+    expect(again.save.xp).toBe(s.xp);
+    expect(again.save.rivalWins).toEqual(s.rivalWins);
+    expect(again.summary.coins).toBe(0);
+    expect(again.summary.earned).toEqual([]);
+  });
+});

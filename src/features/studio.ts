@@ -923,3 +923,24 @@ registerAction('st-reset', (app) => {
 
 // test surface
 export const __studio = { ui };
+
+// Club decor tiles: paint each ball-set swatch (1, 10, 8) with the real ball renderer after any screen render
+registerHook('screen-render', () => {
+  const cvs = document.querySelectorAll<HTMLCanvasElement>('canvas.ball-sw-cv[data-set]');
+  if (!cvs.length) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  for (const cv of cvs) {
+    const w = 78;
+    const h = 26;
+    if (cv.width !== w * dpr) {
+      cv.width = w * dpr;
+      cv.height = h * dpr;
+    }
+    const g = cv.getContext('2d');
+    if (!g) continue;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const set = item(cv.dataset.set!) ?? null;
+    [1, 10, 8].forEach((n, k) => drawBallPreview(g, set, n, 13 + k * 26, 13, 11.5, undefined, { shadow: false }));
+  }
+});
