@@ -85,3 +85,12 @@ Same source and rights as above: original images generated for Rackside with Hig
 | rival_sloane.webp | 224×224 | 7,192 | nano_banana_2 | c9b343eb-5ba0-424f-a975-bc1707d96695 | Rival portrait: Sloane |
 
 All art now totals 938,208 bytes across 61 files. Audio sources and measurements are in `docs/AUDIO_PRODUCTION_NOTES.md`; the sentence above about runtime-synthesized effects applies to v2 only (v3 ships recorded-from-code MP3 effects).
+
+## V4 additions (generated 2026-12-02)
+
+| File | Size (px) | Bytes | Model | Job ID | Content |
+| --- | --- | ---: | --- | --- | --- |
+| coach_velvet.webp | 256×256 | 13,974 | nano_banana_2 | 52493abe-c2ed-4b3c-baf8-885f421c3057 | Coach portrait: Velvet (original character) |
+| coach_wave.webp | 416×510 (alpha) | 35,552 | nano_banana_2 | 106b9955-e30e-4a88-9092-cb7c83b81178 | Velvet waving, background removed, for the welcome screen |
+
+**Coach voice** (`src/assets/audio/vo/`, 11 lines, 460 KB): generated with ElevenLabs (model eleven_v4) on the project owner's account using the library voice "Jessica – engaging, textured, grounded". Each line was trimmed of leading silence, loudness-normalized to −16 LUFS / −1.5 dBTP and encoded mono 48 kbps with ffmpeg. Scripts are in `src/ui/onboarding.ts` (on-screen text) and match the spoken lines. Before redistributing outside this game, confirm the ElevenLabs plan's commercial terms cover it.

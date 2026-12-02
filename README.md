@@ -1,6 +1,6 @@
 # Rackside
 
-A mobile-first 2D 8-ball game: deterministic table physics, a full house-rules judge, 37 original AI rivals across 14 venues, 32 solvable Academy drills, 12 cups, 8 Club Nights (24 solved encounters), a 60-cue locker, Table Trim, Shot Review, technique tracks and an original six-track soundtrack. Plays in portrait or landscape, with touch, mouse or keyboard. See `docs/UPDATE_REPORT_V3.md` for the V3 update and `docs/UPDATE_REPORT.md` for V2.
+A mobile-first 2D 8-ball game: deterministic table physics, a full house-rules judge, 37 original AI rivals across 14 venues, 32 solvable Academy drills, 12 cups, 8 Club Nights (24 solved encounters), a 60-cue locker, Table Trim, Shot Review, technique tracks and an original six-track soundtrack. Plays in portrait or landscape, with touch, mouse or keyboard. New players meet Velvet, a voiced coach, for a short tutorial; a Daily Table of quests and streaks brings players back. See `docs/UPDATE_REPORT_V4.md` for the latest update, `docs/UPDATE_REPORT_V3.md` for V3 and `docs/UPDATE_REPORT.md` for V2.
 
 ## Play
 
@@ -65,7 +65,7 @@ Original content lives in `src/game/data.ts`; the V2 chapters live in `src/game/
 
 ## Saves and storage
 
-One canonical key (`rackside.save`, schema v4, migrated automatically and idempotently from v1–v3) plus a last-known-good backup (`rackside.save.bak`). The stroke and pre-shot table are written at cue contact; a reload mid-roll replays that stroke and judges it exactly once. Results, coins, XP, pins and the cleared rack are committed in a single write, and each rack has an award ID so it can never pay twice. Corrupt or older saves are repaired or recovered from the backup.
+One canonical key (`rackside.save`, schema v5, migrated automatically and idempotently from v1–v4) plus a last-known-good backup (`rackside.save.bak`). The stroke and pre-shot table are written at cue contact; a reload mid-roll replays that stroke and judges it exactly once. Results, coins, XP, pins and the cleared rack are committed in a single write, and each rack has an award ID so it can never pay twice. Corrupt or older saves are repaired or recovered from the backup.
 
 The hosted site and the single file keep **separate** progress (browsers isolate storage by origin). Settings → Export save / Import save moves progress between them. If a host blocks storage, the game says so and still plays full racks for the session.
 
