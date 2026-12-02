@@ -175,6 +175,8 @@ export class MatchController {
   private praisePre: Ball[] | null = null;
   /** simulation-checked 'this pots' signal for the Full guide */
   private potOracle = new PotPredictor();
+  private aimKeySeen = '';
+  private aimKeyAt = 0;
   private clutch = false;
   /** current time scale while balls roll (slow motion near pockets on big shots) */
   private slow = 1;
@@ -945,7 +947,15 @@ export class MatchController {
       }
       const mode = this.guideMode();
       // Full guide: if the object ball is heading into a pocket, say so (green line + glowing pocket)
-      const pot = legal && mode === 'full' && g.hit.kind === 'ball' ? this.potOracle.get(this.balls, { ang: this.ang, pow: this.power, a: this.spinA, b: this.spinB }) : -1;
+      // skip predictor work while the aim is still sweeping (its result would be thrown away next frame)
+      const aimKey = `${this.ang.toFixed(5)}|${this.power.toFixed(3)}|${this.spinA.toFixed(2)}|${this.spinB.toFixed(2)}`;
+      const nowT = performance.now();
+      if (aimKey !== this.aimKeySeen) {
+        this.aimKeySeen = aimKey;
+        this.aimKeyAt = nowT;
+      }
+      const settled = !this.drag || nowT - this.aimKeyAt > 70;
+      const pot = legal && mode === 'full' && g.hit.kind === 'ball' && settled ? this.potOracle.get(this.balls, { ang: this.ang, pow: this.power, a: this.spinA, b: this.spinB }) : -1;
       guide = { g, mode, legal, pot };
       if (this.core && !this.core.rules.open) {
         const grp = this.core.rules.groups[0];
