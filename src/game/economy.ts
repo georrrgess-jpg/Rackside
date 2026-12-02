@@ -1,7 +1,8 @@
 import { RATING, TIERS, MILESTONES, expected, updateRating, tierOf } from './rating';
 import { profile } from './ranked';
-import { ECONOMY, VENUES, GOALS, LESSONS, RIVALS, TRACKS, DECOR_SETS, LEVELS, ITEMS, NIGHTS, NIGHT_TIERS, night, goal, item, lesson, cup, rival, venue, BRASS_RAIL_RACKS, Venue, Slot, Track } from './data';
-import type { SaveData, LiveMatch, ResultSummary, RankedSummary } from './save';
+import { ECONOMY, VENUES, GOALS, LESSONS, RIVALS, TRACKS, DECOR_SETS, LEVELS, ITEMS, NIGHTS, NIGHT_TIERS, TOURS, TOUR_PATCH_TIERS, night, goal, item, lesson, cup, rival, venue, tour, BRASS_RAIL_RACKS, DEFAULT_EQUIPPED, Venue, Slot, Track, type Tour, type TourBonus } from './data';
+import type { MatchCore } from '../core/match';
+import { LOADOUT_SLOTS, type SaveData, type LiveMatch, type ResultSummary, type RankedSummary, type Loadout, type LoadoutSlot } from './save';
 import { trackDaily } from './daily';
 import type { Judgement } from '../core/rules';
 
@@ -16,6 +17,10 @@ export function openVenues(xp: number): Venue[] {
 export function isVenueOpen(s: SaveData, id: string): boolean {
   const v = VENUES.find((x) => x.id === id);
   return !!v && s.xp >= v.xp;
+}
+/** every venue opened by moving from xpBefore to xpAfter (shared gates can open several) */
+export function venuesOpenedBetween(xpBefore: number, xpAfter: number): string[] {
+  return VENUES.filter((v) => v.xp > xpBefore && v.xp <= xpAfter).map((v) => v.id);
 }
 export function nextVenue(xp: number): Venue | null {
   return VENUES.find((v) => v.xp > xp) ?? null;
@@ -105,16 +110,74 @@ export function earnMet(s: SaveData, it: { slot: string; earn?: { kind: string; 
       return (s.nights[e.id]?.paid ?? 0) >= 3;
     case 'ledger':
       return it.slot === 'trim' && venueLedger(s, e.id).complete;
+    case 'tour':
+      return tourAwardMet(s, e.id);
   }
   return false;
 }
+
+// ---------------------------------------------------------------- District Tours
+/** a Tour opens once both of its new venues are open */
+export function tourOpen(s: SaveData, t: Tour): boolean {
+  return t.opensWith.every((v) => isVenueOpen(s, v)) && t.stops.every((st) => isVenueOpen(s, st.venue));
+}
+export function tourBests(s: SaveData, id: string): number[] {
+  return s.tours[id] ?? [0, 0, 0];
+}
+export function tourTotal(s: SaveData, id: string): number {
+  return tourBests(s, id).reduce((a, b) => a + b, 0);
+}
+/** did this rack meet the published bonus? Reads the authoritative rack stats (same events as technique tracks). */
+export function tourBonusMet(b: TourBonus, core: MatchCore): boolean {
+  const st = core.stats;
+  switch (b.kind) {
+    case 'run':
+      return (st.bestRun ?? 0) >= b.n;
+    case 'bank':
+      return st.calledBanks >= 1;
+    case 'eight':
+      return !!st.eightWin && core.result?.reason === '8-win';
+    case 'escape':
+      return (st.escapes ?? 0) >= 1;
+    case 'safety':
+      return (st.safeties ?? 0) >= 1;
+    case 'combo':
+      return (st.comboPots ?? 0) >= 1;
+  }
+}
+/** 0 concession or ineligible; 1 eligible loss; 2 win; 3 win with the bonus */
+export function tourPoints(live: LiveMatch): { points: number; bonus: boolean } {
+  const t = live.tour ? tour(live.tour.tourId) : undefined;
+  if (!t) return { points: 0, bonus: false };
+  const el = rackEligibility(live);
+  if (!el.eligible) return { points: 0, bonus: false };
+  if (!el.win) return { points: 1, bonus: false };
+  const bonus = tourBonusMet(t.stops[live.tour!.stop].bonus, live.core);
+  return { points: bonus ? 3 : 2, bonus };
+}
+/** award ids: "<tour>:<stop>" (stop Tour cue, new venues only), "<tour>:patch|silver|gold" */
+export function tourAwardMet(s: SaveData, id: string): boolean {
+  const [tid, k] = id.split(':');
+  const t = tour(tid);
+  if (!t) return false;
+  const b = tourBests(s, tid);
+  if (k === 'patch' || k === 'silver' || k === 'gold') {
+    if (!b.every((x) => x > 0)) return false;
+    const tot = b.reduce((a, c) => a + c, 0);
+    return k === 'patch' || (k === 'silver' ? tot >= TOUR_PATCH_TIERS.silver : tot >= TOUR_PATCH_TIERS.gold);
+  }
+  const i = Number(k);
+  // a familiar-room stop never unlocks a new venue reward
+  return Number.isInteger(i) && i >= 0 && i < 3 && !t.stops[i].guest && b[i] >= 2;
+}
+export { TOURS };
 
 /** Idempotent grants of v3 earned items from saved facts (cup titles, venue rivals, drills, Night Gold, ledgers). */
 export function grantEarned(s: SaveData): string[] {
   const out: string[] = [];
   for (const it of ITEMS) {
     if (!it.earn || s.owned.includes(it.id)) continue;
-    if (!['cup', 'rivals', 'drills', 'night'].includes(it.earn.kind) && !(it.earn.kind === 'ledger' && it.slot === 'trim')) continue;
+    if (!['cup', 'rivals', 'drills', 'night', 'tour'].includes(it.earn.kind) && !(it.earn.kind === 'ledger' && it.slot === 'trim')) continue;
     if (earnMet(s, it)) {
       s.owned.push(it.id);
       out.push(it.id);
@@ -180,6 +243,7 @@ export function settleNight(s0: SaveData, nightId: string, stars: number[], atte
     xpBefore,
     xpAfter: s.xp,
     venueOpened: before && s.xp >= before.xp ? before.id : null,
+    venuesOpened: venuesOpenedBetween(xpBefore, s.xp),
     goalId: s.pin,
     goalBefore: 0,
     goalAfter: 0,
@@ -265,6 +329,13 @@ export function goalView(s: SaveData, id: string): GoalView | null {
       done = L.complete;
       label = done ? 'Venue complete' : `${L.done} / ${L.total} complete`;
       break;
+    }
+    case 'tour': {
+      const t = tour(id.slice(5))!;
+      value = Math.min(need, tourTotal(s, t.id));
+      done = s.owned.includes(g.reward);
+      label = done ? 'Gold patch earned' : `${value} / ${need} points`;
+      return { id, name: g.name, value, need, done, label, desc: g.desc, available: tourOpen(s, t) };
     }
   }
   return { id, name: g.name, value, need, done, label, desc: g.desc, available };
@@ -519,6 +590,32 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     }
   }
 
+  // Rival Files: per-rival results recorded from v7 on (Ranked is its own ladder)
+  if (el.eligible && live.mode !== 'ranked') {
+    const r = (s.rivalLog[live.rivalId] ??= { w: 0, l: 0, first: 0, recent: [], last: 0 });
+    if (el.win) {
+      r.w++;
+      if (!r.first) r.first = now;
+    } else r.l++;
+    r.recent = [...r.recent, el.win ? 'W' : 'L'].slice(-10) as ('W' | 'L')[];
+    r.last = now;
+  }
+
+  // District Tours: best points per stop; awards are granted from these facts by grantEarned
+  let tourInfo: ResultSummary['tour'];
+  if (live.mode === 'tour' && live.tour) {
+    const t = tour(live.tour.tourId);
+    if (t) {
+      const { points, bonus } = tourPoints(live);
+      const b = [...tourBests(s, t.id)];
+      const bestBefore = b[live.tour.stop];
+      b[live.tour.stop] = Math.max(bestBefore, points);
+      s.tours[t.id] = b;
+      const next = [0, 1, 2].find((i) => i !== live.tour!.stop && b[i] === 0) ?? null;
+      tourInfo = { id: t.id, stop: live.tour.stop, points, bonus, bestBefore, bestAfter: b[live.tour.stop], total: b.reduce((x, y) => x + y, 0), next };
+    }
+  }
+
   // stats
   if (el.eligible) {
     s.stats.racks++;
@@ -609,6 +706,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     xpBefore,
     xpAfter: s.xp,
     venueOpened,
+    venuesOpened: venuesOpenedBetween(xpBefore, s.xp),
     goalId: pinId,
     goalBefore: pv0?.value ?? 0,
     goalAfter: pv1?.value ?? 0,
@@ -630,6 +728,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     decor: led.set,
     daily: dailyDone,
     ranked: rankedInfo,
+    tour: tourInfo,
   };
   if (rankedInfo) {
     summary.title = reasonConceded ? 'Conceded: rated loss' : win ? 'Ranked win' : 'Ranked loss';
@@ -691,6 +790,7 @@ export function settleLesson(s0: SaveData, lessonId: string, success: boolean, a
     xpBefore,
     xpAfter: s.xp,
     venueOpened: before && s.xp >= before.xp ? before.id : null,
+    venuesOpened: venuesOpenedBetween(xpBefore, s.xp),
     goalId: s.pin,
     goalBefore: 0,
     goalAfter: 0,
@@ -736,8 +836,48 @@ export function equip(s0: SaveData, itemId: string): SaveData {
   return s;
 }
 
+/** instant recovery: the approved default ball set and felt (owned by every save) */
+export function restoreDefaultLook(s0: SaveData): SaveData {
+  const s = clone(s0);
+  s.equipped.balls = DEFAULT_EQUIPPED.balls;
+  s.equipped.felt = DEFAULT_EQUIPPED.felt;
+  return s;
+}
+
+/** save the current cue/balls/felt/trim as loadout `index` (0-2) */
+export function saveLoadout(s0: SaveData, index: number, name: string): SaveData {
+  if (index < 0 || index > 2) return s0;
+  const s = clone(s0);
+  const eq: Loadout['eq'] = {};
+  for (const sl of LOADOUT_SLOTS) {
+    const id = s.equipped[sl];
+    if (id) eq[sl] = id;
+  }
+  const clean = name.replace(/[<>&"']/g, '').trim().slice(0, 18) || `Loadout ${index + 1}`;
+  while (s.loadouts.length < index) s.loadouts.push({ name: `Loadout ${s.loadouts.length + 1}`, eq: { ...eq } });
+  s.loadouts[index] = { name: clean, eq };
+  return s;
+}
+
+/** equip a saved loadout: owned picks apply, anything missing falls back to that slot's default */
+export function applyLoadout(s0: SaveData, index: number): { save: SaveData; fellBack: LoadoutSlot[] } {
+  const lo = s0.loadouts[index];
+  if (!lo) return { save: s0, fellBack: [] };
+  const s = clone(s0);
+  const fellBack: LoadoutSlot[] = [];
+  for (const sl of LOADOUT_SLOTS) {
+    const id = lo.eq[sl];
+    if (id && s.owned.includes(id) && item(id)?.slot === sl) s.equipped[sl] = id;
+    else {
+      if (id) fellBack.push(sl);
+      s.equipped[sl] = DEFAULT_EQUIPPED[sl];
+    }
+  }
+  return { save: s, fellBack };
+}
+
 export function unequip(s0: SaveData, slot: Slot): SaveData {
-  if (slot === 'cue' || slot === 'felt') return s0;
+  if (slot === 'cue' || slot === 'felt' || slot === 'balls') return s0;
   const s = clone(s0);
   s.equipped[slot] = null;
   return s;

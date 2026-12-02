@@ -1,14 +1,14 @@
 import type { MatchCore } from '../core/match';
 import { ENGINE_VERSION } from '../core/table';
 import { newDaily, type DailyState } from './daily';
-import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, RIVALS, TRACKS, NIGHTS, item } from './data';
+import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, RIVALS, TRACKS, NIGHTS, TOURS, item } from './data';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const SAVE_KEY = 'rackside.save';
 export const BACKUP_KEY = 'rackside.save.bak';
 
 export type GuideMode = 'full' | 'short' | 'pro';
-export type Mode = 'career' | 'quick' | 'cup' | 'academy' | 'practice' | 'night' | 'tutorial' | 'ranked' | 'sandbox';
+export type Mode = 'career' | 'quick' | 'cup' | 'academy' | 'practice' | 'night' | 'tutorial' | 'ranked' | 'sandbox' | 'tour' | 'versus' | 'breaklab';
 
 export interface Settings {
   /** effects level (named sfx since v1) */
@@ -29,6 +29,8 @@ export interface Settings {
   showStats: boolean;
   /** quick = minimal rival thinking pause; normal = short telegraph */
   rivalPace: 'quick' | 'normal';
+  /** Table Clarity (v7): stronger ball/guide contrast and a readable number treatment */
+  clarity: boolean;
 }
 
 export interface LiveMatch {
@@ -42,6 +44,26 @@ export interface LiveMatch {
   startedAt: number;
   /** Ranked: the committed pairing this rack was played under (fixed for the whole rack) */
   ranked?: { matchId: string; profileId: string; oppRating: number };
+  /** District Tour stop this rack was committed to (v7) */
+  tour?: { tourId: string; stop: number };
+}
+
+/** a named equipment loadout (v7): only the visual table/cue slots */
+export const LOADOUT_SLOTS = ['cue', 'balls', 'felt', 'trim'] as const;
+export type LoadoutSlot = (typeof LOADOUT_SLOTS)[number];
+export interface Loadout {
+  name: string;
+  eq: Partial<Record<LoadoutSlot, string>>;
+}
+/** per-rival results recorded from v7 onward (prospective; older wins live in rivalWins) */
+export interface RivalRecord {
+  w: number;
+  l: number;
+  /** time of the first eligible win recorded here (0 = none or before v7) */
+  first: number;
+  /** most recent qualifying outcomes, newest last (max 10) */
+  recent: ('W' | 'L')[];
+  last: number;
 }
 
 /** a committed Ranked pairing: stable through reload until the rack settles */
@@ -166,6 +188,8 @@ export interface ResultSummary {
   xpBefore: number;
   xpAfter: number;
   venueOpened: string | null;
+  /** all venues opened by this result (v7; a shared gate can open two) */
+  venuesOpened?: string[];
   goalId: string | null;
   goalBefore: number;
   goalAfter: number;
@@ -188,6 +212,8 @@ export interface ResultSummary {
   daily?: string[];
   /** Ranked Rivals outcome for this rack (rated racks only) */
   ranked?: RankedSummary;
+  /** District Tour stop outcome (v7) */
+  tour?: { id: string; stop: number; points: number; bonus: boolean; bestBefore: number; bestAfter: number; total: number; next: number | null };
   tip: string;
   rivalId: string | null;
   lessonId: string | null;
@@ -229,6 +255,13 @@ export interface SaveData {
   ext: Record<string, unknown>;
   /** Ranked Rivals ladder (v6) */
   ranked: RankedState;
+  /** District Tours (v7): best points per stop, [0-3] x 3 */
+  tours: Record<string, number[]>;
+  /** saved loadouts (v7), up to 3 */
+  loadouts: Loadout[];
+  /** per-rival records (v7) and when recording began */
+  rivalLog: Record<string, RivalRecord>;
+  rivalLogSince: number;
   stats: { racks: number; wins: number; losses: number; pots: number; banks: number; combos: number; breakAndRuns: number; goldenBreaks: number; fouls: number };
   processed: string[];
   lastRival: string;
@@ -241,7 +274,7 @@ export interface SaveData {
 }
 
 export function defaultSettings(): Settings {
-  return { sfx: 0.8, ambience: 0.35, music: 0.55, muted: false, voice: true, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal' };
+  return { sfx: 0.8, ambience: 0.35, music: 0.55, muted: false, voice: true, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal', clarity: false };
 }
 
 export function newSave(now = Date.now()): SaveData {
@@ -270,6 +303,10 @@ export function newSave(now = Date.now()): SaveData {
     onboarding: { welcomed: false, tutorial: 'pending', name: '', tips: [] },
     ext: {},
     ranked: newRanked(),
+    tours: {},
+    loadouts: [],
+    rivalLog: {},
+    rivalLogSince: now,
     stats: { racks: 0, wins: 0, losses: 0, pots: 0, banks: 0, combos: 0, breakAndRuns: 0, goldenBreaks: 0, fouls: 0 },
     processed: [],
     lastRival: 'mia',
@@ -303,7 +340,8 @@ function ballsOk(B: unknown): boolean {
 export function liveOk(l: unknown): l is LiveMatch {
   if (!l || typeof l !== 'object') return false;
   const o = l as LiveMatch;
-  if (!['career', 'quick', 'cup', 'ranked'].includes(o.mode)) return false;
+  if (!['career', 'quick', 'cup', 'ranked', 'tour'].includes(o.mode)) return false;
+  if (o.mode === 'tour' && (!o.tour || !TOURS.some((t) => t.id === o.tour!.tourId) || ![0, 1, 2].includes(o.tour.stop))) return false;
   if (typeof o.rivalId !== 'string' || typeof o.venueId !== 'string') return false;
   if (o.mode === 'ranked' && (!o.ranked || typeof o.ranked.matchId !== 'string' || typeof o.ranked.profileId !== 'string' || typeof o.ranked.oppRating !== 'number')) return false;
   const c = o.core as MatchCore;
@@ -425,6 +463,29 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     }
   }
   s.ranked = repairRanked(o.ranked);
+  s.tours = {};
+  if (o.tours && typeof o.tours === 'object')
+    for (const [k, v] of Object.entries(o.tours as Record<string, unknown>))
+      if (TOURS.some((t) => t.id === k) && Array.isArray(v) && v.length === 3) s.tours[k] = v.map((x) => int(x, 0, 0, 3));
+  s.loadouts = [];
+  if (Array.isArray(o.loadouts))
+    for (const lo of (o.loadouts as Record<string, unknown>[]).slice(0, 3)) {
+      if (!lo || typeof lo !== 'object') continue;
+      const eq: Loadout['eq'] = {};
+      const src = (lo.eq ?? {}) as Record<string, unknown>;
+      // keep every valid pick; a retired or foreign id simply drops (the slot falls back on apply)
+      for (const sl of LOADOUT_SLOTS) if (typeof src[sl] === 'string' && item(src[sl] as string)?.slot === sl) eq[sl] = src[sl] as string;
+      s.loadouts.push({ name: str(lo.name, 'Loadout').replace(/[<>&"']/g, '').slice(0, 18) || 'Loadout', eq });
+    }
+  s.rivalLog = {};
+  if (o.rivalLog && typeof o.rivalLog === 'object')
+    for (const [k, v] of Object.entries(o.rivalLog as Record<string, unknown>)) {
+      if (!RIVALS.some((r) => r.id === k) || !v || typeof v !== 'object') continue;
+      const rv = v as Record<string, unknown>;
+      s.rivalLog[k] = { w: int(rv.w, 0), l: int(rv.l, 0), first: num(rv.first, 0, 0), recent: (Array.isArray(rv.recent) ? rv.recent : []).filter((x) => x === 'W' || x === 'L').slice(-10) as ('W' | 'L')[], last: num(rv.last, 0, 0) };
+    }
+  // recording starts with v7: migrated saves show older results honestly as "before records"
+  s.rivalLogSince = version >= 7 ? num(o.rivalLogSince, now, 0) : now;
   const st = (o.stats ?? {}) as Record<string, unknown>;
   (Object.keys(d.stats) as (keyof SaveData['stats'])[]).forEach((k) => (s.stats[k] = int(st[k], 0)));
   s.stats = { ...s.stats };
@@ -448,6 +509,7 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     haptics: bool(se.haptics, ds.haptics),
     showStats: bool(se.showStats, ds.showStats),
     rivalPace: oneOf(se.rivalPace, ['quick', 'normal'] as const, ds.rivalPace),
+    clarity: bool(se.clarity, ds.clarity),
   };
   if (o.live !== undefined && o.live !== null) {
     if (liveOk(o.live)) s.live = o.live as LiveMatch;

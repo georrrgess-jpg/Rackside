@@ -9,7 +9,7 @@ import { guideGeometry, suggestPocket, castRail, nearestPocket, GuideGeom } from
 import type { Zone as LZone } from './data';
 import { mixSeed } from '../core/rng';
 import { Scene, CueLook, DrawState, Zone } from '../render/scene';
-import { rival, lesson as getLesson, item, cup as getCup, cupRival, lessonTarget, lessonSteps, lessonOn8, night as getNight, encounterLesson, Lesson, Night } from './data';
+import { rival, lesson as getLesson, item, cup as getCup, cupRival, lessonTarget, lessonSteps, lessonOn8, night as getNight, encounterLesson, tour as getTour, Lesson, Night } from './data';
 import { lessonBalls, judgeLesson } from './lessons';
 import { TUTORIAL } from './tutorial';
 import type { SaveData, LiveMatch, GuideMode, Mode } from './save';
@@ -101,6 +101,8 @@ export interface StartOpts {
   seed?: number;
   nightId?: string;
   encounter?: number;
+  /** District Tour stop (mode 'tour') */
+  tour?: { tourId: string; stop: number };
 }
 
 type Phase = 'aim' | 'stroke' | 'roll' | 'pace' | 'ai' | 'ai-move' | 'done' | 'lesson-end';
@@ -249,6 +251,7 @@ export class MatchController {
         core: this.core,
         startedAt: Date.now(),
         ...(rp && rprof ? { ranked: { matchId: rp.matchId, profileId: rp.profileId, oppRating: rp.oppRating } } : {}),
+        ...(opts.mode === 'tour' && opts.tour ? { tour: { tourId: opts.tour.tourId, stop: opts.tour.stop } } : {}),
       };
       this.balls = this.core.balls;
       host.setLive(this.live);
@@ -271,6 +274,8 @@ export class MatchController {
     if (c && GUIDE_ORDER.indexOf(g) < GUIDE_ORDER.indexOf(c.guideMax)) g = c.guideMax;
     const lm = this.lesson?.guideMax;
     if (lm && GUIDE_ORDER.indexOf(g) < GUIDE_ORDER.indexOf(lm)) g = lm;
+    const tm = this.live?.tour ? getTour(this.live.tour.tourId)?.guideMax : undefined;
+    if (tm && GUIDE_ORDER.indexOf(g) < GUIDE_ORDER.indexOf(tm)) g = tm;
     return g;
   }
 

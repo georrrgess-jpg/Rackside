@@ -139,3 +139,42 @@ Generated with Higgsfield (nano_banana_2), each using that rival's existing port
 | rival_sloane_bad.webp | 224×224 | 8,046 | 4f3caf2e-0651-4245-9eab-60f375945bd7 |
 
 Prompts: intro (half-body beside a table, cue upright, self-assured), good (small restrained satisfied smile, slight nod), bad (restrained rueful frustration, small wry grimace). All: same character and illustrated style as the reference, moody pool-hall lighting, no text or logos.
+
+## V8 World Tour (generated 2026-12-02)
+
+Same source and rights as above: original images generated for Rackside with Higgsfield on the project owner's account, center-cropped, resized and compressed to WebP. Venue cards use gpt_image_2_6 (high); rival portraits use nano_banana_2 with `rival_mia` (job c840bda3-50c6-4455-96b2-367bc7b6c202) as the style reference so the new cast matches the existing portraits. No real people, text or logos.
+
+| File | Size (px) | Bytes | Job ID |
+| --- | --- | ---: | --- |
+| rival_anton.webp | 224×224 | 5,624 | 83cd7f63-5c00-4fe9-ba9d-e9180a3d04cf |
+| rival_benny.webp | 224×224 | 6,460 | 4b1e1d85-1854-48e5-97e3-39efd09ec5ea |
+| rival_bram.webp | 224×224 | 9,092 | fa429c1a-4d85-4e93-8a2d-ab48b3230650 |
+| rival_cal.webp | 224×224 | 6,234 | b80d3c2a-aa3a-41a6-929d-c6a5bfc40dac |
+| rival_celeste.webp | 224×224 | 6,016 | d7def3f6-7991-4a16-98d6-4db4ec4840a9 |
+| rival_dahlia.webp | 224×224 | 5,106 | 4773ac88-af20-4b93-8c65-c090fc76bfe2 |
+| rival_dorian.webp | 224×224 | 5,942 | e7bcdbf8-7358-44ca-9039-c7231524e237 |
+| rival_esme.webp | 224×224 | 9,024 | 261f712b-05d0-4331-be26-9cfeeb685afe |
+| rival_hollis.webp | 224×224 | 6,932 | 6893818e-ec47-4c83-8ab9-412be2c3cb5d |
+| rival_ivo.webp | 224×224 | 6,484 | d30baee2-ec4d-48b1-b001-b00145e89f2b |
+| rival_jo.webp | 224×224 | 5,326 | 651f8c1a-c2dc-4795-9b47-e50001b9eb7e |
+| rival_kitra.webp | 224×224 | 6,388 | c490e96b-dd5b-4b9c-a21c-a7080ec7fce9 |
+| rival_lark.webp | 224×224 | 7,036 | 7834b9ab-eb54-4e3e-8dca-63de338e3031 |
+| rival_marcel.webp | 224×224 | 6,100 | fee7543c-9310-45af-aa48-0b020063b32e |
+| rival_milo.webp | 224×224 | 5,412 | 093305a5-c01f-4a2b-9312-096208aba065 |
+| rival_nell.webp | 224×224 | 6,928 | ecf86636-620e-4661-bbb2-4d00fdfeabdc |
+| rival_piper.webp | 224×224 | 6,780 | 91f47b93-cf5e-4bc8-82fc-a462ae839a92 |
+| rival_rhea.webp | 224×224 | 6,670 | e50a94cc-ebad-4bd9-818b-267382240d7f |
+| rival_rue.webp | 224×224 | 5,354 | 08927ed6-32e3-440c-bc89-1f641d968287 |
+| rival_skye.webp | 224×224 | 6,954 | ce897bed-cb77-45e9-a300-11afd45442c3 |
+| rival_tali.webp | 224×224 | 5,818 | 1e0479da-ce07-41eb-b277-ceca39e659ab |
+| rival_uma.webp | 224×224 | 6,060 | 0ed48899-6d43-4e5e-bfe0-39119e30ba70 |
+| rival_vera.webp | 224×224 | 4,360 | ab78598b-2d15-450c-baa7-2b576c2ac25f |
+| rival_zuri.webp | 224×224 | 5,142 | 6943b6b5-8acd-4b30-baac-30e06bcaed50 |
+| venue_annex.webp | 560×420 | 26,162 | 07a71cb3-6a02-4a80-9227-9348520c78cf |
+| venue_brickworks.webp | 560×420 | 24,412 | 382900f8-993f-4dcc-b545-8c0339de9cf0 |
+| venue_cedar.webp | 560×420 | 36,244 | e44e0ced-727b-4cb1-ac45-25a4cb9145aa |
+| venue_ferry.webp | 560×420 | 28,422 | 9ef65a4c-efb4-4532-9412-ada9983c0554 |
+| venue_gallery.webp | 560×420 | 15,664 | 72d1f310-e2f3-423e-a0fd-94654f2f3f3b |
+| venue_gilded.webp | 560×420 | 34,204 | 5ffcfdb6-6f5a-4158-b438-7efe97e85c8c |
+| venue_maple.webp | 560×420 | 31,912 | c9dc3d92-b16a-463f-b073-2fab0b5a854c |
+| venue_motel.webp | 560×420 | 28,618 | dfdc6c9d-703a-403b-81d6-6f67ae734687 |

@@ -13,7 +13,7 @@ import { art } from '../art';
 import { esc } from '../ui/screens';
 import './cast.css';
 
-const RACK_MODES = ['career', 'quick', 'cup', 'ranked'];
+const RACK_MODES = ['career', 'quick', 'cup', 'ranked', 'tour'];
 /** intros shown this session (first meeting each session gets the full card) */
 const seen = new Set<string>();
 

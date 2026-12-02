@@ -7,8 +7,11 @@ import { POCKETS, PHY } from '../core/table';
 import WITNESSES from './witnesses.json';
 import { CHAPTER_VENUES, CHAPTER_RIVALS, CHAPTER_ITEMS, CHAPTER_LESSONS, CHAPTER_CUPS, TRACKS, DECOR_SETS, LEVELS as V2_LEVELS } from './chapters';
 import { V3_VENUES, V3_RIVALS, V3_CUES, V3_TRIMS, V3_LESSONS, V3_CUPS, V3_LEVELS, NIGHTS, NIGHT_TIERS, type Night, type Encounter } from './chapters3';
-const LEVELS = [...V2_LEVELS, ...V3_LEVELS];
-export { TRACKS, DECOR_SETS, LEVELS, NIGHTS, NIGHT_TIERS };
+import { V8_LEVELS, V8_VENUES, V8_RIVALS, V8_ITEMS, V8_CUPS, TOURS, V8_ROOM, CUP_BALLS, TOUR_PATCH_TIERS, bonusText, type Tour, type TourStop, type TourBonus } from './chapters8';
+import { V8_LESSONS } from './drills8';
+const LEVELS = [...V2_LEVELS, ...V3_LEVELS, ...V8_LEVELS];
+export { TRACKS, DECOR_SETS, LEVELS, NIGHTS, NIGHT_TIERS, TOURS, V8_ROOM, CUP_BALLS, TOUR_PATCH_TIERS, bonusText };
+export type { Tour, TourStop, TourBonus };
 export type { Night, Encounter };
 export type { Track, DecorSet } from './chapters';
 
@@ -94,6 +97,8 @@ export interface Rival {
   traits?: string[];
   /** signature cue earned by the first eligible win over this rival */
   reward?: string;
+  /** stable skill tags shared with Rival Files (V8 cast) */
+  tags?: string[];
 }
 
 const LEGACY_RIVALS: Rival[] = [
@@ -170,8 +175,8 @@ const LEGACY_RIVALS: Rival[] = [
 ];
 
 /** ordered by XP gate: v3 venues slot into the ladder without moving any original gate */
-export const VENUES: Venue[] = [...LEGACY_VENUES, ...CHAPTER_VENUES, ...V3_VENUES].sort((a, b) => a.xp - b.xp);
-export const RIVALS: Rival[] = [...LEGACY_RIVALS, ...CHAPTER_RIVALS, ...V3_RIVALS];
+export const VENUES: Venue[] = [...LEGACY_VENUES, ...CHAPTER_VENUES, ...V3_VENUES, ...V8_VENUES].sort((a, b) => a.xp - b.xp);
+export const RIVALS: Rival[] = [...LEGACY_RIVALS, ...CHAPTER_RIVALS, ...V3_RIVALS, ...V8_RIVALS];
 
 export function rival(id: string): Rival {
   return RIVALS.find((r) => r.id === id) ?? RIVALS[0];
@@ -380,7 +385,7 @@ const LEGACY_CATS: Record<string, Lesson['cat']> = {
   combination: 'cue',
 };
 for (const l of LEGACY_LESSONS) l.cat = LEGACY_CATS[l.id];
-export const LESSONS: Lesson[] = [...LEGACY_LESSONS, ...CHAPTER_LESSONS, ...V3_LESSONS];
+export const LESSONS: Lesson[] = [...LEGACY_LESSONS, ...CHAPTER_LESSONS, ...V3_LESSONS, ...V8_LESSONS];
 // verified solutions written by scripts/solve-drills.ts
 for (const l of LESSONS) {
   const w = (WITNESSES as unknown as Record<string, { witness: Lesson['witness']; precision: Lesson['precision'] }>)[l.id];
@@ -418,7 +423,7 @@ export function lesson(id: string): Lesson | undefined {
 
 // ---------- Items ----------
 
-export type Slot = 'cue' | 'felt' | 'ferrule' | 'chalk' | 'rail' | 'sign' | 'shelf' | 'prop' | 'trim' | 'emblem' | 'frame';
+export type Slot = 'cue' | 'felt' | 'ferrule' | 'chalk' | 'rail' | 'sign' | 'shelf' | 'prop' | 'trim' | 'emblem' | 'frame' | 'balls';
 
 export interface Item {
   id: string;
@@ -430,12 +435,16 @@ export interface Item {
   set?: string;
   desc: string;
   colors?: Record<string, string>;
-  /** cue inlay pattern drawn in code */
+  /** cue inlay pattern, ball-set finish or felt weave, drawn in code */
   pattern?: string;
+  /** cue material family (maple, ash, birch, cedar, teak, walnut, ebony, lacquer, metal, stone, glass) */
+  mat?: string;
+  /** cue grip (nylon, linen, leather, woven, rope, velvet) */
+  grip?: string;
   /** art file for room props */
   art?: string;
   /** earned (not bought): rival win, technique track gold, or venue ledger */
-  earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills' | 'streak' | 'rank' | 'milestone'; id: string; text: string };
+  earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills' | 'streak' | 'rank' | 'milestone' | 'tour'; id: string; text: string };
 }
 
 const LEGACY_ITEMS: Item[] = [
@@ -472,14 +481,14 @@ const RANKED_ITEMS: Item[] = [
   { id: 'cue-night-shift', name: 'Night Shift', slot: 'cue', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 35 steps.', pattern: 'circuit', colors: { butt: '#1c1430', wrap: '#0c0818', shaft: '#f2dfb4', accent: '#b68cff', accent2: '#49e4d2' }, earn: { kind: 'milestone', id: '35', text: 'Reach 35 Ranked Milestone steps' } },
   { id: 'trim-copper-crown', name: 'Copper Crown', slot: 'trim', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 65 steps.', colors: { wood: '#3a1f14', wood2: '#1c0e08', metal: '#e8925a', dia: '#ffd76a' }, earn: { kind: 'milestone', id: '65', text: 'Reach 65 Ranked Milestone steps' } },
 ];
-export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS, ...DAILY_ITEMS, ...RANKED_ITEMS];
+export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS, ...DAILY_ITEMS, ...RANKED_ITEMS, ...V8_ITEMS];
 const ITEM_MAP = new Map(ITEMS.map((i) => [i.id, i]));
 
 export function item(id: string): Item | undefined {
   return ITEM_MAP.get(id);
 }
 
-export const DEFAULT_OWNED = ['cue-house', 'felt-teal', 'trim-classic'];
+export const DEFAULT_OWNED = ['cue-house', 'felt-teal', 'trim-classic', 'balls-classic'];
 export const DEFAULT_EQUIPPED: Record<Slot, string | null> = {
   cue: 'cue-house',
   felt: 'felt-teal',
@@ -492,11 +501,12 @@ export const DEFAULT_EQUIPPED: Record<Slot, string | null> = {
   trim: 'trim-classic',
   emblem: null,
   frame: null,
+  balls: 'balls-classic',
 };
 
 // ---------- Goals (one can be pinned) ----------
 
-export type GoalKind = 'racks' | 'coins' | 'set' | 'badge' | 'ledger' | 'track';
+export type GoalKind = 'racks' | 'coins' | 'set' | 'badge' | 'ledger' | 'track' | 'tour';
 export interface Goal {
   id: string;
   name: string;
@@ -519,6 +529,10 @@ export const GOALS: Goal[] = [
   ...LEGACY_GOALS,
   ...TRACKS.filter((t) => t.id !== 'banks').map((t): Goal => ({ id: `track-${t.id}`, name: t.name, kind: 'track', need: t.tiers[2], venue: 'neighborhood', reward: t.cue, desc: t.desc })),
   ...[...LEGACY_VENUES, ...CHAPTER_VENUES].map((v): Goal => ({ id: `ledger-${v.id}`, name: `Complete ${v.name}`, kind: 'ledger', need: 0, venue: v.id, reward: v.decor ?? '', desc: 'Beat each rival once, win the venue cup and clear its drills.' })),
+  // V8: venue ledgers (trim reward), Tours (Gold patch) and any coin item on the World Tour shelves
+  ...V8_VENUES.map((v): Goal => ({ id: `ledger-${v.id}`, name: `Complete ${v.name}`, kind: 'ledger', need: 0, venue: v.id, reward: V8_ITEMS.find((i) => i.slot === 'trim' && i.venue === v.id)?.id ?? '', desc: 'Beat each rival once, win the venue cup and clear both drills.' })),
+  ...TOURS.map((t): Goal => ({ id: `tour-${t.id}`, name: t.name, kind: 'tour', need: TOUR_PATCH_TIERS.gold, venue: t.opensWith[1], reward: `emblem-tour-${t.id}-gold`, desc: 'Score at all three stops. Bests add up: 3 points per stop at most.' })),
+  ...V8_ITEMS.filter((i) => i.price > 0).map((i): Goal => ({ id: `item-${i.id}`, name: i.name, kind: 'coins', need: i.price, venue: i.venue, reward: i.id, desc: `Save ${i.price} coins, then buy it in the Club.` })),
 ];
 
 export function goal(id: string): Goal | undefined {
@@ -588,7 +602,7 @@ const LEGACY_CUPS: Cup[] = [
     conditions: 'Best of three racks against Rook. Alternating break. Short guide at most and a 45 second shot clock.',
   },
 ];
-export const CUPS: Cup[] = [...LEGACY_CUPS, ...CHAPTER_CUPS, ...V3_CUPS];
+export const CUPS: Cup[] = [...LEGACY_CUPS, ...CHAPTER_CUPS, ...V3_CUPS, ...V8_CUPS];
 
 /** the rival faced at a cup stage */
 export function cupRival(c: Cup, stage: number): string {
@@ -624,3 +638,7 @@ export function encounterById(id: string): { night: Night; index: number; lesson
 }
 
 export const CANONICAL = { W: PHY.W, H: PHY.H };
+
+export function tour(id: string): Tour | undefined {
+  return TOURS.find((t) => t.id === id);
+}

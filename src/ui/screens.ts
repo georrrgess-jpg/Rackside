@@ -521,9 +521,11 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
     feature = `<div class="card feature hl"><div class="hero-art">${swatch(it)}</div><div class="hero-text"><span class="kicker">${r.decor ? 'Venue complete · decor set earned' : 'New reward'}</span><b>${esc(it.name)}</b><span class="muted small">${esc(it.desc)}${earnedItems.length > 1 ? ` · +${earnedItems.length - 1} more` : ''}</span></div></div>`;
     featureAct = it.id === 'wall-sign' ? `<button class="btn btn-secondary" data-act="apply-sign">${icon('brush')}Apply sign</button>` : `<button class="btn btn-secondary" data-act="equip-earned:${it.id}">${it.slot === 'cue' ? 'Equip' : 'Use'} ${esc(it.name)}</button>`;
   } else if (r.venueOpened) {
-    const v = venue(r.venueOpened);
-    feature = `<div class="card feature hl"><span class="thumb" style="background:${bg(v.art)}"></span><div class="hero-text"><span class="kicker">New venue open</span><b>${esc(v.name)}</b><span class="muted small">${esc(v.opens)}</span></div></div>`;
-    featureAct = `<button class="btn btn-secondary" data-act="visit:${v.id}">Visit ${esc(v.name)}</button>`;
+    const opened = (r.venuesOpened?.length ? r.venuesOpened : [r.venueOpened]).map((id) => venue(id));
+    const v = opened[0];
+    const more = opened.slice(1);
+    feature = `<div class="card feature hl"><span class="thumb" style="background:${bg(v.art)}"></span><div class="hero-text"><span class="kicker">${more.length ? `${opened.length} new venues open` : 'New venue open'}</span><b>${opened.map((x) => esc(x.name)).join(' and ')}</b><span class="muted small">${esc(v.opens)}${more.map((x) => ` ${esc(x.opens)}`).join('')}</span></div></div>`;
+    featureAct = opened.map((x, i) => `<button class="btn ${i ? 'btn-ghost' : 'btn-secondary'}" data-act="visit:${x.id}">Visit ${esc(x.name)}</button>`).join('');
   } else if (r.cup && r.cup.won) {
     const c = cup(r.cup.id)!;
     feature = `<div class="card feature hl"><i class="trophy big"></i><div class="hero-text"><span class="kicker">Cup title</span><b>${esc(c.trophyName)}</b><span class="muted small">${r.cupBonus ? `+${r.cupBonus} title coins` : 'Title won again'}</span></div></div>`;

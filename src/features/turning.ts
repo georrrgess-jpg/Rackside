@@ -12,7 +12,7 @@ import { candidateFrom, keepBest, pick, nextRun, readStored, recordRetry, moment
 import { resultsCard, briefSheet, compareSheet } from './turning/ui';
 import './turning/turning.css';
 
-const RACK_MODES = ['career', 'quick', 'cup', 'ranked'];
+const RACK_MODES = ['career', 'quick', 'cup', 'ranked', 'tour'];
 
 // ---------------------------------------------------------------- capture (memory only, per rack)
 let rackKey = '';
