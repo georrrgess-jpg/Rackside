@@ -1,12 +1,12 @@
 {
- "generated": "npx vite-node scripts/rival-check.ts 60",
- "racksPerPairing": 60,
+ "generated": "npx vite-node scripts/rival-check.ts 80",
+ "racksPerPairing": 80,
  "references": {
   "early": "mia",
   "mid": "sena"
  },
- "midRackPositions": 30,
- "seconds": 232,
+ "contestedPositions": 60,
+ "seconds": 336,
  "rivals": [
   {
    "id": "nell",
@@ -29,34 +29,36 @@
     "thin": 0.85
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 36.667,
-    "potsPerShot": 0.413,
-    "potsPerVisit": 0.704,
-    "foulsPerRack": 1.283,
-    "safetiesPerRack": 1.9,
+    "racks": 80,
+    "winPct": 36.25,
+    "potsPerShot": 0.415,
+    "potsPerVisit": 0.713,
+    "foulsPerRack": 1.325,
+    "scratchesPerRack": 0.15,
+    "safetiesPerRack": 1.788,
+    "safetiesPer100": 16.122,
     "bankTriesPerRack": 0,
-    "banksMadePerRack": 1.35,
+    "bankTriesPer100": 0,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.183,
-    "breakPots": 0.867,
-    "potPower": 0.199,
-    "potCut": 0.853,
-    "drawPct": 9.013,
-    "followPct": 69.742
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.188,
+    "breakPots": 0.875,
+    "potPower": 0.196,
+    "potCut": 0.856,
+    "leaveChance": 0.761,
+    "drawPct": 8.629,
+    "followPct": 72.881
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 25,
-    "power": 0.222,
-    "cueTravel": 381,
-    "drawPct": 5,
-    "followPct": 95,
-    "potCut": 0.867
+    "safetyPct": 52.5,
+    "power": 0.35,
+    "cueTravel": 510,
+    "potCut": 0.32
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -323,8 +325,7 @@
       "travel": 1490
      }
     ]
-   },
-   "venueIndex": 0
+   }
   },
   {
    "id": "benny",
@@ -346,34 +347,36 @@
     "power": 1.12
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 51.667,
-    "potsPerShot": 0.548,
-    "potsPerVisit": 1.222,
-    "foulsPerRack": 0.883,
-    "safetiesPerRack": 0.8,
-    "bankTriesPerRack": 0.033,
-    "banksMadePerRack": 2.2,
+    "racks": 80,
+    "winPct": 56.25,
+    "potsPerShot": 0.54,
+    "potsPerVisit": 1.19,
+    "foulsPerRack": 0.838,
+    "scratchesPerRack": 0.287,
+    "safetiesPerRack": 0.825,
+    "safetiesPer100": 7.309,
+    "bankTriesPerRack": 0.037,
+    "bankTriesPer100": 0.332,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.15,
-    "breakPots": 0.767,
-    "potPower": 0.262,
-    "potCut": 0.822,
-    "drawPct": 45.109,
-    "followPct": 38.225
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.138,
+    "breakPots": 0.825,
+    "potPower": 0.263,
+    "potCut": 0.823,
+    "leaveChance": 0.763,
+    "drawPct": 46.237,
+    "followPct": 36.156
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.253,
-    "cueTravel": 433,
-    "drawPct": 44,
-    "followPct": 48,
-    "potCut": 0.813
+    "safetyPct": 52.5,
+    "power": 0.347,
+    "cueTravel": 511,
+    "potCut": 0.32
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -640,8 +643,7 @@
       "travel": 1493
      }
     ]
-   },
-   "venueIndex": 0
+   }
   },
   {
    "id": "jo",
@@ -663,34 +665,36 @@
     "power": 0.95
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 56.667,
-    "potsPerShot": 0.546,
-    "potsPerVisit": 1.213,
-    "foulsPerRack": 1,
-    "safetiesPerRack": 1.25,
-    "bankTriesPerRack": 0.05,
-    "banksMadePerRack": 1.917,
+    "racks": 80,
+    "winPct": 57.5,
+    "potsPerShot": 0.539,
+    "potsPerVisit": 1.186,
+    "foulsPerRack": 1.075,
+    "scratchesPerRack": 0.237,
+    "safetiesPerRack": 1.212,
+    "safetiesPer100": 11.073,
+    "bankTriesPerRack": 0.037,
+    "bankTriesPer100": 0.342,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.133,
-    "breakPots": 0.6,
-    "potPower": 0.234,
-    "potCut": 0.803,
-    "drawPct": 47.985,
-    "followPct": 31.862
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.113,
+    "breakPots": 0.7,
+    "potPower": 0.237,
+    "potCut": 0.8,
+    "leaveChance": 0.774,
+    "drawPct": 46.408,
+    "followPct": 33.621
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.239,
-    "cueTravel": 426,
-    "drawPct": 36,
-    "followPct": 52,
-    "potCut": 0.795
+    "safetyPct": 60.833,
+    "power": 0.343,
+    "cueTravel": 580,
+    "potCut": 0.296
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -957,8 +961,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 0
+   }
   },
   {
    "id": "kitra",
@@ -981,51 +984,57 @@
     "thin": 0
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 65,
-    "potsPerShot": 0.573,
-    "potsPerVisit": 1.404,
-    "foulsPerRack": 0.767,
-    "safetiesPerRack": 0.883,
-    "bankTriesPerRack": 0.033,
-    "banksMadePerRack": 1.967,
+    "racks": 80,
+    "winPct": 66.25,
+    "potsPerShot": 0.588,
+    "potsPerVisit": 1.516,
+    "foulsPerRack": 0.713,
+    "scratchesPerRack": 0.188,
+    "safetiesPerRack": 0.85,
+    "safetiesPer100": 8.458,
+    "bankTriesPerRack": 0.037,
+    "bankTriesPer100": 0.373,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.15,
-    "breakPots": 1.1,
-    "potPower": 0.268,
-    "potCut": 0.805,
-    "drawPct": 48.866,
-    "followPct": 29.691
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.15,
+    "breakPots": 1.025,
+    "potPower": 0.267,
+    "potCut": 0.812,
+    "leaveChance": 0.75,
+    "drawPct": 49.844,
+    "followPct": 29.439
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 35,
-    "potsPerShot": 0.636,
-    "potsPerVisit": 1.873,
-    "foulsPerRack": 0.45,
-    "safetiesPerRack": 0.917,
-    "bankTriesPerRack": 0.033,
-    "banksMadePerRack": 1.717,
+    "racks": 80,
+    "winPct": 33.75,
+    "potsPerShot": 0.634,
+    "potsPerVisit": 1.85,
+    "foulsPerRack": 0.463,
+    "scratchesPerRack": 0.175,
+    "safetiesPerRack": 0.838,
+    "safetiesPer100": 10.436,
+    "bankTriesPerRack": 0.025,
+    "bankTriesPer100": 0.312,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.15,
-    "breakPots": 0.967,
-    "potPower": 0.261,
-    "potCut": 0.807,
-    "drawPct": 46.933,
-    "followPct": 33.067
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.138,
+    "breakPots": 0.925,
+    "potPower": 0.262,
+    "potCut": 0.8,
+    "leaveChance": 0.783,
+    "drawPct": 46.23,
+    "followPct": 33.73
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.254,
-    "cueTravel": 440,
-    "drawPct": 40,
-    "followPct": 44,
-    "potCut": 0.808
+    "safetyPct": 60,
+    "power": 0.35,
+    "cueTravel": 605,
+    "potCut": 0.298
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -1292,8 +1301,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 1
+   }
   },
   {
    "id": "milo",
@@ -1315,51 +1323,57 @@
     "combo": true
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 66.667,
-    "potsPerShot": 0.6,
-    "potsPerVisit": 1.573,
-    "foulsPerRack": 0.583,
-    "safetiesPerRack": 0.917,
-    "bankTriesPerRack": 0.05,
-    "banksMadePerRack": 1.95,
-    "comboTriesPerRack": 0.283,
-    "combosMadePerRack": 0.333,
-    "breakPots": 0.767,
-    "potPower": 0.259,
-    "potCut": 0.798,
-    "drawPct": 45.51,
-    "followPct": 30.408
+    "racks": 80,
+    "winPct": 68.75,
+    "potsPerShot": 0.601,
+    "potsPerVisit": 1.59,
+    "foulsPerRack": 0.537,
+    "scratchesPerRack": 0.212,
+    "safetiesPerRack": 0.887,
+    "safetiesPer100": 8.659,
+    "bankTriesPerRack": 0.037,
+    "bankTriesPer100": 0.366,
+    "comboTriesPerRack": 0.25,
+    "comboTriesPer100": 2.439,
+    "comboPotsPerRack": 0.3,
+    "breakPots": 0.825,
+    "potPower": 0.26,
+    "potCut": 0.794,
+    "leaveChance": 0.738,
+    "drawPct": 45.4,
+    "followPct": 31.071
    },
    "vsSena": {
-    "racks": 60,
+    "racks": 80,
     "winPct": 40,
-    "potsPerShot": 0.627,
-    "potsPerVisit": 1.764,
-    "foulsPerRack": 0.583,
-    "safetiesPerRack": 0.85,
+    "potsPerShot": 0.63,
+    "potsPerVisit": 1.789,
+    "foulsPerRack": 0.5,
+    "scratchesPerRack": 0.237,
+    "safetiesPerRack": 0.75,
+    "safetiesPer100": 9.479,
     "bankTriesPerRack": 0,
-    "banksMadePerRack": 1.817,
-    "comboTriesPerRack": 0.167,
-    "combosMadePerRack": 0.2,
-    "breakPots": 0.967,
-    "potPower": 0.25,
-    "potCut": 0.801,
-    "drawPct": 48.031,
-    "followPct": 30.709
+    "bankTriesPer100": 0,
+    "comboTriesPerRack": 0.175,
+    "comboTriesPer100": 2.212,
+    "comboPotsPerRack": 0.212,
+    "breakPots": 0.925,
+    "potPower": 0.253,
+    "potCut": 0.803,
+    "leaveChance": 0.771,
+    "drawPct": 46.307,
+    "followPct": 32.535
+   },
+   "contested": {
+    "reads": 120,
+    "bankPct": 0,
+    "comboPct": 3.333,
+    "safetyPct": 56.667,
+    "power": 0.344,
+    "cueTravel": 587,
+    "potCut": 0.483
    },
    "spots": {
-    "reads": 60,
-    "bankPct": 0,
-    "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.256,
-    "cueTravel": 420,
-    "drawPct": 60,
-    "followPct": 24,
-    "potCut": 0.783
-   },
-   "authoredSpots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -1626,8 +1640,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 1
+   }
   },
   {
    "id": "piper",
@@ -1649,51 +1662,57 @@
     "power": 1.02
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 66.667,
-    "potsPerShot": 0.59,
-    "potsPerVisit": 1.476,
-    "foulsPerRack": 0.617,
-    "safetiesPerRack": 1.217,
-    "bankTriesPerRack": 0.083,
-    "banksMadePerRack": 2.55,
+    "racks": 80,
+    "winPct": 66.25,
+    "potsPerShot": 0.587,
+    "potsPerVisit": 1.463,
+    "foulsPerRack": 0.662,
+    "scratchesPerRack": 0.35,
+    "safetiesPerRack": 1.288,
+    "safetiesPer100": 12.262,
+    "bankTriesPerRack": 0.063,
+    "bankTriesPer100": 0.595,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.117,
-    "breakPots": 0.933,
-    "potPower": 0.266,
-    "potCut": 0.781,
-    "drawPct": 51.452,
-    "followPct": 29.876
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.15,
+    "breakPots": 1.025,
+    "potPower": 0.269,
+    "potCut": 0.772,
+    "leaveChance": 0.744,
+    "drawPct": 51.242,
+    "followPct": 29.814
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 43.333,
-    "potsPerShot": 0.64,
-    "potsPerVisit": 1.925,
-    "foulsPerRack": 0.233,
-    "safetiesPerRack": 1.033,
-    "bankTriesPerRack": 0.033,
-    "banksMadePerRack": 1.75,
+    "racks": 80,
+    "winPct": 41.25,
+    "potsPerShot": 0.646,
+    "potsPerVisit": 1.956,
+    "foulsPerRack": 0.313,
+    "scratchesPerRack": 0.125,
+    "safetiesPerRack": 0.912,
+    "safetiesPer100": 11.755,
+    "bankTriesPerRack": 0.025,
+    "bankTriesPer100": 0.322,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.067,
-    "breakPots": 0.867,
-    "potPower": 0.255,
-    "potCut": 0.786,
-    "drawPct": 44.947,
-    "followPct": 31.383
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.063,
+    "breakPots": 0.85,
+    "potPower": 0.254,
+    "potCut": 0.787,
+    "leaveChance": 0.819,
+    "drawPct": 43.943,
+    "followPct": 32.033
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.266,
-    "cueTravel": 448,
-    "drawPct": 48,
-    "followPct": 36,
-    "potCut": 0.773
+    "safetyPct": 62.5,
+    "power": 0.343,
+    "cueTravel": 583,
+    "potCut": 0.296
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -1960,8 +1979,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 1
+   }
   },
   {
    "id": "rue",
@@ -1983,34 +2001,36 @@
     "power": 0.9
    },
    "vsSena": {
-    "racks": 60,
+    "racks": 80,
     "winPct": 25,
-    "potsPerShot": 0.609,
-    "potsPerVisit": 1.675,
-    "foulsPerRack": 0.45,
-    "safetiesPerRack": 0.75,
-    "bankTriesPerRack": 0.017,
-    "banksMadePerRack": 1.4,
+    "potsPerShot": 0.611,
+    "potsPerVisit": 1.72,
+    "foulsPerRack": 0.475,
+    "scratchesPerRack": 0.037,
+    "safetiesPerRack": 0.8,
+    "safetiesPer100": 10.978,
+    "bankTriesPerRack": 0.013,
+    "bankTriesPer100": 0.172,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.067,
-    "breakPots": 0.567,
-    "potPower": 0.218,
-    "potCut": 0.809,
-    "drawPct": 30.473,
-    "followPct": 42.604
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.063,
+    "breakPots": 0.7,
+    "potPower": 0.22,
+    "potCut": 0.806,
+    "leaveChance": 0.772,
+    "drawPct": 30.684,
+    "followPct": 43.046
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.233,
-    "cueTravel": 399,
-    "drawPct": 36,
-    "followPct": 48,
-    "potCut": 0.793
+    "safetyPct": 63.333,
+    "power": 0.33,
+    "cueTravel": 561,
+    "potCut": 0.31
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -2277,8 +2297,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 2
+   }
   },
   {
    "id": "cal",
@@ -2300,34 +2319,36 @@
     "power": 0.9
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 23.333,
+    "racks": 80,
+    "winPct": 22.5,
     "potsPerShot": 0.581,
-    "potsPerVisit": 1.457,
-    "foulsPerRack": 0.733,
-    "safetiesPerRack": 0.9,
+    "potsPerVisit": 1.475,
+    "foulsPerRack": 0.688,
+    "scratchesPerRack": 0.113,
+    "safetiesPerRack": 0.85,
+    "safetiesPer100": 12.014,
     "bankTriesPerRack": 0,
-    "banksMadePerRack": 1.267,
+    "bankTriesPer100": 0,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.133,
-    "breakPots": 0.833,
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.138,
+    "breakPots": 0.85,
     "potPower": 0.228,
-    "potCut": 0.794,
-    "drawPct": 33.431,
-    "followPct": 37.243
+    "potCut": 0.791,
+    "leaveChance": 0.776,
+    "drawPct": 32.574,
+    "followPct": 38.952
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.235,
-    "cueTravel": 398,
-    "drawPct": 36,
-    "followPct": 44,
-    "potCut": 0.788
+    "safetyPct": 64.167,
+    "power": 0.327,
+    "cueTravel": 553,
+    "potCut": 0.309
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -2594,8 +2615,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 2
+   }
   },
   {
    "id": "vera",
@@ -2617,34 +2637,36 @@
     "power": 1
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 38.333,
-    "potsPerShot": 0.633,
-    "potsPerVisit": 1.873,
-    "foulsPerRack": 0.333,
-    "safetiesPerRack": 1.267,
-    "bankTriesPerRack": 0.017,
-    "banksMadePerRack": 1.85,
+    "racks": 80,
+    "winPct": 41.25,
+    "potsPerShot": 0.652,
+    "potsPerVisit": 1.991,
+    "foulsPerRack": 0.362,
+    "scratchesPerRack": 0.163,
+    "safetiesPerRack": 1.2,
+    "safetiesPer100": 14.35,
+    "bankTriesPerRack": 0.013,
+    "bankTriesPer100": 0.149,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.033,
-    "breakPots": 0.8,
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.063,
+    "breakPots": 0.775,
     "potPower": 0.253,
     "potCut": 0.796,
-    "drawPct": 55.495,
-    "followPct": 24.451
+    "leaveChance": 0.8,
+    "drawPct": 56.832,
+    "followPct": 24.158
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 16.667,
-    "power": 0.254,
-    "cueTravel": 406,
-    "drawPct": 70.833,
-    "followPct": 20.833,
-    "potCut": 0.798
+    "safetyPct": 68.333,
+    "power": 0.318,
+    "cueTravel": 535,
+    "potCut": 0.279
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -2911,8 +2933,7 @@
       "travel": 503
      }
     ]
-   },
-   "venueIndex": 2
+   }
   },
   {
    "id": "skye",
@@ -2934,34 +2955,36 @@
     "power": 0.84
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 28.333,
-    "potsPerShot": 0.576,
-    "potsPerVisit": 1.45,
-    "foulsPerRack": 0.6,
-    "safetiesPerRack": 1,
+    "racks": 80,
+    "winPct": 27.5,
+    "potsPerShot": 0.575,
+    "potsPerVisit": 1.452,
+    "foulsPerRack": 0.525,
+    "scratchesPerRack": 0.138,
+    "safetiesPerRack": 1.025,
+    "safetiesPer100": 12.893,
     "bankTriesPerRack": 0,
-    "banksMadePerRack": 1.233,
+    "bankTriesPer100": 0,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.05,
-    "breakPots": 0.9,
-    "potPower": 0.226,
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.063,
+    "breakPots": 0.925,
+    "potPower": 0.228,
     "potCut": 0.782,
-    "drawPct": 12.567,
-    "followPct": 61.497
+    "leaveChance": 0.789,
+    "drawPct": 12.576,
+    "followPct": 61.866
+   },
+   "contested": {
+    "reads": 120,
+    "bankPct": 0.833,
+    "comboPct": 0,
+    "safetyPct": 63.333,
+    "power": 0.322,
+    "cueTravel": 496,
+    "potCut": 0.404
    },
    "spots": {
-    "reads": 60,
-    "bankPct": 0,
-    "comboPct": 0,
-    "safetyPct": 20,
-    "power": 0.228,
-    "cueTravel": 476,
-    "drawPct": 4.348,
-    "followPct": 86.957,
-    "potCut": 0.803
-   },
-   "authoredSpots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -3228,8 +3251,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 3
+   }
   },
   {
    "id": "marcel",
@@ -3251,34 +3273,36 @@
     "power": 1
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 40,
-    "potsPerShot": 0.652,
-    "potsPerVisit": 2.069,
-    "foulsPerRack": 0.333,
-    "safetiesPerRack": 0.833,
-    "bankTriesPerRack": 0.017,
-    "banksMadePerRack": 1.867,
+    "racks": 80,
+    "winPct": 42.5,
+    "potsPerShot": 0.646,
+    "potsPerVisit": 1.99,
+    "foulsPerRack": 0.412,
+    "scratchesPerRack": 0.188,
+    "safetiesPerRack": 0.912,
+    "safetiesPer100": 11.624,
+    "bankTriesPerRack": 0.013,
+    "bankTriesPer100": 0.159,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.067,
-    "breakPots": 0.833,
-    "potPower": 0.262,
-    "potCut": 0.778,
-    "drawPct": 55.525,
-    "followPct": 24.862
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.05,
+    "breakPots": 0.8,
+    "potPower": 0.264,
+    "potCut": 0.776,
+    "leaveChance": 0.782,
+    "drawPct": 55.781,
+    "followPct": 24.341
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.262,
-    "cueTravel": 448,
-    "drawPct": 72,
-    "followPct": 20,
-    "potCut": 0.779
+    "safetyPct": 62.5,
+    "power": 0.345,
+    "cueTravel": 583,
+    "potCut": 0.298
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -3545,8 +3569,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 3
+   }
   },
   {
    "id": "tali",
@@ -3569,34 +3592,36 @@
     "thin": 0.15
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 58.333,
-    "potsPerShot": 0.665,
-    "potsPerVisit": 2.215,
-    "foulsPerRack": 0.433,
-    "safetiesPerRack": 0.95,
-    "bankTriesPerRack": 0.017,
-    "banksMadePerRack": 1.8,
+    "racks": 80,
+    "winPct": 56.25,
+    "potsPerShot": 0.657,
+    "potsPerVisit": 2.086,
+    "foulsPerRack": 0.4,
+    "scratchesPerRack": 0.138,
+    "safetiesPerRack": 1.175,
+    "safetiesPer100": 14.093,
+    "bankTriesPerRack": 0.013,
+    "bankTriesPer100": 0.15,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.033,
-    "breakPots": 0.967,
-    "potPower": 0.235,
-    "potCut": 0.86,
-    "drawPct": 48.579,
-    "followPct": 32.817
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.075,
+    "breakPots": 0.975,
+    "potPower": 0.234,
+    "potCut": 0.864,
+    "leaveChance": 0.776,
+    "drawPct": 47.117,
+    "followPct": 33.996
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.263,
-    "cueTravel": 465,
-    "drawPct": 44,
-    "followPct": 36,
-    "potCut": 0.791
+    "safetyPct": 65.833,
+    "power": 0.331,
+    "cueTravel": 571,
+    "potCut": 0.294
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -3863,8 +3888,7 @@
       "travel": 503
      }
     ]
-   },
-   "venueIndex": 3
+   }
   },
   {
    "id": "rhea",
@@ -3886,34 +3910,36 @@
     "power": 0.9
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 38.333,
-    "potsPerShot": 0.594,
-    "potsPerVisit": 1.62,
-    "foulsPerRack": 0.55,
-    "safetiesPerRack": 0.967,
+    "racks": 80,
+    "winPct": 38.75,
+    "potsPerShot": 0.609,
+    "potsPerVisit": 1.682,
+    "foulsPerRack": 0.563,
+    "scratchesPerRack": 0.113,
+    "safetiesPerRack": 1.012,
+    "safetiesPer100": 13.322,
     "bankTriesPerRack": 0,
-    "banksMadePerRack": 1.367,
+    "bankTriesPer100": 0,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.05,
-    "breakPots": 1,
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.063,
+    "breakPots": 1.025,
     "potPower": 0.231,
-    "potCut": 0.801,
-    "drawPct": 33.03,
-    "followPct": 32.121
+    "potCut": 0.799,
+    "leaveChance": 0.776,
+    "drawPct": 33.475,
+    "followPct": 32.836
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.232,
-    "cueTravel": 387,
-    "drawPct": 44,
-    "followPct": 40,
-    "potCut": 0.791
+    "safetyPct": 70,
+    "power": 0.305,
+    "cueTravel": 491,
+    "potCut": 0.355
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -4180,8 +4206,7 @@
       "travel": 503
      }
     ]
-   },
-   "venueIndex": 4
+   }
   },
   {
    "id": "hollis",
@@ -4203,34 +4228,36 @@
     "power": 1
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 46.667,
-    "potsPerShot": 0.651,
-    "potsPerVisit": 1.994,
-    "foulsPerRack": 0.417,
-    "safetiesPerRack": 0.967,
-    "bankTriesPerRack": 0.067,
-    "banksMadePerRack": 1.967,
+    "racks": 80,
+    "winPct": 52.5,
+    "potsPerShot": 0.666,
+    "potsPerVisit": 2.1,
+    "foulsPerRack": 0.375,
+    "scratchesPerRack": 0.175,
+    "safetiesPerRack": 0.975,
+    "safetiesPer100": 11.729,
+    "bankTriesPerRack": 0.063,
+    "bankTriesPer100": 0.752,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.033,
-    "breakPots": 0.9,
-    "potPower": 0.261,
-    "potCut": 0.797,
-    "drawPct": 67.424,
-    "followPct": 18.434
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.063,
+    "breakPots": 0.95,
+    "potPower": 0.265,
+    "potCut": 0.79,
+    "leaveChance": 0.792,
+    "drawPct": 63.962,
+    "followPct": 20.189
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.257,
-    "cueTravel": 436,
-    "drawPct": 72,
-    "followPct": 20,
-    "potCut": 0.799
+    "safetyPct": 64.167,
+    "power": 0.34,
+    "cueTravel": 582,
+    "potCut": 0.298
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -4497,8 +4524,7 @@
       "travel": 503
      }
     ]
-   },
-   "venueIndex": 4
+   }
   },
   {
    "id": "anton",
@@ -4521,34 +4547,36 @@
     "thin": 0.5
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 45,
-    "potsPerShot": 0.67,
-    "potsPerVisit": 2.204,
-    "foulsPerRack": 0.367,
-    "safetiesPerRack": 0.95,
-    "bankTriesPerRack": 0.033,
-    "banksMadePerRack": 2,
+    "racks": 80,
+    "winPct": 43.75,
+    "potsPerShot": 0.658,
+    "potsPerVisit": 2.115,
+    "foulsPerRack": 0.412,
+    "scratchesPerRack": 0.1,
+    "safetiesPerRack": 0.963,
+    "safetiesPer100": 12.48,
+    "bankTriesPerRack": 0.037,
+    "bankTriesPer100": 0.486,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.083,
-    "breakPots": 0.8,
-    "potPower": 0.246,
-    "potCut": 0.866,
-    "drawPct": 42.897,
-    "followPct": 37.047
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.063,
+    "breakPots": 0.825,
+    "potPower": 0.248,
+    "potCut": 0.859,
+    "leaveChance": 0.757,
+    "drawPct": 43.008,
+    "followPct": 37.076
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.268,
-    "cueTravel": 532,
-    "drawPct": 44,
-    "followPct": 48,
-    "potCut": 0.808
+    "safetyPct": 63.333,
+    "power": 0.34,
+    "cueTravel": 582,
+    "potCut": 0.296
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -4815,8 +4843,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 4
+   }
   },
   {
    "id": "dahlia",
@@ -4838,34 +4865,36 @@
     "power": 0.9
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 35,
-    "potsPerShot": 0.631,
-    "potsPerVisit": 1.935,
-    "foulsPerRack": 0.567,
-    "safetiesPerRack": 0.8,
+    "racks": 80,
+    "winPct": 40,
+    "potsPerShot": 0.63,
+    "potsPerVisit": 1.898,
+    "foulsPerRack": 0.588,
+    "scratchesPerRack": 0.113,
+    "safetiesPerRack": 0.863,
+    "safetiesPer100": 10.599,
     "bankTriesPerRack": 0,
-    "banksMadePerRack": 1.517,
+    "bankTriesPer100": 0,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.083,
-    "breakPots": 1.2,
-    "potPower": 0.254,
-    "potCut": 0.759,
-    "drawPct": 46.524,
-    "followPct": 20.856
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.063,
+    "breakPots": 1.125,
+    "potPower": 0.249,
+    "potCut": 0.769,
+    "leaveChance": 0.771,
+    "drawPct": 44.639,
+    "followPct": 22.222
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.235,
-    "cueTravel": 430,
-    "drawPct": 36,
-    "followPct": 40,
-    "potCut": 0.807
+    "safetyPct": 63.333,
+    "power": 0.327,
+    "cueTravel": 554,
+    "potCut": 0.31
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -5132,8 +5161,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 5
+   }
   },
   {
    "id": "ivo",
@@ -5156,34 +5184,36 @@
     "combo": true
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 60,
-    "potsPerShot": 0.709,
-    "potsPerVisit": 2.664,
-    "foulsPerRack": 0.283,
-    "safetiesPerRack": 0.833,
-    "bankTriesPerRack": 0.033,
-    "banksMadePerRack": 2.25,
+    "racks": 80,
+    "winPct": 51.25,
+    "potsPerShot": 0.702,
+    "potsPerVisit": 2.596,
+    "foulsPerRack": 0.25,
+    "scratchesPerRack": 0.087,
+    "safetiesPerRack": 0.85,
+    "safetiesPer100": 11.075,
+    "bankTriesPerRack": 0.025,
+    "bankTriesPer100": 0.326,
     "comboTriesPerRack": 0.05,
-    "combosMadePerRack": 0.183,
-    "breakPots": 1,
-    "potPower": 0.285,
-    "potCut": 0.791,
-    "drawPct": 69.737,
-    "followPct": 13.947
+    "comboTriesPer100": 0.651,
+    "comboPotsPerRack": 0.212,
+    "breakPots": 1.05,
+    "potPower": 0.284,
+    "potCut": 0.789,
+    "leaveChance": 0.756,
+    "drawPct": 69.167,
+    "followPct": 13.958
+   },
+   "contested": {
+    "reads": 120,
+    "bankPct": 0,
+    "comboPct": 3.333,
+    "safetyPct": 58.333,
+    "power": 0.348,
+    "cueTravel": 622,
+    "potCut": 0.466
    },
    "spots": {
-    "reads": 60,
-    "bankPct": 0,
-    "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.259,
-    "cueTravel": 462,
-    "drawPct": 76,
-    "followPct": 20,
-    "potCut": 0.822
-   },
-   "authoredSpots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -5450,8 +5480,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 5
+   }
   },
   {
    "id": "zuri",
@@ -5473,34 +5502,36 @@
     "power": 1
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 45,
-    "potsPerShot": 0.667,
-    "potsPerVisit": 2.162,
-    "foulsPerRack": 0.483,
-    "safetiesPerRack": 0.717,
-    "bankTriesPerRack": 0.033,
-    "banksMadePerRack": 1.733,
+    "racks": 80,
+    "winPct": 46.25,
+    "potsPerShot": 0.672,
+    "potsPerVisit": 2.173,
+    "foulsPerRack": 0.412,
+    "scratchesPerRack": 0.15,
+    "safetiesPerRack": 0.725,
+    "safetiesPer100": 9.699,
+    "bankTriesPerRack": 0.025,
+    "bankTriesPer100": 0.334,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.117,
-    "breakPots": 0.9,
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.1,
+    "breakPots": 0.775,
     "potPower": 0.284,
-    "potCut": 0.762,
-    "drawPct": 75,
-    "followPct": 14.205
+    "potCut": 0.761,
+    "leaveChance": 0.784,
+    "drawPct": 74.737,
+    "followPct": 12.842
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.265,
-    "cueTravel": 478,
-    "drawPct": 80,
-    "followPct": 16,
-    "potCut": 0.805
+    "safetyPct": 64.167,
+    "power": 0.339,
+    "cueTravel": 594,
+    "potCut": 0.298
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -5767,8 +5798,7 @@
       "travel": 503
      }
     ]
-   },
-   "venueIndex": 5
+   }
   },
   {
    "id": "lark",
@@ -5790,34 +5820,36 @@
     "power": 1
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 63.333,
-    "potsPerShot": 0.694,
-    "potsPerVisit": 2.527,
-    "foulsPerRack": 0.4,
-    "safetiesPerRack": 0.583,
-    "bankTriesPerRack": 0.05,
-    "banksMadePerRack": 1.85,
+    "racks": 80,
+    "winPct": 58.75,
+    "potsPerShot": 0.698,
+    "potsPerVisit": 2.5,
+    "foulsPerRack": 0.438,
+    "scratchesPerRack": 0.175,
+    "safetiesPerRack": 0.6,
+    "safetiesPer100": 7.792,
+    "bankTriesPerRack": 0.037,
+    "bankTriesPer100": 0.487,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.083,
-    "breakPots": 1.033,
-    "potPower": 0.29,
-    "potCut": 0.763,
-    "drawPct": 75.718,
-    "followPct": 9.138
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.087,
+    "breakPots": 0.975,
+    "potPower": 0.298,
+    "potCut": 0.748,
+    "leaveChance": 0.784,
+    "drawPct": 76.258,
+    "followPct": 9.457
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.263,
-    "cueTravel": 474,
-    "drawPct": 80,
-    "followPct": 12,
-    "potCut": 0.813
+    "safetyPct": 60.833,
+    "power": 0.357,
+    "cueTravel": 629,
+    "potCut": 0.287
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -6084,8 +6116,7 @@
       "travel": 1491
      }
     ]
-   },
-   "venueIndex": 6
+   }
   },
   {
    "id": "bram",
@@ -6107,34 +6138,36 @@
     "power": 1
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 48.333,
-    "potsPerShot": 0.697,
-    "potsPerVisit": 2.527,
-    "foulsPerRack": 0.433,
-    "safetiesPerRack": 0.8,
-    "bankTriesPerRack": 0.05,
-    "banksMadePerRack": 2,
+    "racks": 80,
+    "winPct": 42.5,
+    "potsPerShot": 0.688,
+    "potsPerVisit": 2.403,
+    "foulsPerRack": 0.45,
+    "scratchesPerRack": 0.138,
+    "safetiesPerRack": 0.85,
+    "safetiesPer100": 11.057,
+    "bankTriesPerRack": 0.037,
+    "bankTriesPer100": 0.488,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.033,
-    "breakPots": 0.8,
-    "potPower": 0.287,
-    "potCut": 0.757,
-    "drawPct": 76.471,
-    "followPct": 10.428
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.05,
+    "breakPots": 0.825,
+    "potPower": 0.29,
+    "potCut": 0.755,
+    "leaveChance": 0.76,
+    "drawPct": 77.869,
+    "followPct": 10.451
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.266,
-    "cueTravel": 475,
-    "drawPct": 80,
-    "followPct": 8,
-    "potCut": 0.813
+    "safetyPct": 64.167,
+    "power": 0.339,
+    "cueTravel": 599,
+    "potCut": 0.298
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -6401,8 +6434,7 @@
       "travel": 503
      }
     ]
-   },
-   "venueIndex": 6
+   }
   },
   {
    "id": "uma",
@@ -6424,34 +6456,36 @@
     "power": 1
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 58.333,
-    "potsPerShot": 0.705,
-    "potsPerVisit": 2.61,
-    "foulsPerRack": 0.2,
-    "safetiesPerRack": 0.867,
-    "bankTriesPerRack": 0.017,
-    "banksMadePerRack": 2.083,
+    "racks": 80,
+    "winPct": 60,
+    "potsPerShot": 0.696,
+    "potsPerVisit": 2.45,
+    "foulsPerRack": 0.25,
+    "scratchesPerRack": 0.15,
+    "safetiesPerRack": 0.975,
+    "safetiesPer100": 12.303,
+    "bankTriesPerRack": 0.013,
+    "bankTriesPer100": 0.158,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.117,
-    "breakPots": 1.167,
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.1,
+    "breakPots": 1.05,
     "potPower": 0.3,
-    "potCut": 0.749,
-    "drawPct": 76.901,
-    "followPct": 11.549
+    "potCut": 0.754,
+    "leaveChance": 0.746,
+    "drawPct": 78.484,
+    "followPct": 9.836
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.265,
-    "cueTravel": 485,
-    "drawPct": 88,
-    "followPct": 8,
-    "potCut": 0.812
+    "safetyPct": 62.5,
+    "power": 0.351,
+    "cueTravel": 636,
+    "potCut": 0.287
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -6718,8 +6752,7 @@
       "travel": 503
      }
     ]
-   },
-   "venueIndex": 6
+   }
   },
   {
    "id": "celeste",
@@ -6742,34 +6775,36 @@
     "thin": 0.65
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 58.333,
-    "potsPerShot": 0.686,
-    "potsPerVisit": 2.279,
-    "foulsPerRack": 0.283,
-    "safetiesPerRack": 1.1,
-    "bankTriesPerRack": 0.083,
-    "banksMadePerRack": 1.983,
+    "racks": 80,
+    "winPct": 62.5,
+    "potsPerShot": 0.69,
+    "potsPerVisit": 2.337,
+    "foulsPerRack": 0.275,
+    "scratchesPerRack": 0.087,
+    "safetiesPerRack": 1.075,
+    "safetiesPer100": 12.952,
+    "bankTriesPerRack": 0.075,
+    "bankTriesPer100": 0.904,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.167,
-    "breakPots": 0.8,
-    "potPower": 0.254,
-    "potCut": 0.864,
-    "drawPct": 41.24,
-    "followPct": 36.119
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.15,
+    "breakPots": 0.85,
+    "potPower": 0.255,
+    "potCut": 0.865,
+    "leaveChance": 0.779,
+    "drawPct": 43.333,
+    "followPct": 34.706
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.26,
-    "cueTravel": 542,
-    "drawPct": 28,
-    "followPct": 52,
-    "potCut": 0.824
+    "safetyPct": 64.167,
+    "power": 0.337,
+    "cueTravel": 593,
+    "potCut": 0.298
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -7036,8 +7071,7 @@
       "travel": 503
      }
     ]
-   },
-   "venueIndex": 7
+   }
   },
   {
    "id": "dorian",
@@ -7059,34 +7093,36 @@
     "power": 1
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 60,
-    "potsPerShot": 0.711,
-    "potsPerVisit": 2.784,
-    "foulsPerRack": 0.25,
-    "safetiesPerRack": 0.733,
-    "bankTriesPerRack": 0.017,
-    "banksMadePerRack": 2.167,
+    "racks": 80,
+    "winPct": 62.5,
+    "potsPerShot": 0.703,
+    "potsPerVisit": 2.604,
+    "foulsPerRack": 0.263,
+    "scratchesPerRack": 0.163,
+    "safetiesPerRack": 0.838,
+    "safetiesPer100": 10.703,
+    "bankTriesPerRack": 0.013,
+    "bankTriesPer100": 0.16,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.1,
-    "breakPots": 0.967,
-    "potPower": 0.292,
-    "potCut": 0.769,
-    "drawPct": 84.11,
-    "followPct": 6.575
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.1,
+    "breakPots": 0.9,
+    "potPower": 0.297,
+    "potCut": 0.765,
+    "leaveChance": 0.767,
+    "drawPct": 83.936,
+    "followPct": 6.827
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.265,
-    "cueTravel": 485,
-    "drawPct": 88,
-    "followPct": 8,
-    "potCut": 0.812
+    "safetyPct": 64.167,
+    "power": 0.339,
+    "cueTravel": 601,
+    "potCut": 0.298
    },
-   "authoredSpots": {
+   "spots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -7353,8 +7389,7 @@
       "travel": 503
      }
     ]
-   },
-   "venueIndex": 7
+   }
   },
   {
    "id": "esme",
@@ -7379,34 +7414,36 @@
     "thin": 0.25
    },
    "vsSena": {
-    "racks": 60,
-    "winPct": 60,
-    "potsPerShot": 0.707,
-    "potsPerVisit": 2.724,
-    "foulsPerRack": 0.217,
-    "safetiesPerRack": 0.667,
-    "bankTriesPerRack": 0.067,
-    "banksMadePerRack": 2.317,
-    "comboTriesPerRack": 0.067,
-    "combosMadePerRack": 0.2,
-    "breakPots": 1.167,
-    "potPower": 0.26,
-    "potCut": 0.864,
-    "drawPct": 37.435,
-    "followPct": 37.173
+    "racks": 80,
+    "winPct": 56.25,
+    "potsPerShot": 0.711,
+    "potsPerVisit": 2.748,
+    "foulsPerRack": 0.225,
+    "scratchesPerRack": 0.087,
+    "safetiesPerRack": 0.662,
+    "safetiesPer100": 8.413,
+    "bankTriesPerRack": 0.075,
+    "bankTriesPer100": 0.952,
+    "comboTriesPerRack": 0.075,
+    "comboTriesPer100": 0.952,
+    "comboPotsPerRack": 0.188,
+    "breakPots": 1.125,
+    "potPower": 0.256,
+    "potCut": 0.87,
+    "leaveChance": 0.78,
+    "drawPct": 40.198,
+    "followPct": 36.238
+   },
+   "contested": {
+    "reads": 120,
+    "bankPct": 0,
+    "comboPct": 3.333,
+    "safetyPct": 61.667,
+    "power": 0.333,
+    "cueTravel": 591,
+    "potCut": 0.483
    },
    "spots": {
-    "reads": 60,
-    "bankPct": 0,
-    "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.259,
-    "cueTravel": 541,
-    "drawPct": 28,
-    "followPct": 52,
-    "potCut": 0.824
-   },
-   "authoredSpots": {
     "open-pot": [
      {
       "kind": "pot",
@@ -7673,8 +7710,7 @@
       "travel": 503
      }
     ]
-   },
-   "venueIndex": 7
+   }
   }
  ],
  "early": [
@@ -7694,32 +7730,34 @@
     "power": 0.95
    },
    "vsMia": {
-    "racks": 60,
+    "racks": 80,
     "winPct": 40,
-    "potsPerShot": 0.479,
-    "potsPerVisit": 0.935,
-    "foulsPerRack": 1.283,
-    "safetiesPerRack": 1.833,
-    "bankTriesPerRack": 0.017,
-    "banksMadePerRack": 1.75,
+    "potsPerShot": 0.484,
+    "potsPerVisit": 0.958,
+    "foulsPerRack": 1.163,
+    "scratchesPerRack": 0.225,
+    "safetiesPerRack": 1.725,
+    "safetiesPer100": 14.759,
+    "bankTriesPerRack": 0.013,
+    "bankTriesPer100": 0.107,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.067,
-    "breakPots": 0.767,
-    "potPower": 0.23,
-    "potCut": 0.818,
-    "drawPct": 47.253,
-    "followPct": 30.403
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.063,
+    "breakPots": 0.8,
+    "potPower": 0.231,
+    "potCut": 0.816,
+    "leaveChance": 0.739,
+    "drawPct": 47.273,
+    "followPct": 30.769
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.237,
-    "cueTravel": 409,
-    "drawPct": 40,
-    "followPct": 52,
-    "potCut": 0.796
+    "safetyPct": 61.667,
+    "power": 0.338,
+    "cueTravel": 559,
+    "potCut": 0.307
    }
   },
   {
@@ -7738,32 +7776,34 @@
     "power": 1.15
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 46.667,
-    "potsPerShot": 0.518,
-    "potsPerVisit": 1.062,
-    "foulsPerRack": 1.2,
-    "safetiesPerRack": 1.133,
-    "bankTriesPerRack": 0.1,
-    "banksMadePerRack": 2.05,
+    "racks": 80,
+    "winPct": 46.25,
+    "potsPerShot": 0.51,
+    "potsPerVisit": 1.043,
+    "foulsPerRack": 1.137,
+    "scratchesPerRack": 0.35,
+    "safetiesPerRack": 0.963,
+    "safetiesPer100": 8.462,
+    "bankTriesPerRack": 0.075,
+    "bankTriesPer100": 0.659,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.167,
-    "breakPots": 0.733,
-    "potPower": 0.272,
-    "potCut": 0.804,
-    "drawPct": 47.059,
-    "followPct": 33.155
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.163,
+    "breakPots": 0.85,
+    "potPower": 0.274,
+    "potCut": 0.798,
+    "leaveChance": 0.769,
+    "drawPct": 44.892,
+    "followPct": 35.484
    },
-   "spots": {
-    "reads": 60,
-    "bankPct": 0,
+   "contested": {
+    "reads": 120,
+    "bankPct": 1.667,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.252,
-    "cueTravel": 434,
-    "drawPct": 40,
-    "followPct": 44,
-    "potCut": 0.807
+    "safetyPct": 50.833,
+    "power": 0.357,
+    "cueTravel": 540,
+    "potCut": 0.474
    }
   },
   {
@@ -7782,32 +7822,34 @@
     "power": 0.84
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 41.667,
-    "potsPerShot": 0.515,
-    "potsPerVisit": 1.066,
-    "foulsPerRack": 0.85,
-    "safetiesPerRack": 1.567,
-    "bankTriesPerRack": 0.017,
-    "banksMadePerRack": 1.767,
+    "racks": 80,
+    "winPct": 47.5,
+    "potsPerShot": 0.502,
+    "potsPerVisit": 1.011,
+    "foulsPerRack": 0.875,
+    "scratchesPerRack": 0.263,
+    "safetiesPerRack": 1.725,
+    "safetiesPer100": 15.402,
+    "bankTriesPerRack": 0.013,
+    "bankTriesPer100": 0.112,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.25,
-    "breakPots": 0.8,
-    "potPower": 0.21,
-    "potCut": 0.798,
-    "drawPct": 7.738,
-    "followPct": 74.008
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.225,
+    "breakPots": 0.825,
+    "potPower": 0.208,
+    "potCut": 0.801,
+    "leaveChance": 0.729,
+    "drawPct": 9.091,
+    "followPct": 71.833
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 20,
-    "power": 0.219,
-    "cueTravel": 420,
-    "drawPct": 4.348,
-    "followPct": 91.304,
-    "potCut": 0.833
+    "safetyPct": 65,
+    "power": 0.317,
+    "cueTravel": 477,
+    "potCut": 0.432
    }
   },
   {
@@ -7827,32 +7869,34 @@
     "thin": 0.5
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 56.667,
-    "potsPerShot": 0.579,
-    "potsPerVisit": 1.417,
-    "foulsPerRack": 0.8,
-    "safetiesPerRack": 1.017,
-    "bankTriesPerRack": 0.067,
-    "banksMadePerRack": 1.917,
+    "racks": 80,
+    "winPct": 57.5,
+    "potsPerShot": 0.575,
+    "potsPerVisit": 1.381,
+    "foulsPerRack": 0.938,
+    "scratchesPerRack": 0.225,
+    "safetiesPerRack": 0.988,
+    "safetiesPer100": 9.564,
+    "bankTriesPerRack": 0.063,
+    "bankTriesPer100": 0.605,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.1,
-    "breakPots": 0.9,
-    "potPower": 0.277,
-    "potCut": 0.835,
-    "drawPct": 50.203,
-    "followPct": 28.049
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.1,
+    "breakPots": 0.875,
+    "potPower": 0.273,
+    "potCut": 0.834,
+    "leaveChance": 0.769,
+    "drawPct": 50.378,
+    "followPct": 29.652
    },
-   "spots": {
-    "reads": 60,
-    "bankPct": 0,
+   "contested": {
+    "reads": 120,
+    "bankPct": 1.667,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.264,
-    "cueTravel": 436,
-    "drawPct": 40,
-    "followPct": 52,
-    "potCut": 0.818
+    "safetyPct": 63.333,
+    "power": 0.332,
+    "cueTravel": 528,
+    "potCut": 0.474
    }
   },
   {
@@ -7871,32 +7915,34 @@
     "power": 1
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 75,
-    "potsPerShot": 0.581,
-    "potsPerVisit": 1.433,
-    "foulsPerRack": 0.733,
-    "safetiesPerRack": 1.433,
-    "bankTriesPerRack": 0.017,
-    "banksMadePerRack": 2.4,
+    "racks": 80,
+    "winPct": 76.25,
+    "potsPerShot": 0.577,
+    "potsPerVisit": 1.418,
+    "foulsPerRack": 0.637,
+    "scratchesPerRack": 0.263,
+    "safetiesPerRack": 1.375,
+    "safetiesPer100": 12.717,
+    "bankTriesPerRack": 0.025,
+    "bankTriesPer100": 0.231,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.083,
-    "breakPots": 0.967,
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.113,
+    "breakPots": 0.975,
     "potPower": 0.244,
-    "potCut": 0.81,
-    "drawPct": 51.515,
-    "followPct": 27.879
+    "potCut": 0.813,
+    "leaveChance": 0.744,
+    "drawPct": 50.602,
+    "followPct": 28.313
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.259,
-    "cueTravel": 473,
-    "drawPct": 60,
-    "followPct": 32,
-    "potCut": 0.783
+    "safetyPct": 64.167,
+    "power": 0.337,
+    "cueTravel": 581,
+    "potCut": 0.294
    }
   },
   {
@@ -7915,32 +7961,34 @@
     "power": 1
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 81.667,
-    "potsPerShot": 0.595,
-    "potsPerVisit": 1.541,
-    "foulsPerRack": 0.583,
-    "safetiesPerRack": 1.183,
-    "bankTriesPerRack": 0.017,
-    "banksMadePerRack": 2.233,
+    "racks": 80,
+    "winPct": 83.75,
+    "potsPerShot": 0.596,
+    "potsPerVisit": 1.537,
+    "foulsPerRack": 0.6,
+    "scratchesPerRack": 0.113,
+    "safetiesPerRack": 1.238,
+    "safetiesPer100": 11.786,
+    "bankTriesPerRack": 0.037,
+    "bankTriesPer100": 0.357,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.167,
-    "breakPots": 1,
-    "potPower": 0.259,
-    "potCut": 0.79,
-    "drawPct": 52.236,
-    "followPct": 29.878
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.188,
+    "breakPots": 0.95,
+    "potPower": 0.256,
+    "potCut": 0.795,
+    "leaveChance": 0.766,
+    "drawPct": 50.915,
+    "followPct": 30.488
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 13.333,
-    "power": 0.265,
-    "cueTravel": 471,
-    "drawPct": 52,
-    "followPct": 28,
-    "potCut": 0.782
+    "safetyPct": 63.333,
+    "power": 0.337,
+    "cueTravel": 560,
+    "potCut": 0.307
    }
   },
   {
@@ -7959,345 +8007,361 @@
     "power": 0.95
    },
    "vsMia": {
-    "racks": 60,
-    "winPct": 75,
-    "potsPerShot": 0.552,
-    "potsPerVisit": 1.276,
-    "foulsPerRack": 0.767,
-    "safetiesPerRack": 2.017,
+    "racks": 80,
+    "winPct": 76.25,
+    "potsPerShot": 0.555,
+    "potsPerVisit": 1.291,
+    "foulsPerRack": 0.725,
+    "scratchesPerRack": 0.163,
+    "safetiesPerRack": 1.913,
+    "safetiesPer100": 17.586,
     "bankTriesPerRack": 0,
-    "banksMadePerRack": 2.05,
+    "bankTriesPer100": 0,
     "comboTriesPerRack": 0,
-    "combosMadePerRack": 0.067,
-    "breakPots": 0.967,
+    "comboTriesPer100": 0,
+    "comboPotsPerRack": 0.087,
+    "breakPots": 0.975,
     "potPower": 0.239,
-    "potCut": 0.802,
-    "drawPct": 51.753,
-    "followPct": 29.897
+    "potCut": 0.798,
+    "leaveChance": 0.793,
+    "drawPct": 51.708,
+    "followPct": 29.348
    },
-   "spots": {
-    "reads": 60,
+   "contested": {
+    "reads": 120,
     "bankPct": 0,
     "comboPct": 0,
-    "safetyPct": 16.667,
-    "power": 0.243,
-    "cueTravel": 398,
-    "drawPct": 50,
-    "followPct": 37.5,
-    "potCut": 0.801
+    "safetyPct": 69.167,
+    "power": 0.313,
+    "cueTravel": 521,
+    "potCut": 0.219
    }
   }
  ],
  "difficulty": [
   {
    "venue": "maple-rec",
-   "vsMiaWinPct": 48.334,
+   "vsMiaWinPct": 50,
    "vsSenaWinPct": null,
-   "potsPerShot": 0.502,
+   "potsPerShot": 0.498,
+   "foulsPerRack": 1.079,
    "meanAimDeg": 0.35
   },
   {
    "venue": "bowling-annex",
-   "vsMiaWinPct": 66.111,
-   "vsSenaWinPct": 39.444,
-   "potsPerShot": 0.634,
+   "vsMiaWinPct": 67.083,
+   "vsSenaWinPct": 38.333,
+   "potsPerShot": 0.612,
+   "foulsPerRack": 0.531,
    "meanAimDeg": 0.208
   },
   {
    "venue": "brickworks",
    "vsMiaWinPct": null,
-   "vsSenaWinPct": 28.889,
-   "potsPerShot": 0.608,
+   "vsSenaWinPct": 29.583,
+   "potsPerShot": 0.615,
+   "foulsPerRack": 0.508,
    "meanAimDeg": 0.13
   },
   {
    "venue": "sunset-motel",
    "vsMiaWinPct": null,
-   "vsSenaWinPct": 42.222,
-   "potsPerShot": 0.631,
+   "vsSenaWinPct": 42.083,
+   "potsPerShot": 0.626,
+   "foulsPerRack": 0.446,
    "meanAimDeg": 0.096
   },
   {
    "venue": "cedar-lodge",
    "vsMiaWinPct": null,
-   "vsSenaWinPct": 43.333,
-   "potsPerShot": 0.638,
+   "vsSenaWinPct": 45,
+   "potsPerShot": 0.644,
+   "foulsPerRack": 0.45,
    "meanAimDeg": 0.072
   },
   {
    "venue": "marble-gallery",
    "vsMiaWinPct": null,
-   "vsSenaWinPct": 46.667,
-   "potsPerShot": 0.669,
+   "vsSenaWinPct": 45.833,
+   "potsPerShot": 0.668,
+   "foulsPerRack": 0.417,
    "meanAimDeg": 0.046
   },
   {
    "venue": "seabreak-ferry",
    "vsMiaWinPct": null,
-   "vsSenaWinPct": 56.666,
-   "potsPerShot": 0.699,
+   "vsSenaWinPct": 53.75,
+   "potsPerShot": 0.694,
+   "foulsPerRack": 0.379,
    "meanAimDeg": 0.029
   },
   {
    "venue": "gilded-hotel",
    "vsMiaWinPct": null,
-   "vsSenaWinPct": 59.444,
+   "vsSenaWinPct": 60.417,
    "potsPerShot": 0.701,
+   "foulsPerRack": 0.254,
    "meanAimDeg": 0.024
   }
  ],
  "checks": [
   {
    "venue": "maple-rec",
-   "claim": "benny banks more than nell",
+   "claim": "benny tries banks more than nell",
    "pass": false,
-   "detail": "0.033 vs 0"
+   "detail": "0.332 vs 0 (margin 2)"
   },
   {
    "venue": "maple-rec",
-   "claim": "benny hits harder (planned power) more than nell",
+   "claim": "benny hits harder (planned pot power) more than nell",
    "pass": true,
-   "detail": "0.253 vs 0.222"
+   "detail": "0.263 vs 0.196 (margin 0.01)"
   },
   {
    "venue": "maple-rec",
-   "claim": "nell picks straighter pots (cut cosine) more than benny",
+   "claim": "nell picks straighter pots (mean cut cosine) more than benny",
    "pass": true,
-   "detail": "0.867 vs 0.813"
+   "detail": "0.856 vs 0.823 (margin 0.01)"
   },
   {
    "venue": "maple-rec",
-   "claim": "jo runs more balls per visit more than benny",
+   "claim": "jo leaves a better next shot more than benny",
    "pass": false,
-   "detail": "1.213 vs 1.222"
+   "detail": "0.774 vs 0.763 (margin 0.02)"
   },
   {
    "venue": "bowling-annex",
-   "claim": "milo takes combinations more than kitra",
-   "pass": false,
-   "detail": "0.167 vs 0"
-  },
-  {
-   "venue": "bowling-annex",
-   "claim": "milo takes combinations more than piper",
-   "pass": false,
-   "detail": "0.167 vs 0"
-  },
-  {
-   "venue": "bowling-annex",
-   "claim": "kitra hits harder (planned power) more than milo",
-   "pass": false,
-   "detail": "0.254 vs 0.256"
-  },
-  {
-   "venue": "bowling-annex",
-   "claim": "piper runs more balls per visit more than kitra",
+   "claim": "milo tries combinations more than kitra",
    "pass": true,
-   "detail": "1.925 vs 1.873"
+   "detail": "5.673 vs 0 (margin 2)"
+  },
+  {
+   "venue": "bowling-annex",
+   "claim": "milo tries combinations more than piper",
+   "pass": true,
+   "detail": "5.673 vs 0 (margin 2)"
+  },
+  {
+   "venue": "bowling-annex",
+   "claim": "kitra hits harder (planned pot power) more than milo",
+   "pass": true,
+   "detail": "0.265 vs 0.257 (margin 0.005)"
+  },
+  {
+   "venue": "bowling-annex",
+   "claim": "piper leaves a better next shot more than kitra",
+   "pass": false,
+   "detail": "0.778 vs 0.765 (margin 0.02)"
   },
   {
    "venue": "brickworks",
-   "claim": "rue banks more than cal",
+   "claim": "rue tries banks more than cal",
    "pass": false,
-   "detail": "0.017 vs 0"
+   "detail": "0.172 vs 0 (margin 2)"
   },
   {
    "venue": "brickworks",
    "claim": "vera plays safeties more than rue",
    "pass": true,
-   "detail": "2.934 vs 2.083"
+   "detail": "82.683 vs 74.311 (margin 3)"
   },
   {
    "venue": "brickworks",
    "claim": "vera plays safeties more than cal",
    "pass": true,
-   "detail": "2.934 vs 2.233"
+   "detail": "82.683 vs 76.181 (margin 3)"
   },
   {
    "venue": "brickworks",
-   "claim": "vera hits harder (Cal plays softer stun pace) more than cal",
-   "pass": true,
-   "detail": "0.254 vs 0.235"
+   "claim": "cal leaves a better next shot more than rue",
+   "pass": false,
+   "detail": "0.776 vs 0.772 (margin 0.01)"
   },
   {
    "venue": "sunset-motel",
-   "claim": "marcel hits harder (Skye: soft pace) more than skye",
+   "claim": "marcel hits harder (Skye plays soft) more than skye",
    "pass": true,
-   "detail": "0.262 vs 0.228"
+   "detail": "0.264 vs 0.228 (margin 0.01)"
   },
   {
    "venue": "sunset-motel",
    "claim": "tali plays safeties more than skye",
-   "pass": false,
-   "detail": "2.283 vs 3"
+   "pass": true,
+   "detail": "79.926 vs 76.226 (margin 3)"
   },
   {
    "venue": "sunset-motel",
-   "claim": "marcel banks more than skye",
+   "claim": "marcel tries banks more than skye",
    "pass": false,
-   "detail": "0.017 vs 0"
-  },
-  {
-   "venue": "sunset-motel",
-   "claim": "marcel moves the cue ball further (cushion routes vs short leaves) more than skye",
-   "pass": false,
-   "detail": "448 vs 476"
+   "detail": "0.159 vs 0.833 (margin 2)"
   },
   {
    "venue": "cedar-lodge",
    "claim": "rhea plays safeties more than anton",
-   "pass": false,
-   "detail": "2.3 vs 2.283"
+   "pass": true,
+   "detail": "83.322 vs 75.813 (margin 3)"
   },
   {
    "venue": "cedar-lodge",
    "claim": "rhea plays safeties more than hollis",
-   "pass": false,
-   "detail": "2.3 vs 2.3"
+   "pass": true,
+   "detail": "83.322 vs 75.896 (margin 3)"
   },
   {
    "venue": "cedar-lodge",
-   "claim": "hollis banks more than anton",
+   "claim": "hollis tries banks more than anton",
    "pass": false,
-   "detail": "0.067 vs 0.033"
+   "detail": "0.752 vs 0.486 (margin 2)"
+  },
+  {
+   "venue": "cedar-lodge",
+   "claim": "anton leaves a better next shot more than rhea",
+   "pass": false,
+   "detail": "0.757 vs 0.776 (margin 0.01)"
   },
   {
    "venue": "marble-gallery",
-   "claim": "ivo takes combinations more than dahlia",
-   "pass": false,
-   "detail": "0.05 vs 0"
+   "claim": "ivo tries combinations more than dahlia",
+   "pass": true,
+   "detail": "3.984 vs 0 (margin 2)"
   },
   {
    "venue": "marble-gallery",
-   "claim": "ivo takes combinations more than zuri",
-   "pass": false,
-   "detail": "0.05 vs 0"
+   "claim": "ivo tries combinations more than zuri",
+   "pass": true,
+   "detail": "3.984 vs 0 (margin 2)"
   },
   {
    "venue": "marble-gallery",
-   "claim": "dahlia banks (Zuri avoids banks) more than zuri",
+   "claim": "dahlia tries banks (Zuri avoids them) more than zuri",
    "pass": false,
-   "detail": "0 vs 0.033"
+   "detail": "0 vs 0.334 (margin 1)"
   },
   {
    "venue": "marble-gallery",
    "claim": "ivo hits harder (Dahlia: stop and draw) more than dahlia",
    "pass": true,
-   "detail": "0.259 vs 0.235"
+   "detail": "0.284 vs 0.249 (margin 0.01)"
   },
   {
    "venue": "seabreak-ferry",
    "claim": "bram plays safeties more than lark",
-   "pass": false,
-   "detail": "2.133 vs 1.916"
-  },
-  {
-   "venue": "seabreak-ferry",
-   "claim": "lark banks (rail routes) more than uma",
-   "pass": false,
-   "detail": "0.05 vs 0.017"
+   "pass": true,
+   "detail": "75.224 vs 68.625 (margin 3)"
   },
   {
    "venue": "seabreak-ferry",
    "claim": "uma plays safeties (two-way) more than lark",
    "pass": true,
-   "detail": "2.2 vs 1.916"
+   "detail": "74.803 vs 68.625 (margin 3)"
+  },
+  {
+   "venue": "seabreak-ferry",
+   "claim": "lark tries banks (rail routes) more than uma",
+   "pass": false,
+   "detail": "0.487 vs 0.158 (margin 1)"
   },
   {
    "venue": "gilded-hotel",
-   "claim": "dorian banks more than celeste",
+   "claim": "dorian tries banks more than celeste",
    "pass": false,
-   "detail": "0.017 vs 0.083"
+   "detail": "0.16 vs 0.904 (margin 2)"
   },
   {
    "venue": "gilded-hotel",
-   "claim": "esme takes combinations more than celeste",
-   "pass": false,
-   "detail": "0.067 vs 0"
+   "claim": "esme tries combinations more than celeste",
+   "pass": true,
+   "detail": "4.285 vs 0 (margin 2)"
   },
   {
    "venue": "gilded-hotel",
    "claim": "celeste picks straighter pots (refuses thin cuts) more than dorian",
    "pass": true,
-   "detail": "0.824 vs 0.812"
+   "detail": "0.865 vs 0.765 (margin 0.01)"
+  },
+  {
+   "venue": "gilded-hotel",
+   "claim": "dorian plays safeties more than celeste",
+   "pass": false,
+   "detail": "74.87 vs 77.119 (margin 2)"
   },
   {
    "venue": "bowling-annex",
    "claim": "bowling-annex is harder than maple-rec",
    "pass": true,
-   "detail": "vs Mia 66.111% vs 48.334%"
+   "detail": "vs Mia 67.083% vs 50%"
   },
   {
    "venue": "brickworks",
    "claim": "brickworks is harder than bowling-annex",
    "pass": false,
-   "detail": "vs Sena 28.889% vs 39.444%"
+   "detail": "vs Sena 29.583% vs 38.333%"
   },
   {
    "venue": "sunset-motel",
    "claim": "sunset-motel is harder than brickworks",
    "pass": true,
-   "detail": "vs Sena 42.222% vs 28.889%"
+   "detail": "vs Sena 42.083% vs 29.583%"
   },
   {
    "venue": "cedar-lodge",
    "claim": "cedar-lodge is harder than sunset-motel",
    "pass": true,
-   "detail": "vs Sena 43.333% vs 42.222%"
+   "detail": "vs Sena 45% vs 42.083%"
   },
   {
    "venue": "marble-gallery",
    "claim": "marble-gallery is harder than cedar-lodge",
    "pass": true,
-   "detail": "vs Sena 46.667% vs 43.333%"
+   "detail": "vs Sena 45.833% vs 45%"
   },
   {
    "venue": "seabreak-ferry",
    "claim": "seabreak-ferry is harder than marble-gallery",
    "pass": true,
-   "detail": "vs Sena 56.666% vs 46.667%"
+   "detail": "vs Sena 53.75% vs 45.833%"
   },
   {
    "venue": "gilded-hotel",
    "claim": "gilded-hotel is harder than seabreak-ferry",
    "pass": true,
-   "detail": "vs Sena 59.444% vs 56.666%"
+   "detail": "vs Sena 60.417% vs 53.75%"
   },
   {
    "venue": "maple-rec",
-   "claim": "nell is no stronger than the 280 XP rivals (Mara, Leo, Dani)",
+   "claim": "nell is no stronger than the 280 XP rivals (Mara, Leo, Dani mean)",
    "pass": true,
-   "detail": "36.667% vs best 75%"
+   "detail": "36.25% vs 60.417%"
   },
   {
    "venue": "maple-rec",
-   "claim": "benny is no stronger than the 280 XP rivals (Mara, Leo, Dani)",
+   "claim": "benny is no stronger than the 280 XP rivals (Mara, Leo, Dani mean)",
    "pass": true,
-   "detail": "51.667% vs best 75%"
+   "detail": "56.25% vs 60.417%"
   },
   {
    "venue": "maple-rec",
-   "claim": "jo is no stronger than the 280 XP rivals (Mara, Leo, Dani)",
+   "claim": "jo is no stronger than the 280 XP rivals (Mara, Leo, Dani mean)",
    "pass": true,
-   "detail": "56.667% vs best 75%"
+   "detail": "57.5% vs 60.417%"
   },
   {
    "venue": "bowling-annex",
-   "claim": "kitra is no stronger than the 420 XP rivals (Dex, Ines)",
+   "claim": "kitra is no stronger than the 420 XP rivals (Dex, Ines mean)",
    "pass": true,
-   "detail": "65% vs best 81.667%"
+   "detail": "66.25% vs 80%"
   },
   {
    "venue": "bowling-annex",
-   "claim": "milo is no stronger than the 420 XP rivals (Dex, Ines)",
+   "claim": "milo is no stronger than the 420 XP rivals (Dex, Ines mean)",
    "pass": true,
-   "detail": "66.667% vs best 81.667%"
+   "detail": "68.75% vs 80%"
   },
   {
    "venue": "bowling-annex",
-   "claim": "piper is no stronger than the 420 XP rivals (Dex, Ines)",
+   "claim": "piper is no stronger than the 420 XP rivals (Dex, Ines mean)",
    "pass": true,
-   "detail": "66.667% vs best 81.667%"
+   "detail": "66.25% vs 80%"
   }
  ]
 }
