@@ -254,7 +254,7 @@ function shareView(app: PluginHost, sh: { code: string; name: string }): string 
       ${t.ok ? `<img class="ws-thumb" src="${thumb(app, t.table)}" alt="${esc(sh.name)} layout">` : ''}
       <p class="muted small" style="margin:0">Send this code to a friend. They paste it in Table Workshop to play it, even offline.</p>
       <label class="ws-label" for="ws-share-code">Share code</label>
-      <textarea id="ws-share-code" class="ws-code ws-share-code" rows="3" readonly spellcheck="false">${esc(sh.code)}</textarea>
+      <textarea id="ws-share-code" class="ws-code ws-share-code" rows="4" readonly spellcheck="false">${esc(sh.code)}</textarea>
       <button class="btn btn-primary" data-act="ws-copy:code">Copy code</button>
       <p class="muted small" style="margin:0">Saved to My tables.</p>
       <div class="ws-acts"><button class="btn btn-secondary btn-sm" data-act="ws-edit">Keep editing</button><button class="btn btn-ghost btn-sm" data-act="ws-share-close">Done</button></div>
@@ -767,6 +767,7 @@ registerAction('ws-import', (app) => {
 });
 
 // ---------------------------------------------------------------- screen + entry
+let lastViewKey = '';
 registerScreen('workshop', {
   tab: 'play',
   music: 'academy',
@@ -776,6 +777,13 @@ registerScreen('workshop', {
     return homeView(app);
   },
   after(app) {
+    // switching views inside the Workshop starts the new view at the top
+    const viewKey = ui.share ? 'share' : ui.view;
+    if (viewKey !== lastViewKey) {
+      lastViewKey = viewKey;
+      const sc = app.root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
+      if (sc) sc.scrollTop = 0;
+    }
     if (ui.share) {
       editorCleanup?.();
       editorCleanup = null;

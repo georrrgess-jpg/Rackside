@@ -60,7 +60,8 @@
   gap: 8px;
 }
 .tp-acts .btn {
-  flex: 1 1 140px;
+  flex: 1 1 160px;
+  white-space: nowrap;
   min-height: 44px;
 }
 .tp-sheet .sheet {

@@ -738,7 +738,7 @@ export class MatchController {
     } else if (j.assigned) {
       const mine = c.rules.groups[0];
       if (!silent) this.host.coach?.({ t: 'group' });
-      this.toast(`You are ${mine === 'solid' ? 'solids (1-7)' : 'stripes (9-15)'}. ${this.rivalName} is ${mine === 'solid' ? 'stripes' : 'solids'}.`, 'good');
+      this.toast(`You are ${mine === 'solid' ? 'solids (1‑7)' : 'stripes (9‑15)'}. ${this.rivalName} is ${mine === 'solid' ? 'stripes' : 'solids'}.`, 'good');
     } else if (j.respot8) {
       this.toast('The 8 dropped with a scratch on the break, so it goes back on the spot.', 'foul');
     } else if (j.safetyCalled && shooter === 0) {
@@ -1382,11 +1382,11 @@ export class MatchController {
         this.concede();
         break;
       case 'concede-ask': {
-        // Ranked: a concession is a rated loss, so it needs a second, explicit tap
+        // conceding throws the rack away (and in Ranked is a rated loss): it needs a second, explicit tap
         const b = this.root.querySelector('[data-act="concede-ask"]') as HTMLElement | null;
         if (b) {
           b.dataset.act = 'concede';
-          b.textContent = 'Confirm concession · rated loss';
+          b.textContent = this.mode === 'ranked' ? 'Tap again to concede · rated loss' : 'Tap again to concede · no award';
           b.classList.add('confirming');
           b.focus();
         }
@@ -1475,7 +1475,7 @@ export class MatchController {
       <button class="btn btn-secondary" data-act="pause-rules">Rules</button>
       <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Pull strip</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
       <div class="set-row"><label>Controls side</label><div class="seg"><button class="${s.hand === 'left' ? 'on' : ''}" data-act="${s.hand === 'left' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'left'}">Left</button><button class="${s.hand === 'right' ? 'on' : ''}" data-act="${s.hand === 'right' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'right'}">Right</button></div></div>
-      ${isRack && this.mode === 'ranked' ? `<button class="btn btn-ghost" data-act="leave">${this.core && this.core.shotNo === 0 ? 'Leave · no loss, pairing kept' : 'Leave · rack stays saved'}</button><button class="btn btn-ghost" data-act="concede-ask" style="border-color:#7a3a4a;color:#ffb3b3">Concede · counts as a rated loss</button>` : isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost" data-act="concede" style="border-color:#7a3a4a;color:#ffb3b3">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : this.sandbox?.leaveLabel ?? 'Leave practice'}</button>`}
+      ${isRack && this.mode === 'ranked' ? `<button class="btn btn-ghost" data-act="leave">${this.core && this.core.shotNo === 0 ? 'Leave · no loss, pairing kept' : 'Leave · rack stays saved'}</button><button class="btn btn-ghost btn-concede" data-act="concede-ask">Concede · counts as a rated loss</button>` : isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost btn-concede" data-act="concede-ask">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : this.sandbox?.leaveLabel ?? 'Leave practice'}</button>`}
     </div>`;
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) this.closeSheet();

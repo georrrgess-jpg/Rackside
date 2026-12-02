@@ -45,7 +45,7 @@ const ROSTER: [string, number, string][] = [
   ['dani', 1, 'Easygoing, tries the odd bank'],
   ['noor', 2, 'Safety-minded, careful leaves'],
   ['robin', 2, 'Hunts combinations'],
-  ['dex', 3, 'Cut-shot specialist'],
+  ['dex', 3, 'Banks from anywhere'],
   ['mara', 3, 'Patient, soft speed'],
   ['ines', 4, 'Plays safe when in doubt'],
   ['jae', 4, 'Smooth follow and position'],

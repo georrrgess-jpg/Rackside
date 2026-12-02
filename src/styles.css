@@ -5103,3 +5103,15 @@ body {
 .seg button {
   min-height: 44px;
 }
+
+/* V7: destructive pause action */
+.btn.btn-concede { border-color: #7a3a4a; color: #ffb3b3; }
+@media (max-height: 430px) and (orientation: landscape) {
+  .ws-share .ws-thumb { max-height: 38vh; width: auto; margin-inline: auto; }
+  .screen.ranked .rk-hero { padding: 10px 16px; }
+  .screen.ranked .rk-rating { font-size: 34px; }
+  .screen.ranked .rk-pair { grid-template-columns: auto minmax(0, 1fr) 230px; }
+  .screen.ranked .rk-pair .avatar.xl { width: 60px; height: 80px; }
+  .screen.ranked .rk-pair .rk-play { grid-column: auto; width: 100%; min-height: 56px; font-size: 22px; padding-inline: 12px; }
+  .screen.ranked .rk-hero .rk-stand small { display: none; }
+}

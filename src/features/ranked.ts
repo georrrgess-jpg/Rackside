@@ -215,7 +215,7 @@ registerAction('rk-next', (app) => {
 registerAction('rk-rules', (app) => {
   app.root.querySelector('[data-sheet="rk-rules"]')?.remove();
   app.root.insertAdjacentHTML('beforeend', rulesSheet());
-  (app.root.querySelector('[data-sheet="rk-rules"] [data-act="rk-close"]') as HTMLElement | null)?.focus();
+  (app.root.querySelector('[data-sheet="rk-rules"] [data-act="rk-close"]') as HTMLElement | null)?.focus({ preventScroll: true });
 });
 registerAction('rk-close', (app) => {
   app.root.querySelector('[data-sheet="rk-rules"]')?.remove();
@@ -264,7 +264,7 @@ function rankedResult(s: SaveData, r: ResultSummary): string {
 registerSlot('results-top', (s, r) => (r && r.mode === 'ranked' ? rankedResult(s, r) : ''));
 registerSlot('results-detail', (s, r) => (r && r.mode === 'ranked' && s.ranked.lossStreak >= 3 ? warmup(s) : ''));
 registerSlot('results-primary', (s, r) => (r && r.mode === 'ranked' && rankedUnlocked(s) ? `<button class="btn btn-primary" data-act="rk-next">${icon('play')}Play next</button>` : ''));
-registerSlot('results-links', (_s, r) => (r && r.mode === 'ranked' ? `<button class="btn btn-ghost btn-sm" data-act="nav:ranked">${icon('trophy')}Ladder</button>` : ''));
+registerSlot('results-links', (_s, r) => (r && r.mode === 'ranked' ? `<button class="btn btn-ghost btn-sm" data-act="nav:ranked">${icon('star')}Ladder</button>` : ''));
 
 // test + debug surface
 export const __ranked = { ensurePending, pendingOk, rankedUnlocked, newRanked, PROFILES };

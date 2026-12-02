@@ -314,7 +314,7 @@ export function compare(m: Moment, retry: Outcome, strike: Strike): Comparison {
   else if (retry.eight === true && o.eight !== true) difference = 'This time the 8 went down legally.';
   else if (retry.pots.length > o.pots.length) difference = `You potted ${retry.pots.length > 1 ? `${retry.pots.length} balls` : `the ${retry.pots[0]}`} where the original potted ${o.pots.length ? o.pots.length : 'nothing'}.`;
   else if (retry.pots.length < o.pots.length) difference = 'The original potted more than this retry.';
-  else if (retry.leaveShots !== o.leaveShots) difference = `The cue ball left ${leaveText(retry).toLowerCase()} instead of ${leaveText(o).toLowerCase()}.`;
+  else if (retry.leaveShots !== o.leaveShots) difference = `The cue ball left ${retry.foul ? 'your rival ' : ''}${leaveText(retry).toLowerCase()} instead of ${leaveText(o).toLowerCase()}.`;
   else difference = describe(retry) === describe(o) ? 'Same result as the original.' : `${describe(retry)} (original: ${describe(o).toLowerCase()}).`;
   // one tip, aimed at what still went wrong (or what fixed it)
   let tip: string;

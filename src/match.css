@@ -767,3 +767,10 @@
   animation: none;
   opacity: 0.6;
 }
+
+/* V7: narrow phones keep both names readable and let the instruction wrap */
+@media (max-width: 340px) {
+  .match.v5 .sb-side .nm { min-width: 28px; font-size: 14px; }
+  .match.v5 .turn-badge { font-size: 9px; padding: 2px 6px; letter-spacing: 0.2px; }
+  .match.v5 .status-chip { white-space: normal; text-overflow: clip; line-height: 1.2; }
+}
