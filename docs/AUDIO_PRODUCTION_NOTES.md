@@ -115,7 +115,7 @@ Ranked Rivals. C minor, 92 BPM, 4/4, 34 bars, loop 88.70 s. Motif: minor-key res
 | D | 25-32 | full band: motif on EP with vibes an octave up, off-beat guitar stabs |
 | E | 33-34 | turnaround on Dm7b5 to G7alt |
 
-The title motif (C5 A4 Bb4 D5 C5 in F: a falling third, a step back up, a lift and a settle) is stated in After the Break, returns restrained and then in full in On the Hill (in D minor), and is quoted by clean guitar in the middle of Side A at Sunset. The win and cup-title stingers use it too, so a win sounds like the menu theme coming home.
+The title motif (C5 A4 Bb4 D5 C5 in F: a falling third, a step back up, a lift and a settle) is stated in After the Break, returns restrained and then in full in On the Hill (in D minor), is quoted by clean guitar in the middle of Side A at Sunset, and returns in C minor (G Eb F Ab G) in Ranked Night. The win and cup-title stingers use it too, so a win sounds like the menu theme coming home.
 
 ## Loudness, peaks and sizes
 
@@ -136,7 +136,7 @@ Targets: integrated loudness about -16 LUFS, true peak at or below -1 dBTP. Loud
 
 Each MP3 is decoded again with ffmpeg and the marker is located. The post-roll is cross-correlated with the start of the body at lags of -4 to +4 samples; the best lag must be 0, which proves loopStart and loopEnd land on the same musical sample.
 
-MP3 cannot code a jump from digital silence into music perfectly, so the first few hundred decoded samples after the 0.25 s gap differ slightly from the same audio coded mid-stream in the post-roll (seam error below, about -35 to -40 dBFS). The post-roll exists to fix this: **after decoding, the runtime copies the first 1024 post-roll samples (from loopEnd) over the first 1024 body samples (at loopStart)**, per channel, e.g. `data.copyWithin(loopStart, loopEnd, loopEnd + 1024)` on each channel with indices in samples. Both copies are the same music, so this changes nothing audible except removing the codec edge. After the patch the wrap step equals an ordinary sample-to-sample step and the join inside the patched region is as smooth as the surrounding audio. Pass means lag 0, correlation above 0.99, and both patched steps no larger than twice the median step.
+MP3 cannot code a jump from digital silence into music perfectly, so the first few hundred decoded samples after the 0.25 s gap differ slightly from the same audio coded mid-stream in the post-roll (seam error below, about -35 to -40 dBFS). The post-roll exists to fix this: **after decoding, the runtime copies the first 1024 post-roll samples (from loopEnd) over the first 1024 body samples (at loopStart)**, per channel, e.g. `data.copyWithin(loopStart, loopEnd, loopEnd + 1024)` on each channel with indices in samples. Both copies are the same music, so this changes nothing audible except removing the codec edge. After the patch the wrap step equals an ordinary sample-to-sample step and the join inside the patched region is as smooth as the surrounding audio. Pass means lag 0, correlation above 0.99, and both patched steps no larger than twice the median step or than the ordinary steps in the 256 samples around them (the brighter V7 mixes have steeper ordinary steps). If a seam point fails, the build tries the next-quietest of up to six candidate points.
 
 | Cue | Seam before bar 1 (ms) | Marker | Lag | Correlation | Median step | Raw wrap step | Seam error (unpatched) | Patched wrap step | Patched join step | Result |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -208,9 +208,9 @@ MP3 (libmp3lame) is used because `decodeAudioData` handles it in every target br
 
 ## V7 audio pass: measurements before and after
 
-Nobody could listen in the build environment, so the V6 tracks and effects were audited by measurement (`scripts/audio/analyze.py`): EBU R128 loudness and true peak (ffmpeg), crest factor (95th percentile of 50 ms peak-to-RMS), share of energy in the 2-6 kHz harshness band, share above 300 Hz (what a phone speaker can reproduce), share below 80 Hz, and L/R correlation with the level lost when folded to mono.
+Nobody could listen in the build environment, so the V6 tracks and effects were audited by measurement (effects from a rebuild of the V6 effect code, measured with the same unwindowed method) (`scripts/audio/analyze.py`): EBU R128 loudness and true peak (ffmpeg), crest factor (95th percentile of 50 ms peak-to-RMS), share of energy in the 2-6 kHz harshness band, share above 300 Hz (what a phone speaker can reproduce), share below 80 Hz, and L/R correlation with the level lost when folded to mono.
 
-Findings on V6: every match cue put only 10 to 18 percent of its energy above 300 Hz and 12 to 23 percent below 80 Hz, so on a phone speaker the music lost most of its body and the bass line disappeared; the top end was very dark (blanket -3 dB shelf at 8 kHz plus heavy low passes), which is where the dull, synthetic feel came from. Ball clacks put 92 percent of their energy in 2-6 kHz with modes up to 7.3 kHz and no body below 2 kHz (piercing), while cushions and pockets put only 2 to 11 percent of their energy above 300 Hz, so they were close to inaudible on small speakers. Loudness, true peak and mono compatibility were already fine.
+Findings on V6: every match cue put only 10 to 18 percent of its energy above 300 Hz and 12 to 23 percent below 80 Hz, so on a phone speaker the music lost most of its body and the bass line disappeared; the top end was very dark (blanket -3 dB shelf at 8 kHz plus heavy low passes), which is where the dull, synthetic feel came from. Ball clacks put 92 percent of their energy in 2-6 kHz with modes up to 7.3 kHz and no body below 2 kHz (piercing), while cushions and pockets put only 1 to 18 percent of their energy above 300 Hz, so they were close to inaudible on small speakers. Loudness, true peak and mono compatibility were already fine.
 
 | Cue | LUFS | True peak | Crest (dB) | 2-6 kHz % | Above 300 Hz % | Below 80 Hz % | L/R corr | Mono loss (dB) | MP3 KB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -222,32 +222,32 @@ Findings on V6: every match cue put only 10 to 18 percent of its energy above 30
 | On the Hill | -16.0 → -16.0 | -4.0 → -2.8 | 9.5 → 10.4 | 0.08 → 0.18 | 10.1 → 24.4 | 11.7 → 7.2 | 0.975 → 0.937 | 0.06 → 0.14 | 856 → 859 |
 | Ranked Night | new: -16.0 | new: -1.9 | new: 10.2 | new: 0.20 | new: 26.6 | new: 11.1 | new: 0.911 | new: 0.21 | new: 815 |
 
-Energy above 300 Hz roughly doubled on every cue while loudness stayed at -16 LUFS, the sub band dropped, the stereo image widened a little (correlation still above 0.9, under 0.25 dB lost in mono), and true peak stayed at or under -1.6 dBTP.
+Energy above 300 Hz roughly doubled or better on every cue while loudness stayed at -16 LUFS, the sub band dropped, the stereo image widened a little (correlation 0.89 or higher, at most 0.25 dB lost in mono), and true peak stayed at or under -1.6 dBTP.
 
 | Effect group | Peak (dBTP) | Crest (dB) | 2-6 kHz % | Above 300 Hz % | Bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Cue strikes | -5.4 → -5.4 | 15.3 → 13.5 | 0.1 → 0.0 | 97.0 → 69.3 | 5145 → 5145 |
-| Ball contacts | -3.4 → -4.4 | 14.6 → 15.4 | 99.8 → 98.9 | 100.0 → 100.0 | 9620 → 9620 |
-| Cushions and jaw | -7.7 → -7.4 | 9.5 → 11.8 | 0.8 → 0.4 | 5.8 → 27.9 | 10413 → 10413 |
-| Pockets | -6.5 → -6.3 | 10.1 → 12.1 | 0.4 → 1.7 | 1.1 → 13.7 | 13087 → 13087 |
-| Interface | -16.7 → -16.7 | 10.5 → 9.3 | 0.6 → 0.5 | 100.0 → 100.0 | 5815 → 5815 |
-| Result accents | -5.4 → -5.5 | 9.9 → 10.0 | 0.7 → 0.9 | 63.0 → 63.7 | 84732 → 84732 |
+| Cue strikes | -5.4 → -5.4 | 15.3 → 13.5 | 2.9 → 1.4 | 86.4 → 79.4 | 5145 → 5145 |
+| Ball contacts | -3.4 → -4.4 | 14.6 → 15.4 | 92.2 → 86.4 | 99.6 → 100.0 | 9620 → 9620 |
+| Cushions and jaw | -7.7 → -7.4 | 9.5 → 11.8 | 0.8 → 0.5 | 10.4 → 43.5 | 10413 → 10413 |
+| Pockets | -6.5 → -6.3 | 10.1 → 12.1 | 0.4 → 1.6 | 1.4 → 14.7 | 13087 → 13087 |
+| Interface | -16.7 → -16.7 | 10.5 → 9.3 | 5.3 → 3.1 | 99.9 → 99.9 | 5815 → 5815 |
+| Result accents | -5.4 → -5.5 | 9.9 → 10.0 | 1.8 → 2.0 | 62.9 → 63.7 | 84732 → 84732 |
 
-Ball contacts keep their identity in the 2-6 kHz band but lose the 5.5 and 7.3 kHz modes and gain a body below 2 kHz; soft contact now leans on that body (about a fifth of its energy below 1 kHz) and hard contact opens the upper modes, so the two read differently rather than as one sound at two levels. Hard clacks peak 1 dB lower than V6. Cushions and pockets now put roughly 20 to 45 percent of their energy above 300 Hz.
+Ball contacts keep their identity in the 2-6 kHz band but lose the 5.5 and 7.3 kHz modes and gain a body below 2 kHz; soft contact now leans on that body (about a fifth of its energy below 1 kHz) and hard contact opens the upper modes, so the two read differently rather than as one sound at two levels. Hard clacks peak 1 dB lower than V6. Cushions now put about 40 to 50 percent of their energy above 300 Hz (V6: 6 to 18) and pockets 7 to 21 percent (V6: 1 to 2), the eight-ball pocket keeping its deliberate low boom.
 
 **Full-power break** (`scripts/audio/breaksim.py`): a firm strike plus 22 ball and cushion contacts inside 300 ms, 12 random cascades, mixed through the runtime trigger rules over Chalk Lines at the default levels (effects 0.8, music 0.55).
 
 | | V6 rules and files | V7 rules and files |
 | --- | ---: | ---: |
-| Worst peak with music (dBFS) | -3.5 | -5.3 |
-| Worst effects-only peak (dBFS) | -2.9 | -5.1 |
-| Mean effects RMS, first 450 ms (dBFS) | -23.3 | -24.8 |
+| Worst peak with music (dBFS) | -2.2 | -4.9 |
+| Worst effects-only peak (dBFS) | -1.8 | -4.7 |
+| Mean effects RMS, first 450 ms (dBFS) | -21.8 | -24.2 |
 
-The break is about 1 dB less dense but its peak is 2 dB lower, because each extra ball contact inside 40 ms now plays quieter (1 / (1 + 0.45 per recent contact)) on top of the 4-voice ball cap. At the maximum effects level (+2.7 dB) the V7 break still peaks below -2 dBFS; V6 reached about -0.2 dBFS.
+The V7 break peaks about 3 dB lower and is about 2.5 dB less dense: hard clacks are 1 dB lower and ring for less time, and each extra ball contact inside 40 ms plays quieter (gain / (1 + 0.3 per recent contact)) on top of the 4-voice ball cap. At the maximum effects level the V7 break peaks at -2.1 dBFS with no clipped runs; the V6 break reached +0.4 dBFS with music under it and clipped in 2 of 12 runs (run `python3 scripts/audio/breaksim.py v7 1.0`).
 
 **Velvet intelligibility**: the VO files are unchanged. With the runtime gains (music bus at the default level, ducked to 0.4 while she speaks) her speech band (300-3400 Hz) sits this far above each cue: after-the-break 19 dB, chalk-lines 21 dB, find-the-angle 21 dB, last-table-lit 21 dB, on-the-hill 22 dB, ranked-night 22 dB, side-a-at-sunset 21 dB. Broadcast practice asks for at least 10 dB of dialogue-over-music; every cue clears it.
 
-**Engine trigger tuning** (`src/audio/engine.ts`, effect functions only): pitch variation narrowed from +-3.6 to +-2.4 percent in five fixed steps; cue strike gain 0.62 + 0.38 x power (softer soft strokes) with firm strokes a touch lower in pitch; ball gain 0.3 + 0.7 x speed^0.8 with soft/medium/hard thresholds at 0.16 and 0.52, a minimum speed of 0.025, and the break thinning described above; cushion gain 0.3 + 0.6 x speed with the light sample below 0.22; jaw 0.35 + 0.45 x speed; first pot 0.9; toggle 0.8. Voice caps are unchanged (ball 4, cushion 3, others 1-2, 14 total).
+**Engine trigger tuning** (`src/audio/engine.ts`, effect functions only): pitch variation narrowed from +-3.6 to +-2.4 percent in five fixed steps; cue strike gain 0.62 + 0.38 x power (softer soft strokes) with firm strokes a touch lower in pitch; ball gain min(1, 0.38 + 0.8 x speed^0.8) with soft/medium/hard thresholds at 0.16 and 0.52, a minimum speed of 0.025, and the break thinning described above; cushion gain 0.3 + 0.6 x speed with the light sample below 0.22; jaw 0.35 + 0.45 x speed; first pot 0.9; toggle 0.8. Voice caps are unchanged (ball 4, cushion 3, others 1-2, 14 total).
 
 **Arrangement changes**: After the Break gains brushes under the second half of the opening, soft ticks and a guitar counterline in the bridge; Chalk Lines gains a vibraphone melody over its stripped section and EP fills in the turnaround; Find the Angle gains a guitar counterline in its last section. Every cue picks up the richer voicings, rolled chords and new instrument models. Ranked Night is new.
 
