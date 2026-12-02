@@ -74,6 +74,14 @@ export function defaultVenue(s: SaveData): string {
 }
 
 // ---------------------------------------------------------------- home (Play)
+function greeting(s: SaveData): string {
+  const h = new Date().getHours();
+  const part = h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const name = s.onboarding.name;
+  const line = s.daily.streak > 1 ? `${s.daily.streak}-day streak · keep it lit` : s.stats.racks ? `${s.stats.wins} wins so far` : 'The table is yours';
+  return `<div class="home-greet"><span class="hg-k">${part}</span>${name ? `<b>${esc(name)}</b>` : ''}<small>${esc(line)}</small></div>`;
+}
+
 export function homeScreen(s: SaveData, storageOk: boolean): string {
   const live = s.live;
   const lv = levelInfo(s.xp);
@@ -110,7 +118,7 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
   }
   const recLine = rec && !fresh && !(rec.act.startsWith('career-rival') && !live) ? `<button class="goal-line" data-act="${rec.act}"><span class="dot rec"></span><span><b>${esc(rec.title)}</b> · ${esc(rec.detail)}</span>${icon('right')}</button>` : '';
   return `<div class="screen home has-nav">
-    <div class="home-band" style="background:${bg('home_room')};background-size:cover;background-position:center 30%">${roomProps(s, 'home')}<div class="home-band-top">${wordmark()}<button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div></div>
+    <div class="home-band" style="background:${bg('home_room')};background-size:cover;background-position:center 30%">${roomProps(s, 'home')}${greeting(s)}<div class="home-band-top">${wordmark()}<button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div></div>
     <div class="column">
       ${wallet(s)}
       <div class="home-actions">${primary}${secondary}</div>
@@ -397,8 +405,8 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: 
     ${topBar('Settings', 'home')}
     <h2 class="section-h">Controls</h2>
     <div class="card">
-      <div class="set-row"><label>Shot control</label>${seg('input', st.input, [['pull', 'Pull strip'], ['shoot', 'Power + Shoot']])}</div>
-      <p class="muted small preview">${st.input === 'pull' ? 'Pull the power strip down and let go to shoot. Slide away or back to the top to cancel.' : 'Set power on the strip, then press Shoot. Nothing fires until you press it.'}</p>
+      <div class="set-row"><label>Shot control</label>${seg('input', st.input, [['pull', 'Drag and release'], ['shoot', 'Power + Shoot']])}</div>
+      <p class="muted small preview">${st.input === 'pull' ? 'Drag the power bar up from the bottom and let go to shoot. Slide sideways or back to the bottom to cancel. Aim by dragging anywhere on the table (slow drags are finer) or tap a ball to aim straight at it.' : 'Set power on the strip, then press Shoot. Nothing fires until you press it.'}</p>
       <div class="set-row"><label>Controls side</label>${seg('hand', st.hand, [['left', 'Left'], ['right', 'Right']])}</div>
       <div class="set-row"><label>Aim guide</label>${seg('guide', st.guide, [['full', 'Full'], ['short', 'Short'], ['pro', 'Pro']])}</div>
       <div class="set-row"><label>Rival pace</label>${seg('rivalPace', st.rivalPace, [['quick', 'Quick'], ['normal', 'Normal']])}</div>
@@ -434,11 +442,23 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: 
 }
 
 // ---------------------------------------------------------------- results
+/** level progress for Results: fills from where this result started to where it ended */
+function levelStrip(r: ResultSummary): string {
+  if (!r.xp) return '';
+  const lv = levelInfo(r.xpAfter);
+  if (lv.next === null) return `<div class="lv-strip"><span class="lv-badge sm tnum">${lv.level}</span><span class="lv-text"><b>Max level</b><small class="tnum">${r.xpAfter.toLocaleString()} XP</small></span></div>`;
+  const span = Math.max(1, lv.next - lv.start);
+  const up = (r.levelAfter ?? lv.level) > (r.levelBefore ?? lv.level);
+  const from = up ? 0 : Math.max(0, Math.min(100, ((r.xpBefore - lv.start) / span) * 100));
+  const to = Math.max(0, Math.min(100, ((r.xpAfter - lv.start) / span) * 100));
+  return `<div class="lv-strip${up ? ' up' : ''}"><span class="lv-badge sm tnum">${lv.level}</span><span class="lv-text"><b>${up ? 'Level up!' : `Level ${lv.level}`}</b><small class="tnum">${(lv.next - r.xpAfter).toLocaleString()} XP to level ${lv.level + 1}</small><span class="bar"><i data-from="${from.toFixed(1)}" data-fill="${to.toFixed(1)}" style="width:${to.toFixed(1)}%"></i></span></span></div>`;
+}
+
 export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false): string {
   const rv = r.rivalId ? rival(r.rivalId) : null;
   const heroArt = r.kind !== 'rack' ? 'home_room' : venue(rv?.venue ?? 'neighborhood').art;
   const won = r.outcome === 'win' || r.outcome === 'cleared';
-  const gains = `<div class="gains"><div class="gain card"><i class="coin lg"></i><span><span class="big tnum">+${r.coins}</span><span class="lbl">Coins</span></span></div><div class="gain card"><i class="xp lg">XP</i><span><span class="big tnum">+${r.xp}</span><span class="lbl">XP</span></span></div></div>`;
+  const gains = `<div class="gains"><div class="gain card"><i class="coin lg"></i><span><span class="big tnum" data-count="${r.coins}" data-prefix="+">+${r.coins}</span><span class="lbl">Coins</span></span></div><div class="gain card"><i class="xp lg">XP</i><span><span class="big tnum" data-count="${r.xp}" data-prefix="+">+${r.xp}</span><span class="lbl">XP</span></span></div></div>${levelStrip(r)}`;
   // one feature card: newest reward first, then venue, level, next unlock
   const earnedItems = r.earned.map((e) => item(e)).filter(Boolean) as Item[];
   let feature = '';

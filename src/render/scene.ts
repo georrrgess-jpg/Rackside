@@ -50,7 +50,7 @@ export interface DrawState {
   px: Float64Array;
   py: Float64Array;
   cue: { show: boolean; ang: number; pull: number; alpha: number; look: CueLook } | null;
-  guide: { g: GuideGeom; mode: 'full' | 'short' | 'pro'; legal: boolean } | null;
+  guide: { g: GuideGeom; mode: 'full' | 'short' | 'pro'; legal: boolean; pot?: number } | null;
   ownBalls: number[];
   callPocket: number;
   callKind: '8' | 'bank' | null;
@@ -89,7 +89,22 @@ interface Float {
   y: number;
   t: number;
   color: string;
+  /** text scale (praise uses 1.4–1.9) */
+  size?: number;
 }
+interface Confetti {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  vr: number;
+  w: number;
+  h: number;
+  c: string;
+  t: number;
+}
+const CONFETTI_COLORS = ['#ffc45f', '#49e4d2', '#ff6b9a', '#b68cff', '#fff2d8', '#7cff9a'];
 
 export class Scene {
   canvas: HTMLCanvasElement;
@@ -106,6 +121,7 @@ export class Scene {
   private rings: Ring[] = [];
   drops: Drop[] = [];
   private floats: Float[] = [];
+  private confetti: Confetti[] = [];
   private shake = 0;
   /** cue-ball trail: ring buffer of recent positions (table units) */
   private trailX = new Float32Array(TRAIL);
@@ -199,9 +215,28 @@ export class Scene {
     this.rings.push({ p, t: 0, gold: n === 8 });
     this.drops.push({ n, x, y, p, t: 0 });
   }
-  addFloat(text: string, x: number, y: number, color = '#ffc45f'): void {
+  /** celebratory burst from the top of the table (screen space, cheap rectangles) */
+  addConfetti(n = 90): void {
+    const o = this.view.outer();
+    for (let i = 0; i < n; i++) {
+      const fromLeft = i % 2 === 0;
+      this.confetti.push({
+        x: fromLeft ? o.x + o.w * 0.1 : o.x + o.w * 0.9,
+        y: o.y + o.h * 0.35,
+        vx: (fromLeft ? 1 : -1) * (60 + Math.random() * 260),
+        vy: -(260 + Math.random() * 420),
+        r: Math.random() * 6.28,
+        vr: (Math.random() - 0.5) * 14,
+        w: 5 + Math.random() * 5,
+        h: 8 + Math.random() * 8,
+        c: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        t: 0,
+      });
+    }
+  }
+  addFloat(text: string, x: number, y: number, color = '#ffc45f', size = 1): void {
     const stack = this.floats.filter((f) => f.t < 0.9).length;
-    this.floats.push({ text, x, y: y - stack * 26, t: 0, color });
+    this.floats.push({ text, x, y: y - stack * 40 * size, t: 0, color, size });
   }
   addShake(k: number): void {
     this.shake = Math.max(this.shake, k);
@@ -221,6 +256,17 @@ export class Scene {
     for (const r of this.rings) r.t += dt;
     for (const d of this.drops) d.t += dt;
     for (const f of this.floats) f.t += dt;
+    if (this.confetti.length) {
+      for (const c of this.confetti) {
+        c.t += dt;
+        c.vy += 900 * dt;
+        c.vx *= 1 - 1.2 * dt;
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.r += c.vr * dt;
+      }
+      this.confetti = this.confetti.filter((c) => c.t < 2.6 && c.y < this.cssH + 40);
+    }
     if (this.follow) this.follow.t += dt;
     if (this.follow && this.follow.t > 0.32) this.follow = null;
     this.trailT += dt;
@@ -515,7 +561,7 @@ export class Scene {
       ctx.save();
       ctx.translate(p.x, yy);
       ctx.scale(sc, sc);
-      ctx.font = `italic 800 ${Math.round(24 + 6 * Math.min(1, v.s))}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+      ctx.font = `italic 800 ${Math.round((24 + 6 * Math.min(1, v.s)) * (f.size ?? 1))}px "Barlow Condensed", "Arial Narrow", sans-serif`;
       ctx.lineJoin = 'round';
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(23,17,39,0.9)';
@@ -523,6 +569,19 @@ export class Scene {
       ctx.fillStyle = f.color;
       ctx.fillText(f.text, 0, 0);
       ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+    if (this.confetti.length && !st.reducedMotion) {
+      for (const c of this.confetti) {
+        ctx.globalAlpha = c.t > 2 ? Math.max(0, (2.6 - c.t) / 0.6) : 1;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.r);
+        ctx.scale(1, Math.cos(c.r * 1.7));
+        ctx.fillStyle = c.c;
+        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+        ctx.restore();
+      }
       ctx.globalAlpha = 1;
     }
   }
@@ -622,11 +681,29 @@ export class Scene {
       ctx.fill();
       ctx.stroke();
       if (mode === 'pro') return;
-      // object ball heading, fading
+      // object ball heading, fading; green when it is lined up on a pocket
+      const pot = st.guide!.pot ?? -1;
       const L = Math.min(objLen, Math.max(20, g.oLen + R));
       const grad = ctx.createLinearGradient(ob.x, ob.y, ob.x + g.ox * L, ob.y + g.oy * L);
-      grad.addColorStop(0, 'rgba(73,228,210,0.95)');
-      grad.addColorStop(1, 'rgba(73,228,210,0)');
+      grad.addColorStop(0, pot >= 0 ? 'rgba(120,255,150,0.98)' : 'rgba(73,228,210,0.95)');
+      grad.addColorStop(1, pot >= 0 ? 'rgba(120,255,150,0)' : 'rgba(73,228,210,0)');
+      if (pot >= 0) {
+        const P = POCKETS[pot];
+        const pr = P.r + 5 + pulse * 3;
+        const glow = ctx.createRadialGradient(P.x, P.y, P.r * 0.4, P.x, P.y, pr + 10);
+        glow.addColorStop(0, 'rgba(120,255,150,0)');
+        glow.addColorStop(0.6, `rgba(120,255,150,${0.35 + 0.25 * pulse})`);
+        glow.addColorStop(1, 'rgba(120,255,150,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(P.x, P.y, pr + 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(160,255,180,${0.75 + 0.2 * pulse})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(P.x, P.y, pr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.strokeStyle = grad;
       ctx.lineWidth = 3;
       ctx.beginPath();

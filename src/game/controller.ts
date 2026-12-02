@@ -1,9 +1,9 @@
 import { PHY, POCKETS, HEAD_STRING, groupOf, FOOT_SPOT } from '../core/table';
-import { Ball, Sim, Strike, newSim, step, cloneBalls, applyStrike, strikeVec, rack, canPlace, nearestFree } from '../core/physics';
+import { Ball, Sim, SimEvent, Strike, newSim, step, cloneBalls, applyStrike, strikeVec, rack, canPlace, nearestFree } from '../core/physics';
 import { legalTargets, onEight, ShotCall, Judgement } from '../core/rules';
 import { MatchCore, newRack, beginShot, resolveShot, abortPending, finishPending, placeCueBall, timeoutFoul } from '../core/match';
 import { think, thinkSync, Decision, AiProfile } from '../core/ai';
-import { guideGeometry, suggestPocket, castRail, nearestPocket, GuideGeom } from '../core/geometry';
+import { guideGeometry, suggestPocket, castRail, nearestPocket, predictPocket, GuideGeom } from '../core/geometry';
 import type { Zone as LZone } from './data';
 import { mixSeed } from '../core/rng';
 import { Scene, CueLook, DrawState, Zone } from '../render/scene';
@@ -103,7 +103,7 @@ export class MatchController {
   private ai: { gen: Generator<void, Decision>; token: number; t: number; min: number; decision: Decision | null; skip: boolean } | null = null;
   private aiMove: { t: number; dur: number; from: number; to: number; place: { x: number; y: number } | null; decision: Decision } | null = null;
   private aiToken = 0;
-  private drag: { kind: 'aim' | 'cue' | 'power' | 'spin'; id: number; x0: number; y0: number; last: number; cancel?: boolean; fine?: boolean } | null = null;
+  private drag: { kind: 'aim' | 'cue' | 'power' | 'spin' | 'wheel'; id: number; x0: number; y0: number; last: number; cancel?: boolean; fine?: boolean; t0?: number; moved?: number; lx?: number; ly?: number; lt?: number } | null = null;
   private fineTimer = 0;
   private fineDelay = 0;
   private fineDir = 0;
@@ -123,6 +123,10 @@ export class MatchController {
   /** strokes used in this Night encounter (allowance = encounter.shots) */
   nightShots = 0;
   private reviewPre: Ball[] | null = null;
+  private praisePre: Ball[] | null = null;
+  private clutch = false;
+  /** current time scale while balls roll (slow motion near pockets on big shots) */
+  private slow = 1;
   private lastStrike: Strike | null = null;
   private evPots = 0;
   lessonStep = 0;
@@ -272,7 +276,7 @@ export class MatchController {
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="skip-encounter">Skip</button>`
         : isLesson
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="hint">Hint</button><button class="tg" data-act="retry">Retry</button>`
-        : `<button class="tg" data-act="safety">Safety</button><button class="tg" data-act="bank">Call bank</button><button class="tg" data-act="guide">Guide</button>`;
+        : `<button class="tg" data-act="safety">Safety</button><button class="tg" data-act="bank">Bank</button><button class="tg" data-act="guide">Guide</button>`;
     return `
       <canvas class="table-canvas" aria-hidden="true"></canvas>
       <canvas class="match-canvas" aria-label="Pool table. Drag on the table to aim."></canvas>
@@ -284,21 +288,22 @@ export class MatchController {
       ${lessonCard}
       <div class="mt-status hud"><div class="status-chip">Your turn</div></div>
       <div class="table-slot"></div>
-      <div class="ctrl hud">
+      <aside class="side hud">
         <div class="power" aria-label="Power">
-          <span class="plabel">Power</span>
-          <div class="strip" role="slider" aria-label="Power strip: pull down and release to shoot" aria-valuemin="0" aria-valuemax="100" tabindex="0"><div class="fill"></div><div class="ticks"></div><div class="handle"></div></div>
           <span class="pval tnum"></span>
+          <div class="strip" role="slider" aria-label="Power: drag up from the bottom and release to shoot" aria-valuemin="0" aria-valuemax="100" tabindex="0"><div class="fill"></div><div class="ticks"></div><div class="handle"><i></i></div></div>
+          <span class="plabel">Power</span>
         </div>
-        <div class="ctrl-main">
-          <div class="controls">
-            <button class="fine" data-fine="-1" aria-label="Fine aim left">${icon('left')}</button>
-            <div class="spin" role="group" aria-label="Spin: drag to set where the cue hits"><div class="cb"><div class="dot"></div></div><span class="slbl">Spin</span></div>
-            <button class="fine" data-fine="1" aria-label="Fine aim right">${icon('right')}</button>
-          </div>
-          <div class="toggles">${toggles}</div>
-          ${shootBtn}
+        <div class="spin" role="group" aria-label="Spin: drag to set where the cue hits; double tap to reset"><div class="cb"><div class="dot"></div></div><span class="slbl">Spin</span></div>
+      </aside>
+      <div class="ctrl hud">
+        <div class="ctrl-row">
+          <button class="fine" data-fine="-1" aria-label="Fine aim left">${icon('left')}</button>
+          <div class="aimwheel" role="slider" aria-label="Fine aim wheel: drag sideways to rotate the cue a little" tabindex="0"><div class="aw-ridges"></div><span class="aw-label">Fine aim</span></div>
+          <button class="fine" data-fine="1" aria-label="Fine aim right">${icon('right')}</button>
         </div>
+        <div class="toggles">${toggles}</div>
+        ${shootBtn}
       </div>
       <button class="ff hud" aria-label="Hold to speed up">Hold to speed up ⏩</button>
       <div class="toast" role="status" aria-live="polite"></div>
@@ -314,13 +319,15 @@ export class MatchController {
     this.root.classList.toggle('portrait', portrait);
     this.root.classList.toggle('landscape', !portrait);
     this.root.classList.toggle('left', hand === 'left');
-    // controls stack: in portrait, the power strip sits in its own grid column
-    const ctrl = this.root.querySelector('.ctrl') as HTMLElement;
-    const power = this.root.querySelector('.power') as HTMLElement;
-    if (portrait) {
-      if (power.parentElement !== this.root) this.root.insertBefore(power, ctrl);
-      power.classList.add('hud');
-    } else if (power.parentElement !== ctrl) ctrl.insertBefore(power, ctrl.firstChild);
+    this.root.classList.add('v5');
+    // the status line lives under the scoreboard in portrait and in the controls column in landscape
+    const st = this.root.querySelector('.mt-status') as HTMLElement | null;
+    const ctrlEl = this.root.querySelector('.ctrl') as HTMLElement | null;
+    const slotEl = this.els.slot;
+    if (st && ctrlEl) {
+      if (!portrait && st.parentElement !== ctrlEl) ctrlEl.insertBefore(st, ctrlEl.firstChild);
+      else if (portrait && st.parentElement !== this.root) this.root.insertBefore(st, slotEl);
+    }
     const slot = this.els.slot.getBoundingClientRect();
     const q = this.settings().quality;
     const dprMax = q === 'low' ? 1.25 : q === 'high' ? 2.5 : 2;
@@ -458,8 +465,15 @@ export class MatchController {
     this.haptic(12);
     if (!st.ai) {
       this.reviewPre = cloneBalls(this.balls);
+      this.praisePre = this.reviewPre;
       this.lastStrike = { ...st.strike };
+      // clutch shots (on the 8) get slow motion near the pocket
+      this.clutch = this.isOn8();
+    } else {
+      this.praisePre = null;
+      this.clutch = false;
     }
+    this.slow = 1;
     if (this.core) {
       beginShot(this.core, st.strike, st.call);
       // persist the pre-shot snapshot and stroke at cue contact, before advancing
@@ -495,14 +509,24 @@ export class MatchController {
         this.beginTurn();
         return;
       }
+      const shooterSide = c.pending?.side ?? c.rules.turn;
+      const brk = !!c.pending?.rules.isBreak;
       const j = resolveShot(c, sim);
       this.pushReview();
+      if (shooterSide === 0 && !brk) this.praise(j);
+      else this.showStreak(0);
       this.balls = c.balls;
       this.host.setLive(this.live);
       this.feedback(j, false);
       if (c.result) {
         this.phase = 'pace';
-        this.pace = { t: 0, dur: 1.1, next: () => this.endRack() };
+        const won = c.result.winner === 0 && c.result.reason !== 'conceded';
+        if (won && !this.host.reducedMotion()) {
+          this.scene.addConfetti(110);
+          this.scene.addFloat('RACK WON!', W / 2, H * 0.42, '#ffd76a', 1.9);
+          this.haptic(30);
+        }
+        this.pace = { t: 0, dur: won ? 2.0 : 1.1, next: () => this.endRack() };
       } else {
         const dur = j.foul ? 0.8 : j.continueTurn ? 0.28 : 0.4;
         this.phase = 'pace';
@@ -695,7 +719,9 @@ export class MatchController {
       }
       case 'roll': {
         const sim = this.sim!;
-        this.acc += dt * (this.ff ? 3 : 1);
+        const target = this.ff || this.host.reducedMotion() ? 1 : this.slowTarget();
+        this.slow += (target - this.slow) * Math.min(1, dt * (target < this.slow ? 14 : 5));
+        this.acc += dt * (this.ff ? 3 : this.slow);
         const maxSteps = this.ff ? 60 : 28;
         let n = 0;
         while (this.acc >= PHY.DT && n < maxSteps) {
@@ -820,7 +846,10 @@ export class MatchController {
       if (this.lesson && g.hit.kind === 'ball') {
         legal = g.hit.ball === lessonTarget(this.lesson, this.lessonStep);
       }
-      guide = { g, mode: this.guideMode(), legal };
+      const mode = this.guideMode();
+      // Full guide: if the object ball is heading into a pocket, say so (green line + glowing pocket)
+      const pot = legal && mode === 'full' && g.hit.kind === 'ball' ? predictPocket(this.balls[g.hit.ball].x, this.balls[g.hit.ball].y, g.ox, g.oy, g.oLen) : -1;
+      guide = { g, mode, legal, pot };
       if (this.core && !this.core.rules.open) {
         const grp = this.core.rules.groups[0];
         own = this.balls.filter((b) => b.on && groupOf(b.n) === grp).map((b) => b.n);
@@ -872,6 +901,93 @@ export class MatchController {
     this.root.insertAdjacentHTML('beforeend', `<div class="sheet-wrap hud" data-sheet="skip"><div class="card sheet" role="dialog" aria-modal="true" aria-label="Skip encounter"><h2>Skip this encounter?</h2><p style="text-align:center;margin:0">A skipped encounter scores no star. The rest of the Night carries on.</p><button class="btn btn-primary" data-act="skip-yes">Skip encounter</button><button class="btn btn-ghost" data-act="close-sheet">Keep playing</button></div></div>`);
     (this.root.querySelector('[data-act="skip-yes"]') as HTMLElement)?.focus();
   }
+  /** slow motion: the 8 approaching a pocket on a clutch shot, or any ball creeping toward a pocket mouth */
+  private slowTarget(): number {
+    if (!this.praisePre) return 1;
+    let t = 1;
+    for (const b of this.balls) {
+      if (!b.on || b.n === 0) continue;
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp < 1) continue;
+      for (const P of POCKETS) {
+        const d = Math.hypot(b.x - P.x, b.y - P.y);
+        // only balls actually moving toward the pocket
+        const toward = ((P.x - b.x) * b.vx + (P.y - b.y) * b.vy) / (d * sp + 1e-6);
+        if (toward < 0.6) continue;
+        if (this.clutch && b.n === 8 && d < 110) t = Math.min(t, 0.32);
+        else if (d < 52 && sp < 170) t = Math.min(t, 0.55);
+      }
+    }
+    return t;
+  }
+
+  /** praise for difficult player pots: long, thin, banked, combined or several balls at once */
+  private praise(j: Judgement): void {
+    const pre = this.praisePre;
+    const c = this.core;
+    if (!pre || !c || j.foul || !j.pottedOwn.length) return;
+    const ev = this.sim?.events ?? [];
+    const first = ev.find((e) => e.t === 'bb' && (e.a === 0 || e.b === 0)) as Extract<SimEvent, { t: 'bb' }> | undefined;
+    if (!first) return;
+    const fb = first.a === 0 ? first.b : first.a;
+    const pk = ev.find((e) => e.t === 'pk' && e.a === fb) as Extract<SimEvent, { t: 'pk' }> | undefined;
+    let score = 0;
+    const cb = pre[0];
+    const ob = pre[fb];
+    if (pk) {
+      const P = POCKETS[pk.p];
+      const d1 = Math.hypot(ob.x - cb.x, ob.y - cb.y);
+      const d2 = Math.hypot(P.mx - ob.x, P.my - ob.y);
+      const a1 = Math.atan2(ob.y - cb.y, ob.x - cb.x);
+      const a2 = Math.atan2(P.my - ob.y, P.mx - ob.x);
+      let cut = Math.abs(a1 - a2);
+      if (cut > Math.PI) cut = 2 * Math.PI - cut;
+      score += d1 / 380 + d2 / 380 + (cut * 180) / Math.PI / 28;
+    } else score += 1.2; // potted something other than the first ball: combination or carom
+    score += j.banks.length * 1.6 + j.combos.length * 1.3 + Math.max(0, j.pottedOwn.length - 1) * 0.9;
+    const run = c.stats.curRun;
+    const W2 = PHY.W / 2;
+    const H2 = PHY.H * 0.38;
+    let tier = '';
+    if (score >= 3.3) tier = 'INCREDIBLE!';
+    else if (score >= 2.4) tier = 'SUPERB!';
+    else if (score >= 1.6) tier = 'GREAT SHOT!';
+    else if (score >= 1.05 && run < 2) tier = 'NICE!';
+    if (tier) {
+      const big = score >= 2.4;
+      this.scene.addFloat(tier, W2, H2, big ? '#ffd76a' : '#9fffd6', big ? 1.75 : 1.35);
+      if (big) {
+        sfx.chime();
+        this.haptic(18);
+      }
+    }
+    this.showStreak(run);
+  }
+
+  private showStreak(run: number): void {
+    let el = this.root.querySelector('.streak-badge') as HTMLElement | null;
+    if (run < 2) {
+      el?.classList.remove('show');
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'streak-badge hud';
+      el.setAttribute('role', 'status');
+      this.root.appendChild(el);
+    }
+    const slot = this.els.slot.getBoundingClientRect();
+    const pr = this.root.getBoundingClientRect();
+    el.style.top = `${slot.top - pr.top + 8}px`;
+    el.textContent = run >= 5 ? `🔥 ${run} IN A ROW · ON FIRE` : `🔥 ${run} IN A ROW`;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(this.streakTimer);
+    this.streakTimer = window.setTimeout(() => el?.classList.remove('show'), 2200);
+  }
+  private streakTimer = 0;
+
   private shotsLabel(): string {
     if (!this.night) return '';
     const allow = this.night.encounters[this.encounter].shots;
@@ -997,6 +1113,35 @@ export class MatchController {
     };
     spin.addEventListener('pointerup', endSpin);
     spin.addEventListener('pointercancel', endSpin);
+    // fine-aim wheel: drag sideways, 0.06 degrees per pixel, ridges roll under the finger
+    const wheel = this.root.querySelector('.aimwheel') as HTMLElement | null;
+    if (wheel) {
+      const ridges = wheel.querySelector('.aw-ridges') as HTMLElement;
+      let off = 0;
+      wheel.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        sfx.unlock();
+        if (this.phase !== 'aim' || !this.playerTurn() || this.paused) return;
+        wheel.setPointerCapture(e.pointerId);
+        this.drag = { kind: 'wheel', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: e.clientX };
+        wheel.classList.add('on');
+      });
+      wheel.addEventListener('pointermove', (e) => {
+        const d = this.drag;
+        if (!d || d.kind !== 'wheel' || d.id !== e.pointerId) return;
+        const dx = e.clientX - d.last;
+        d.last = e.clientX;
+        this.nudge(dx * 0.00105);
+        off += dx;
+        ridges.style.backgroundPositionX = `${off}px`;
+      });
+      const endWheel = (e: PointerEvent) => {
+        if (this.drag?.kind === 'wheel' && this.drag.id === e.pointerId) this.drag = null;
+        wheel.classList.remove('on');
+      };
+      wheel.addEventListener('pointerup', endWheel);
+      wheel.addEventListener('pointercancel', endWheel);
+    }
     // fine aim with hold-to-repeat
     this.root.querySelectorAll<HTMLElement>('[data-fine]').forEach((b) => {
       const dir = Number(b.dataset.fine);
@@ -1196,7 +1341,7 @@ export class MatchController {
       <h2>Paused</h2>
       <button class="btn btn-primary" data-act="resume">Resume</button>
       <button class="btn btn-secondary" data-act="pause-rules">Rules</button>
-      <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Pull strip</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
+      <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Drag and release</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
       <div class="set-row"><label>Controls side</label><button class="tg on" data-act="set-hand">${s.hand === 'right' ? 'Right hand' : 'Left hand'}</button></div>
       ${isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost" data-act="concede" style="border-color:#7a3a4a;color:#ffb3b3">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : 'Leave practice'}</button>`}
     </div>`;
@@ -1280,8 +1425,9 @@ export class MatchController {
     this.els.canvas.setPointerCapture(e.pointerId);
     const fine = e.pointerType === 'mouse' && (e.shiftKey || e.button === 2);
     const a = Math.atan2(p.y - c.y, p.x - c.x);
-    this.drag = { kind: 'aim', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: a, fine };
-    if (!fine && Math.hypot(p.x - c.x, p.y - c.y) > Math.max(20, 26 / s)) this.setAim(a);
+    // pool-game aiming: touching never jumps the cue; dragging rotates it relative to the finger,
+    // and a quick tap (no drag) aims straight at the tapped ball or spot
+    this.drag = { kind: 'aim', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: a, fine, t0: performance.now(), moved: 0, lx: e.clientX, ly: e.clientY, lt: performance.now() };
   }
 
   private onTableMove(e: PointerEvent): void {
@@ -1292,22 +1438,55 @@ export class MatchController {
       return;
     }
     if (this.drag.kind === 'aim') {
+      const d0 = this.drag;
       const c = this.balls[0];
       const a = Math.atan2(p.y - c.y, p.x - c.x);
-      const fine = this.drag.fine || (e.pointerType === 'mouse' && e.shiftKey);
-      if (fine) {
-        let d = a - this.drag.last;
-        while (d > Math.PI) d -= 2 * Math.PI;
-        while (d < -Math.PI) d += 2 * Math.PI;
-        this.setAim(this.ang + d * 0.15);
-      } else if (Math.hypot(p.x - c.x, p.y - c.y) > Math.max(20, 26 / this.scene.view.s)) this.setAim(a);
-      this.drag.last = a;
+      const now = performance.now();
+      const px = Math.hypot(e.clientX - (d0.lx ?? e.clientX), e.clientY - (d0.ly ?? e.clientY));
+      d0.moved = (d0.moved ?? 0) + px;
+      const fine = d0.fine || (e.pointerType === 'mouse' && e.shiftKey);
+      let d = a - d0.last;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      // close to the cue ball the angle swings fast; keep a usable minimum lever
+      const lever = Math.hypot(p.x - c.x, p.y - c.y) * this.scene.view.s;
+      if (lever < 36) d *= lever / 36;
+      // slow, deliberate drags are finer (precision mode), quick swipes turn the cue 1:1
+      const speed = px / Math.max(1, now - (d0.lt ?? now));
+      const gain = fine ? 0.15 : speed < 0.12 ? 0.35 : speed < 0.35 ? 0.35 + ((speed - 0.12) / 0.23) * 0.65 : 1;
+      if ((d0.moved ?? 0) > 4 && d !== 0) this.setAim(this.ang + d * gain);
+      d0.last = a;
+      d0.lx = e.clientX;
+      d0.ly = e.clientY;
+      d0.lt = now;
     }
   }
 
   private onTableUp(e: PointerEvent): void {
     if (!this.drag || this.drag.id !== e.pointerId) return;
-    if (this.drag.kind === 'cue' || this.drag.kind === 'aim') this.drag = null;
+    const d0 = this.drag;
+    if (d0.kind === 'aim' && (d0.moved ?? 0) < 9 && performance.now() - (d0.t0 ?? 0) < 400 && this.phase === 'aim') {
+      // tap to aim: a ball near the tap gets aimed at dead centre, otherwise the tapped spot
+      const p = this.toTable(e);
+      const c = this.balls[0];
+      let best = -1;
+      let bd = Math.max(2.2 * R, 22 / this.scene.view.s);
+      for (const b of this.balls) {
+        if (!b.on || b.n === 0) continue;
+        const dd = Math.hypot(b.x - p.x, b.y - p.y);
+        if (dd < bd) {
+          bd = dd;
+          best = b.n;
+        }
+      }
+      const tx = best >= 0 ? this.balls[best].x : p.x;
+      const ty = best >= 0 ? this.balls[best].y : p.y;
+      if (Math.hypot(tx - c.x, ty - c.y) > R) {
+        this.setAim(Math.atan2(ty - c.y, tx - c.x));
+        sfx.tap();
+      }
+    }
+    if (d0.kind === 'cue' || d0.kind === 'aim') this.drag = null;
     this.bihWant = null;
   }
 
@@ -1369,7 +1548,7 @@ export class MatchController {
     if (this.settings().input === 'shoot') {
       this.setPowerFromY(e.clientY);
     } else {
-      // wrong-axis gestures and backing off to the top cancel the pull
+      // wrong-axis gestures and sliding back to the bottom cancel the shot
       const side = Math.abs(e.clientX - d.x0);
       d.cancel = side > 70 || this.dragPower() < 0.03;
     }
@@ -1386,7 +1565,7 @@ export class MatchController {
       if (!d.cancel && side <= 70 && p >= 0.03) {
         this.power = p;
         this.shoot(p);
-      } else if (p > 0.005) this.toast('Pull cancelled. Pull down and release to shoot.', 'good');
+      } else if (p > 0.005) this.toast('Shot cancelled. Drag the power bar up and release to shoot.', 'good');
     }
     this.updatePower();
   }
@@ -1398,7 +1577,8 @@ export class MatchController {
   private pullPower(clientY: number, from?: { y0: number }): number {
     const d = from ?? this.drag;
     const y0 = d ? d.y0 : clientY;
-    return Math.max(0, Math.min(1, (clientY - y0) / this.stripLen()));
+    // power grows as the finger moves UP from where it touched (bottom-to-top slider)
+    return Math.max(0, Math.min(1, (y0 - clientY) / this.stripLen()));
   }
   private dragPower(): number {
     const d = this.drag;
@@ -1408,7 +1588,7 @@ export class MatchController {
   }
   private setPowerFromY(clientY: number): void {
     const r = this.els.strip.getBoundingClientRect();
-    this.power = Math.max(0.02, Math.min(1, (clientY - r.top - 11) / this.stripLen()));
+    this.power = Math.max(0.02, Math.min(1, (r.bottom - 11 - clientY) / this.stripLen()));
   }
 
   private cancelPower(msg?: string): void {
@@ -1628,10 +1808,12 @@ export class MatchController {
     const p = pull ? (d ? this.dragPower() : 0) : this.power;
     const len = this.stripLen();
     fill.style.height = `${Math.round(p * len)}px`;
-    this.els.handle.style.transform = `translateY(${Math.round(p * len)}px)`;
+    this.els.handle.style.transform = `translateY(${-Math.round(p * len)}px)`;
+    this.els.strip.style.setProperty('--p', p.toFixed(3));
+    this.els.strip.classList.toggle('hot', p > 0.8);
     this.els.strip.classList.toggle('cancel', !!d?.cancel && pull);
     this.els.strip.setAttribute('aria-valuenow', String(Math.round(p * 100)));
-    this.els.pval.textContent = d && pull ? (d.cancel ? 'Cancel' : `${Math.round(p * 100)}%`) : pull ? 'Pull' : `${Math.round(this.power * 100)}%`;
+    this.els.pval.textContent = d && pull ? (d.cancel ? 'Cancel' : `${Math.round(p * 100)}%`) : pull ? '▲' : `${Math.round(this.power * 100)}%`;
   }
 
   private updateSpinHud(): void {

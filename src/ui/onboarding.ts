@@ -162,7 +162,7 @@ export class Coach {
     if (ev.t === 'turn') {
       if (step === 0) {
         this.aimedOnce = false;
-        if (this.misses === 0) this.say({ text: '<b>Drag anywhere on the table</b> to aim. The dotted line shows where the cue ball goes. Put it on the 1.', vo: 'aim', hand: true });
+        if (this.misses === 0) this.say({ text: '<b>Drag anywhere on the table</b> to turn the cue, or <b>tap the 1</b> to aim straight at it. When the line turns <b>green</b>, it\u2019s going in.', vo: 'aim', hand: true });
         else this.say({ text: TUTORIAL[0].hint, hideMs: 5000 });
       } else if (step === 1) {
         this.say({ text: 'This one’s at an angle. Put the <b>ghost ball</b> where it touches the 2 on the side away from the glowing pocket. The teal line shows where the 2 will roll.', vo: 'cut' });
@@ -174,7 +174,7 @@ export class Coach {
     if (ev.t === 'aimed' && step === 0 && !this.aimedOnce) {
       this.aimedOnce = true;
       this.say({
-        text: pull ? 'Now <b>pull the power strip down</b> and let go. Easy does it, you don’t need to smash it.' : 'Now set the power on the strip and press <b>Shoot</b>. Easy does it.',
+        text: pull ? 'Now <b>drag the power bar up</b> from the bottom and let go. Easy does it, you don’t need to smash it.' : 'Now set the power on the strip and press <b>Shoot</b>. Easy does it.',
         vo: 'power',
         glow: pull ? '.strip' : '.shoot',
       });

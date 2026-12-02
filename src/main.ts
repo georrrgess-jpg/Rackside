@@ -1,4 +1,5 @@
 import './styles.css';
+import './match.css';
 import { App, debugApi } from './app';
 import { audio } from './audio/engine';
 

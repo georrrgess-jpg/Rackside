@@ -43,17 +43,6 @@
   ],
   "precision": "precise"
  },
- "one-rail-bank": {
-  "witness": [
-   {
-    "ang": -1.32254,
-    "pow": 0.32,
-    "a": 0,
-    "b": 0
-   }
-  ],
-  "precision": "precise"
- },
  "safety-leave": {
   "witness": [
    {
@@ -97,17 +86,6 @@
    }
   ],
   "precision": "relaxed"
- },
- "cushion-first": {
-  "witness": [
-   {
-    "ang": -0.867,
-    "pow": 0.25,
-    "a": 0,
-    "b": 0
-   }
-  ],
-  "precision": "precise"
  },
  "pocket-choice": {
   "witness": [
@@ -169,17 +147,6 @@
   ],
   "precision": "precise"
  },
- "long-bank": {
-  "witness": [
-   {
-    "ang": -2.59042,
-    "pow": 0.5,
-    "a": 0,
-    "b": 0
-   }
-  ],
-  "precision": "precise"
- },
  "hide-behind": {
   "witness": [
    {
@@ -212,17 +179,6 @@
    }
   ],
   "precision": "relaxed"
- },
- "two-rail-route": {
-  "witness": [
-   {
-    "ang": 0.63354,
-    "pow": 0.9,
-    "a": -0.8,
-    "b": 0
-   }
-  ],
-  "precision": "precise"
  },
  "english-exit": {
   "witness": [
@@ -331,17 +287,6 @@
   ],
   "precision": "precise"
  },
- "long-route": {
-  "witness": [
-   {
-    "ang": -0.47391,
-    "pow": 0.75,
-    "a": 0,
-    "b": 0
-   }
-  ],
-  "precision": "precise"
- },
  "stay-for-the-eight": {
   "witness": [
    {
@@ -404,17 +349,6 @@
   ],
   "precision": "relaxed"
  },
- "cs-2": {
-  "witness": [
-   {
-    "ang": -0.42645,
-    "pow": 0.75,
-    "a": 0,
-    "b": 0
-   }
-  ],
-  "precision": "precise"
- },
  "cs-3": {
   "witness": [
    {
@@ -429,17 +363,6 @@
     "a": 0,
     "b": 0,
     "call": 1
-   }
-  ],
-  "precision": "precise"
- },
- "hv-1": {
-  "witness": [
-   {
-    "ang": -1.32254,
-    "pow": 0.32,
-    "a": 0,
-    "b": 0
    }
   ],
   "precision": "precise"
@@ -516,29 +439,6 @@
   ],
   "precision": "precise"
  },
- "md-2": {
-  "witness": [
-   {
-    "ang": 0.66722,
-    "pow": 0.25,
-    "a": 0,
-    "b": 0
-   }
-  ],
-  "precision": "precise"
- },
- "md-3": {
-  "witness": [
-   {
-    "ang": -1.32254,
-    "pow": 0.32,
-    "a": 0,
-    "b": 0,
-    "call": 4
-   }
-  ],
-  "precision": "precise"
- },
  "gr-1": {
   "witness": [
    {
@@ -562,28 +462,6 @@
     "ang": -1.91654,
     "pow": 0.62,
     "a": 0,
-    "b": 0
-   }
-  ],
-  "precision": "precise"
- },
- "ae-1": {
-  "witness": [
-   {
-    "ang": -1.42814,
-    "pow": 0.32,
-    "a": 0,
-    "b": 0
-   }
-  ],
-  "precision": "precise"
- },
- "ae-2": {
-  "witness": [
-   {
-    "ang": 0.63354,
-    "pow": 0.9,
-    "a": -0.8,
     "b": 0
    }
   ],
@@ -631,30 +509,6 @@
     "pow": 0.25,
     "a": 0,
     "b": 0
-   }
-  ],
-  "precision": "precise"
- },
- "ll-3": {
-  "witness": [
-   {
-    "ang": 0.34877,
-    "pow": 0.25,
-    "a": 0,
-    "b": 0
-   },
-   {
-    "ang": -1.28998,
-    "pow": 0.25,
-    "a": 0,
-    "b": 0
-   },
-   {
-    "ang": 1.83415,
-    "pow": 0.25,
-    "a": 0,
-    "b": 0,
-    "call": 1
    }
   ],
   "precision": "precise"
@@ -714,5 +568,151 @@
    }
   ],
   "precision": "relaxed"
+ },
+ "one-rail-bank": {
+  "witness": [
+   {
+    "ang": -1.32494,
+    "pow": 0.32,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "cushion-first": {
+  "witness": [
+   {
+    "ang": -1.005,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "long-bank": {
+  "witness": [
+   {
+    "ang": -2.58802,
+    "pow": 0.32,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "two-rail-route": {
+  "witness": [
+   {
+    "ang": 1.13754,
+    "pow": 0.9,
+    "a": -0.8,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "long-route": {
+  "witness": [
+   {
+    "ang": -0.48591,
+    "pow": 0.9,
+    "a": -0.8,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "cs-2": {
+  "witness": [
+   {
+    "ang": -0.43125,
+    "pow": 0.75,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "hv-1": {
+  "witness": [
+   {
+    "ang": -1.32494,
+    "pow": 0.32,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "md-2": {
+  "witness": [
+   {
+    "ang": 0.66422,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "md-3": {
+  "witness": [
+   {
+    "ang": -1.32494,
+    "pow": 0.32,
+    "a": 0,
+    "b": 0,
+    "call": 4
+   }
+  ],
+  "precision": "precise"
+ },
+ "ae-1": {
+  "witness": [
+   {
+    "ang": -1.42574,
+    "pow": 0.5,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "ae-2": {
+  "witness": [
+   {
+    "ang": 1.13754,
+    "pow": 0.9,
+    "a": -0.8,
+    "b": 0
+   }
+  ],
+  "precision": "precise"
+ },
+ "ll-3": {
+  "witness": [
+   {
+    "ang": 0.34877,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -1.28818,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": 1.80746,
+    "pow": 0.25,
+    "a": 0,
+    "b": 0,
+    "call": 1
+   }
+  ],
+  "precision": "precise"
  }
 }

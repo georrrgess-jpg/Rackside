@@ -1,7 +1,7 @@
 import { PHY } from '../core/table';
 
 /** Rail and frame width around the playing surface, in canonical units. */
-export const RAIL = 38;
+export const RAIL = 31;
 
 export interface Rect {
   x: number;

@@ -1,6 +1,6 @@
 # Rackside
 
-A mobile-first 2D 8-ball game: deterministic table physics, a full house-rules judge, 37 original AI rivals across 14 venues, 32 solvable Academy drills, 12 cups, 8 Club Nights (24 solved encounters), a 60-cue locker, Table Trim, Shot Review, technique tracks and an original six-track soundtrack. Plays in portrait or landscape, with touch, mouse or keyboard. New players meet Velvet, a voiced coach, for a short tutorial; a Daily Table of quests and streaks brings players back. See `docs/UPDATE_REPORT_V4.md` for the latest update, `docs/UPDATE_REPORT_V3.md` for V3 and `docs/UPDATE_REPORT.md` for V2.
+A mobile-first 2D 8-ball game: deterministic table physics, a full house-rules judge, 37 original AI rivals across 14 venues, 32 solvable Academy drills, 12 cups, 8 Club Nights (24 solved encounters), a 60-cue locker, Table Trim, Shot Review, technique tracks and an original six-track soundtrack. Plays in portrait or landscape, with touch, mouse or keyboard. New players meet Velvet, a voiced coach, for a short tutorial; a Daily Table of quests and streaks brings players back. See `docs/UPDATE_REPORT_V5.md` for the latest update (bigger table, pool-style aiming, bottom-up power, shot praise), `docs/UPDATE_REPORT_V4.md` for V4, `docs/UPDATE_REPORT_V3.md` for V3 and `docs/UPDATE_REPORT.md` for V2.
 
 ## Play
 

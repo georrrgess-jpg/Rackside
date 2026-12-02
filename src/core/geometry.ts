@@ -199,3 +199,32 @@ export function nearestPocket(x: number, y: number): number {
 }
 
 export { SEGMENTS };
+
+/**
+ * Pocket the object ball is heading for, from the straight-line guide (no throw or spin), or -1.
+ * `reach` is how far the object ball can travel before its first obstruction (GuideGeom.oLen).
+ * A helper for the Full guide only: it never affects the simulation.
+ */
+export function predictPocket(obx: number, oby: number, ox: number, oy: number, reach: number): number {
+  let best = -1;
+  let bt = Infinity;
+  for (let i = 0; i < POCKETS.length; i++) {
+    const P = POCKETS[i];
+    const dx = P.mx - obx;
+    const dy = P.my - oby;
+    const t = dx * ox + dy * oy;
+    if (t <= 0 || t > reach + 34) continue;
+    const perp = Math.abs(dx * oy - dy * ox);
+    if (P.corner) {
+      if (perp > 17) continue;
+    } else {
+      // side pockets only accept balls arriving at a reasonable angle
+      if (perp > 14 || Math.abs(oy) < 0.4) continue;
+    }
+    if (t < bt) {
+      bt = t;
+      best = i;
+    }
+  }
+  return best;
+}

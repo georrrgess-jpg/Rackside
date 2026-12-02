@@ -7,8 +7,9 @@ export const PHY = {
   H: 440,
   R: 12,
   G: 3390,
-  CM: 31,
-  SM: 27,
+  // pocket mouths: widened ~10% in v5 to make pots more forgiving
+  CM: 34,
+  SM: 30,
   STOP: 3,
   MAXV: 3200,
   MINV: 60,
@@ -26,7 +27,7 @@ export const PHY = {
   MAX_SIM_T: 16,
 } as const;
 
-export const ENGINE_VERSION = 1;
+export const ENGINE_VERSION = 2;
 
 export interface Seg {
   ax: number;
@@ -111,12 +112,12 @@ export const SEGMENTS: Seg[] = buildSegments();
 
 /** Pockets in player-facing order 1..6: TL, TM, TR, BL, BM, BR. */
 export const POCKETS: Pocket[] = [
-  { x: -9, y: -9, r: 19, ax: 2, ay: 2, corner: true, mx: 6, my: 6 },
-  { x: W / 2, y: -17, r: 17, ax: W / 2, ay: -6, corner: false, mx: W / 2, my: 0 },
-  { x: W + 9, y: -9, r: 19, ax: W - 2, ay: 2, corner: true, mx: W - 6, my: 6 },
-  { x: -9, y: H + 9, r: 19, ax: 2, ay: H - 2, corner: true, mx: 6, my: H - 6 },
-  { x: W / 2, y: H + 17, r: 17, ax: W / 2, ay: H + 6, corner: false, mx: W / 2, my: H },
-  { x: W + 9, y: H + 9, r: 19, ax: W - 2, ay: H - 2, corner: true, mx: W - 6, my: H - 6 },
+  { x: -9, y: -9, r: 21, ax: 2, ay: 2, corner: true, mx: 6, my: 6 },
+  { x: W / 2, y: -17, r: 19, ax: W / 2, ay: -6, corner: false, mx: W / 2, my: 0 },
+  { x: W + 9, y: -9, r: 21, ax: W - 2, ay: 2, corner: true, mx: W - 6, my: 6 },
+  { x: -9, y: H + 9, r: 21, ax: 2, ay: H - 2, corner: true, mx: 6, my: H - 6 },
+  { x: W / 2, y: H + 17, r: 19, ax: W / 2, ay: H + 6, corner: false, mx: W / 2, my: H },
+  { x: W + 9, y: H + 9, r: 21, ax: W - 2, ay: H - 2, corner: true, mx: W - 6, my: H - 6 },
 ];
 
 export const FOOT_SPOT = { x: W * 0.75, y: H / 2 };

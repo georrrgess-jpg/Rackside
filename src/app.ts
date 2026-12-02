@@ -4,6 +4,7 @@ import { rival, venue, VENUES, LESSONS, item, cup as getCup, cupRival, night, en
 import { MatchController, Host, StartOpts } from './game/controller';
 import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, CareerUi, ClubUi } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
+import { enterScreen, animateResults } from './ui/fx';
 import { Coach, welcomeScreen } from './ui/onboarding';
 import type { CoachEvent } from './game/controller';
 import { tableLook } from './render/look';
@@ -326,13 +327,14 @@ export class App implements Host {
     if (keepScroll) {
       const sc = this.root.querySelector('.screen');
       if (sc) sc.scrollTop = scroll;
-    }
+    } else enterScreen(this.root, this.reducedMotion());
     this.updateRotateCard();
   }
 
   private showResults(): void {
     this.resultsAt = performance.now();
     this.go('results');
+    animateResults(this.root, this.reducedMotion());
   }
 
   /** Home is portrait-only on handheld devices: show the rotate card when sideways. */

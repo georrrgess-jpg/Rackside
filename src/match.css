@@ -1,0 +1,356 @@
+/* ---------------------------------------------------------------- v5 match HUD
+ * Bigger table: power and spin share a slim column beside the felt; one compact control row
+ * (fine aim, aim wheel, toggles) sits below it. The power bar fills from the bottom up.
+ * Every rule is scoped to .match.v5 so it overrides the older layout without touching menus.
+ */
+.match.v5 .mt-top {
+  padding-top: calc(var(--sat) + 4px);
+  padding-bottom: 2px;
+}
+.match.v5 .mt-status {
+  padding: 1px 10px 3px;
+}
+.match.v5 .status-chip {
+  font-size: 15px;
+  padding: 3px 14px;
+  border-width: 1.5px;
+  background: rgba(30, 21, 50, 0.9);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.match.v5 > .side,
+.match.v5 > .ctrl,
+.match.v5 > .mt-status {
+  position: relative;
+  z-index: 3;
+}
+
+/* ---------- side column: power + spin */
+.match.v5 .side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 6px 0 4px;
+}
+.match.v5 .side .power {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 4px;
+  width: 100%;
+}
+.match.v5 .side .plabel {
+  font-size: 12px;
+  padding: 1px 8px;
+}
+.match.v5 .side .pval {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--amber);
+  min-height: 18px;
+}
+.match.v5 .strip {
+  width: 40px;
+  min-height: 110px;
+  border-radius: 20px;
+  border: 2px solid rgba(201, 189, 230, 0.45);
+  background: linear-gradient(90deg, #120b22, #1d1336 50%, #120b22);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.match.v5 .strip .fill {
+  top: auto;
+  bottom: 4px;
+  border-radius: 14px;
+  background: linear-gradient(0deg, #2bd2c0 0%, #49e4d2 30%, #ffd36a 62%, #ff7a3d 85%, #ff3d5a 100%);
+  background-size: 100% var(--len, 100%);
+  box-shadow: 0 0 14px rgba(73, 228, 210, 0.35);
+  transition: box-shadow 0.2s;
+}
+.match.v5 .strip.hot .fill {
+  box-shadow: 0 0 18px rgba(255, 90, 60, 0.7);
+}
+.match.v5 .strip .ticks {
+  background: repeating-linear-gradient(0deg, transparent 0 calc(10% - 2px), rgba(255, 255, 255, 0.07) calc(10% - 2px) 10%);
+}
+.match.v5 .strip .handle {
+  top: auto;
+  bottom: 2px;
+  height: 22px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #ffffff, #e4dcf2);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 196, 95, 0.0);
+  display: grid;
+  place-items: center;
+}
+.match.v5 .strip .handle i {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: #8a78b0;
+  box-shadow: 0 -5px 0 #b6a8d4, 0 5px 0 #b6a8d4;
+}
+.match.v5 .strip:active .handle,
+.match.v5 .strip.hot .handle {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 0 3px var(--amber);
+}
+.match.v5 .side .spin {
+  flex: 0 0 auto;
+  width: 50px;
+  height: 50px;
+  border-width: 2px;
+}
+.match.v5 .side .spin .cb {
+  width: 40px;
+  height: 40px;
+}
+.match.v5 .side .spin .dot {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+}
+.match.v5 .side .spin .slbl {
+  font-size: 11px;
+  bottom: -9px;
+  padding: 0 5px;
+}
+
+/* ---------- control row: fine aim, wheel, toggles */
+.match.v5 .ctrl {
+  grid-area: ctrl;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.match.v5 .ctrl-row {
+  display: grid;
+  grid-template-columns: 40px minmax(72px, 1fr) 40px;
+  gap: 6px;
+  align-items: center;
+  flex: 1 1 120px;
+}
+.match.v5 .fine {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border-width: 1.5px;
+  box-shadow: 0 2px 0 #1b1230;
+}
+.match.v5 .fine svg {
+  width: 20px;
+  height: 20px;
+}
+.match.v5 .aimwheel {
+  position: relative;
+  height: 40px;
+  border-radius: 12px;
+  overflow: hidden;
+  touch-action: none;
+  cursor: ew-resize;
+  background: linear-gradient(180deg, #2a1e46, #1a1230);
+  border: 1.5px solid #7f63b3;
+  box-shadow: inset 0 6px 10px rgba(0, 0, 0, 0.45), inset 0 -6px 10px rgba(0, 0, 0, 0.45);
+}
+.match.v5 .aimwheel .aw-ridges {
+  position: absolute;
+  inset: 4px 0;
+  background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.0) 0 6px, rgba(255, 255, 255, 0.28) 6px 8px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+}
+.match.v5 .aimwheel .aw-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: rgba(201, 189, 230, 0.75);
+  pointer-events: none;
+}
+.match.v5 .aimwheel.on {
+  border-color: var(--amber);
+}
+.match.v5 .toggles {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.match.v5 .tg {
+  min-height: 32px;
+  padding: 3px 10px;
+  font-size: 12.5px;
+  border-radius: 10px;
+}
+.match.v5 .shoot {
+  min-height: 46px;
+  font-size: 24px;
+}
+
+/* ---------- portrait */
+.match.v5.portrait {
+  grid-template-columns: minmax(0, 1fr) 50px;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'top top' 'lesson lesson' 'status status' 'slot side' 'ctrl ctrl';
+}
+.match.v5.portrait.left {
+  grid-template-columns: 50px minmax(0, 1fr);
+  grid-template-areas: 'top top' 'lesson lesson' 'status status' 'side slot' 'ctrl ctrl';
+}
+.match.v5.portrait .table-slot {
+  margin: 2px 2px 2px calc(var(--sal) + 4px);
+}
+.match.v5.portrait.left .table-slot {
+  margin: 2px calc(var(--sar) + 4px) 2px 2px;
+}
+.match.v5.portrait .side {
+  padding-right: calc(var(--sar) + 6px);
+}
+.match.v5.portrait.left .side {
+  padding-right: 0;
+  padding-left: calc(var(--sal) + 6px);
+}
+.match.v5.portrait .ctrl {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  padding: 4px calc(var(--sar) + 10px) calc(var(--sab) + 8px) calc(var(--sal) + 10px);
+}
+.match.v5.portrait .ctrl .toggles {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+}
+.match.v5.portrait .ctrl .shoot {
+  flex: 1 1 100%;
+}
+
+/* ---------- landscape: table | power+spin | controls (status moves into the controls column) */
+.match.v5.landscape {
+  grid-template-columns: minmax(0, 1fr) 52px 156px;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: 'top top top' 'lesson side ctrl' 'slot side ctrl';
+}
+.match.v5.landscape.left {
+  grid-template-columns: 156px 52px minmax(0, 1fr);
+  grid-template-areas: 'top top top' 'ctrl side lesson' 'ctrl side slot';
+}
+.match.v5.landscape .side {
+  padding: 4px 0 calc(var(--sab) + 6px);
+}
+.match.v5.landscape .table-slot {
+  margin: 2px 4px calc(var(--sab) + 4px) calc(var(--sal) + 6px);
+}
+.match.v5.landscape.left .table-slot {
+  margin: 2px calc(var(--sar) + 6px) calc(var(--sab) + 4px) 4px;
+}
+.match.v5.landscape .ctrl {
+  grid-row: 2 / span 2;
+  justify-content: center;
+  padding: 4px calc(var(--sar) + 10px) calc(var(--sab) + 8px) 6px;
+  gap: 10px;
+}
+.match.v5.landscape.left .ctrl {
+  padding: 4px 6px calc(var(--sab) + 8px) calc(var(--sal) + 10px);
+}
+.match.v5.landscape .ctrl .mt-status {
+  padding: 0;
+}
+.match.v5.landscape .ctrl .status-chip {
+  white-space: normal;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.2;
+  border-radius: 14px;
+  padding: 6px 10px;
+}
+.match.v5.landscape .ctrl-row {
+  flex: 0 0 auto;
+  grid-template-columns: 36px minmax(0, 1fr) 36px;
+}
+.match.v5.landscape .fine {
+  width: 36px;
+  height: 40px;
+}
+.match.v5.landscape .toggles {
+  justify-content: center;
+}
+.match.v5.landscape .mt-top {
+  padding-top: calc(var(--sat) + 2px);
+}
+.match.v5.landscape .lesson-card {
+  margin-right: 4px;
+}
+@media (max-height: 420px) {
+  .match.v5.landscape .tg {
+    min-height: 30px;
+    font-size: 12px;
+    padding: 2px 8px;
+  }
+}
+
+/* ---------- tiny phones */
+@media (max-width: 350px) {
+  .match.v5.portrait {
+    grid-template-columns: minmax(0, 1fr) 46px;
+  }
+  .match.v5.portrait.left {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  .match.v5 .strip {
+    width: 36px;
+  }
+  .match.v5 .tg {
+    padding: 3px 7px;
+    font-size: 12px;
+  }
+}
+
+/* ---------- streak + praise HUD */
+.match.v5 .streak-badge {
+  position: absolute;
+  z-index: 46;
+  left: 50%;
+  transform: translate(-50%, 0) scale(0.6);
+  opacity: 0;
+  pointer-events: none;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: 0.5px;
+  color: #2a1207;
+  background: linear-gradient(180deg, #ffe08a, #ff9a3c);
+  box-shadow: 0 6px 20px rgba(255, 120, 40, 0.55);
+  transition: transform 0.25s cubic-bezier(0.2, 1.6, 0.4, 1), opacity 0.2s;
+  white-space: nowrap;
+}
+.match.v5 .streak-badge.show {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+.reduced .match.v5 .streak-badge {
+  transition: none;
+}
+/* keep the aim row and the toggles on one line on phones */
+.match.v5.portrait .ctrl-row {
+  grid-template-columns: 36px minmax(56px, 1fr) 36px;
+  gap: 5px;
+}
+.match.v5.portrait .fine {
+  width: 36px;
+}
+.match.v5.portrait .tg {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.match.v5.portrait .ctrl {
+  gap: 6px;
+  column-gap: 8px;
+}
