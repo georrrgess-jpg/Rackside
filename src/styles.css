@@ -2193,6 +2193,13 @@ textarea {
   margin-left: auto;
   white-space: nowrap;
 }
+/* narrow phones: filters wrap instead of pushing the collection count off the edge */
+@media (max-width: 360px) {
+  .chip-row:has(> .count) {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
 .chip-btn {
   flex: none;
   min-height: 40px;

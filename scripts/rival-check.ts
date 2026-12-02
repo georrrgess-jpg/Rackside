@@ -18,9 +18,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { thinkSync, candidates, bestChance, type AiProfile } from '../src/core/ai';
 import { newRack, placeCueBall, playHeadless, type MatchCore } from '../src/core/match';
-import { mixSeed } from '../src/core/rng';
-import { cloneBalls, type Ball } from '../src/core/physics';
-import { cloneRules, type RulesState } from '../src/core/rules';
+import { mixSeed, mulberry32 } from '../src/core/rng';
+import { cloneBalls, makeBall, canPlace, applyStrike, strikeVec, run, type Ball } from '../src/core/physics';
+import { cloneRules, newRules, judge, type RulesState } from '../src/core/rules';
 import { rival } from '../src/game/data';
 import { V8_RIVALS, V8_VENUES } from '../src/game/chapters8';
 import { SPOTS, spotTable, readDecision, type ShotRead } from './rival-spots';
@@ -38,9 +38,7 @@ const EARLY = [
   { id: 'dex', gate: 420 },
   { id: 'ines', gate: 420 },
 ];
-const CONTESTED = 60;
 const VENUE_ORDER = V8_VENUES.map((v) => v.id);
-const venueOf = (id: string) => V8_RIVALS.find((r) => r.id === id)?.venue ?? '';
 const prof = (id: string): AiProfile => (V8_RIVALS.find((r) => r.id === id) ?? rival(id)).ai;
 /** one fixed eye judges every leave, so leave quality compares across rivals */
 const LEAVE_EYE = rival(REF_MID).ai;
@@ -135,52 +133,60 @@ function playRack(seed: number, me: AiProfile, ref: AiProfile, meBreaks: boolean
   return won;
 }
 
-function runJob(j: Job, racks: number, salt: number): RackStat {
+/** every rival meets its reference on the same seeded racks (common random numbers), alternating the break */
+function runJob(j: Job, racks: number): RackStat {
   const st = blank();
   const me = prof(j.id);
   const ref = prof(j.ref);
-  for (let g = 0; g < racks; g++) playRack(50021 * (salt + 1) + g * 7 + 3, me, ref, g % 2 === 0, st);
+  for (let g = 0; g < racks; g++) playRack(50021 + g * 7, me, ref, g % 2 === 0, st);
   return st;
 }
 
 // ------------------------------------------------------------------ spot checks
-export interface SpotAgg {
-  reads: number;
-  banks: number;
-  combos: number;
-  safeties: number;
-  pow: number;
-  travel: number;
-  draw: number;
-  follow: number;
-  cut: number;
-  pots: number;
+type Pos = { balls: Ball[]; rules: RulesState };
+export interface Pools {
+  /** an easy direct pot is on: separates planning (leave) and pace */
+  open: Pos[];
+  /** only a doubtful direct pot (reference chance 0.1 to 0.5): pot-or-safety decisions */
+  contested: Pos[];
+  /** no direct pot, but a one-rail bank is makeable: bank appetite */
+  bank: Pos[];
+  /** a two-ball combination is on: combination appetite */
+  combo: Pos[];
+}
+
+function seatZero(m: { balls: Ball[]; rules: RulesState }, side: 0 | 1): Pos {
+  const rules = cloneRules(m.rules);
+  if (side === 1) {
+    rules.groups = [rules.groups[1], rules.groups[0]];
+    rules.turn = 0;
+  }
+  return { balls: cloneBalls(m.balls), rules };
 }
 
 /**
- * Contested positions from seeded reference self-play: side to move has no ball in hand and no
- * easy direct pot (best direct chance under 0.55 for the reference), so banks, combinations and
- * safeties are live options. Every position is presented from side 0's seat.
+ * Shared positions. Open and contested ones come from seeded reference self-play (Sena v Sena);
+ * bank and combination positions are seeded random tables filtered to have that option on, since
+ * they are rare in racks. Every position is presented from side 0's seat.
  */
-function contestedPositions(n: number): { balls: Ball[]; rules: RulesState }[] {
-  const out: { balls: Ball[]; rules: RulesState }[] = [];
+function buildPools(): Pools {
   const ref = prof(REF_MID);
-  for (let seed = 1; out.length < n && seed < 400; seed++) {
+  const pools: Pools = { open: [], contested: [], bank: [], combo: [] };
+  for (let seed = 1; seed < 200 && (pools.open.length < 40 || pools.contested.length < 60); seed++) {
     const m = newRack('pos' + seed, 9000 + seed, 0, 0);
     let shots = 0;
-    let taken = 0;
-    while (!m.result && shots < 40 && out.length < n && taken < 2) {
+    let o = 0;
+    let c = 0;
+    while (!m.result && shots < 40) {
       const side = m.rules.turn;
       if (!m.rules.isBreak && m.rules.bih === 'none' && m.balls[0].on) {
         const top = candidates(m.balls, m.rules, side, ref, false)[0]?.chance ?? 0;
-        if (top < 0.55) {
-          const rules = cloneRules(m.rules);
-          if (side === 1) {
-            rules.groups = [rules.groups[1], rules.groups[0]];
-            rules.turn = 0;
-          }
-          out.push({ balls: cloneBalls(m.balls), rules });
-          taken++;
+        if (top >= 0.6 && o < 2 && pools.open.length < 40) {
+          pools.open.push(seatZero(m, side));
+          o++;
+        } else if (top >= 0.1 && top < 0.5 && c < 2 && pools.contested.length < 60) {
+          pools.contested.push(seatZero(m, side));
+          c++;
         }
       }
       const d = thinkSync(m.balls, m.rules, side, ref, mixSeed(seed, shots, 77));
@@ -189,27 +195,84 @@ function contestedPositions(n: number): { balls: Ball[]; rules: RulesState }[] {
       shots++;
     }
   }
-  return out;
+  const rng = mulberry32(4242);
+  const banker = { ...ref, bank: 1 };
+  const comber = { ...ref, combo: true };
+  for (let t = 0; t < 200000 && (pools.bank.length < 40 || pools.combo.length < 40); t++) {
+    const balls: Ball[] = [];
+    for (let n = 0; n <= 15; n++) {
+      const b = makeBall(n, -100, -100);
+      b.on = false;
+      balls[n] = b;
+    }
+    const solids = [1, 2, 3, 4, 5, 6, 7].sort(() => rng.next() - 0.5).slice(0, 1 + Math.floor(rng.next() * 3));
+    const stripes = [9, 10, 11, 12, 13, 14, 15].sort(() => rng.next() - 0.5).slice(0, 2 + Math.floor(rng.next() * 5));
+    for (const n of [0, 8, ...solids, ...stripes])
+      for (let k = 0; k < 40; k++) {
+        const x = Math.round(30 + rng.next() * 820);
+        const y = Math.round(30 + rng.next() * 380);
+        if (canPlace(balls, x, y, false, n)) {
+          balls[n] = makeBall(n, x, y);
+          break;
+        }
+      }
+    const rules = newRules(0);
+    rules.isBreak = false;
+    rules.bih = 'none';
+    rules.open = false;
+    rules.groups = ['solid', 'stripe'];
+    const direct = candidates(balls, rules, 0, ref, false)[0]?.chance ?? 0;
+    if (direct >= 0.35) continue;
+    // a bank the reference eye rates as a middling chance and that really drops on its planned line
+    const banks = candidates(balls, rules, 0, banker, true).filter((x) => x.bank && x.chance >= 0.08 && x.chance <= 0.5);
+    const real = banks.some((c) => {
+      const B = cloneBalls(balls);
+      applyStrike(B, strikeVec({ ang: c.ang, pow: c.pow, a: 0, b: 0 }));
+      run(B);
+      return B[c.target].pk === c.pocket && B[0].on;
+    });
+    if (pools.bank.length < 40 && real) pools.bank.push({ balls, rules });
+    else if (pools.combo.length < 40 && candidates(balls, rules, 0, comber, false).some((x) => x.combo && x.chance >= 0.15)) pools.combo.push({ balls, rules });
+  }
+  return pools;
 }
 
-function spotAgg(id: string, positions: { balls: Ball[]; rules: RulesState }[], seeds: number[]): SpotAgg {
+export interface PoolAgg {
+  reads: number;
+  banks: number;
+  combos: number;
+  safeties: number;
+  pots: number;
+  pow: number;
+  cut: number;
+  travel: number;
+  /** next-shot chance left by the planned (noiseless) stroke, 0 when it does not keep the turn */
+  leave: number;
+}
+
+function poolAgg(id: string, ps: Pos[], seeds: number[], withLeave: boolean): PoolAgg {
   const p = prof(id);
-  const a: SpotAgg = { reads: 0, banks: 0, combos: 0, safeties: 0, pow: 0, travel: 0, draw: 0, follow: 0, cut: 0, pots: 0 };
-  positions.forEach((pos, i) => {
+  const a: PoolAgg = { reads: 0, banks: 0, combos: 0, safeties: 0, pots: 0, pow: 0, cut: 0, travel: 0, leave: 0 };
+  ps.forEach((pos, i) => {
     for (const s of seeds) {
       const d = thinkSync(pos.balls, pos.rules, 0, p, mixSeed(s, i, 31));
-      const r = readDecision(pos.balls, pos.rules, 0, p, d, true);
+      const r = readDecision(pos.balls, pos.rules, 0, p, d, withLeave);
       a.reads++;
       if (r.bank) a.banks++;
       if (r.combo) a.combos++;
       if (r.safety) a.safeties++;
-      a.pow += r.pow;
-      a.travel += r.travel;
       if (r.kind === 'pot' || r.kind === 'bank') {
         a.pots++;
-        if (r.spin < -0.3) a.draw++;
-        if (r.spin > 0.3) a.follow++;
+        a.pow += r.pow;
         a.cut += r.cut;
+      }
+      if (withLeave) {
+        a.travel += r.travel;
+        const B = cloneBalls(pos.balls);
+        applyStrike(B, strikeVec(d.intended));
+        const sim = run(B);
+        const j = judge(pos.rules, pos.balls, sim.events, B, d.call);
+        if (j.continueTurn && !j.foul) a.leave += bestChance(B, j.next, 0, LEAVE_EYE);
       }
     }
   });
@@ -224,31 +287,34 @@ if (args[0] === '--shard') {
   const shards = Number(sn);
   const racks = Number(racksS);
   const res: Record<string, unknown> = {};
-  const all = jobs();
-  all.forEach((j, idx) => {
+  jobs().forEach((j, idx) => {
     if (idx % shards !== shard) return;
-    res[`rack:${j.id}:${j.ref}`] = runJob(j, racks, idx);
+    res[`rack:${j.id}:${j.ref}`] = runJob(j, racks);
   });
-  // spot checks are split by rival
-  const positions = contestedPositions(CONTESTED);
+  const pools = JSON.parse(readFileSync(join(dir, 'pools.json'), 'utf8')) as Pools;
   const ids = [...V8_RIVALS.map((r) => r.id), ...EARLY.map((e) => e.id)];
   ids.forEach((id, idx) => {
     if (idx % shards !== shard) return;
-    res[`contested:${id}`] = spotAgg(id, positions, [11, 23]);
+    res[`pool:${id}`] = {
+      open: poolAgg(id, pools.open, [11], true),
+      contested: poolAgg(id, pools.contested, [11, 23], false),
+      bank: poolAgg(id, pools.bank, [11, 23], false),
+      combo: poolAgg(id, pools.combo, [11, 23], false),
+    };
     const spots: Record<string, ShotRead[]> = {};
     for (const s of SPOTS) {
       const { balls, rules } = spotTable(s);
       spots[s.id] = [101, 202, 303].map((seed) => {
         const d = thinkSync(balls, rules, 0, prof(id), seed);
         const r = readDecision(balls, rules, 0, prof(id), d, true);
-        return { ...r, pow: +r.pow.toFixed(3), spin: +r.spin.toFixed(2), travel: Math.round(r.travel) };
+        return { ...r, pow: +r.pow.toFixed(3), spin: +r.spin.toFixed(2), cut: +r.cut.toFixed(3), travel: Math.round(r.travel) };
       });
     }
     res[`spot:${id}`] = spots;
   });
   writeFileSync(join(dir, `shard-${shard}.json`), JSON.stringify(res));
 } else {
-  await main(Number(args[0] ?? 24), Number(args[1] ?? 4));
+  await main(Number(args[0] ?? 100), Number(args[1] ?? 4));
 }
 
 // ------------------------------------------------------------------ report
@@ -256,6 +322,8 @@ async function main(racks: number, workers: number) {
   const t0 = Date.now();
   const dir = join(tmpdir(), `rival-check-${process.pid}`);
   mkdirSync(dir, { recursive: true });
+  const shared = buildPools();
+  writeFileSync(join(dir, 'pools.json'), JSON.stringify(shared));
   await Promise.all(
     Array.from({ length: workers }, (_, i) =>
       new Promise<void>((ok, bad) => {
@@ -269,7 +337,7 @@ async function main(racks: number, workers: number) {
   rmSync(dir, { recursive: true, force: true });
 
   const rk = (id: string, ref: string) => raw[`rack:${id}:${ref}`] as RackStat | undefined;
-  const con = (id: string) => raw[`contested:${id}`] as SpotAgg;
+  const pool = (id: string) => raw[`pool:${id}`] as Record<keyof Pools, PoolAgg>;
   const r3 = (x: number) => +x.toFixed(3);
   const rackRow = (s: RackStat) => ({
     racks: s.racks,
@@ -292,15 +360,20 @@ async function main(racks: number, workers: number) {
     drawPct: r3((100 * s.draw) / Math.max(1, s.potShots)),
     followPct: r3((100 * s.follow) / Math.max(1, s.potShots)),
   });
-  const conRow = (a: SpotAgg) => ({
+  const poolRow = (a: PoolAgg) => ({
     reads: a.reads,
     bankPct: r3((100 * a.banks) / a.reads),
     comboPct: r3((100 * a.combos) / a.reads),
     safetyPct: r3((100 * a.safeties) / a.reads),
-    power: r3(a.pow / a.reads),
-    cueTravel: Math.round(a.travel / a.reads),
+    potPower: r3(a.pow / Math.max(1, a.pots)),
     potCut: r3(a.cut / Math.max(1, a.pots)),
+    cueTravel: Math.round(a.travel / a.reads),
+    leaveChance: r3(a.leave / a.reads),
   });
+  const pools = (id: string) => {
+    const p = pool(id);
+    return { open: poolRow(p.open), contested: poolRow(p.contested), bank: poolRow(p.bank), combo: poolRow(p.combo) };
+  };
 
   const rivals = V8_RIVALS.map((r) => {
     const early = rk(r.id, REF_EARLY);
@@ -312,11 +385,11 @@ async function main(racks: number, workers: number) {
       ai: r.ai,
       vsMia: early ? rackRow(early) : undefined,
       vsSena: m ? rackRow(m) : undefined,
-      contested: conRow(con(r.id)),
+      pools: pools(r.id),
       spots: raw[`spot:${r.id}`],
     };
   });
-  const early = EARLY.map((e) => ({ id: e.id, gate: e.gate, ai: prof(e.id), vsMia: rackRow(rk(e.id, REF_EARLY)!), contested: conRow(con(e.id)) }));
+  const early = EARLY.map((e) => ({ id: e.id, gate: e.gate, ai: prof(e.id), vsMia: rackRow(rk(e.id, REF_EARLY)!), pools: pools(e.id) }));
 
   // ---------------------------------------------------------------- checks
   type Chk = { venue: string; claim: string; pass: boolean; detail: string };
@@ -334,51 +407,51 @@ async function main(racks: number, workers: number) {
     const y = f(b);
     checks.push({ venue, claim: `${a} ${label} more than ${b}`, pass: x > y + margin, detail: `${r3(x)} vs ${r3(y)} (margin ${margin})` });
   };
-  // decision rates per 100 decisions: contested positions plus every rack shot
-  const bank = (id: string) => R(id).contested.bankPct + pooled(id).bankTriesPer100;
-  const combo = (id: string) => R(id).contested.comboPct + pooled(id).comboTriesPer100;
-  const safe = (id: string) => R(id).contested.safetyPct + pooled(id).safetiesPer100;
+  // style metrics: decision shares (%) on the matching shared pool; pace and cut from every rack pot; leave from the open pool
+  const bank = (id: string) => R(id).pools.bank.bankPct;
+  const combo = (id: string) => R(id).pools.combo.comboPct;
+  const safe = (id: string) => R(id).pools.contested.safetyPct;
   const power = (id: string) => pooled(id).potPower;
   const straight = (id: string) => pooled(id).potCut;
-  const leave = (id: string) => pooled(id).leaveChance;
+  const leave = (id: string) => R(id).pools.open.leaveChance;
   // Maple Rec
-  more('maple-rec', 'benny', 'nell', 'tries banks', bank, 2);
+  more('maple-rec', 'benny', 'nell', 'tries banks', bank, 5);
   more('maple-rec', 'benny', 'nell', 'hits harder (planned pot power)', power, 0.01);
   more('maple-rec', 'nell', 'benny', 'picks straighter pots (mean cut cosine)', straight, 0.01);
-  more('maple-rec', 'jo', 'benny', 'leaves a better next shot', leave, 0.02);
+  more('maple-rec', 'jo', 'benny', 'leaves a better next shot (Benny leaves it loose)', leave, 0.02);
   // Bowling Annex
-  more('bowling-annex', 'milo', 'kitra', 'tries combinations', combo, 2);
-  more('bowling-annex', 'milo', 'piper', 'tries combinations', combo, 2);
+  more('bowling-annex', 'milo', 'kitra', 'tries combinations', combo, 5);
+  more('bowling-annex', 'milo', 'piper', 'tries combinations', combo, 5);
   more('bowling-annex', 'kitra', 'milo', 'hits harder (planned pot power)', power, 0.005);
   more('bowling-annex', 'piper', 'kitra', 'leaves a better next shot', leave, 0.02);
   // Brickworks
-  more('brickworks', 'rue', 'cal', 'tries banks', bank, 2);
-  more('brickworks', 'vera', 'rue', 'plays safeties', safe, 3);
-  more('brickworks', 'vera', 'cal', 'plays safeties', safe, 3);
-  more('brickworks', 'cal', 'rue', 'leaves a better next shot', leave, 0.01);
+  more('brickworks', 'rue', 'cal', 'tries banks', bank, 5);
+  more('brickworks', 'vera', 'rue', 'plays safeties', safe, 5);
+  more('brickworks', 'vera', 'cal', 'plays safeties', safe, 5);
+  more('brickworks', 'vera', 'cal', 'moves the cue ball further (Cal: compact stun leaves)', (id) => R(id).pools.open.cueTravel, 10);
   // Sunset Motel
   more('sunset-motel', 'marcel', 'skye', 'hits harder (Skye plays soft)', power, 0.01);
-  more('sunset-motel', 'tali', 'skye', 'plays safeties', safe, 3);
-  more('sunset-motel', 'marcel', 'skye', 'tries banks', bank, 2);
+  more('sunset-motel', 'tali', 'skye', 'plays safeties', safe, 5);
+  more('sunset-motel', 'marcel', 'skye', 'tries banks', bank, 5);
   // Cedar Lodge
-  more('cedar-lodge', 'rhea', 'anton', 'plays safeties', safe, 3);
-  more('cedar-lodge', 'rhea', 'hollis', 'plays safeties', safe, 3);
-  more('cedar-lodge', 'hollis', 'anton', 'tries banks', bank, 2);
+  more('cedar-lodge', 'rhea', 'anton', 'plays safeties', safe, 5);
+  more('cedar-lodge', 'rhea', 'hollis', 'plays safeties', safe, 5);
+  more('cedar-lodge', 'hollis', 'anton', 'tries banks', bank, 5);
   more('cedar-lodge', 'anton', 'rhea', 'leaves a better next shot', leave, 0.01);
   // Marble Gallery
-  more('marble-gallery', 'ivo', 'dahlia', 'tries combinations', combo, 2);
-  more('marble-gallery', 'ivo', 'zuri', 'tries combinations', combo, 2);
-  more('marble-gallery', 'dahlia', 'zuri', 'tries banks (Zuri avoids them)', bank, 1);
+  more('marble-gallery', 'ivo', 'dahlia', 'tries combinations', combo, 5);
+  more('marble-gallery', 'ivo', 'zuri', 'tries combinations', combo, 5);
+  more('marble-gallery', 'dahlia', 'zuri', 'tries banks (Zuri avoids them)', bank, 5);
   more('marble-gallery', 'ivo', 'dahlia', 'hits harder (Dahlia: stop and draw)', power, 0.01);
   // Seabreak Ferry
-  more('seabreak-ferry', 'bram', 'lark', 'plays safeties', safe, 3);
-  more('seabreak-ferry', 'uma', 'lark', 'plays safeties (two-way)', safe, 3);
-  more('seabreak-ferry', 'lark', 'uma', 'tries banks (rail routes)', bank, 1);
+  more('seabreak-ferry', 'bram', 'lark', 'plays safeties', safe, 5);
+  more('seabreak-ferry', 'uma', 'lark', 'plays safeties (two-way)', safe, 5);
+  more('seabreak-ferry', 'lark', 'uma', 'tries banks (rail routes)', bank, 5);
   // Gilded Hotel
-  more('gilded-hotel', 'dorian', 'celeste', 'tries banks', bank, 2);
-  more('gilded-hotel', 'esme', 'celeste', 'tries combinations', combo, 2);
+  more('gilded-hotel', 'dorian', 'celeste', 'tries banks', bank, 5);
+  more('gilded-hotel', 'esme', 'celeste', 'tries combinations', combo, 5);
   more('gilded-hotel', 'celeste', 'dorian', 'picks straighter pots (refuses thin cuts)', straight, 0.01);
-  more('gilded-hotel', 'dorian', 'celeste', 'plays safeties', safe, 2);
+  more('gilded-hotel', 'dorian', 'celeste', 'plays safeties', safe, 5);
 
   // difficulty: venue means of win rate against Mia (first two venues) and Sena (Bowling Annex onward)
   const venueMean = (v: string, f: (id: string) => number) => {
@@ -412,7 +485,7 @@ async function main(racks: number, workers: number) {
     generated: 'npx vite-node scripts/rival-check.ts ' + racks,
     racksPerPairing: racks,
     references: { early: REF_EARLY, mid: REF_MID },
-    contestedPositions: CONTESTED,
+    poolSizes: { open: shared.open.length, contested: shared.contested.length, bank: shared.bank.length, combo: shared.combo.length },
     seconds: Math.round((Date.now() - t0) / 1000),
     rivals,
     early,
