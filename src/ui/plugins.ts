@@ -28,6 +28,8 @@ export interface PluginHost {
   sandboxOwner: { onResult(r: import('../game/controller').SandboxResult): void; onExit(): void } | null;
   /** stop the running match without settling anything */
   leaveMatch(): void;
+  /** run `then` now, or after the player confirms conceding a saved rack */
+  withLiveCheck(then: () => void): void;
 }
 
 export interface ScreenPlugin {

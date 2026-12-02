@@ -1,5 +1,7 @@
+import { RATING, TIERS, MILESTONES, expected, updateRating, tierOf } from './rating';
+import { profile } from './ranked';
 import { ECONOMY, VENUES, GOALS, LESSONS, RIVALS, TRACKS, DECOR_SETS, LEVELS, ITEMS, NIGHTS, NIGHT_TIERS, night, goal, item, lesson, cup, rival, venue, BRASS_RAIL_RACKS, Venue, Slot, Track } from './data';
-import type { SaveData, LiveMatch, ResultSummary } from './save';
+import type { SaveData, LiveMatch, ResultSummary, RankedSummary } from './save';
 import { trackDaily } from './daily';
 import type { Judgement } from '../core/rules';
 
@@ -319,6 +321,94 @@ function tipFor(j: Judgement | null, live: LiveMatch, win: boolean): string {
  * rival wins, signature cues, ledgers, cup state and clearing the live match all happen in one
  * new save object.
  */
+/**
+ * Ranked: rating, placement, tier rewards and Milestones for a finished ranked rack. Runs inside
+ * settleRack under the same result id, so a replayed or duplicated settlement credits nothing twice.
+ * A confirmed concession is a rated loss with no Milestone step; a restart is not rated.
+ */
+function settleRanked(s: SaveData, live: LiveMatch, eligible: boolean, now: number, earned: string[]): RankedSummary | undefined {
+  const rk = s.ranked;
+  const core = live.core;
+  const info = live.ranked;
+  if (!info || !core.result) return undefined;
+  const reason = core.result.reason;
+  const rated = reason !== 'restart';
+  const win = core.result.winner === 0 && reason !== 'conceded';
+  const before = rk.rating;
+  const tierBefore = tierOf(before).id;
+  const placement = rk.placement < RATING.placementRacks;
+  const stepsBefore = rk.steps;
+  let after = before;
+  let exp = expected(before, info.oppRating);
+  if (rated) {
+    const u = updateRating(before, info.oppRating, win ? 1 : 0, placement ? RATING.kPlacement : RATING.kEstablished);
+    after = u.rating;
+    exp = u.expected;
+    rk.rating = after;
+    rk.games++;
+    if (placement) rk.placement++;
+    rk.lossStreak = win ? 0 : rk.lossStreak + 1;
+    const opp = profile(info.profileId);
+    if (opp) rk.recent = [...rk.recent, opp.rival].slice(-6);
+    rk.history = [...rk.history, { id: info.matchId, opp: info.profileId, oppRating: info.oppRating, before, after, r: (win ? 'W' : reason === 'conceded' ? 'C' : 'L') as 'W' | 'L' | 'C', at: now }].slice(-20);
+  }
+  const placed = placement && rk.placement >= RATING.placementRacks;
+  // tier rewards: only once placement is done; first promotion into a tier credits it once
+  const promoted: string[] = [];
+  if (rk.placement >= RATING.placementRacks) {
+    rk.peak = placed ? after : Math.max(rk.peak, after);
+    for (const t of TIERS) {
+      if (after < t.min || rk.tiers.includes(t.id)) continue;
+      rk.tiers.push(t.id);
+      promoted.push(t.id);
+      for (const it of t.rewards) {
+        if (it.startsWith('trophy-')) {
+          if (!s.trophies.includes(it)) s.trophies.push(it);
+        } else if (!s.owned.includes(it)) {
+          s.owned.push(it);
+          earned.push(it);
+        }
+      }
+    }
+  }
+  // Milestones: eligible racks only (forfeits and aborted racks never count)
+  const milestones: string[] = [];
+  if (rated && eligible && reason !== 'conceded') {
+    rk.steps += win ? 2 : 1;
+    for (const m of MILESTONES) {
+      if (rk.steps < m.steps || rk.stepRewards.includes(m.steps)) continue;
+      rk.stepRewards.push(m.steps);
+      if (!s.owned.includes(m.item)) {
+        s.owned.push(m.item);
+        earned.push(m.item);
+      }
+      milestones.push(m.item);
+    }
+  }
+  if (rk.pending?.matchId === info.matchId) rk.pending = null;
+  return {
+    matchId: info.matchId,
+    profileId: info.profileId,
+    oppRating: info.oppRating,
+    before,
+    after,
+    delta: after - before,
+    expected: exp,
+    placement,
+    placementDone: rk.placement,
+    placed,
+    tierBefore,
+    tierAfter: tierOf(after).id,
+    promoted,
+    peak: rk.peak,
+    stepsBefore,
+    stepsAfter: rk.steps,
+    milestones,
+    rated,
+    lossStreak: rk.lossStreak,
+  };
+}
+
 export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { save: SaveData; summary: ResultSummary; duplicate: boolean } {
   const core = live.core;
   const id = `${core.id}:${core.rackNo}`;
@@ -417,7 +507,8 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
 
   // rival wins and signature cues
   let rivalFirstWin = false;
-  if (el.eligible && el.win) {
+  // Ranked wins never count toward Career rival progress or signature cues
+  if (el.eligible && el.win && live.mode !== 'ranked') {
     const prev = s.rivalWins[live.rivalId] ?? 0;
     s.rivalWins[live.rivalId] = prev + 1;
     rivalFirstWin = prev === 0;
@@ -490,9 +581,11 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
       }
       if (over) s.cupRun = null;
     }
-  } else if (live.mode !== 'cup') {
+  } else if (live.mode !== 'cup' && live.mode !== 'ranked') {
     s.nextBreaker = core.breaker === 0 ? 1 : 0;
   }
+
+  const rankedInfo = live.mode === 'ranked' ? settleRanked(s, live, el.eligible, now, earned) : undefined;
 
   const led = grantLedgers(s);
   earned.push(...led.earned);
@@ -536,7 +629,12 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     rivalFirstWin,
     decor: led.set,
     daily: dailyDone,
+    ranked: rankedInfo,
   };
+  if (rankedInfo) {
+    summary.title = reasonConceded ? 'Conceded: rated loss' : win ? 'Ranked win' : 'Ranked loss';
+    if (reasonConceded) summary.detail = 'A confirmed concession counts as a rated loss, with no Milestone progress.';
+  }
   if (pinId && pv1?.done) s.pin = null;
   s.processed.push(id);
   if (s.processed.length > 300) s.processed = s.processed.slice(-300);

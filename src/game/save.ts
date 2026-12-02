@@ -68,6 +68,31 @@ export interface RankedResultRow {
   r: 'W' | 'L' | 'C';
   at: number;
 }
+export interface RankedSummary {
+  matchId: string;
+  profileId: string;
+  oppRating: number;
+  before: number;
+  after: number;
+  delta: number;
+  expected: number;
+  placement: boolean;
+  /** placement racks done after this one (0-5) */
+  placementDone: number;
+  /** placement finished with this rack */
+  placed: boolean;
+  tierBefore: string;
+  tierAfter: string;
+  /** tier ids promoted into for the first time (rewards credited) */
+  promoted: string[];
+  peak: number;
+  stepsBefore: number;
+  stepsAfter: number;
+  /** milestone item ids earned by this rack */
+  milestones: string[];
+  rated: boolean;
+  lossStreak: number;
+}
 export interface RankedState {
   rating: number;
   /** rated racks completed (placement included) */
@@ -161,6 +186,8 @@ export interface ResultSummary {
   night?: { id: string; stars: number[]; paidBefore: number; paidAfter: number; bestBefore: number };
   /** Daily Table quests completed by this result */
   daily?: string[];
+  /** Ranked Rivals outcome for this rack (rated racks only) */
+  ranked?: RankedSummary;
   tip: string;
   rivalId: string | null;
   lessonId: string | null;

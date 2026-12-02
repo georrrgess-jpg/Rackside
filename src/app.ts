@@ -363,6 +363,8 @@ export class App implements Host {
     const prev = this.root.dataset.screen ?? '';
     const keepScroll = prev === this.screen;
     const reduced = this.reducedMotion();
+    // remember where the player was on the screen they are leaving
+    if (prev && prev !== 'match' && prev !== this.screen) this.scrollMem[prev] = scroll;
     // fast navigation: drop any screen still dissolving out
     this.root.querySelectorAll('.screen.leaving').forEach((e) => e.remove());
     const old = !keepScroll && !reduced && prev && prev !== 'match' ? (this.root.querySelector('.screen') as HTMLElement | null) : null;
@@ -373,6 +375,13 @@ export class App implements Host {
       if (sc) sc.scrollTop = scroll;
     } else {
       const dir = screenDir(prev, this.screen);
+      // a simple back stack for Escape/back: drill-ins push, backs and tab switches unwind
+      if (dir === 'fwd' && prev && prev !== 'match') this.backStack.push(prev);
+      else if (dir === 'back' || dir === 'left' || dir === 'right') {
+        const i = this.backStack.lastIndexOf(this.screen);
+        this.backStack = i >= 0 ? this.backStack.slice(0, i) : [];
+      }
+      if (this.backStack.length > 12) this.backStack = this.backStack.slice(-12);
       if (old) {
         old.classList.add('leaving', `leave-${dir}`);
         old.setAttribute('aria-hidden', 'true');
@@ -381,10 +390,26 @@ export class App implements Host {
         window.setTimeout(() => old.remove(), 240);
       }
       enterScreen(this.root, reduced, dir);
+      // coming back (tab switch, back, or out of a match/Results) restores the old position; drill-ins start at the top
+      const restore = this.screen !== 'welcome' && dir !== 'fwd' && dir !== 'rise' && !(this.screen === 'results' && (prev === 'match' || !prev));
+      const mem = this.scrollMem[this.screen];
+      if (restore && mem) {
+        const sc = this.root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
+        if (sc) sc.scrollTop = mem;
+      }
     }
     this.updateRotateCard();
     revealSelectedChip(this.root);
     SCREENS[this.screen]?.after?.(this as unknown as PluginHost);
+  }
+
+  /** per-screen scroll memory: restored on back, tab return and after a match */
+  private scrollMem: Record<string, number> = {};
+  private backStack: string[] = [];
+  private rememberScroll(): void {
+    const cur = this.root.dataset.screen;
+    const sc = this.root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
+    if (cur && cur !== 'match' && sc) this.scrollMem[cur] = sc.scrollTop;
   }
 
   showResults(): void {
@@ -409,6 +434,7 @@ export class App implements Host {
 
   // ---------------------------------------------------------------- matches
   startMatch(opts: StartOpts): void {
+    this.rememberScroll();
     this.endMatch();
     this.screen = 'match';
     this.root.innerHTML = '';
@@ -450,16 +476,22 @@ export class App implements Host {
   }
 
   /** Starting something new while a rack is saved concedes it (no award) after confirmation. */
-  private withLiveCheck(then: () => void): void {
+  withLiveCheck(then: () => void): void {
     const live = this.data.live;
     if (!live) return then();
+    // a Ranked rack nobody has shot in yet is simply set aside: no loss, and the pairing is kept
+    if (live.mode === 'ranked' && live.core.shotNo === 0) {
+      this.data.live = null;
+      this.persist();
+      return then();
+    }
     this.pendingConfirm = () => {
       live.core.result = { winner: 1, reason: 'conceded', selfInflicted: true, breakAndRun: false };
       const r = settleRack(this.data, live);
       this.commit(r.save);
       then();
     };
-    this.root.insertAdjacentHTML('beforeend', confirmSheet(`You have a rack in progress against ${rival(live.rivalId).name}. Starting a new one concedes it with no award.`, 'Concede and start', 'confirm-yes'));
+    this.root.insertAdjacentHTML('beforeend', confirmSheet(live.mode === 'ranked' ? `You have a Ranked rack in progress against ${rival(live.rivalId).name}. Starting something else concedes it as a rated loss.` : `You have a rack in progress against ${rival(live.rivalId).name}. Starting a new one concedes it with no award.`, 'Concede and start', 'confirm-yes'));
   }
 
   // ---------------------------------------------------------------- actions
@@ -921,7 +953,7 @@ export class App implements Host {
           const sh = this.root.querySelector('.sheet-wrap');
           if (sh?.getAttribute('data-sheet') === 'now-playing') audio.stopPreview();
           if (sh) closeSheetAnimated(sh as HTMLElement, this.reducedMotion());
-          else if (this.screen !== 'home') this.go('home');
+          else if (this.screen !== 'home') this.go(this.backStack.pop() ?? 'home');
         }
         return;
       }

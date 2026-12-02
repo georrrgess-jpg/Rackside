@@ -1,3 +1,4 @@
+import { profile as rankedProfile } from './ranked';
 import { PHY, POCKETS, HEAD_STRING, groupOf, FOOT_SPOT, ENGINE_VERSION } from '../core/table';
 import { emit } from '../ui/plugins';
 import { Ball, Sim, SimEvent, Strike, newSim, step, cloneBalls, applyStrike, strikeVec, rack, canPlace, nearestFree } from '../core/physics';
@@ -226,11 +227,15 @@ export class MatchController {
       const s = host.save();
       const seed = opts.seed ?? ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
       const cupRun = opts.mode === 'cup' && s.cupRun ? s.cupRun : null;
-      const id = cupRun ? cupRun.matchId : `r${seed.toString(36)}`;
+      // Ranked: the committed pairing fixes the rack id, seed and breaker, so re-entry replays nothing new
+      const rp = opts.mode === 'ranked' ? s.ranked.pending : null;
+      const rprof = rp ? rankedProfile(rp.profileId) : undefined;
+      const id = cupRun ? cupRun.matchId : rp ? rp.matchId : `r${seed.toString(36)}`;
       const rackNo = cupRun ? cupRun.rackNo : 0;
-      const breaker = cupRun ? ((cupRun.rackNo % 2) as 0 | 1) : s.nextBreaker;
+      const breaker = cupRun ? ((cupRun.rackNo % 2) as 0 | 1) : rp ? rp.breaker : s.nextBreaker;
       // a cup rack id is unique per rack number, so re-entry never reuses a rack
-      this.core = newRack(id, cupRun ? cupRun.seed : seed, rackNo, breaker);
+      this.core = newRack(id, cupRun ? cupRun.seed : rp ? rp.seed : seed, rackNo, breaker);
+      if (rp && rprof) opts = { ...opts, rivalId: rprof.rival, venueId: opts.venueId ?? rival(rprof.rival).venue };
       const cupDefStart = opts.cupId ? getCup(opts.cupId) : null;
       const stageRival = cupDefStart && cupRun ? cupRival(cupDefStart, cupRun.stage) : null;
       this.live = {
@@ -241,6 +246,7 @@ export class MatchController {
         pinAtStart: s.pin,
         core: this.core,
         startedAt: Date.now(),
+        ...(rp && rprof ? { ranked: { matchId: rp.matchId, profileId: rp.profileId, oppRating: rp.oppRating } } : {}),
       };
       this.balls = this.core.balls;
       host.setLive(this.live);
@@ -747,7 +753,8 @@ export class MatchController {
     this.phase = 'ai';
     const token = ++this.aiToken;
     const seed = mixSeed(c.seed, c.rackNo, c.shotNo, 0xa1);
-    const prof = rival(this.live!.rivalId).ai;
+    const rk = this.live!.ranked ? rankedProfile(this.live!.ranked.profileId) : undefined;
+    const prof = rk ? rk.ai : rival(this.live!.rivalId).ai;
     const quick = this.settings().rivalPace === 'quick';
     this.ai = { gen: think(c.balls, c.rules, 1, prof, seed), token, t: 0, min: quick ? 0.12 : 0.45 + (seed % 100) / 400, decision: null, skip: false };
     this.updateHud();
@@ -1359,6 +1366,17 @@ export class MatchController {
         this.closeSheet();
         this.concede();
         break;
+      case 'concede-ask': {
+        // Ranked: a concession is a rated loss, so it needs a second, explicit tap
+        const b = this.root.querySelector('[data-act="concede-ask"]') as HTMLElement | null;
+        if (b) {
+          b.dataset.act = 'concede';
+          b.textContent = 'Confirm concession · rated loss';
+          b.classList.add('confirming');
+          b.focus();
+        }
+        break;
+      }
       case 'leave':
         this.closeSheet();
         this.host.leaveMatch();
@@ -1442,7 +1460,7 @@ export class MatchController {
       <button class="btn btn-secondary" data-act="pause-rules">Rules</button>
       <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Pull strip</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
       <div class="set-row"><label>Controls side</label><div class="seg"><button class="${s.hand === 'left' ? 'on' : ''}" data-act="${s.hand === 'left' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'left'}">Left</button><button class="${s.hand === 'right' ? 'on' : ''}" data-act="${s.hand === 'right' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'right'}">Right</button></div></div>
-      ${isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost" data-act="concede" style="border-color:#7a3a4a;color:#ffb3b3">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : 'Leave practice'}</button>`}
+      ${isRack && this.mode === 'ranked' ? `<button class="btn btn-ghost" data-act="leave">${this.core && this.core.shotNo === 0 ? 'Leave · no loss, pairing kept' : 'Leave · rack stays saved'}</button><button class="btn btn-ghost" data-act="concede-ask" style="border-color:#7a3a4a;color:#ffb3b3">Concede · counts as a rated loss</button>` : isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost" data-act="concede" style="border-color:#7a3a4a;color:#ffb3b3">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : 'Leave practice'}</button>`}
     </div>`;
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) this.closeSheet();
