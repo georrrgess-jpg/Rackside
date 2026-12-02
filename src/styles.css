@@ -4357,3 +4357,614 @@ body {
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
   color: #2a1d3f;
 }
+
+/* =====================================================================
+ * V6b menu review fixes
+ * ===================================================================== */
+/* programmatic focus never paints a ring after a tap; keyboard users get it back on Tab */
+[data-soft]:focus-visible {
+  outline: none !important;
+}
+.btn.btn-sm,
+.btn.sm {
+  min-height: 44px;
+}
+
+/* ---------- bottom nav: a scrim under the floating bar, a calm active tab, indicator inside the bar */
+.screen.has-nav::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--sab) + var(--nav-h) + 34px);
+  background: linear-gradient(180deg, rgba(18, 12, 31, 0) 0%, rgba(18, 12, 31, 0.86) 45%, #120c1f 100%);
+  pointer-events: none;
+  z-index: 38;
+}
+.screen.has-nav {
+  padding-bottom: calc(var(--sab) + var(--nav-h) + 30px);
+}
+.bottom-nav .nav-btn.on {
+  color: var(--amber);
+  background: linear-gradient(180deg, rgba(255, 196, 95, 0.2), rgba(255, 196, 95, 0.07));
+  box-shadow: inset 0 0 0 1.5px rgba(255, 196, 95, 0.55), 0 0 16px rgba(255, 196, 95, 0.18);
+}
+.bottom-nav .nav-btn.on svg path,
+.bottom-nav .nav-btn.on svg rect {
+  fill: var(--amber);
+}
+.bottom-nav .nav-btn.on::after {
+  top: auto;
+  bottom: 5px;
+  width: 18px;
+  height: 3px;
+}
+
+/* ---------- Career: CTA floats clear of the nav with its own scrim */
+.screen.has-cta {
+  padding-bottom: calc(var(--sab) + var(--nav-h) + 112px);
+}
+.screen.has-cta .sticky-cta {
+  bottom: calc(var(--sab) + var(--nav-h) + 22px);
+}
+.screen.has-cta .sticky-cta::before {
+  content: '';
+  position: absolute;
+  left: -20px;
+  right: -20px;
+  top: -18px;
+  bottom: -40px;
+  background: linear-gradient(180deg, rgba(18, 12, 31, 0), rgba(18, 12, 31, 0.9) 40%);
+  z-index: -1;
+  pointer-events: none;
+}
+.ledger-pill {
+  border-color: rgba(201, 189, 230, 0.45);
+  font-size: 14px;
+}
+.ledger-pill.complete {
+  border-color: var(--turq);
+  color: var(--turq);
+}
+.ledger-pill .ring {
+  width: 22px;
+  height: 22px;
+  transform: rotate(-90deg);
+}
+.ledger-pill .ring .rt {
+  fill: none;
+  stroke: rgba(201, 189, 230, 0.25);
+  stroke-width: 4;
+}
+.ledger-pill .ring .rf {
+  fill: none;
+  stroke: var(--turq);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+/* ---------- Home: one flat pill style, left-aligned under the greeting */
+.screen .wallet .pill.lv {
+  background: linear-gradient(180deg, rgba(42, 30, 70, 0.9), rgba(23, 17, 39, 0.9));
+  color: var(--turq);
+  border-color: rgba(73, 228, 210, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 10px rgba(8, 4, 18, 0.3);
+}
+.screen.home .wallet {
+  justify-content: flex-start;
+}
+/* streak: a real flame icon; at zero an invitation instead of a lonely 0 */
+.streak .sk-ico {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.streak .sk-ico svg {
+  width: 18px;
+  height: 18px;
+}
+.streak.on .sk-ico {
+  color: #ff9a3c;
+  background: radial-gradient(circle, rgba(255, 154, 60, 0.28), transparent 70%);
+  filter: drop-shadow(0 0 6px rgba(255, 120, 40, 0.6));
+  animation: flicker 1.6s ease-in-out infinite;
+}
+.streak.zero {
+  color: var(--lav);
+  gap: 4px;
+}
+.streak.zero .sk-ico {
+  color: var(--lav-2);
+  border: 1.5px dashed rgba(201, 189, 230, 0.45);
+}
+.streak.zero small {
+  font-size: 12px;
+}
+.reduced .streak.on .sk-ico {
+  animation: none;
+}
+
+/* ---------- Academy / Nights: header card, target-ball chips, highlighted next row */
+.acad-head {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+.acad-head b {
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 20px;
+  text-transform: uppercase;
+}
+.acad-head small {
+  display: block;
+  color: var(--lav);
+  font-size: 13px;
+  margin: 2px 0 8px;
+}
+.acad-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.acad-actions .btn {
+  flex: 1 1 140px;
+  width: auto;
+}
+.ballchip {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-shadow: inset -4px -5px 8px rgba(0, 0, 0, 0.35), inset 3px 3px 6px rgba(255, 255, 255, 0.25), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.ballchip b {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fffaf0;
+  color: #151319;
+  font: 800 11.5px/1 var(--ui);
+}
+.ballchip.done::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--turq) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23102a27' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;
+  box-shadow: 0 0 0 2px #241a3c;
+}
+.drill.next {
+  border-color: rgba(255, 196, 95, 0.75);
+  box-shadow: 0 0 0 1px rgba(255, 196, 95, 0.25), 0 0 18px rgba(255, 196, 95, 0.18);
+}
+.reward-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--amber);
+  white-space: nowrap;
+}
+.coin.sm {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------- Club Nights sheet: shot chip + clean tier cards */
+.enc-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.shots-chip {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--turq);
+  background: rgba(73, 228, 210, 0.12);
+  border: 1px solid rgba(73, 228, 210, 0.35);
+}
+.sheet .tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.sheet .tiers .tier {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  text-align: center;
+  background: rgba(23, 17, 39, 0.55);
+  border: 1px solid rgba(201, 189, 230, 0.25);
+  color: var(--cream);
+}
+.sheet .tiers .tier b {
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 16px;
+  text-transform: uppercase;
+}
+.sheet .tiers .tier small {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--lav);
+  white-space: nowrap;
+}
+.sheet .tiers .tier em {
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: rgba(255, 196, 95, 0.75);
+}
+.sheet .tiers .t1 b { color: #e7a866; }
+.sheet .tiers .t2 b { color: #dcd8ee; }
+.sheet .tiers .t3 b { color: #ffd76a; }
+.sheet .tiers .tier.paid {
+  border-color: rgba(255, 196, 95, 0.6);
+  background: rgba(255, 196, 95, 0.1);
+}
+
+/* ---------- Goals and Trophies: real art, medals per technique */
+.goal-row .thumb {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.goal-row .icon-thumb {
+  background: radial-gradient(circle at 40% 30%, #4a3672, #241a3c);
+  color: var(--amber);
+}
+.goal-row .icon-thumb svg {
+  width: 28px;
+  height: 28px;
+}
+.goal-row .icon-thumb .cue-mini {
+  width: 80%;
+  transform: rotate(-20deg);
+}
+.goal-row .cue-thumb {
+  background: radial-gradient(circle at 40% 30%, #3a2a5e, #1a1230);
+  padding: 4px;
+}
+.goal-row .cue-thumb svg {
+  width: 100%;
+  height: auto;
+}
+.goal-row .art-thumb {
+  background: radial-gradient(circle at 40% 30%, #3a2a5e, #1a1230);
+}
+.goal-row .art-thumb img {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+}
+.goal-row.ready {
+  border-color: rgba(255, 196, 95, 0.7);
+}
+.goal-row.done {
+  opacity: 0.85;
+}
+.medal-thumb,
+.medal-ico {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #2a1608;
+  background: radial-gradient(circle at 35% 30%, #6d5b8f, #3a2c58);
+  border: 3px solid #5d4c80;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.15), 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+.medal-ico {
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+.medal-thumb svg,
+.medal-ico svg {
+  width: 52%;
+  height: 52%;
+}
+.medal-thumb.tier0,
+.medal-ico.tier0 {
+  color: #b7aad6;
+}
+.medal-thumb.tier1,
+.medal-ico.tier1 {
+  background: radial-gradient(circle at 35% 30%, #ffcf99, #b26a2c);
+  border-color: #e7a866;
+}
+.medal-thumb.tier2,
+.medal-ico.tier2 {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #a6a2c0);
+  border-color: #dcd8ee;
+}
+.medal-thumb.tier3,
+.medal-ico.tier3 {
+  background: radial-gradient(circle at 35% 30%, #fff4b8, #dca22a);
+  border-color: #ffe08a;
+  box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.3), 0 0 14px rgba(255, 196, 95, 0.45);
+}
+.track-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+/* ---------- Decor: full mini table per trim, bigger in the selected card */
+.trim-sw.full {
+  aspect-ratio: 2 / 1.05;
+  background-size: contain;
+  background-position: center;
+  background-color: transparent;
+}
+.item-hero .trim-sw.full {
+  background-size: contain;
+}
+
+/* ---------- Now Playing: play/pause rows, mood lines, details on demand */
+.np-list li.np-row {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.np-play {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #241536;
+  background: linear-gradient(180deg, #ffe08a, var(--amber) 60%, var(--amber-2));
+  box-shadow: 0 3px 0 #a8551a, inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.np-play svg {
+  width: 18px;
+  height: 18px;
+}
+.np-row.on .np-play {
+  color: var(--cream);
+  background: linear-gradient(180deg, #3e2d63, #2a1e46);
+  box-shadow: 0 0 0 2px var(--amber);
+}
+.np-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.np-text small {
+  color: var(--lav);
+  font-size: 12.5px;
+}
+.np-det summary {
+  list-style: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  color: var(--lav-2);
+  cursor: pointer;
+}
+.np-det summary::-webkit-details-marker {
+  display: none;
+}
+.np-det summary svg {
+  width: 18px;
+  height: 18px;
+}
+.np-det[open] {
+  grid-column: 1 / -1;
+}
+.np-det[open] small {
+  display: block;
+  color: var(--lav-2);
+  font-size: 12px;
+  padding: 0 4px 4px;
+}
+.eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+.eq i {
+  width: 3px;
+  background: var(--turq);
+  border-radius: 1px;
+  animation: eq 0.9s ease-in-out infinite;
+}
+.eq i:nth-child(2) { animation-delay: 0.2s; }
+.eq i:nth-child(3) { animation-delay: 0.45s; }
+@keyframes eq {
+  0%, 100% { height: 3px; }
+  50% { height: 12px; }
+}
+.reduced .eq i {
+  animation: none;
+  height: 8px;
+}
+
+/* ---------- Results: compact hero with the headline, docked footer for the next action */
+.screen.results.has-foot {
+  padding-bottom: calc(var(--sab) + 150px);
+}
+.screen.results .hero {
+  height: clamp(118px, 19vh, 176px);
+  display: flex;
+  align-items: flex-end;
+}
+.res-head {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 0 calc(var(--sar) + 18px) 6px calc(var(--sal) + 18px);
+  text-align: center;
+}
+.res-head h1 {
+  margin: 2px 0 0;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: clamp(36px, 10vw, 48px);
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: var(--cream);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+}
+.res-head.won h1 {
+  background: linear-gradient(180deg, #fff3c4, #ffc45f 60%, #e0902a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 14px rgba(255, 170, 60, 0.35));
+}
+.res-head p {
+  margin: 4px 0 0;
+  color: var(--lav);
+  font-size: 14px;
+}
+.res-head .kicker {
+  color: var(--turq);
+}
+.progress-card {
+  padding: 12px 14px;
+}
+.progress-card .pc-h {
+  margin: 0 0 6px;
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--lav);
+}
+.progress-card ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.progress-card li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 14px;
+}
+.progress-card li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.45em;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--turq);
+  box-shadow: 0 0 8px rgba(73, 228, 210, 0.6);
+}
+.progress-card details summary {
+  margin-top: 6px;
+  color: var(--lav);
+  font-size: 13px;
+  cursor: pointer;
+}
+.progress-card .tip {
+  margin: 8px 0 0;
+}
+.res-foot {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  padding: 18px calc(var(--sar) + 16px) calc(var(--sab) + 12px) calc(var(--sal) + 16px);
+  background: linear-gradient(180deg, rgba(18, 12, 31, 0), rgba(18, 12, 31, 0.92) 30%, #120c1f);
+}
+.res-foot > * {
+  width: min(100%, 480px);
+  justify-self: center;
+}
+.res-foot .btn-primary {
+  min-height: 58px;
+  font-size: 28px;
+}
+.res-links {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.res-links .btn {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  font-size: 15px;
+}
+.res-links .btn svg {
+  width: 16px;
+  height: 16px;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen.results .hero {
+    height: 96px;
+  }
+  .res-head h1 {
+    font-size: 32px;
+  }
+  .res-foot {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: center;
+    padding-top: 10px;
+  }
+  .res-foot > * {
+    width: 100%;
+  }
+  .res-foot .btn-primary {
+    min-height: 50px;
+    font-size: 24px;
+  }
+  .screen.results.has-foot {
+    padding-bottom: calc(var(--sab) + 84px);
+  }
+}
+
+/* ---------- welcome: lighter name chips on the cream bubble */
+.wl-bubble .wl-chips .chip-btn {
+  color: #2a1d3f !important;
+  background: #f1e8ff !important;
+  border: 1.5px solid #cdbdf0 !important;
+  box-shadow: 0 2px 0 #cdbdf0 !important;
+  font-weight: 700;
+}
+.wl-bubble .wl-chips .chip-btn:active {
+  transform: translateY(1px);
+  box-shadow: none !important;
+}
+
+/* ---------- landscape menus: a centred column (the rotate card is gone) */
+@media (orientation: landscape) and (max-height: 560px) {
+  .rotate-card {
+    display: none !important;
+  }
+  .screen.home .home-band {
+    height: 120px;
+  }
+}

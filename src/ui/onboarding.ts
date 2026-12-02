@@ -5,6 +5,7 @@
  */
 import { art } from '../art';
 import { icon } from './icons';
+import { softFocus } from './fx';
 import { esc } from './screens';
 import { audio } from '../audio/engine';
 import { TUTORIAL } from '../game/tutorial';
@@ -221,7 +222,7 @@ export class Coach {
         <button class="btn btn-ghost" data-act="tutorial-home">Look around first</button>
       </div></div>`,
     );
-    (root.querySelector('[data-sheet="tutorial-done"] .btn-primary') as HTMLElement)?.focus({ preventScroll: true });
+    softFocus(root.querySelector('[data-sheet="tutorial-done"] .btn-primary') as HTMLElement | null);
   }
 
   skip(): void {

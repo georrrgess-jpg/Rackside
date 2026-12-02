@@ -88,3 +88,36 @@ export function tabFade(root: HTMLElement, reduced: boolean): void {
   sc.classList.add('tabfade');
   window.setTimeout(() => sc.classList.remove('tabfade'), 260);
 }
+
+/**
+ * Focus an element for screen readers and keyboards without painting a focus ring after a tap.
+ * The ring comes back as soon as the player uses the keyboard (Tab or arrows).
+ */
+export function softFocus(el: HTMLElement | null | undefined): void {
+  if (!el) return;
+  el.setAttribute('data-soft', '');
+  try {
+    el.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+  } catch {
+    el.focus();
+  }
+  el.addEventListener('blur', () => el.removeAttribute('data-soft'), { once: true });
+}
+let keyWatch = false;
+export function watchKeyboardFocus(): void {
+  if (keyWatch) return;
+  keyWatch = true;
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' || e.key.startsWith('Arrow')) document.querySelectorAll('[data-soft]').forEach((n) => n.removeAttribute('data-soft'));
+  });
+}
+
+/** keep the selected chip of a horizontal chip row in view (Career venues, Club filters) */
+export function revealSelectedChip(root: HTMLElement): void {
+  root.querySelectorAll<HTMLElement>('.chip-row').forEach((row) => {
+    const on = row.querySelector<HTMLElement>('.chip-btn.on');
+    if (!on || row.scrollWidth <= row.clientWidth) return;
+    const target = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    row.scrollLeft = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, target));
+  });
+}

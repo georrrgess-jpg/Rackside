@@ -1,11 +1,20 @@
 import { RIVALS, VENUES, LESSONS, ITEMS, GOALS, CUPS, TRACKS, DECOR_SETS, NIGHTS, NIGHT_TIERS, night, rival, venue, item, goal, cup, ECONOMY, Item, Lesson, Night, lessonTarget } from '../game/data';
 
 const lessonBall = (l: Lesson): number => (l.goal.kind === 'combo' ? l.goal.ball : lessonTarget(l));
+/** a small pool ball (solid or stripe) so a drill's target reads as a ball, not a step number */
+function ballChip(n: number, done = false): string {
+  const c = BALL_COLORS[n] ?? '#ccc';
+  const stripe = n >= 9;
+  const bgc = stripe ? `linear-gradient(180deg,#f6f1e4 0 24%,${c} 24% 76%,#f6f1e4 76%)` : c;
+  return `<span class="ballchip${done ? ' done' : ''}" style="--bc:${c};background:${bgc}" role="img" aria-label="Target ball ${n}${done ? ', cleared' : ''}"><b>${n}</b></span>`;
+}
+const TRACK_ICON: Record<string, string> = { banks: 'bank', 'clean-run': 'run', safety: 'shield', escape: 'escape', combo: 'combo', closeout: 'eight' };
 import { goalView, isVenueOpen, nextVenue, currentTarget, suggestedGoal, levelInfo, venueLedger, trackValue, trackTier, TIER_NAMES, recommendation, openVenues } from '../game/economy';
 import type { SaveData, ResultSummary } from '../game/save';
 import { art, bg } from '../art';
 import { icon } from './icons';
 import { cueSvg } from './cue';
+import { BALL_COLORS } from '../render/balls';
 import { DAILY, chestReady, chestCoins, questText, questAct } from '../game/daily';
 import { bakeTable } from '../render/table';
 
@@ -43,6 +52,24 @@ function bar(value: number, need: number): string {
 export function bottomNav(active: 'play' | 'career' | 'club'): string {
   const b = (id: string, label: string, ic: string) => `<button class="nav-btn${active === id ? ' on' : ''}" data-act="nav:${id === 'play' ? 'home' : id}" ${active === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span></button>`;
   return `<nav class="bottom-nav" aria-label="Main">${b('play', 'Play', 'play')}${b('career', 'Career', 'trophy')}${b('club', 'Club', 'club')}</nav>`;
+}
+
+/** goal artwork: what the goal actually rewards */
+export function goalArt(s: SaveData, id: string): string {
+  const g = goal(id);
+  if (!g) return '';
+  if (g.kind === 'ledger') return `<span class="thumb" style="background:${bg(venue(g.venue).art)}"></span>`;
+  if (g.kind === 'track' || g.kind === 'badge') {
+    const t = TRACKS.find((x) => (g.kind === 'badge' ? x.id === 'banks' : `track-${x.id}` === id));
+    const tier = t ? trackTier(t, trackValue(s, t)) : 0;
+    return `<span class="thumb medal-thumb tier${tier}">${icon(TRACK_ICON[t?.id ?? 'banks'] ?? 'star')}</span>`;
+  }
+  const it = item(g.reward);
+  if (it?.slot === 'cue') return `<span class="thumb cue-thumb">${cueSvg(it)}</span>`;
+  if (id === 'wall-sign') return `<span class="thumb art-thumb"><img src="${art('wall_sign')}" alt=""></span>`;
+  if (id === 'trophy-shelf') return `<span class="thumb icon-thumb shelf">${icon('shelf')}</span>`;
+  if (id === 'rooftop-brass') return `<span class="thumb icon-thumb brass"><span class="cue-mini" style="background:linear-gradient(90deg,#3f78c8 0 6%,#d9b36a 6% 26%,#f0d9a8 26%)"></span></span>`;
+  return `<span class="thumb icon-thumb">${icon('target')}</span>`;
 }
 
 export function goalThumb(id: string): string {
@@ -156,7 +183,7 @@ export function dailyCard(s: SaveData): string {
     : `<button class="chest${ready ? ' ready' : ''}" data-act="${ready ? 'daily-chest' : 'noop'}" ${ready ? '' : 'aria-disabled="true"'}><span class="chest-ico" aria-hidden="true"></span><span><b>${ready ? 'Open the chest!' : 'Daily chest'}</b><small class="tnum">${chestCoins(d)} coins + ${DAILY.chest.xp} XP · ${claimed}/3 claimed</small></span></button>`;
   const streakNote = d.streak >= DAILY.streakCueDays || s.owned.includes(DAILY.streakCue) ? '' : ` · day ${DAILY.streakCueDays}: Hot Streak cue`;
   return `<section class="card daily" aria-label="Daily Table">
-    <div class="daily-head"><span class="kicker">Daily Table</span><span class="streak${d.streak ? ' on' : ''}" aria-label="${d.streak} day streak"><i class="flame"></i><b class="tnum">${d.streak}</b><small>day streak${streakNote}</small></span></div>
+    <div class="daily-head"><span class="kicker">Daily Table</span>${d.streak ? `<span class="streak on" aria-label="${d.streak} day streak"><span class="sk-ico">${icon('flame')}</span><b class="tnum">${d.streak}</b><small>day streak${streakNote}</small></span>` : `<span class="streak zero"><span class="sk-ico">${icon('flame')}</span><small>Clear a quest to start a streak</small></span>`}</div>
     <ul class="q-list">${rows}</ul>
     ${chest}
   </section>`;
@@ -198,7 +225,7 @@ export function careerScreen(s: SaveData, ui: CareerUi): string {
   return `<div class="screen has-nav has-cta"><div class="column">
     ${topBar('Career')}
     ${wallet(s)}
-    <div class="venue-hero" style="background:${bg(v.art)}"><div class="vh-text"><span class="kicker">Venue</span><span class="vh-name">${esc(v.name)}</span><span class="muted small">${esc(v.blurb)}</span></div><button class="ledger-pill" data-act="ledger:${v.id}" aria-label="Venue completion ${led.done} of ${led.total}">${icon('check')}<span class="tnum">${led.done}/${led.total}</span></button></div>
+    <div class="venue-hero" style="background:${bg(v.art)}"><div class="vh-text"><span class="kicker">Venue</span><span class="vh-name">${esc(v.name)}</span><span class="muted small">${esc(v.blurb)}</span></div><button class="ledger-pill${led.complete ? ' complete' : ''}" data-act="ledger:${v.id}" aria-label="Venue completion ${led.done} of ${led.total}">${led.complete ? icon('check') : `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${(94.2 * led.done) / Math.max(1, led.total)} 94.2"/></svg>`}<span class="tnum">${led.done} of ${led.total}</span></button></div>
     <div class="chip-row" role="group" aria-label="Open venues">${chips}</div>
     <h2 class="section-h">Select rival</h2>
     <div class="rival-list">${rivals}</div>
@@ -232,9 +259,10 @@ export function academyScreen(s: SaveData): string {
       .map((l) => {
         const open = isVenueOpen(s, l.venue);
         const rec = s.lessons[l.id];
-        const state = rec?.cleared ? `<span class="chip open sm">${icon('check')}Cleared</span>` : open ? `<span class="muted small tnum">+${ECONOMY.academyFirst.coins}</span>` : `<span class="chip locked sm">${icon('lock')}${esc(venue(l.venue).name)}</span>`;
-        return `<button class="drill${open ? '' : ' locked'}" data-act="${open ? `lesson:${l.id}` : 'noop'}" ${open ? '' : 'aria-disabled="true"'}>
-          <span class="badge${rec?.cleared ? ' done' : ''}"><b>${lessonBall(l)}</b></span>
+        const state = rec?.cleared ? `<span class="chip open sm">${icon('check')}Cleared</span>` : next?.id === l.id ? `<span class="chip gold sm">Up next</span>` : open ? `<span class="reward-pill tnum"><i class="coin sm"></i>${ECONOMY.academyFirst.coins}</span>` : `<span class="chip locked sm">${icon('lock')}${esc(venue(l.venue).name)}</span>`;
+        const isNext = next?.id === l.id;
+        return `<button class="drill${open ? '' : ' locked'}${isNext ? ' next' : ''}" data-act="${open ? `lesson:${l.id}` : 'noop'}" ${open ? '' : 'aria-disabled="true"'}>
+          ${ballChip(lessonBall(l), !!rec?.cleared)}
           <span class="d-body"><b>${esc(l.name)}</b><small>${esc(l.text)}</small><small class="meta">${esc(venue(l.venue).name)}${l.precision === 'precise' ? ' · precise' : ''}${rec ? ` · best: ${rec.cleared ? 'cleared' : 'not yet'} · ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}` : ''}</small></span>${state}
         </button>`;
       })
@@ -242,8 +270,7 @@ export function academyScreen(s: SaveData): string {
   }).join('');
   return `<div class="screen has-nav"><div class="column">
     ${topBar('Academy', 'home')}
-    <p class="muted center">One skill per drill. First clears pay ${ECONOMY.academyFirst.coins} coins and ${ECONOMY.academyFirst.xp} XP once; retries are free. ${cleared}/${LESSONS.length} cleared.</p>
-    <div class="row">${next ? `<button class="card continue-drill" data-act="lesson:${next.id}"><span class="kicker">${cleared ? 'Continue' : 'Start here'}</span><b>${esc(next.name)}</b><small>${esc(next.skill)}</small></button>` : ''}<button class="card continue-drill" data-act="practice"><span class="kicker">Practice</span><b>Free table</b><small>No awards</small></button></div>
+    <div class="card acad-head"><div><b class="tnum">${cleared} of ${LESSONS.length} drills cleared</b><small>One skill per drill. First clears pay ${ECONOMY.academyFirst.coins} coins and ${ECONOMY.academyFirst.xp} XP; retries are free.</small>${bar(cleared, LESSONS.length)}</div><div class="acad-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="lesson:${next.id}">${icon('play')}${cleared ? 'Continue' : 'Start'}: ${esc(next.name)}</button>` : ''}<button class="btn btn-secondary btn-sm" data-act="practice">${icon('cue')}Free practice</button></div></div>
     ${groups}
   </div>${bottomNav('play')}</div>`;
 }
@@ -289,7 +316,7 @@ function trimPreview(it: Item): string {
     TRIM_PREVIEW.set(it.id, u);
   }
   // a close-up of one corner: rail material, pocket cap and sights are what trim changes
-  return u ? `<span class="trim-sw" style="background-image:url('${u}')" role="img" aria-label="${esc(it.name)} rail corner"></span>` : `<span class="felt-sw" style="background:#137d73;border-color:${it.colors?.wood}"></span>`;
+  return u ? `<span class="trim-sw full" style="background-image:url('${u}')" role="img" aria-label="${esc(it.name)} table trim"></span>` : `<span class="felt-sw" style="background:#137d73;border-color:${it.colors?.wood}"></span>`;
 }
 
 function swatch(it: Item): string {
@@ -363,8 +390,18 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
         const v = goalView(s, g.id)!;
         if (!v.available && g.kind === 'ledger') return '';
         const pinned = s.pin === g.id;
-        const act = v.done ? `<span class="chip open sm">${icon('check')}Done</span>` : !v.available ? `<span class="chip locked sm">${icon('lock')}${esc(venue(g.venue).name)}</span>` : pinned ? `<button class="btn btn-ghost sm" data-act="pin:none">Pinned</button>` : `<button class="btn btn-secondary sm" data-act="pin:${g.id}">Pin</button>`;
-        return `<div class="card goal-row${pinned ? ' hl' : ''}"><span class="thumb" style="background:${goalThumb(g.id)}"></span><span class="g-body"><b>${esc(g.name)}</b><small class="tnum">${esc(v.label)}</small>${bar(v.value, v.need)}<small>${esc(g.desc)}</small></span>${act}</div>`;
+        const rw = item(g.reward);
+        const owned = !!rw && s.owned.includes(rw.id);
+        const equipped = !!rw && s.equipped[rw.slot] === rw.id;
+        let act: string;
+        if (g.kind === 'coins' && rw && !owned && v.available && s.coins >= rw.price && rw.price > 0) act = `<button class="btn btn-primary sm" data-act="buy-equip:${rw.id}">Buy · ${rw.price}</button>`;
+        else if (rw && owned && !equipped && rw.slot === 'sign') act = `<button class="btn btn-primary sm" data-act="apply-sign">Hang it</button>`;
+        else if (rw && owned && !equipped && (g.kind === 'coins' || g.kind === 'racks' || g.kind === 'track')) act = `<button class="btn btn-secondary sm" data-act="equip:${rw.id}">${rw.slot === 'cue' ? 'Equip' : rw.slot === 'shelf' ? 'Place' : 'Use'}</button>`;
+        else if (v.done) act = `<span class="chip open sm">${icon('check')}Done</span>`;
+        else if (!v.available) act = `<span class="chip locked sm">${icon('lock')}${esc(venue(g.venue).name)}</span>`;
+        else act = pinned ? `<button class="btn btn-ghost sm" data-act="pin:none" aria-pressed="true">${icon('target')}Pinned</button>` : `<button class="btn btn-secondary sm" data-act="pin:${g.id}">Pin</button>`;
+        const ready = g.kind === 'coins' && !owned && v.value >= v.need;
+        return `<div class="card goal-row${pinned ? ' hl' : ''}${v.done ? ' done' : ''}${ready ? ' ready' : ''}">${goalArt(s, g.id)}<span class="g-body"><b>${esc(g.name)}</b><small class="tnum">${ready ? 'Ready to buy' : esc(v.label)}</small>${bar(v.value, v.need)}<small>${esc(g.desc)}</small></span>${act}</div>`;
       }).join('') + `<p class="muted small center">Pin one goal at a time. Progress is kept when you switch.</p>`;
   } else {
     const cupsHtml = CUPS.map((c) => {
@@ -375,7 +412,7 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
       const v = trackValue(s, t);
       const tier = trackTier(t, v);
       const need = tier >= 3 ? t.tiers[2] : t.tiers[tier];
-      return `<div class="card track-row"><span class="medal ${['', 'bronze', 'silver', 'gold'][tier]}${tier ? '' : ' dim'}"></span><span class="g-body"><b>${esc(t.name)}</b><small class="tnum">${tier ? TIER_NAMES[tier] : 'Not started'} · ${v}${tier < 3 ? ` / ${need} for ${TIER_NAMES[tier + 1]}` : ''}</small>${bar(Math.min(v, need), need)}<small>${esc(t.desc)} Gold: ${esc(item(t.cue)!.name)} cue.</small></span></div>`;
+      return `<div class="card track-row"><span class="medal-ico tier${tier}" role="img" aria-label="${tier ? TIER_NAMES[tier] : 'No'} medal">${icon(TRACK_ICON[t.id] ?? 'star')}</span><span class="g-body"><b>${esc(t.name)}</b><small class="tnum">${tier ? TIER_NAMES[tier] : 'Not started'} · ${v}${tier < 3 ? ` / ${need} for ${TIER_NAMES[tier + 1]}` : ''}</small>${bar(Math.min(v, need), need)}<small>${esc(t.desc)} Gold: ${esc(item(t.cue)!.name)} cue.</small></span></div>`;
     }).join('');
     const beaten = Object.keys(s.rivalWins).filter((k) => s.rivalWins[k] > 0).length;
     body = `<h2 class="section-h">Technique tracks</h2>${tracks}<h2 class="section-h">Cup trophies</h2>${cupsHtml}
@@ -451,7 +488,7 @@ function levelStrip(r: ResultSummary): string {
   const up = (r.levelAfter ?? lv.level) > (r.levelBefore ?? lv.level);
   const from = up ? 0 : Math.max(0, Math.min(100, ((r.xpBefore - lv.start) / span) * 100));
   const to = Math.max(0, Math.min(100, ((r.xpAfter - lv.start) / span) * 100));
-  return `<div class="lv-strip${up ? ' up' : ''}"><span class="lv-badge sm tnum">${lv.level}</span><span class="lv-text"><b>${up ? 'Level up!' : `Level ${lv.level}`}</b><small class="tnum">${(lv.next - r.xpAfter).toLocaleString()} XP to level ${lv.level + 1}</small><span class="bar"><i data-from="${from.toFixed(1)}" data-fill="${to.toFixed(1)}" style="width:${to.toFixed(1)}%"></i></span></span></div>`;
+  return `<div class="lv-strip${up ? ' up' : ''}"><span class="lv-badge sm tnum">${lv.level}</span><span class="lv-text"><b class="tnum">${up ? `Level up! Now level ${lv.level}` : `${(lv.next - r.xpAfter).toLocaleString()} XP to level ${lv.level + 1}`}</b><small>${up ? `${(lv.next - r.xpAfter).toLocaleString()} XP to level ${lv.level + 1}` : 'Level progress'}</small><span class="bar"><i data-from="${from.toFixed(1)}" data-fill="${to.toFixed(1)}" style="width:${to.toFixed(1)}%"></i></span></span></div>`;
 }
 
 export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false): string {
@@ -516,20 +553,23 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
   if (r.kind === 'lesson') primary = r.outcome === 'cleared' ? `<button class="btn btn-primary" data-act="next-lesson">${icon('play')}Next drill</button>` : `<button class="btn btn-primary" data-act="again">${icon('retry')}Retry</button>`;
   if (!featureAct && !s.pin && suggestedGoal(s) && r.kind === 'rack') featureAct = `<button class="btn btn-secondary" data-act="pin:${suggestedGoal(s)}">${icon('target')}Pin ${esc(goal(suggestedGoal(s)!)!.name)}</button>`;
   if (!featureAct && s.coins >= 200 && !s.owned.includes('cue-club-colors')) featureAct = `<button class="btn btn-secondary" data-act="buy-equip:cue-club-colors">Buy Club Colors cue · 200</button>`;
-  return `<div class="screen results"><div class="column">
-    <div class="hero" style="background:${bg(heroArt)};background-size:cover;background-position:center 40%"></div>
-    <div class="banner${won ? ' won' : ''}">${won && r.kind === 'rack' ? `<i class="trophy sm"></i>` : ''}${esc(r.kind === 'lesson' ? r.title : r.title)}</div>
-    <p class="muted center">${esc(r.detail)}</p>
+  // headline: calm and specific (the table already shouted RACK WON)
+  const head = r.kind === 'rack' ? (r.outcome === 'win' ? 'Victory' : r.outcome === 'conceded' ? 'Rack conceded' : 'Good game') : r.title;
+  const progress = details.length
+    ? `<section class="card progress-card"><h2 class="pc-h">This ${r.kind === 'lesson' ? 'drill' : r.kind === 'night' ? 'Night' : 'rack'}</h2><ul>${details.slice(0, 4).map((d) => `<li>${d}</li>`).join('')}</ul>${details.length > 4 ? `<details><summary>${details.length - 4} more</summary><ul>${details.slice(4).map((d) => `<li>${d}</li>`).join('')}</ul></details>` : ''}<p class="muted small tip">${esc(r.tip)}</p></section>`
+    : `<p class="muted small center tip">${esc(r.tip)}</p>`;
+  const back = r.kind === 'night' ? `<button class="btn btn-ghost btn-sm" data-act="nav:nights">${icon('star')}Nights</button>` : r.kind === 'lesson' ? `<button class="btn btn-ghost btn-sm" data-act="nav:academy">${icon('cap')}Academy</button>` : `<button class="btn btn-ghost btn-sm" data-act="nav:career">${icon('trophy')}Career</button>`;
+  const review = canReview && r.kind !== 'night' && r.outcome !== 'conceded' ? `<button class="btn btn-ghost btn-sm" data-act="review">${icon('replay')}Replay</button>` : '';
+  return `<div class="screen results has-foot"><div class="column">
+    <div class="hero" style="background:${bg(heroArt)};background-size:cover;background-position:center 40%"><div class="res-head${won ? ' won' : ''}"><span class="kicker">${esc(r.kind === 'rack' ? (r.mode === 'cup' ? 'Cup rack' : rv ? `vs ${rv.name}` : 'Rack') : r.kind === 'lesson' ? 'Academy' : 'Club Night')}</span><h1>${esc(head)}</h1><p>${esc(r.detail)}</p></div></div>
     ${gains}
     ${feature}
-    ${details.length ? `<details class="card details"><summary>What moved · ${details.length}</summary><ul>${details.map((d) => `<li>${d}</li>`).join('')}</ul><p class="muted small">${esc(r.tip)}</p></details>` : `<p class="muted small center">${esc(r.tip)}</p>`}
-    <div class="spacer"></div>
-    ${primary}
     ${featureAct}
     ${r.daily?.length ? `<button class="btn btn-secondary daily-done" data-act="nav:home">${icon('star')}Daily quest done · claim on Home</button>` : ''}
-    ${canReview && r.kind !== 'night' && r.outcome !== 'conceded' ? `<button class="btn btn-ghost" data-act="review">${icon('replay')}Review last shot</button>` : ''}
-    <div class="row links">${r.kind === 'night' ? `<button class="linkish" data-act="nav:nights">Club Nights</button>` : `<button class="linkish" data-act="nav:career">Career</button>`}<button class="linkish" data-act="nav:home">Home</button></div>
-  </div></div>`;
+    ${progress}
+  </div>
+  <footer class="res-foot">${primary}<div class="res-links">${review}${back}<button class="btn btn-ghost btn-sm" data-act="nav:home">${icon('home2')}Home</button></div></footer>
+  </div>`;
 }
 
 // ---------------------------------------------------------------- sheets
@@ -595,22 +635,24 @@ export function nightsScreen(s: SaveData): string {
   const run = s.nightRun;
   const openN = NIGHTS.filter((n) => s.xp >= n.xp);
   const next = run ? night(run.nightId)! : openN.find((n) => (s.nights[n.id]?.best ?? 0) < 3) ?? openN[0];
-  const cont = next
-    ? `<button class="card continue-drill night-continue" data-act="night:${next.id}"><span class="kicker">${run ? `Resume · encounter ${run.index + 1} of 3` : 'Play next'}</span><b>${esc(next.name)}</b><small>${esc(next.theme)}</small><span class="night-meta">${run ? starRow(run.stars.reduce((a, b) => a + b, 0), run.index) : starRow(s.nights[next.id]?.best ?? 0)}</span></button>`
+  // only an in-progress run gets its own card; otherwise the next Night is highlighted in the list
+  const cont = run && next
+    ? `<button class="card continue-drill night-continue" data-act="night:${next.id}"><span class="kicker">Resume · encounter ${run.index + 1} of 3</span><b>${esc(next.name)}</b><small>${esc(next.theme)}</small><span class="night-meta">${starRow(run.stars.reduce((a, b) => a + b, 0), run.index)}</span></button>`
     : '';
   const list = NIGHTS.map((n) => {
     const open = s.xp >= n.xp;
     const rec = s.nights[n.id];
     const best = rec?.best ?? 0;
-    const status = !open ? `<span class="chip locked sm">${icon('lock')}${n.xp.toLocaleString()} XP</span>` : starRow(best);
-    return `<button class="drill night-row${open ? '' : ' locked'}" data-act="${open ? `night-sheet:${n.id}` : 'noop'}" ${open ? '' : 'aria-disabled="true"'}>
+    const isNext = !run && next?.id === n.id;
+    const status = !open ? `<span class="chip locked sm">${icon('lock')}${n.xp.toLocaleString()} XP</span>` : isNext && !rec ? `<span class="chip gold sm">Up next</span>` : starRow(best);
+    return `<button class="drill night-row${open ? '' : ' locked'}${isNext ? ' next' : ''}" data-act=""${open ? `night-sheet:${n.id}` : 'noop'}" ${open ? '' : 'aria-disabled="true"'}>
       <span class="badge${best >= 3 ? ' done' : ''}"><b>${NIGHTS.indexOf(n) + 1}</b></span>
       <span class="d-body"><b>${esc(n.name)}</b><small>${esc(n.theme)}</small><small class="meta">${esc(nightPrize(s, n))} · ${n.guideMax === 'full' ? 'Full guide' : n.guideMax === 'short' ? 'Short guide' : 'Pro guide'}${rec ? ` · ${rec.plays} ${rec.plays === 1 ? 'run' : 'runs'}` : ''}</small></span>${status}
     </button>`;
   }).join('');
   return `<div class="screen has-nav"><div class="column">
     ${topBar('Club Nights', 'home')}
-    <p class="muted center">Three short table challenges per Night. One star per objective cleared within its shots. Bronze, Silver and Gold each pay once: ${NIGHT_TIERS.map((t) => `${t.coins} coins`).join(', ')}.</p>
+    <p class="muted center">Three short challenges per Night. One star for each you clear. Bronze, Silver and Gold each pay once (${NIGHT_TIERS.map((t) => t.coins).join(' · ')} coins).</p>
     ${cont}
     <div class="drill-list">${list}</div>
   </div>${bottomNav('play')}</div>`;
@@ -623,10 +665,11 @@ export function nightSheet(s: SaveData, id: string): string {
   const rows = n.encounters
     .map((e, i) => {
       const done = run && i < run.index ? (run.stars[i] ? '★ cleared' : 'no star') : '';
-      return `<li><div><b>${i + 1}.</b> ${esc(e.text)}<div class="muted small">${e.shots} shot${e.shots > 1 ? 's' : ''}${done ? ` · ${done}` : ''}</div></div><button class="btn btn-ghost btn-sm" data-act="night-preview:${e.id}" aria-label="Free preview of encounter ${i + 1}">Preview</button></li>`;
+      const text = e.text.replace(/\s*(One|Two|Three|Four) shots?\.\s*$/i, '');
+      return `<li><div><b>${i + 1}.</b> ${esc(text)}<div class="enc-meta"><span class="shots-chip tnum">${e.shots} shot${e.shots > 1 ? 's' : ''}</span>${done ? `<span class="muted small">${done}</span>` : ''}</div></div><button class="btn btn-ghost btn-sm" data-act="night-preview:${e.id}" aria-label="Free preview of encounter ${i + 1}">Preview</button></li>`;
     })
     .join('');
-  const tiers = NIGHT_TIERS.map((t, i) => `<span class="tier${(rec?.paid ?? 0) > i ? ' paid' : ''}">${TIER[i + 1]} · ${t.coins}c ${t.xp}xp${(rec?.paid ?? 0) > i ? ' ✓' : ''}</span>`).join('');
+  const tiers = NIGHT_TIERS.map((t, i) => `<span class="tier t${i + 1}${(rec?.paid ?? 0) > i ? ' paid' : ''}"><b>${TIER[i + 1]}${(rec?.paid ?? 0) > i ? ' ✓' : ''}</b><small class="tnum"><i class="coin sm"></i>${t.coins} · ${t.xp} XP</small><em>${'★'.repeat(i + 1)}</em></span>`).join('');
   return `<div class="sheet-wrap" data-sheet="night"><div class="card sheet" role="dialog" aria-modal="true" aria-label="${esc(n.name)}">
     <h2>${esc(n.name)}</h2>
     <p class="muted center small" style="margin:0">${esc(n.theme)} ${n.guideMax === 'pro' ? 'Pro guide: aim line only.' : n.guideMax === 'short' ? 'Short guide at most.' : ''}</p>
@@ -658,12 +701,22 @@ export function encounterSheet(s: SaveData, info: { nightId: string; index: numb
 }
 
 // ---------------------------------------------------------------- now playing
+const MOOD: Record<string, string> = {
+  'after-the-break': 'Warm keys and brushed drums · the main theme',
+  'chalk-lines': 'Unhurried piano for the first tables',
+  'side-a-at-sunset': 'A brighter groove with muted guitar',
+  'last-table-lit': 'Late, sparse and a little tense',
+  'find-the-angle': 'Gentle and focused, for practice',
+  'on-the-hill': 'Steady momentum for cup nights',
+};
+
 export function nowPlayingSheet(s: SaveData, a: { tracks: { id: string; title: string; context: string; bpm: number; loopSeconds: number }[]; now: string | null; previewing: string | null; state: string; credits: Record<string, string> }): string {
   const rows = a.tracks
     .map((t) => {
       const on = a.previewing === t.id;
       const playing = a.now === t.id;
-      return `<li class="np-row${playing ? ' playing' : ''}"><div><b>${esc(t.title)}</b>${playing ? ' <span class="chip open sm">Playing</span>' : ''}<div class="muted small">${esc(t.context)} · ${t.bpm} BPM · ${Math.round(t.loopSeconds)} s loop</div></div><button class="btn btn-ghost btn-sm" data-act="${on ? 'preview-stop' : `preview:${t.id}`}" aria-pressed="${on}">${on ? 'Stop' : 'Preview'}</button></li>`;
+      const mood = MOOD[t.id] ?? '';
+      return `<li class="np-row${playing ? ' playing' : ''}${on ? ' on' : ''}"><button class="np-play" data-act="${on ? 'preview-stop' : `preview:${t.id}`}" aria-pressed="${on}" aria-label="${on ? 'Pause' : 'Play'} ${esc(t.title)}">${icon(on ? 'pauseSm' : 'play')}</button><div class="np-text"><b>${esc(t.title)}</b><small>${esc(mood)}</small>${playing && !on ? '<span class="eq" aria-label="Now playing"><i></i><i></i><i></i></span>' : ''}</div><details class="np-det"><summary aria-label="Details for ${esc(t.title)}">${icon('info')}</summary><small>${esc(t.context)} · ${t.bpm} BPM · ${Math.round(t.loopSeconds)} s loop</small></details></li>`;
     })
     .join('');
   const credits = Object.entries(a.credits)

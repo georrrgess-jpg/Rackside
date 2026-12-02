@@ -4,7 +4,7 @@ import { rival, venue, VENUES, LESSONS, item, cup as getCup, cupRival, night, en
 import { MatchController, Host, StartOpts } from './game/controller';
 import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, CareerUi, ClubUi } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
-import { enterScreen, animateResults, screenDir, closeSheetAnimated, tabFade } from './ui/fx';
+import { enterScreen, animateResults, screenDir, closeSheetAnimated, tabFade, softFocus, watchKeyboardFocus, revealSelectedChip } from './ui/fx';
 import { Title } from './ui/title';
 import { levelOf } from './game/economy';
 import { Coach, welcomeScreen } from './ui/onboarding';
@@ -136,7 +136,7 @@ export class App implements Host {
     wrap.dataset.sheet = 'lesson';
     wrap.innerHTML = `<div class="card sheet" role="dialog" aria-modal="true" aria-label="Lesson result"><h2>Not yet</h2><p style="text-align:center;margin:0">${message}</p><p class="muted small" style="text-align:center">${l.hint}</p><button class="btn btn-primary" data-act="lesson-retry">Retry</button><button class="btn btn-secondary" data-act="practice-lesson">Practice this setup</button>${this.lastShot ? `<button class="btn btn-ghost" data-act="review">Review last shot</button>` : ''}<button class="btn btn-ghost" data-act="nav:academy">Academy</button></div>`;
     ctl.root.appendChild(wrap);
-    (wrap.querySelector('[data-act="lesson-retry"]') as HTMLElement).focus();
+    softFocus(wrap.querySelector('[data-act="lesson-retry"]') as HTMLElement | null);
   }
   /** Club Night: an encounter settled (cleared within its allowance, failed or skipped) */
   finishEncounter(success: boolean, message: string): void {
@@ -157,7 +157,7 @@ export class App implements Host {
     audio.outcome(success ? 'unlock' : 'loss');
     ctl.root.querySelector('.sheet-wrap')?.remove();
     ctl.root.insertAdjacentHTML('beforeend', encounterSheet(this.data, { nightId: n.id, index, success, message, preview, review: !!this.lastShot }));
-    (ctl.root.querySelector('[data-sheet="encounter"] .btn-primary') as HTMLElement)?.focus({ preventScroll: true });
+    softFocus(ctl.root.querySelector('[data-sheet="encounter"] .btn-primary') as HTMLElement | null);
   }
   recordShot(shot: ReviewShot): void {
     this.lastShot = shot;
@@ -251,7 +251,7 @@ export class App implements Host {
     const host = this.ctl ? this.ctl.root : this.root;
     if (host.querySelector('[data-sheet="rules"]')) return;
     host.insertAdjacentHTML('beforeend', rulesSheet());
-    (host.querySelector('[data-sheet="rules"] [data-act="close-sheet"]') as HTMLElement)?.focus({ preventScroll: true });
+    softFocus(host.querySelector('[data-sheet="rules"] [data-act="close-sheet"]') as HTMLElement | null);
     const sh = host.querySelector('[data-sheet="rules"] .sheet');
     if (sh) sh.scrollTop = 0;
   }
@@ -363,6 +363,7 @@ export class App implements Host {
       enterScreen(this.root, reduced, dir);
     }
     this.updateRotateCard();
+    revealSelectedChip(this.root);
   }
 
   private showResults(): void {
@@ -371,11 +372,9 @@ export class App implements Host {
     animateResults(this.root, this.reducedMotion());
   }
 
-  /** Home is portrait-only on handheld devices: show the rotate card when sideways. */
+  /** Menus work in landscape too (a centred column), so the old rotate card is never shown. */
   private updateRotateCard(): void {
-    const handheld = window.matchMedia?.('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 600;
-    const landscape = window.innerWidth > window.innerHeight;
-    this.root.classList.toggle('show-rotate', this.screen === 'home' && handheld && landscape);
+    this.root.classList.remove('show-rotate');
   }
 
   toast(msg: string): void {
@@ -511,7 +510,7 @@ export class App implements Host {
         audio.outcome('cup-title');
         this.render();
         this.root.insertAdjacentHTML('beforeend', chestSheet(r.coins, r.xp, this.data.daily.streak));
-        (this.root.querySelector('[data-sheet="chest"] .btn-primary') as HTMLElement)?.focus({ preventScroll: true });
+        softFocus(this.root.querySelector('[data-sheet="chest"] .btn-primary') as HTMLElement | null);
         return;
       }
       case 'sound-toggle': {
@@ -558,7 +557,7 @@ export class App implements Host {
         }
         this.root.querySelector('.sheet-wrap')?.remove();
         this.root.insertAdjacentHTML('beforeend', nightSheet(s, b));
-        (this.root.querySelector('[data-sheet="night"] .btn-primary') as HTMLElement)?.focus({ preventScroll: true });
+        softFocus(this.root.querySelector('[data-sheet="night"] .btn-primary') as HTMLElement | null);
         return;
       case 'night-preview': {
         const enc = encounterById(b);
@@ -848,6 +847,7 @@ export class App implements Host {
 
   // ---------------------------------------------------------------- global events
   private bindGlobal(): void {
+    watchKeyboardFocus();
     this.root.addEventListener('click', (e) => {
       sfx.unlock();
       const t = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;

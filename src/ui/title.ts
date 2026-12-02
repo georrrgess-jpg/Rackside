@@ -11,6 +11,7 @@
  * The Play tap is the user gesture that unlocks audio, so the menu theme starts as Home appears.
  * Reduced motion shows the finished title instantly with no particles.
  */
+import { softFocus } from './fx';
 import './title.css';
 import { art } from '../art';
 import { icon } from './icons';
@@ -313,7 +314,7 @@ export class Title {
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
     this.el.classList.add('s1', 's2', 's3', 's4', 's5', 'done');
-    (this.el.querySelector('.ts-play') as HTMLElement | null)?.focus({ preventScroll: true });
+    softFocus(this.el.querySelector('.ts-play') as HTMLElement | null);
   }
 
   /** the Play gesture: unlock audio (via onPlay), then dissolve into the menu */
