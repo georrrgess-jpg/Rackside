@@ -270,7 +270,7 @@ export function academyScreen(s: SaveData): string {
   }).join('');
   return `<div class="screen has-nav"><div class="column">
     ${topBar('Academy', 'home')}
-    <div class="card acad-head"><div><b class="tnum">${cleared} of ${LESSONS.length} drills cleared</b><small>One skill per drill. First clears pay ${ECONOMY.academyFirst.coins} coins and ${ECONOMY.academyFirst.xp} XP; retries are free.</small>${bar(cleared, LESSONS.length)}</div><div class="acad-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="lesson:${next.id}">${icon('play')}${cleared ? 'Continue' : 'Start'}: ${esc(next.name)}</button>` : ''}<button class="btn btn-secondary btn-sm" data-act="practice">${icon('cue')}Free practice</button></div></div>
+    <div class="card acad-head"><div><b class="tnum">${cleared} of ${LESSONS.length} drills cleared</b><small>One skill per drill. First clears pay ${ECONOMY.academyFirst.coins} coins and ${ECONOMY.academyFirst.xp} XP; retries are free.</small>${bar(cleared, LESSONS.length)}</div><div class="acad-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="lesson:${next.id}" aria-label="${cleared ? 'Next drill' : 'Start'}: ${esc(next.name)}">${icon('play')}${cleared ? 'Next drill' : 'Start drills'}</button>` : ''}<button class="btn btn-secondary btn-sm" data-act="practice">${icon('cue')}Free practice</button></div></div>
     ${groups}
   </div>${bottomNav('play')}</div>`;
 }
@@ -716,7 +716,7 @@ export function nowPlayingSheet(s: SaveData, a: { tracks: { id: string; title: s
       const on = a.previewing === t.id;
       const playing = a.now === t.id;
       const mood = MOOD[t.id] ?? '';
-      return `<li class="np-row${playing ? ' playing' : ''}${on ? ' on' : ''}"><button class="np-play" data-act="${on ? 'preview-stop' : `preview:${t.id}`}" aria-pressed="${on}" aria-label="${on ? 'Pause' : 'Play'} ${esc(t.title)}">${icon(on ? 'pauseSm' : 'play')}</button><div class="np-text"><b>${esc(t.title)}</b><small>${esc(mood)}</small>${playing && !on ? '<span class="eq" aria-label="Now playing"><i></i><i></i><i></i></span>' : ''}</div><details class="np-det"><summary aria-label="Details for ${esc(t.title)}">${icon('info')}</summary><small>${esc(t.context)} · ${t.bpm} BPM · ${Math.round(t.loopSeconds)} s loop</small></details></li>`;
+      return `<li class="np-row${playing ? ' playing' : ''}${on ? ' on' : ''}"><button class="np-play" data-act="${on ? 'preview-stop' : `preview:${t.id}`}" aria-pressed="${on}" aria-label="${on ? 'Pause' : 'Play'} ${esc(t.title)}">${icon(on ? 'pauseSm' : 'play')}</button><div class="np-text"><b>${esc(t.title)}</b><small>${esc(mood)}</small>${playing && !on ? '<span class="np-eq" aria-label="Now playing"><i></i><i></i><i></i></span>' : ''}</div><details class="np-det"><summary aria-label="Details for ${esc(t.title)}">${icon('info')}</summary><small>${esc(t.context)} · ${t.bpm} BPM · ${Math.round(t.loopSeconds)} s loop</small></details></li>`;
     })
     .join('');
   const credits = Object.entries(a.credits)

@@ -4779,25 +4779,25 @@ body {
   font-size: 12px;
   padding: 0 4px 4px;
 }
-.eq {
+.np-eq {
   display: inline-flex;
   align-items: flex-end;
   gap: 2px;
   height: 12px;
 }
-.eq i {
+.np-eq i {
   width: 3px;
   background: var(--turq);
   border-radius: 1px;
   animation: eq 0.9s ease-in-out infinite;
 }
-.eq i:nth-child(2) { animation-delay: 0.2s; }
-.eq i:nth-child(3) { animation-delay: 0.45s; }
+.np-eq i:nth-child(2) { animation-delay: 0.2s; }
+.np-eq i:nth-child(3) { animation-delay: 0.45s; }
 @keyframes eq {
   0%, 100% { height: 3px; }
   50% { height: 12px; }
 }
-.reduced .eq i {
+.reduced .np-eq i {
   animation: none;
   height: 8px;
 }
@@ -4967,4 +4967,22 @@ body {
   .screen.home .home-band {
     height: 120px;
   }
+}
+/* goal cue art: show the finish large and on the diagonal */
+.goal-row .cue-thumb svg {
+  width: 150%;
+  max-width: none;
+  transform: rotate(-32deg);
+}
+.acad-actions .btn {
+  white-space: normal;
+  line-height: 1.05;
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .screen.home .home-greet {
+    display: none;
+  }
+}
+.acad-actions .btn {
+  flex: 1 1 auto;
 }
