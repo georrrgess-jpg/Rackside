@@ -1660,10 +1660,11 @@ textarea {
 /* wide screens: Home stays a centered vertical column */
 @media (min-aspect-ratio: 4/5) and (min-width: 600px) {
   .screen.home {
-    left: 50%;
-    right: auto;
+    /* centred with margins, not a transform: a transform would make the fixed bottom nav scroll with the page */
+    left: 0;
+    right: 0;
+    margin: 0 auto;
     width: min(540px, 100%);
-    transform: translateX(-50%);
     box-shadow: 0 0 0 1px rgba(79, 59, 114, 0.6), 0 20px 80px rgba(0, 0, 0, 0.6);
     background: #22183a;
   }

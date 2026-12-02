@@ -71,7 +71,12 @@ const CHECK = () => {
     }
     return r;
   };
-  const skip = (el) => !!el.closest('[data-sweep-skip], canvas, svg, .match, [aria-hidden="true"]');
+  const skip = (el) => {
+    if (el.closest('[data-sweep-skip], canvas, svg, .match, [aria-hidden="true"], .sr-only')) return true;
+    // content of a collapsed <details> is not rendered for the player (its summary is)
+    const d = el.closest('details:not([open])');
+    return !!d && !el.closest('summary');
+  };
   const label = (el) => (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60);
   const path = (el) => {
     const p = [];
@@ -116,6 +121,8 @@ const CHECK = () => {
     for (let j = i + 1; j < boxes.length; j++) {
       const b = boxes[j];
       if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      // a control deliberately layered on a card (it takes its own taps) is declared with data-sweep-layered
+      if (a.el.closest('[data-sweep-layered]') || b.el.closest('[data-sweep-layered]')) continue;
       // content scrolling beneath a fixed/sticky bar is expected; reachability is checked at the end
       if (!!overlay(a.el) !== !!overlay(b.el)) continue;
       const ix = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);

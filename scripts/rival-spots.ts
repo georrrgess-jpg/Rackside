@@ -3,9 +3,11 @@
  * Each spot is a fixed table with side 0 to shoot; the planner runs on it with several seeds and the
  * decision is classified (target, pocket, bank, combo, safety, power, cue-ball travel).
  */
-import { makeBall, newSim, step, cloneBalls, applyStrike, strikeVec, type Ball, type Strike } from '../src/core/physics';
-import { newRules, type RulesState } from '../src/core/rules';
-import { candidates, thinkSync, type AiProfile, type Decision } from '../src/core/ai';
+import { makeBall, newSim, step, cloneBalls, applyStrike, strikeVec, run, canPlace, type Ball, type Strike } from '../src/core/physics';
+import { newRules, cloneRules, judge, type RulesState } from '../src/core/rules';
+import { newRack, placeCueBall, playHeadless } from '../src/core/match';
+import { mixSeed, mulberry32 } from '../src/core/rng';
+import { candidates, thinkSync, bestChance, type AiProfile, type Decision } from '../src/core/ai';
 
 export interface Spot {
   id: string;
@@ -133,3 +135,152 @@ export function spotRead(s: Spot, prof: AiProfile, seed: number, travel = true):
   const d = thinkSync(balls, rules, 0, prof, seed);
   return readDecision(balls, rules, 0, prof, d, travel);
 }
+
+// ------------------------------------------------------------------ shared position pools
+export type Pos = { balls: Ball[]; rules: RulesState };
+export interface Pools {
+  /** an easy direct pot is on: separates planning (leave) and pace */
+  open: Pos[];
+  /** only a doubtful direct pot (reference chance 0.1 to 0.5): pot-or-safety decisions */
+  contested: Pos[];
+  /** the same, judged by a sharp eye (aim about 0.03 degrees), for the last three venues */
+  contestedLate: Pos[];
+  /** a one-rail bank that really drops on its planned line, next to at best a middling direct pot: bank appetite */
+  bank: Pos[];
+  /** a two-ball combination is on: combination appetite */
+  combo: Pos[];
+}
+
+function seatZero(m: { balls: Ball[]; rules: RulesState }, side: 0 | 1): Pos {
+  const rules = cloneRules(m.rules);
+  if (side === 1) {
+    rules.groups = [rules.groups[1], rules.groups[0]];
+    rules.turn = 0;
+  }
+  return { balls: cloneBalls(m.balls), rules };
+}
+
+/**
+ * Shared positions. Open and contested ones come from seeded reference self-play (Sena v Sena);
+ * bank and combination positions are seeded random tables filtered to have that option on, since
+ * they are rare in racks. Every position is presented from side 0's seat.
+ */
+export function buildPools(ref: AiProfile, lateEye: AiProfile): Pools {
+  const pools: Pools = { open: [], contested: [], contestedLate: [], bank: [], combo: [] };
+  for (let seed = 1; seed < 300 && (pools.open.length < 40 || pools.contested.length < 60 || pools.contestedLate.length < 60); seed++) {
+    const m = newRack('pos' + seed, 9000 + seed, 0, 0);
+    let shots = 0;
+    let o = 0;
+    let c = 0;
+    let cl = 0;
+    while (!m.result && shots < 40) {
+      const side = m.rules.turn;
+      if (!m.rules.isBreak && m.rules.bih === 'none' && m.balls[0].on) {
+        const top = candidates(m.balls, m.rules, side, ref, false)[0]?.chance ?? 0;
+        if (top >= 0.6 && o < 2 && pools.open.length < 40) {
+          pools.open.push(seatZero(m, side));
+          o++;
+        } else if (top >= 0.1 && top < 0.5 && c < 2 && pools.contested.length < 60) {
+          pools.contested.push(seatZero(m, side));
+          c++;
+        }
+        const topLate = candidates(m.balls, m.rules, side, lateEye, false)[0]?.chance ?? 0;
+        if (topLate >= 0.1 && topLate < 0.5 && cl < 2 && pools.contestedLate.length < 60) {
+          pools.contestedLate.push(seatZero(m, side));
+          cl++;
+        }
+      }
+      const d = thinkSync(m.balls, m.rules, side, ref, mixSeed(seed, shots, 77));
+      if (d.place) placeCueBall(m, d.place.x, d.place.y);
+      playHeadless(m, d.strike, d.call);
+      shots++;
+    }
+  }
+  const rng = mulberry32(4242);
+  const banker = { ...ref, bank: 1 };
+  const comber = { ...ref, combo: true };
+  for (let t = 0; t < 200000 && (pools.bank.length < 40 || pools.combo.length < 40); t++) {
+    const balls: Ball[] = [];
+    for (let n = 0; n <= 15; n++) {
+      const b = makeBall(n, -100, -100);
+      b.on = false;
+      balls[n] = b;
+    }
+    const solids = [1, 2, 3, 4, 5, 6, 7].sort(() => rng.next() - 0.5).slice(0, 1 + Math.floor(rng.next() * 3));
+    const stripes = [9, 10, 11, 12, 13, 14, 15].sort(() => rng.next() - 0.5).slice(0, 2 + Math.floor(rng.next() * 5));
+    for (const n of [0, 8, ...solids, ...stripes])
+      for (let k = 0; k < 40; k++) {
+        const x = Math.round(30 + rng.next() * 820);
+        const y = Math.round(30 + rng.next() * 380);
+        if (canPlace(balls, x, y, false, n)) {
+          balls[n] = makeBall(n, x, y);
+          break;
+        }
+      }
+    const rules = newRules(0);
+    rules.isBreak = false;
+    rules.bih = 'none';
+    rules.open = false;
+    rules.groups = ['solid', 'stripe'];
+    const direct = candidates(balls, rules, 0, ref, false)[0]?.chance ?? 0;
+    if (direct >= 0.6) continue;
+    // a bank the reference eye rates as a middling chance and that really drops on its planned line
+    // (the planner's own trial strokes: three spins, two paces)
+    const banks = pools.bank.length < 40 ? candidates(balls, rules, 0, banker, true).filter((x) => x.bank && x.chance >= 0.08 && x.chance <= 0.6) : [];
+    const real = banks.some((c) =>
+      [-0.7, 0, 0.7].some((b) =>
+        [1, 1.35].some((pm) => {
+          const B = cloneBalls(balls);
+          applyStrike(B, strikeVec({ ang: c.ang, pow: Math.min(1, c.pow * pm), a: 0, b }));
+          run(B);
+          return B[c.target].pk === c.pocket && B[0].on;
+        }),
+      ),
+    );
+    if (pools.bank.length < 40 && real) pools.bank.push({ balls, rules });
+    else if (pools.combo.length < 40 && direct < 0.35 && candidates(balls, rules, 0, comber, false).some((x) => x.combo && x.chance >= 0.15)) pools.combo.push({ balls, rules });
+  }
+  return pools;
+}
+
+export interface PoolAgg {
+  reads: number;
+  banks: number;
+  combos: number;
+  safeties: number;
+  pots: number;
+  pow: number;
+  cut: number;
+  travel: number;
+  /** next-shot chance left by the planned (noiseless) stroke, 0 when it does not keep the turn */
+  leave: number;
+}
+
+export function poolAgg(p: AiProfile, ps: Pos[], seeds: number[], withLeave: boolean, leaveEye: AiProfile): PoolAgg {
+  const a: PoolAgg = { reads: 0, banks: 0, combos: 0, safeties: 0, pots: 0, pow: 0, cut: 0, travel: 0, leave: 0 };
+  ps.forEach((pos, i) => {
+    for (const s of seeds) {
+      const d = thinkSync(pos.balls, pos.rules, 0, p, mixSeed(s, i, 31));
+      const r = readDecision(pos.balls, pos.rules, 0, p, d, withLeave);
+      a.reads++;
+      if (r.bank) a.banks++;
+      if (r.combo) a.combos++;
+      if (r.safety) a.safeties++;
+      if (r.kind === 'pot' || r.kind === 'bank') {
+        a.pots++;
+        a.pow += r.pow;
+        a.cut += r.cut;
+      }
+      if (withLeave) {
+        a.travel += r.travel;
+        const B = cloneBalls(pos.balls);
+        applyStrike(B, strikeVec(d.intended));
+        const sim = run(B);
+        const j = judge(pos.rules, pos.balls, sim.events, B, d.call);
+        if (j.continueTurn && !j.foul) a.leave += bestChance(B, j.next, 0, leaveEye);
+      }
+    }
+  });
+  return a;
+}
+

@@ -211,7 +211,7 @@ export function careerScreen(s: SaveData, ui: CareerUi): string {
       const reward = r.reward ? item(r.reward)! : null;
       const traits = (r.traits ?? [r.tag]).slice(0, 2).map((t) => `<span class="trait">${esc(t)}</span>`).join('');
       // V8 Rival Files: the selected card carries a Rival File button (a sibling: buttons cannot nest)
-      if (sel) return `<div class="rc-wrap">${rivalCard(true)}<button class="btn btn-secondary btn-sm rf-open" data-act="rf-open:${id}" aria-label="Rival File: ${esc(r.name)}">${icon('info')}Rival File</button></div>`;
+      if (sel) return `<div class="rc-wrap">${rivalCard(true)}<button class="btn btn-secondary btn-sm rf-open" data-sweep-layered data-act="rf-open:${id}" aria-label="Rival File: ${esc(r.name)}">${icon('info')}Rival File</button></div>`;
       return rivalCard(false);
       function rivalCard(sel: boolean): string {
       return `<button class="rival-card${sel ? ' sel' : ''}" data-act="rival:${id}" aria-pressed="${sel}">
