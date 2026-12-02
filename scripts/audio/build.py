@@ -315,7 +315,7 @@ def v7_section(w, music, fx):
             return sum(r[k] for r in rows) / max(1, len(rows))
         w(f"| {name} | {max(r['tp'] for r in was):.1f} → {max(r['tp'] for r in now):.1f} | {avg(was, 'crest95'):.1f} → {avg(now, 'crest95'):.1f} | {avg(was, 'harsh2_6k'):.1f} → {avg(now, 'harsh2_6k'):.1f} | {avg(was, 'above300'):.1f} → {avg(now, 'above300'):.1f} | {sum(r['bytes'] for r in was)} → {sum(r['bytes'] for r in now)} |")
     w('')
-    w('Ball contacts keep their identity in the 2-6 kHz band but lose the 5.5 and 7.3 kHz modes and gain a body below 2 kHz; soft contact now leans on that body (about a fifth of its energy below 1 kHz) and hard contact opens the upper modes, so the two read differently rather than as one sound at two levels. Hard clacks peak 1 dB lower than V6. Cushions and pockets now put roughly 20 to 45 percent of their energy above 300 Hz.')
+    w('Ball contacts keep their identity in the 2-6 kHz band but lose the 5.5 and 7.3 kHz modes and gain a body below 2 kHz; soft contact now leans on that body (about a fifth of its energy below 1 kHz) and hard contact opens the upper modes, so the two read differently rather than as one sound at two levels. Hard clacks peak 1 dB lower than V6. Cushions now put about 40 to 50 percent of their energy above 300 Hz (V6: 6 to 18) and pockets 7 to 21 percent (V6: 1 to 2), the eight-ball pocket keeping its deliberate low boom.')
     w('')
     breaksim.BUF = {f[:-4]: breaksim.load('sfx/' + f) for f in os.listdir(os.path.join(OUT, 'sfx'))}
     mus = breaksim.load('music/chalk-lines.mp3', 2)[int(10 * SR):]
@@ -332,7 +332,7 @@ def v7_section(w, music, fx):
     w(f"| Worst effects-only peak (dBFS) | {V6_BREAK['fx_peak']:.1f} | {r[:, 1].max():.1f} |")
     w(f"| Mean effects RMS, first 450 ms (dBFS) | {V6_BREAK['fx_rms']:.1f} | {r[:, 2].mean():.1f} |")
     w('')
-    w('The V7 break peaks about 3 dB lower and is about 2.5 dB less dense: hard clacks are 1 dB lower and ring for less time, and each extra ball contact inside 40 ms plays quieter (gain / (1 + 0.3 per recent contact)) on top of the 4-voice ball cap. At the maximum effects level (+2.7 dB over the default) the V7 break peaks near -2 dBFS; the V6 break reached about +0.9 dBFS with music under it, i.e. it could clip.')
+    w('The V7 break peaks about 3 dB lower and is about 2.5 dB less dense: hard clacks are 1 dB lower and ring for less time, and each extra ball contact inside 40 ms plays quieter (gain / (1 + 0.3 per recent contact)) on top of the 4-voice ball cap. At the maximum effects level the V7 break peaks at -2.1 dBFS with no clipped runs; the V6 break reached +0.4 dBFS with music under it and clipped in 2 of 12 runs (run `python3 scripts/audio/breaksim.py v7 1.0`).')
     w('')
     vo = analyze.vo_check()
     w('**Velvet intelligibility**: the VO files are unchanged. With the runtime gains (music bus at the default level, ducked to 0.4 while she speaks) her speech band (300-3400 Hz) sits this far above each cue: ' + ', '.join(f'{k} {v:.0f} dB' for k, v in vo.items()) + '. Broadcast practice asks for at least 10 dB of dialogue-over-music; every cue clears it.')
