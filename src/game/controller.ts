@@ -257,7 +257,7 @@ export class MatchController {
     const isPractice = this.mode === 'practice';
     const shootBtn = s.settings.input === 'shoot' ? `<button class="btn btn-primary shoot" data-act="shoot">Shoot</button>` : '';
     const top = isLesson || isPractice
-      ? `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${isTut ? 'Lesson with Velvet' : isNight ? this.night!.name : isLesson ? 'Academy' : 'Practice'}</div><div class="muted small">${isTut ? `Step ${this.tutorialStep + 1} of ${TUTORIAL.length} · ${this.lesson!.skill}` : isNight ? `Club Night · encounter ${this.encounter + 1} of 3` : isLesson ? this.lesson!.skill : 'Free table · no awards'}</div></div></div></div>`
+      ? `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${isTut ? 'Lesson with Velvet' : isNight ? this.night!.name : isLesson ? 'Academy' : 'Practice'}</div><div class="muted small">${isTut ? `Step ${this.tutorialStep + 1} of ${TUTORIAL.length} · ${this.lesson!.skill}` : isNight ? `Club Night · encounter ${this.encounter + 1} of 3` : isLesson ? this.lesson!.name : 'Free table · no awards'}</div></div></div></div>`
       : `<div class="scoreboard">
           <div class="sb-side me"><div class="avatar" style="background-image:url('${art('avatar_player')}')"></div><div class="sb-info"><div class="nm">${esc(s.onboarding.name || 'You')}</div><div class="mini-balls mine"></div></div></div>
           <div class="sb-mid"><span class="turn-badge">Your turn</span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>
@@ -266,7 +266,7 @@ export class MatchController {
     const lessonCard = isTut
       ? `<div class="card lesson-card hud coach-slot" aria-live="polite"></div>`
       : isLesson
-      ? `<div class="card lesson-card hud"><div class="lesson-row" style="grid-template-columns:44px 1fr"><div class="badge" style="width:44px;height:44px"><b>${lessonTarget(this.lesson!)}</b></div><div><div class="kicker">${isNight ? `Encounter ${this.encounter + 1} · <span class="night-shots">${this.shotsLabel()}</span>` : `Drill · ${this.lesson!.skill}${this.lesson!.precision === 'precise' ? ' · precise' : ''}`}</div><div class="t">${isNight ? `${this.night!.name}` : this.lesson!.name}</div><div class="muted small">${this.lesson!.text}</div></div></div></div>`
+      ? `<div class="card lesson-card hud"><div class="lesson-row" style="grid-template-columns:44px 1fr"><div class="badge" style="width:44px;height:44px"><b>${lessonTarget(this.lesson!)}</b></div><div><div class="kicker">${isNight ? `Encounter ${this.encounter + 1} · <span class="night-shots">${this.shotsLabel()}</span>` : `${this.lesson!.skill}${this.lesson!.precision === 'precise' ? ' · precise' : ''}`}</div><div class="lc-text">${this.lesson!.text}</div></div></div></div>`
       : '';
     const toggles = isPractice
       ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="rerack">Re-rack</button><button class="tg" data-act="undo">Undo shot</button><button class="tg" data-act="review">Review</button>`
@@ -305,7 +305,7 @@ export class MatchController {
         <div class="toggles">${toggles}</div>
         ${shootBtn}
       </div>
-      <button class="ff hud" aria-label="Hold to speed up">Hold to speed up ⏩</button>
+      <button class="ff hud" aria-label="Hold to speed up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor"/></svg><span>Hold to speed up</span></button>
       <div class="toast" role="status" aria-live="polite"></div>
       <div class="stats-overlay" style="display:${s.settings.showStats ? 'block' : 'none'}"></div>
     `.replace('<div class="ctrl hud">', `<div class="ctrl hud ${hand}">`);
@@ -521,9 +521,10 @@ export class MatchController {
       if (c.result) {
         this.phase = 'pace';
         const won = c.result.winner === 0 && c.result.reason !== 'conceded';
-        if (won && !this.host.reducedMotion()) {
-          this.scene.addConfetti(110);
-          this.scene.addFloat('RACK WON!', W / 2, H * 0.42, '#ffd76a', 1.9);
+        this.root.classList.add('rack-over');
+        if (won) {
+          if (!this.host.reducedMotion()) this.scene.addConfetti(110);
+          this.root.insertAdjacentHTML('beforeend', `<div class="win-banner hud" role="status"><span>Rack won</span></div>`);
           this.haptic(30);
         }
         this.pace = { t: 0, dur: won ? 2.0 : 1.1, next: () => this.endRack() };
@@ -547,7 +548,7 @@ export class MatchController {
           this.phase = 'lesson-end';
           sfx.chime();
           this.scene.addFloat('NICE!', W / 2, H / 2, '#49e4d2');
-          setTimeout(() => this.host.finishTutorialStep?.(true, out.message), 650);
+          setTimeout(() => this.host.finishTutorialStep?.(true, out.message), 1300);
         } else {
           // a miss never ends the lesson: the coach reacts and the table resets
           this.phase = 'pace';
@@ -987,6 +988,19 @@ export class MatchController {
     this.streakTimer = window.setTimeout(() => el?.classList.remove('show'), 2200);
   }
   private streakTimer = 0;
+
+  /** pocket name as the player sees it on screen (the portrait table is rotated) */
+  private pocketName(i: number): string {
+    const v = this.scene?.view;
+    const P = POCKETS[i];
+    if (!v || !P) return 'pocket';
+    const p = v.toScreen(P.x, P.y);
+    const c = v.toScreen(W / 2, H / 2);
+    const dx = p.x - c.x;
+    const dy = p.y - c.y;
+    if (P.corner) return `${dy < 0 ? 'top' : 'bottom'}-${dx < 0 ? 'left' : 'right'} corner`;
+    return Math.abs(dx) < Math.abs(dy) ? `${dy < 0 ? 'top' : 'bottom'} side` : `${dx < 0 ? 'left' : 'right'} side`;
+  }
 
   private shotsLabel(): string {
     if (!this.night) return '';
@@ -1728,8 +1742,8 @@ export class MatchController {
       else if (playerAim) {
         if (c.rules.isBreak) text = 'Your break · drag the cue ball behind the line';
         else if (c.rules.bih !== 'none') text = `${grp} · ball in hand: drag the cue ball`;
-        else if (this.isOn8()) text = `On the 8 · called pocket ${this.pocket8 + 1} · tap a pocket to change`;
-        else if (this.bankOn) text = `${grp} · bank called to pocket ${this.bankPocket + 1}`;
+        else if (this.isOn8()) text = this.pocket8 >= 0 ? `On the 8 · ${this.pocketName(this.pocket8)} called · tap a pocket to change` : 'On the 8 · tap a pocket to call it';
+        else if (this.bankOn) text = this.bankPocket >= 0 ? `${grp} · bank called to the ${this.pocketName(this.bankPocket)}` : `${grp} · tap a pocket to call the bank`;
         else if (this.safety) text = `${grp} · safety called`;
         else text = `${grp} · find your next shot`;
       }
@@ -1747,9 +1761,10 @@ export class MatchController {
         if (ns) ns.textContent = this.shotsLabel();
       }
       if (this.phase !== 'aim') text = 'Watching the shot…';
-      else if (this.isOn8()) text = `Called pocket ${this.pocket8 + 1} · tap a pocket to change`;
+      else if (this.isOn8()) text = this.pocket8 >= 0 ? `${this.pocketName(this.pocket8)} called · tap a pocket to change` : 'Tap a pocket to call the 8';
       else if (this.bihActive()) text = 'Ball in hand: drag the cue ball behind the line';
-      else text = lessonSteps(this.lesson) > 1 ? `Shot ${this.lessonStep + 1} of ${lessonSteps(this.lesson)} · ${this.lesson.text}` : this.lesson.text;
+      // the objective is already in the card above (or Velvet's slot): the status line just says whose move it is
+      else text = lessonSteps(this.lesson) > 1 ? `Shot ${this.lessonStep + 1} of ${lessonSteps(this.lesson)} · your shot` : 'Your shot · drag to aim, pull to shoot';
     } else {
       text = this.phase === 'aim' ? 'Practice · drag the cue ball anywhere' : 'Rolling…';
     }
