@@ -354,3 +354,230 @@
   gap: 6px;
   column-gap: 8px;
 }
+
+/* ---------------------------------------------------------------- v6 HUD polish
+ * Docked panels (the cue passes under clean surfaces instead of through button gaps), glass scoreboard,
+ * compact ball trackers that always fit, icon chips and tactile presses.
+ */
+.match.v5 .mt-top {
+  background: linear-gradient(180deg, rgba(14, 9, 26, 0.96) 0%, rgba(14, 9, 26, 0.88) 70%, rgba(14, 9, 26, 0) 100%);
+  padding-bottom: 8px;
+}
+.match.v5.portrait .ctrl {
+  background: linear-gradient(0deg, rgba(14, 9, 26, 0.98) 0%, rgba(14, 9, 26, 0.94) 75%, rgba(14, 9, 26, 0.0) 100%);
+  border-top: 1px solid rgba(201, 189, 230, 0.08);
+  padding-top: 10px;
+}
+.match.v5.landscape .ctrl {
+  background: linear-gradient(270deg, rgba(14, 9, 26, 0.96), rgba(14, 9, 26, 0.86));
+  border-left: 1px solid rgba(201, 189, 230, 0.08);
+}
+.match.v5.landscape.left .ctrl {
+  background: linear-gradient(90deg, rgba(14, 9, 26, 0.96), rgba(14, 9, 26, 0.86));
+  border-left: 0;
+  border-right: 1px solid rgba(201, 189, 230, 0.08);
+}
+
+/* scoreboard */
+.match.v5 .sb-side {
+  gap: 7px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(201, 189, 230, 0.22);
+  background: linear-gradient(180deg, rgba(58, 42, 92, 0.92), rgba(28, 19, 48, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.match.v5 .sb-side.r {
+  padding: 4px 4px 4px 8px;
+}
+.match.v5 .sb-side .avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: 0 0 0 2px rgba(201, 189, 230, 0.35);
+  background-size: cover;
+  transition: box-shadow 0.25s ease;
+}
+.match.v5 .sb-side.active {
+  border-color: rgba(255, 196, 95, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 18px rgba(255, 196, 95, 0.28);
+}
+.match.v5 .sb-side.active .avatar {
+  box-shadow: 0 0 0 2.5px var(--amber), 0 0 12px 2px rgba(255, 196, 95, 0.55);
+  animation: turn-ring 1.8s ease-in-out infinite;
+}
+@keyframes turn-ring {
+  0%, 100% { box-shadow: 0 0 0 2.5px var(--amber), 0 0 8px 1px rgba(255, 196, 95, 0.35); }
+  50% { box-shadow: 0 0 0 2.5px var(--amber), 0 0 16px 4px rgba(255, 196, 95, 0.65); }
+}
+.match.v5 .sb-side .nm {
+  font-size: 16px;
+  letter-spacing: 0.3px;
+}
+.match.v5 .sb-side .nm small {
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(201, 189, 230, 0.16);
+  font-style: normal;
+  vertical-align: 2px;
+}
+/* trackers: 4 + 3 grid of small balls with the remaining count beside */
+.match.v5 .mini-balls {
+  display: grid;
+  grid-template-columns: repeat(4, 9px);
+  grid-auto-rows: 9px;
+  gap: 2px;
+  overflow: visible;
+  align-items: center;
+}
+.match.v5 .sb-side.r .mini-balls {
+  direction: rtl;
+}
+.match.v5 .mb {
+  width: 9px;
+  height: 9px;
+  border-width: 1px;
+  box-shadow: inset -1px -1px 1px rgba(0, 0, 0, 0.35);
+}
+.match.v5 .mb.down {
+  opacity: 0.18;
+  transform: scale(0.8);
+}
+.match.v5 .mini-balls .left {
+  grid-column: 4;
+  grid-row: 2;
+  font-size: 10px;
+  line-height: 9px;
+  margin: 0;
+  text-align: center;
+  color: var(--amber);
+}
+.match.v5 .sb-mid {
+  gap: 3px;
+}
+.match.v5 .turn-badge {
+  font-size: 12px;
+  padding: 3px 9px;
+  letter-spacing: 0.4px;
+  box-shadow: 0 3px 10px rgba(255, 170, 60, 0.35);
+  animation: badge-in 0.3s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.match.v5 .turn-badge.them {
+  box-shadow: none;
+  border: 1px solid rgba(201, 189, 230, 0.3);
+}
+@keyframes badge-in {
+  0% { transform: scale(0.7); opacity: 0.3; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.match.v5 .mt-top .icon-btn {
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(64, 46, 100, 0.95), rgba(32, 22, 54, 0.95));
+  border: 1.5px solid rgba(201, 189, 230, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* status line */
+.match.v5 .status-chip {
+  border-color: rgba(255, 196, 95, 0.55);
+  background: linear-gradient(180deg, rgba(44, 31, 70, 0.95), rgba(26, 18, 44, 0.95));
+}
+.match.v5 .status-chip.foul {
+  border-color: var(--red);
+  box-shadow: 0 0 14px rgba(255, 107, 107, 0.3);
+}
+
+/* buttons: tactile chips */
+.match.v5 .fine,
+.match.v5 .tg {
+  background: linear-gradient(180deg, rgba(70, 52, 110, 0.95), rgba(38, 27, 64, 0.95));
+  border: 1.5px solid rgba(201, 189, 230, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 0 rgba(10, 6, 20, 0.9), 0 6px 14px rgba(0, 0, 0, 0.3);
+  color: var(--cream);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.15s ease;
+}
+.match.v5 .fine:active,
+.match.v5 .tg:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 rgba(10, 6, 20, 0.9), 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+.match.v5 .tg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+.match.v5 .tg svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  opacity: 0.9;
+}
+.match.v5 .tg.on {
+  border-color: var(--amber);
+  color: var(--amber);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 0 rgba(10, 6, 20, 0.9), 0 0 14px rgba(255, 196, 95, 0.35);
+}
+.match.v5 .aimwheel {
+  background: linear-gradient(180deg, #33255a, #1a1230 45%, #120c22);
+  border-color: rgba(201, 189, 230, 0.3);
+}
+.match.v5 .aimwheel .aw-ridges {
+  background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0) 0 5px, rgba(255, 255, 255, 0.32) 5px 6px, rgba(0, 0, 0, 0.35) 6px 7px);
+}
+
+/* spin: cue ball with crosshair */
+.match.v5 .side .spin {
+  background: radial-gradient(circle at 50% 40%, #4d3a7a, #22183c);
+  border-color: rgba(201, 189, 230, 0.4);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+.match.v5 .side .spin .cb {
+  background:
+    linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(0, 0, 0, 0.18) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(0deg, transparent calc(50% - 0.5px), rgba(0, 0, 0, 0.18) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    radial-gradient(circle at 36% 30%, #ffffff, #f4efe4 40%, #cfc6b6 100%);
+  box-shadow: inset -3px -4px 6px rgba(0, 0, 0, 0.18);
+}
+
+/* power strip: framed tube */
+.match.v5 .strip {
+  border: 2px solid rgba(201, 189, 230, 0.35);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.match.v5 .side .plabel {
+  background: linear-gradient(180deg, rgba(64, 46, 100, 0.95), rgba(32, 22, 54, 0.95));
+  border: 1px solid rgba(201, 189, 230, 0.3);
+  letter-spacing: 0.4px;
+}
+.reduced .match.v5 .sb-side.active .avatar,
+.reduced .match.v5 .turn-badge {
+  animation: none;
+}
+.match.v5.portrait .tg {
+  padding: 3px 9px 3px 7px;
+  gap: 4px;
+}
+.match.v5.portrait .tg svg {
+  width: 14px;
+  height: 14px;
+}
+.match.v5 .mt-top {
+  padding-bottom: 3px;
+}
+.match.v5.portrait .ctrl {
+  padding-top: 6px;
+}
+.match.v5.landscape .ctrl {
+  padding-top: 2px;
+}
+.match.v5 .sb-side {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+.match.v5 .sb-side .avatar {
+  width: 34px;
+  height: 34px;
+}

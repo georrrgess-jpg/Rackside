@@ -276,7 +276,7 @@ export class MatchController {
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="skip-encounter">Skip</button>`
         : isLesson
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="hint">Hint</button><button class="tg" data-act="retry">Retry</button>`
-        : `<button class="tg" data-act="safety">Safety</button><button class="tg" data-act="bank">Bank</button><button class="tg" data-act="guide">Guide</button>`;
+        : `<button class="tg" data-act="safety"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>Safety</span></button><button class="tg" data-act="bank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l8-12 8 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 20h20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Bank</span></button><button class="tg" data-act="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg><span>Guide</span></button>`;
     return `
       <canvas class="table-canvas" aria-hidden="true"></canvas>
       <canvas class="match-canvas" aria-label="Pool table. Drag on the table to aim."></canvas>
@@ -1342,7 +1342,7 @@ export class MatchController {
       <button class="btn btn-primary" data-act="resume">Resume</button>
       <button class="btn btn-secondary" data-act="pause-rules">Rules</button>
       <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Pull strip</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
-      <div class="set-row"><label>Controls side</label><button class="tg on" data-act="set-hand">${s.hand === 'right' ? 'Right hand' : 'Left hand'}</button></div>
+      <div class="set-row"><label>Controls side</label><div class="seg"><button class="${s.hand === 'left' ? 'on' : ''}" data-act="${s.hand === 'left' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'left'}">Left</button><button class="${s.hand === 'right' ? 'on' : ''}" data-act="${s.hand === 'right' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'right'}">Right</button></div></div>
       ${isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost" data-act="concede" style="border-color:#7a3a4a;color:#ffb3b3">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : 'Leave practice'}</button>`}
     </div>`;
     wrap.addEventListener('click', (e) => {
@@ -1768,7 +1768,15 @@ export class MatchController {
     this.root.querySelector('[data-act="safety"]')?.classList.toggle('on', this.safety);
     this.root.querySelector('[data-act="bank"]')?.classList.toggle('on', this.bankOn);
     const gb = this.root.querySelector('[data-act="guide"]');
-    if (gb) gb.textContent = `Guide: ${cap(this.guideMode())}`;
+    if (gb) {
+      const label = `Guide: ${cap(this.guideMode())}`;
+      const sp = gb.querySelector('span');
+      if (sp) {
+        // icon chip: the eye says "guide", the text says which one
+        if (sp.textContent !== cap(this.guideMode())) sp.textContent = cap(this.guideMode());
+        gb.setAttribute('aria-label', label);
+      } else if (gb.textContent !== label) gb.textContent = label;
+    }
     this.els.ff.classList.toggle('show', this.phase === 'roll' || this.phase === 'ai' || this.phase === 'pace');
     const shootBtn = this.root.querySelector('[data-act="shoot"]') as HTMLButtonElement | null;
     if (shootBtn) shootBtn.disabled = !playerAim;
