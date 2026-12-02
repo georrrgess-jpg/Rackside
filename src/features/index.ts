@@ -2,3 +2,4 @@
 import './ranked';
 import './turning';
 import './workshop';
+import './cast';

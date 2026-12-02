@@ -93,7 +93,7 @@ function pairingCard(s: SaveData): string {
   const live = s.live && s.live.mode === 'ranked' && s.live.ranked?.matchId === p.matchId ? s.live : null;
   const started = !!live && live.core.shotNo > 0;
   return `<section class="card rk-pair" aria-label="Next opponent">
-    <span class="avatar xl" style="background-image:url('${art(rv.portrait)}')"></span>
+    <span class="avatar xl" style="background-image:url('${art(`rival_${rv.id}_intro`) || art(rv.portrait)}')"></span>
     <div class="rk-pair-info"><span class="kicker">${started ? 'Rack in progress' : 'Next opponent'}</span><b class="rk-name">${esc(rv.name)}</b><span class="muted small">${esc(pr.style)}</span>
       <span class="rk-meta"><span class="rk-diff d-${d.cls}">${d.label}</span><span class="muted small tnum">Rated ${p.oppRating} · ${Math.round(e * 100)}% win chance</span></span>
       <span class="muted small">${p.breaker === 0 ? 'You break' : `${esc(rv.name)} breaks`} · ${p.placement ? 'placement rack' : 'rated rack'}</span>
@@ -114,7 +114,7 @@ function milestoneTrack(s: SaveData): string {
   const nodes = MILESTONES.map((m) => {
     const it = item(m.item);
     const got = s.ranked.stepRewards.includes(m.steps);
-    return `<li class="${got ? 'got' : ''}" style="--at:${((m.steps / max) * 100).toFixed(1)}%"><b class="tnum">${m.steps}</b><span>${esc(it?.name ?? m.item)}</span></li>`;
+    return `<li class="${got ? 'got' : ''}"><b class="tnum">${m.steps}</b><span>${esc(it?.name ?? m.item)}</span></li>`;
   }).join('');
   return `<section class="card rk-mile" aria-label="Ranked Milestones"><div class="rk-h"><span class="kicker">Ranked Milestones</span><span class="tnum small">${st} steps</span></div>
     <div class="rk-track"><span class="bar"><i style="width:${Math.min(100, (st / max) * 100).toFixed(1)}%"></i></span><ol>${nodes}</ol></div>

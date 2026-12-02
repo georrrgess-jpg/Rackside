@@ -1,0 +1,136 @@
+/**
+ * Rival cast presentation: a larger intro card before a fresh rack and two restrained reaction
+ * states (pleased, rueful) shown briefly on meaningful moments. Skippable, quiet, and static under
+ * reduced motion. Art: Higgsfield (see assets/art/ASSETS.md).
+ */
+import { registerHook, type PluginHost } from '../ui/plugins';
+import type { TurnShot } from '../game/controller';
+import type { LiveMatch } from '../game/save';
+import { rival, venue } from '../game/data';
+import { profile } from '../game/ranked';
+import { difficultyLabel, expected } from '../game/rating';
+import { art } from '../art';
+import { esc } from '../ui/screens';
+import './cast.css';
+
+const RACK_MODES = ['career', 'quick', 'cup', 'ranked'];
+/** intros shown this session (first meeting each session gets the full card) */
+const seen = new Set<string>();
+
+let cur: { rivalId: string; matchId: string; shots: number; lastAt: number; count: number; run: number } | null = null;
+let host: PluginHost | null = null;
+
+export function hasCastArt(id: string): boolean {
+  return !!art(`rival_${id}_intro`);
+}
+
+function matchEl(): HTMLElement | null {
+  return host?.root.querySelector('.match') as HTMLElement | null;
+}
+
+function closeIntro(): void {
+  const el = host?.root.querySelector('.cast-intro');
+  if (!el) return;
+  el.remove();
+  const ctl = host?.ctl as { suspend?(on: boolean): void } | null;
+  ctl?.suspend?.(false);
+}
+
+function showIntro(app: PluginHost, live: LiveMatch): void {
+  const rv = rival(live.rivalId);
+  const big = art(`rival_${rv.id}_intro`);
+  let sub = live.mode === 'cup' ? 'Cup rack' : venue(live.venueId)?.name ?? '';
+  let chip = '';
+  if (live.mode === 'ranked' && live.ranked) {
+    const p = profile(live.ranked.profileId);
+    const e = expected(app.data.ranked.rating, live.ranked.oppRating);
+    const d = difficultyLabel(e);
+    sub = `Ranked · rated ${live.ranked.oppRating}`;
+    chip = `<span class="rk-diff d-${d.cls}">${d.label}</span>${p ? `<small>${esc(p.style)}</small>` : ''}`;
+  }
+  const el = document.createElement('div');
+  el.className = `cast-intro${app.reducedMotion() ? ' still' : ''}`;
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', `Your opponent: ${rv.name}`);
+  el.style.setProperty('--rc', rv.color);
+  el.innerHTML = `<div class="ci-card">
+    <div class="ci-art${big ? '' : ' sq'}" style="background-image:url('${big || art(rv.portrait)}')"></div>
+    <div class="ci-text"><span class="kicker">${esc(sub)}</span><b>${esc(rv.name)}</b><span class="ci-tag">${esc(rv.tag)}</span><p>${esc(rv.style)}</p>${chip ? `<div class="ci-chip">${chip}</div>` : ''}</div>
+    <button class="btn btn-primary ci-go">Let's play</button>
+  </div>`;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeIntro();
+  });
+  const m = matchEl() ?? app.root;
+  m.appendChild(el);
+  (el.querySelector('.ci-go') as HTMLElement).focus();
+  // hold the table (and an AI break) until the player is ready; let the first frame paint first
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (el.isConnected) (app.ctl as { suspend?(on: boolean): void } | null)?.suspend?.(true);
+    }),
+  );
+  const auto = window.setTimeout(closeIntro, 4200);
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      window.clearTimeout(auto);
+      closeIntro();
+    }
+  });
+}
+
+function react(kind: 'good' | 'bad', line: string): void {
+  if (!cur || !host) return;
+  const id = cur.rivalId;
+  const pic = art(`rival_${id}_${kind}`);
+  if (!pic) return;
+  const m = matchEl();
+  if (!m) return;
+  m.querySelector('.cast-react')?.remove();
+  const rv = rival(id);
+  const el = document.createElement('div');
+  el.className = `cast-react ${kind}${host.reducedMotion() ? ' still' : ''}`;
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.style.setProperty('--rc', rv.color);
+  el.innerHTML = `<span class="cr-pic" style="background-image:url('${pic}')"></span><span class="cr-line"><b>${esc(rv.name)}</b>${esc(line)}</span>`;
+  m.appendChild(el);
+  window.setTimeout(() => el.classList.add('out'), 1900);
+  window.setTimeout(() => el.remove(), 2400);
+  cur.count++;
+  cur.lastAt = cur.shots;
+}
+
+registerHook('match-start', (p: { mode: string; live: LiveMatch | null; app: PluginHost }) => {
+  host = p.app;
+  cur = null;
+  if (!p.live || !RACK_MODES.includes(p.mode)) return;
+  const live = p.live;
+  cur = { rivalId: live.rivalId, matchId: live.core.id, shots: 0, lastAt: -9, count: 0, run: 0 };
+  // a fresh rack only (never on resume), once per rival per session, never during onboarding
+  if (live.core.shotNo !== 0 || p.app.data.onboarding?.tutorial === 'pending') return;
+  const key = `${live.mode}:${live.rivalId}`;
+  if (seen.has(key) && live.mode !== 'ranked') return;
+  seen.add(key);
+  showIntro(p.app, live);
+});
+
+registerHook('turn-shot', (s: TurnShot) => {
+  if (!cur || !RACK_MODES.includes(s.mode) || s.matchId !== cur.matchId) return;
+  cur.shots++;
+  const j = s.judgement;
+  cur.run = !j.foul && j.pottedOwn.length ? cur.run + 1 : 0;
+  // restrained, rare: at most four per rack, never two within three of the player's shots
+  if (cur.count >= 4 || cur.shots - cur.lastAt < 3) return;
+  if (j.shooterWins) return react('bad', 'tips their cap. Well played.');
+  if (j.shooterLoses) return react('good', 'saw that one coming.');
+  if (cur.run === 3) return react('bad', "isn't enjoying this run.");
+  if (j.scratched) return react('good', 'will take ball in hand, thanks.');
+  if (s.rules.onEight && !j.potted.includes(8) && !j.foul) return react('good', 'breathes again.');
+});
+
+registerHook('rack-settled', () => {
+  cur = null;
+});

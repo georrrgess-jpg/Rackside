@@ -484,7 +484,11 @@ export class MatchController {
     }
     let targets: number[];
     if (this.core) targets = legalTargets(this.core.rules, this.balls, this.core.rules.turn);
-    else if (this.lesson) targets = [lessonTarget(this.lesson, this.lessonStep)];
+    else if (this.lesson) {
+      // a 'free' sandbox goal has no single target: aim at the nearest object ball instead
+      const t = lessonTarget(this.lesson, this.lessonStep);
+      targets = t >= 0 ? [t] : this.balls.filter((b) => b.on && b.n !== 0 && b.n !== 8).map((b) => b.n);
+    }
     else targets = this.balls.filter((b) => b.on && b.n !== 0).map((b) => b.n);
     let best = -1;
     let bd = 1e18;
@@ -1460,7 +1464,7 @@ export class MatchController {
       <button class="btn btn-secondary" data-act="pause-rules">Rules</button>
       <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Pull strip</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
       <div class="set-row"><label>Controls side</label><div class="seg"><button class="${s.hand === 'left' ? 'on' : ''}" data-act="${s.hand === 'left' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'left'}">Left</button><button class="${s.hand === 'right' ? 'on' : ''}" data-act="${s.hand === 'right' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'right'}">Right</button></div></div>
-      ${isRack && this.mode === 'ranked' ? `<button class="btn btn-ghost" data-act="leave">${this.core && this.core.shotNo === 0 ? 'Leave · no loss, pairing kept' : 'Leave · rack stays saved'}</button><button class="btn btn-ghost" data-act="concede-ask" style="border-color:#7a3a4a;color:#ffb3b3">Concede · counts as a rated loss</button>` : isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost" data-act="concede" style="border-color:#7a3a4a;color:#ffb3b3">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : 'Leave practice'}</button>`}
+      ${isRack && this.mode === 'ranked' ? `<button class="btn btn-ghost" data-act="leave">${this.core && this.core.shotNo === 0 ? 'Leave · no loss, pairing kept' : 'Leave · rack stays saved'}</button><button class="btn btn-ghost" data-act="concede-ask" style="border-color:#7a3a4a;color:#ffb3b3">Concede · counts as a rated loss</button>` : isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost" data-act="concede" style="border-color:#7a3a4a;color:#ffb3b3">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : this.sandbox?.leaveLabel ?? 'Leave practice'}</button>`}
     </div>`;
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) this.closeSheet();

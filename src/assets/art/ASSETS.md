@@ -94,3 +94,48 @@ All art now totals 938,208 bytes across 61 files. Audio sources and measurements
 | coach_wave.webp | 416×510 (alpha) | 35,552 | nano_banana_2 | 106b9955-e30e-4a88-9092-cb7c83b81178 | Velvet waving, background removed, for the welcome screen |
 
 **Coach voice** (`src/assets/audio/vo/`, 11 lines, 460 KB): generated with ElevenLabs (model eleven_v4) on the project owner's account using the library voice "Jessica – engaging, textured, grounded". Each line was trimmed of leading silence, loudness-normalized to −16 LUFS / −1.5 dBTP and encoded mono 48 kbps with ffmpeg. Scripts are in `src/ui/onboarding.ts` (on-screen text) and match the spoken lines. Before redistributing outside this game, confirm the ElevenLabs plan's commercial terms cover it.
+
+## V7 cast: intros and reactions
+
+Generated with Higgsfield (nano_banana_2), each using that rival's existing portrait job as the image reference so face, outfit and style match. Intro 360×480, reactions 224×224, WebP q74.
+
+| File | Size | Bytes | Job |
+|---|---|---|---|
+| rival_mia_intro.webp | 360×480 | 14,744 | 8c1f0c41-b112-4988-8bc0-32aa6ebdd1ed |
+| rival_jay_intro.webp | 360×480 | 18,866 | dc0af81b-c1b6-4c0e-aa8d-4bf8da728173 |
+| rival_noor_intro.webp | 360×480 | 17,370 | eda854d6-3879-4b97-87f9-de7b7e2582cc |
+| rival_dex_intro.webp | 360×480 | 16,670 | cf997c0e-5ee5-42d8-bde4-d0493a72c14c |
+| rival_ines_intro.webp | 360×480 | 19,058 | 44611478-8080-4969-a08a-d52cdb13b537 |
+| rival_vale_intro.webp | 360×480 | 17,030 | d3bfe033-9e91-48d3-9165-3f34ecc73e82 |
+| rival_kit_intro.webp | 360×480 | 16,508 | 478f33db-d1b9-4c33-9fd0-0cf364372039 |
+| rival_cleo_intro.webp | 360×480 | 21,254 | df541f73-e138-4799-91af-505c9d3deb95 |
+| rival_cass_intro.webp | 360×480 | 16,152 | e17fc827-1781-4aaa-8065-c3829cb99e5a |
+| rival_jae_intro.webp | 360×480 | 17,728 | 6df56f9f-06fc-455d-963e-45b450c49677 |
+| rival_june_intro.webp | 360×480 | 19,894 | 94b2ce14-e965-48a9-b01c-c90a057ac513 |
+| rival_sloane_intro.webp | 360×480 | 18,400 | 06ae6e62-c498-476b-9a30-e761437a63b4 |
+| rival_mia_good.webp | 224×224 | 5,774 | ff77d2a0-57e4-4b09-938f-452167271830 |
+| rival_jay_good.webp | 224×224 | 5,314 | 03dbd28d-93eb-48a8-8db4-1013d89e7a84 |
+| rival_noor_good.webp | 224×224 | 6,250 | 271dfbb6-e683-4ad5-900c-ea6c7fdd2adc |
+| rival_dex_good.webp | 224×224 | 5,672 | a1e3fd1d-4e4b-44b5-ae92-77546211a786 |
+| rival_ines_good.webp | 224×224 | 7,320 | ab4381c2-b447-46f2-9b5f-8dfc272840ac |
+| rival_vale_good.webp | 224×224 | 6,130 | 57741336-489e-4811-b7a3-d071a2b64bab |
+| rival_kit_good.webp | 224×224 | 4,694 | eb65d4a8-05f4-412e-bfa3-ee56c7036038 |
+| rival_cleo_good.webp | 224×224 | 8,060 | 3b1d6827-3623-4140-9f92-e5cefadd6d6f |
+| rival_cass_good.webp | 224×224 | 6,124 | 07f33d9f-98a8-4a0e-a4b3-6642922562db |
+| rival_jae_good.webp | 224×224 | 5,844 | f933b865-9b31-4cf0-9d9b-747cf6091a84 |
+| rival_june_good.webp | 224×224 | 7,002 | 1c64d40c-aef5-4d9a-9965-883543937a37 |
+| rival_sloane_good.webp | 224×224 | 7,388 | 6d7d1fa9-ec89-433f-a8ae-65de65d8deec |
+| rival_mia_bad.webp | 224×224 | 5,452 | 051ff6e3-22c9-4b59-8766-890bbaa419e2 |
+| rival_jay_bad.webp | 224×224 | 7,126 | 7d478690-0b02-4d63-8c7c-fb0449b55b8d |
+| rival_noor_bad.webp | 224×224 | 6,598 | b4d0620d-5fc8-4a0e-808a-6743e855befb |
+| rival_dex_bad.webp | 224×224 | 5,392 | 8108a9a3-7693-466c-9c9e-355cfe4f5cdf |
+| rival_ines_bad.webp | 224×224 | 7,266 | 9098d7ef-5784-4cb0-bb22-4a21f7084ecb |
+| rival_vale_bad.webp | 224×224 | 5,602 | d691ebe0-ac32-46c3-826f-807943817810 |
+| rival_kit_bad.webp | 224×224 | 5,142 | ef8da700-662e-43e2-86b9-397c0c8f02ef |
+| rival_cleo_bad.webp | 224×224 | 7,188 | bb512845-4804-41a4-9477-e90d5ae7f053 |
+| rival_cass_bad.webp | 224×224 | 5,500 | 50736a92-84f7-4618-8bfa-f9ffd9cc7f08 |
+| rival_jae_bad.webp | 224×224 | 5,164 | ca4db973-2592-43b3-8661-a46e5640902c |
+| rival_june_bad.webp | 224×224 | 7,156 | 2ebbe2f2-bb03-4700-a050-23125b1f9463 |
+| rival_sloane_bad.webp | 224×224 | 8,046 | 4f3caf2e-0651-4245-9eab-60f375945bd7 |
+
+Prompts: intro (half-body beside a table, cue upright, self-assured), good (small restrained satisfied smile, slight nod), bad (restrained rueful frustration, small wry grimace). All: same character and illustrated style as the reference, moody pool-hall lighting, no text or logos.

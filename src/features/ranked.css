@@ -16,7 +16,7 @@
 .rk-tier.lg i { width: 22px; height: 22px; }
 
 .rk-pair { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: center; padding: 14px; }
-.rk-pair .avatar.xl { width: 84px; height: 84px; border-radius: 20px; background-size: cover; background-position: center 20%; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 0 0 2px rgba(255, 255, 255, 0.08); }
+.rk-pair .avatar.xl { width: 84px; height: 112px; border-radius: 16px; background-size: cover; background-position: center 12%; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 0 0 2px rgba(255, 255, 255, 0.08); }
 .rk-pair-info { display: grid; gap: 3px; min-width: 0; }
 .rk-name { font: 700 24px/1.05 var(--display); color: var(--cream); }
 .rk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 2px; }
@@ -31,11 +31,12 @@
 
 .rk-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
 .rk-mile, .rk-ladder, .rk-warm, .rk-lock { padding: 14px; display: grid; gap: 8px; }
-.rk-track { position: relative; padding-bottom: 34px; }
-.rk-track ol { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; }
-.rk-track li { position: absolute; left: var(--at); top: 14px; transform: translateX(-100%); text-align: right; font-size: 11px; line-height: 1.15; max-width: 90px; color: var(--lav); }
-.rk-track li b { display: block; font-size: 12px; color: var(--cream); }
-.rk-track li.got span { color: var(--turq); }
+.rk-track { display: grid; gap: 10px; }
+.rk-track .bar { height: 8px; }
+.rk-track ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.rk-track li { display: grid; gap: 2px; justify-items: center; text-align: center; padding: 8px 4px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); font-size: 11px; line-height: 1.15; color: var(--lav); }
+.rk-track li b { font: 700 18px/1 var(--display); color: var(--cream); }
+.rk-track li.got { background: rgba(73, 228, 210, 0.12); color: var(--turq); }
 .rk-ladder ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .rk-ladder li { display: grid; grid-template-columns: 116px 48px 1fr auto; align-items: center; gap: 8px; padding: 6px 4px; border-radius: 10px; }
 .rk-ladder li.got { background: rgba(73, 228, 210, 0.06); }
@@ -71,5 +72,5 @@
 
 @media (max-width: 360px) {
   .rk-ladder li { grid-template-columns: 104px 44px 1fr auto; font-size: 12px; }
-  .rk-pair .avatar.xl { width: 68px; height: 68px; }
+  .rk-pair .avatar.xl { width: 68px; height: 90px; }
 }
