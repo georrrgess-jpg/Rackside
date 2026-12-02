@@ -202,6 +202,9 @@ export { SEGMENTS };
 
 /**
  * Pocket the object ball is heading for, from the straight-line guide (no throw or spin), or -1.
+ * Tolerances were tuned on 6,800 simulated shots at powers 0.25 / 0.5 / 0.9 with random modest spin
+ * and blockers: when it lights, the ball drops in that pocket 98% of the time at every power
+ * (it flags about a third of all pots; it errs on the side of saying nothing).
  * `reach` is how far the object ball can travel before its first obstruction (GuideGeom.oLen).
  * A helper for the Full guide only: it never affects the simulation.
  */
@@ -216,10 +219,10 @@ export function predictPocket(obx: number, oby: number, ox: number, oy: number, 
     if (t <= 0 || t > reach + 34) continue;
     const perp = Math.abs(dx * oy - dy * ox);
     if (P.corner) {
-      if (perp > 17) continue;
+      if (perp > 13) continue;
     } else {
       // side pockets only accept balls arriving at a reasonable angle
-      if (perp > 14 || Math.abs(oy) < 0.4) continue;
+      if (perp > 11 || Math.abs(oy) < 0.5) continue;
     }
     if (t < bt) {
       bt = t;

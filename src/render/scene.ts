@@ -640,6 +640,19 @@ export class Scene {
     }
   }
 
+  /** stroke a path twice: a dark halo, then the colour on top, so lines read on every felt */
+  private haloStroke(color: string, widthPx: number, haloPx: number, haloAlpha = 0.5): void {
+    const ctx = this.ctx;
+    const px = 1 / this.view.s;
+    const keep = ctx.strokeStyle;
+    ctx.strokeStyle = `rgba(8,6,14,${haloAlpha})`;
+    ctx.lineWidth = (widthPx + haloPx * 2) * px;
+    ctx.stroke();
+    ctx.strokeStyle = color || keep;
+    ctx.lineWidth = widthPx * px;
+    ctx.stroke();
+  }
+
   private drawGuide(st: DrawState): void {
     const ctx = this.ctx;
     const { g, mode, legal } = st.guide!;
@@ -650,93 +663,115 @@ export class Scene {
     const cueLen = lens?.cue ?? 0;
     const rebLen = lens?.reb ?? 0;
     const pulse = st.reducedMotion ? 0 : 0.5 + 0.5 * Math.sin(st.time * 4.2);
+    // widths are in screen pixels so the guide stays readable on small phones and dark cloths
+    const px = 1 / this.view.s;
     ctx.lineCap = 'round';
-    // aim line to the first contact
+    ctx.lineJoin = 'round';
+    // aim line to the first contact: a dashed cream line with a dark halo
     const end = hit.kind === 'none' ? { x: c.x + Math.cos(st.cue?.ang ?? 0) * 900, y: c.y + Math.sin(st.cue?.ang ?? 0) * 900 } : { x: hit.x, y: hit.y };
-    ctx.strokeStyle = legal ? 'rgba(255,242,216,0.85)' : 'rgba(255,242,216,0.35)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([8, 7]);
+    const ad = Math.hypot(end.x - c.x, end.y - c.y) || 1;
+    const sx = c.x + ((end.x - c.x) / ad) * (R + 1);
+    const sy = c.y + ((end.y - c.y) / ad) * (R + 1);
+    const ex = end.x - ((end.x - c.x) / ad) * (hit.kind === 'ball' ? R : 0);
+    const ey = end.y - ((end.y - c.y) / ad) * (hit.kind === 'ball' ? R : 0);
+    ctx.setLineDash([9 * px, 6 * px]);
     ctx.beginPath();
-    ctx.moveTo(c.x, c.y);
-    ctx.lineTo(end.x, end.y);
-    ctx.stroke();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    this.haloStroke(legal ? 'rgba(255,248,232,0.95)' : 'rgba(255,248,232,0.45)', 2.2, 1.4, legal ? 0.42 : 0.25);
     ctx.setLineDash([]);
     if (hit.kind === 'ball') {
       const ob = st.balls[hit.ball];
       if (!legal) {
-        ctx.strokeStyle = 'rgba(255,90,90,0.95)';
-        ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(ob.x, ob.y, R + 5, 0, Math.PI * 2);
         ctx.moveTo(ob.x - R, ob.y + R);
         ctx.lineTo(ob.x + R, ob.y - R);
-        ctx.stroke();
+        this.haloStroke('rgba(255,96,96,0.98)', 3, 1.4, 0.5);
         return;
       }
-      // ghost ball: a gentle breathing outline (fainter in Pro, which stops here)
-      ctx.fillStyle = `rgba(255,242,216,${mode === 'pro' ? 0.05 : 0.08 + 0.05 * pulse})`;
-      ctx.strokeStyle = `rgba(255,242,216,${mode === 'pro' ? 0.55 : 0.78 + 0.17 * pulse})`;
-      ctx.lineWidth = 2;
+      // ghost ball: crisp ring with a soft fill (fainter in Pro, which stops here)
+      ctx.fillStyle = `rgba(255,248,232,${mode === 'pro' ? 0.06 : 0.12 + 0.05 * pulse})`;
       ctx.beginPath();
-      ctx.arc(hit.x, hit.y, R + (mode === 'pro' ? 0 : pulse * 0.9), 0, Math.PI * 2);
+      ctx.arc(hit.x, hit.y, R, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(hit.x, hit.y, R, 0, Math.PI * 2);
+      this.haloStroke(`rgba(255,248,232,${mode === 'pro' ? 0.6 : 0.88 + 0.1 * pulse})`, 1.8, 1.2, 0.45);
       if (mode === 'pro') return;
-      // object ball heading, fading; green when it is lined up on a pocket
+      // object ball heading: a solid line that fades out; a soft tint when it is lined up on a pocket
       const pot = st.guide!.pot ?? -1;
       const L = Math.min(objLen, Math.max(20, g.oLen + R));
-      const grad = ctx.createLinearGradient(ob.x, ob.y, ob.x + g.ox * L, ob.y + g.oy * L);
-      grad.addColorStop(0, pot >= 0 ? 'rgba(120,255,150,0.98)' : 'rgba(73,228,210,0.95)');
-      grad.addColorStop(1, pot >= 0 ? 'rgba(120,255,150,0)' : 'rgba(73,228,210,0)');
-      if (pot >= 0) {
-        const P = POCKETS[pot];
-        const pr = P.r + 5 + pulse * 3;
-        const glow = ctx.createRadialGradient(P.x, P.y, P.r * 0.4, P.x, P.y, pr + 10);
-        glow.addColorStop(0, 'rgba(120,255,150,0)');
-        glow.addColorStop(0.6, `rgba(120,255,150,${0.35 + 0.25 * pulse})`);
-        glow.addColorStop(1, 'rgba(120,255,150,0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(P.x, P.y, pr + 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = `rgba(160,255,180,${0.75 + 0.2 * pulse})`;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(P.x, P.y, pr, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 3;
+      const x0 = ob.x + g.ox * (R + 1);
+      const y0 = ob.y + g.oy * (R + 1);
+      const x1 = ob.x + g.ox * L;
+      const y1 = ob.y + g.oy * L;
+      const col = pot >= 0 ? '170,255,190' : '96,236,222';
+      const halo = ctx.createLinearGradient(x0, y0, x1, y1);
+      halo.addColorStop(0, 'rgba(8,6,14,0.5)');
+      halo.addColorStop(1, 'rgba(8,6,14,0)');
+      const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+      grad.addColorStop(0, `rgba(${col},1)`);
+      grad.addColorStop(0.7, `rgba(${col},0.7)`);
+      grad.addColorStop(1, `rgba(${col},0)`);
       ctx.beginPath();
-      ctx.moveTo(ob.x + g.ox * R, ob.y + g.oy * R);
-      ctx.lineTo(ob.x + g.ox * L, ob.y + g.oy * L);
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.strokeStyle = halo;
+      ctx.lineWidth = 5.4 * px;
       ctx.stroke();
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2.8 * px;
+      ctx.stroke();
+      if (pot >= 0) {
+        // subtle: a soft rim of light on the pocket lip, no neon ring
+        const P = POCKETS[pot];
+        const rr = (P.corner ? 22 : 20) + 2;
+        ctx.beginPath();
+        ctx.arc(P.x, P.y, rr, 0, Math.PI * 2);
+        this.haloStroke(`rgba(170,255,190,${0.55 + 0.2 * pulse})`, 2, 1, 0.35);
+      }
       // cue ball after contact
       if (g.cx || g.cy) {
-        const g2 = ctx.createLinearGradient(hit.x, hit.y, hit.x + g.cx * cueLen, hit.y + g.cy * cueLen);
-        g2.addColorStop(0, 'rgba(255,242,216,0.7)');
-        g2.addColorStop(1, 'rgba(255,242,216,0)');
-        ctx.strokeStyle = g2;
-        ctx.lineWidth = 2;
+        const cx1 = hit.x + g.cx * cueLen;
+        const cy1 = hit.y + g.cy * cueLen;
+        const h2 = ctx.createLinearGradient(hit.x, hit.y, cx1, cy1);
+        h2.addColorStop(0, 'rgba(8,6,14,0.42)');
+        h2.addColorStop(1, 'rgba(8,6,14,0)');
+        const g2 = ctx.createLinearGradient(hit.x, hit.y, cx1, cy1);
+        g2.addColorStop(0, 'rgba(255,248,232,0.9)');
+        g2.addColorStop(1, 'rgba(255,248,232,0)');
         ctx.beginPath();
-        ctx.moveTo(hit.x, hit.y);
-        ctx.lineTo(hit.x + g.cx * cueLen, hit.y + g.cy * cueLen);
+        ctx.moveTo(hit.x + g.cx * (R * 0.6), hit.y + g.cy * (R * 0.6));
+        ctx.lineTo(cx1, cy1);
+        ctx.strokeStyle = h2;
+        ctx.lineWidth = 4.6 * px;
+        ctx.stroke();
+        ctx.strokeStyle = g2;
+        ctx.lineWidth = 2 * px;
         ctx.stroke();
       }
     } else if (hit.kind === 'rail' && mode !== 'pro') {
-      const g3 = ctx.createLinearGradient(hit.x, hit.y, hit.x + g.rx * rebLen, hit.y + g.ry * rebLen);
-      g3.addColorStop(0, 'rgba(255,242,216,0.7)');
-      g3.addColorStop(1, 'rgba(255,242,216,0)');
-      ctx.strokeStyle = g3;
-      ctx.lineWidth = 2;
+      const rx1 = hit.x + g.rx * rebLen;
+      const ry1 = hit.y + g.ry * rebLen;
+      const h3 = ctx.createLinearGradient(hit.x, hit.y, rx1, ry1);
+      h3.addColorStop(0, 'rgba(8,6,14,0.42)');
+      h3.addColorStop(1, 'rgba(8,6,14,0)');
+      const g3 = ctx.createLinearGradient(hit.x, hit.y, rx1, ry1);
+      g3.addColorStop(0, 'rgba(255,248,232,0.85)');
+      g3.addColorStop(1, 'rgba(255,248,232,0)');
       ctx.beginPath();
       ctx.moveTo(hit.x, hit.y);
-      ctx.lineTo(hit.x + g.rx * rebLen, hit.y + g.ry * rebLen);
+      ctx.lineTo(rx1, ry1);
+      ctx.strokeStyle = h3;
+      ctx.lineWidth = 4.6 * px;
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,242,216,0.8)';
+      ctx.strokeStyle = g3;
+      ctx.lineWidth = 2 * px;
+      ctx.stroke();
       ctx.beginPath();
       ctx.arc(hit.x, hit.y, R, 0, Math.PI * 2);
-      ctx.stroke();
+      this.haloStroke('rgba(255,248,232,0.85)', 1.8, 1.2, 0.4);
     }
   }
 
