@@ -92,10 +92,11 @@ nav.bottom-nav.lg-live {
   transform-origin: 50% 50%;
   will-change: transform;
   background:
-    radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 60%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
-  -webkit-backdrop-filter: saturate(1.6) brightness(1.12);
-  backdrop-filter: saturate(1.6) brightness(1.12);
+    radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)),
+    rgba(22, 14, 40, 0.22);
+  -webkit-backdrop-filter: saturate(1.5) brightness(0.96);
+  backdrop-filter: saturate(1.5) brightness(0.96);
   box-shadow:
     inset 1px 1.5px 1px rgba(255, 255, 255, 0.28),
     inset -1px -1.5px 1px rgba(255, 255, 255, 0.08),
@@ -129,8 +130,8 @@ nav.bottom-nav.lg-live {
   backdrop-filter: blur(12px) saturate(1.8) brightness(0.92) url(#lg-f-bar);
 }
 .lg-refract .lg-lens {
-  -webkit-backdrop-filter: url(#lg-f-lens) saturate(1.6) brightness(1.12);
-  backdrop-filter: url(#lg-f-lens) saturate(1.6) brightness(1.12);
+  -webkit-backdrop-filter: url(#lg-f-lens) saturate(1.5) brightness(0.96);
+  backdrop-filter: url(#lg-f-lens) saturate(1.5) brightness(0.96);
 }
 .lg-refract .lg-moving .lg-lens,
 .lg-refract .lg-press .lg-lens {
