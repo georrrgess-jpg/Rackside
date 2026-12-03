@@ -152,4 +152,4 @@ Checks:
 - `npx tsc --noEmit` is clean.
 - `npx vitest run`: 25 files, 411 tests, including 9 new Shop tests.
 - The buy flow was driven at 390×844, 320×568 and 844×390 for a rich save and an early save. No page errors and no horizontal overflow.
-- The layout sweep now includes `shop`.
+- **Layout sweep** (now including `shop`): 378 states. The only 3 findings were on the Shop, where cards scrolling up under its pinned section tabs were reported as hidden. The sweep's end-of-scroll check now counts only bars at the bottom of the screen. A rerun of Shop, Club, Home and Studio (108 states) found **0** issues.
