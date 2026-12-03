@@ -1913,7 +1913,7 @@ textarea {
   width: min(calc(100% - 24px - var(--sal) - var(--sar)), 520px);
   height: var(--nav-h);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   padding: 6px;
   border-radius: 20px;

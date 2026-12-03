@@ -7,9 +7,9 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 export type Dir = 'fwd' | 'back' | 'left' | 'right' | 'rise' | 'fade';
 
-/** the three bottom-nav destinations sit side by side; everything else drills in from them */
-const TAB: Record<string, number> = { home: 0, career: 1, club: 2 };
-const DEPTH: Record<string, number> = { home: 0, career: 0, club: 0, academy: 1, nights: 1, settings: 1, results: 2, welcome: 0 };
+/** the four bottom-nav destinations sit side by side; everything else drills in from them */
+const TAB: Record<string, number> = { home: 0, career: 1, club: 2, shop: 3 };
+const DEPTH: Record<string, number> = { home: 0, career: 0, club: 0, shop: 0, academy: 1, nights: 1, settings: 1, results: 2, welcome: 0 };
 
 /** which way a screen change should move: tabs slide sideways, drill-ins push, backs pop, Results rises */
 export function screenDir(from: string, to: string): Dir {

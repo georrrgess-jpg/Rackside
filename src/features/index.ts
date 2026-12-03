@@ -5,6 +5,7 @@ import './workshop';
 import './cast';
 import './arrival';
 import './tours';
+import './shop';
 import './studio';
 import './rivalfiles';
 import './breaklab';

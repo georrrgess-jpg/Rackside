@@ -853,7 +853,7 @@ registerAction('st-buy', (app, [id]) => {
     `<div class="sheet-wrap" data-sheet="st-buy"><div class="card sheet st-confirm" role="dialog" aria-modal="true" aria-labelledby="st-buy-h">
       <h2 id="st-buy-h">Buy ${esc(it.name)}?</h2>
       <p class="tnum">Price ${coin(it.price)}. You have ${coin(s.coins)}; ${coin(s.coins - it.price)} left after buying.</p>
-      <button class="btn btn-primary" data-act="st-buy-yes:${id}">Buy for ${it.price.toLocaleString()}</button>
+      <button class="btn btn-primary" data-act="st-buy-yes:${id}">Buy &amp; equip · ${it.price.toLocaleString()}</button>
       <button class="btn btn-ghost" data-act="close-sheet">Cancel</button>
     </div></div>`,
   );
@@ -866,11 +866,12 @@ registerAction('st-buy-yes', (app, [id]) => {
     app.toast(r.reason);
     return;
   }
-  app.data = r.save;
+  // bought means in use: the same one-tap rule as the Pro Shop and Club
+  app.data = equip(r.save, id);
   app.persist();
   ui.sel = id;
-  rerender(app, `st-equip:${id}`);
-  app.toast(`Bought ${item(id)?.name}. Equip it when you are ready.`);
+  rerender(app, `st-sel:${id}`);
+  app.toast(`${item(id)?.name} bought and equipped.`);
 });
 
 registerAction('st-pin', (app, [gid]) => {
@@ -925,8 +926,10 @@ registerAction('st-reset', (app) => {
 export const __studio = { ui };
 
 // Club decor tiles: paint each ball-set swatch (1, 10, 8) with the real ball renderer after any screen render
-registerHook('screen-render', () => {
-  const cvs = document.querySelectorAll<HTMLCanvasElement>('canvas.ball-sw-cv[data-set]');
+registerHook('screen-render', () => paintBallSwatches(document));
+/** paint every ball-set swatch canvas under `root` (also used by sheets inserted after a render) */
+export function paintBallSwatches(root: ParentNode): void {
+  const cvs = root.querySelectorAll<HTMLCanvasElement>('canvas.ball-sw-cv[data-set]');
   if (!cvs.length) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   for (const cv of cvs) {
@@ -943,4 +946,9 @@ registerHook('screen-render', () => {
     const set = item(cv.dataset.set!) ?? null;
     [1, 10, 8].forEach((n, k) => drawBallPreview(g, set, n, 13 + k * 26, 13, 11.5, undefined, { shadow: false }));
   }
-});
+}
+
+/** a still of the player's table with `pv` tried on (the Pro Shop's product sheet uses the Studio stage) */
+export function paintLook(cv: HTMLCanvasElement, s: SaveData, pv: Preview): void {
+  drawStage(cv, previewEq(s, pv), s, 8, true);
+}

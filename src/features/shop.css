@@ -1,0 +1,553 @@
+/* ---------------------------------------------------------------- Pro Shop */
+
+/* the coin counter in every wallet opens the shop */
+.wallet .coin-btn {
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  border-color: rgba(255, 196, 95, 0.55);
+  padding-right: 6px;
+}
+.wallet .coin-btn .coin-plus {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: var(--amber);
+  color: #2a1a05;
+}
+.wallet .coin-btn .coin-plus svg {
+  width: 14px;
+  height: 14px;
+}
+.wallet .coin-btn:active {
+  transform: scale(0.96);
+}
+
+/* bottom-bar dot for newly affordable items */
+.nav-btn .sp-dot {
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 9px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 0 2px rgba(28, 19, 48, 0.9);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* entry card in Club (same build as the Studio card) */
+.sp-entry {
+  display: flex;
+  flex: 0 0 auto;
+  height: auto;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-color: rgba(255, 196, 95, 0.5);
+  background: linear-gradient(100deg, rgba(255, 196, 95, 0.14), rgba(42, 30, 70, 0.94) 55%);
+}
+.sp-entry b {
+  display: block;
+  font-family: var(--display);
+  font-size: 19px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.sp-entry > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sp-entry > span:nth-child(2) > span {
+  font-size: 14px;
+  color: var(--lav);
+}
+.sp-entry > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.sp-entry-ico,
+.sp-bank-ico {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 196, 95, 0.16);
+  color: var(--amber);
+}
+.sp-entry-ico svg,
+.sp-bank-ico svg {
+  width: 24px;
+  height: 24px;
+}
+
+.sp-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  color: var(--cream);
+  white-space: nowrap;
+}
+.sp-coins.big {
+  font-family: var(--display);
+  font-size: 30px;
+  line-height: 1;
+  color: var(--amber);
+}
+.sp-coins.big .coin {
+  width: 22px;
+  height: 22px;
+}
+.sp-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--amber);
+  color: #2a1a05;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* screen */
+.screen.shop .column {
+  gap: 12px;
+}
+.sp-bank {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-color: rgba(255, 196, 95, 0.45);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(255, 196, 95, 0.18), rgba(255, 196, 95, 0) 60%),
+    var(--surface, rgba(42, 30, 70, 0.94));
+}
+.sp-bank-t {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sp-bank .btn {
+  flex: none;
+}
+.sp-tabs {
+  position: sticky;
+  top: calc(var(--sat) - 1px);
+  z-index: 5;
+  margin: 0 -4px;
+  padding: 6px 4px;
+  background: linear-gradient(180deg, rgba(23, 17, 39, 0.96) 70%, rgba(23, 17, 39, 0));
+}
+.sp-tabs .chip-btn {
+  display: inline-flex;
+  align-items: center;
+}
+.sp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sp-sec .section-h {
+  margin: 0;
+}
+.sp-sec .section-h small {
+  font-family: var(--ui);
+  font-style: normal;
+  text-transform: none;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--lav-2);
+  letter-spacing: 0;
+}
+.sp-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(148px, 42%);
+  gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 2px 16px 6px;
+  scroll-padding: 0 16px;
+}
+.sp-rail::-webkit-scrollbar {
+  display: none;
+}
+.sp-rail .sp-card {
+  scroll-snap-align: start;
+}
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  gap: 10px;
+}
+@media (max-width: 340px) {
+  .sp-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .sp-rail {
+    grid-auto-columns: minmax(132px, 46%);
+  }
+}
+
+/* product card */
+.sp-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 8px 10px;
+  border-radius: 16px;
+  background: rgba(23, 17, 39, 0.66);
+  border: 1.5px solid var(--line);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+.sp-card:active {
+  transform: scale(0.97);
+}
+.sp-card.buy {
+  border-color: rgba(255, 196, 95, 0.6);
+  background: linear-gradient(180deg, rgba(255, 196, 95, 0.1), rgba(23, 17, 39, 0.66) 60%);
+}
+.sp-card.equipped {
+  border-color: var(--turq);
+}
+.sp-card.locked {
+  opacity: 0.62;
+}
+.sp-art {
+  height: 74px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #1c1430;
+  margin-bottom: 4px;
+}
+.sp-art > * {
+  max-width: 100%;
+}
+.sp-card.is-cue .sp-art .cue-art {
+  width: 100%;
+  height: auto;
+  transform: rotate(-12deg) scale(1.08);
+}
+.sp-art .felt-sw,
+.sp-art .trim-sw {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.sp-art .ball-sw {
+  display: grid;
+  place-items: center;
+}
+.sp-art .ball-sw-cv {
+  width: 78px;
+  height: 26px;
+  transform: scale(1.35);
+}
+.sp-nm {
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.sp-kind {
+  font-size: 12px;
+  color: var(--lav-2);
+}
+.sp-price,
+.sp-tag {
+  margin-top: auto;
+  padding-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.sp-price .sp-coins {
+  padding: 3px 10px 3px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--lav);
+}
+.sp-price.can .sp-coins {
+  background: linear-gradient(180deg, #ffd27f, #f2a53a);
+  color: #2a1a05;
+}
+.sp-tag svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.sp-tag.eq {
+  color: var(--turq);
+}
+.sp-tag.own {
+  color: var(--cream);
+}
+.sp-tag.lock {
+  color: var(--lav-2);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-empty,
+.sp-earned {
+  display: flex;
+  gap: 8px;
+}
+.sp-empty {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.sp-earned {
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.sp-earned > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sp-earned > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--amber);
+}
+.sp-none {
+  margin: 0;
+}
+
+/* product sheet */
+.sheet.sp-sheet {
+  position: relative;
+  gap: 8px;
+  padding-top: 14px;
+  width: min(100%, 460px);
+}
+.sp-sheet h2 {
+  font-size: 28px;
+  margin: 0;
+}
+.sp-sheet .kicker {
+  text-align: center;
+  margin-top: 4px;
+}
+.sp-desc {
+  text-align: center;
+  margin: 0 0 4px;
+}
+.sp-stage {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0f2b29;
+  aspect-ratio: 2 / 1;
+}
+.sp-stage-cv {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sp-stage-tag {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(10, 6, 18, 0.72);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cream);
+}
+.sp-sheet-sw {
+  align-self: center;
+  margin-top: -26px;
+  z-index: 1;
+  min-width: 120px;
+  height: 44px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: #1c1430;
+  border: 1.5px solid var(--line);
+  box-shadow: 0 6px 16px rgba(6, 2, 16, 0.45);
+}
+.sp-sheet-sw .cue-art {
+  width: 220px;
+  max-width: 62vw;
+  height: auto;
+}
+.sp-sheet-sw .felt-sw,
+.sp-sheet-sw .trim-sw {
+  width: 96px;
+  height: 32px;
+}
+.sp-sheet-art {
+  height: 120px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: #1c1430;
+  overflow: hidden;
+}
+.sp-sheet-art > * {
+  transform: scale(1.6);
+}
+.sp-money {
+  margin: 2px 0;
+  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 14px;
+}
+.sp-save {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sp-save p {
+  margin: 0;
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  font-size: 14px;
+}
+.sp-sheet .sp-buy {
+  min-height: 52px;
+  font-size: 18px;
+}
+.sp-sheet .sp-buy svg {
+  width: 20px;
+  height: 20px;
+}
+.sp-lock-note {
+  text-align: center;
+  margin: 0;
+}
+.sp-done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(73, 228, 210, 0.12);
+  border: 1.5px solid rgba(73, 228, 210, 0.5);
+}
+.sp-done > svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  border-radius: 50%;
+  background: var(--turq);
+  color: var(--ink);
+}
+.sp-done > span {
+  display: flex;
+  flex-direction: column;
+}
+.sp-done b {
+  font-family: var(--display);
+  font-size: 20px;
+  text-transform: uppercase;
+}
+.sheet.sp-sheet.done .sp-done {
+  animation: sp-pop 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes sp-pop {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+}
+.reduced .sheet.sp-sheet.done .sp-done {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet.sp-sheet.done .sp-done {
+    animation: none;
+  }
+}
+.sp-res .sp-n {
+  margin-left: 2px;
+}
+
+/* short landscape: sheet uses the width, preview beside the details */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sheet.sp-sheet {
+    width: min(100%, 720px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 16px;
+    align-content: start;
+  }
+  .sp-sheet > * {
+    grid-column: 2;
+  }
+  .sp-sheet > .sp-stage,
+  .sp-sheet > .sp-sheet-art {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    align-self: start;
+  }
+  .sp-sheet > .sp-sheet-sw {
+    grid-column: 1;
+    grid-row: 7;
+    margin-top: 8px;
+  }
+}

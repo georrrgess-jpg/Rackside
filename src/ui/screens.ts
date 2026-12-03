@@ -44,7 +44,7 @@ function topBar(title: string, back = ''): string {
 
 function wallet(s: SaveData): string {
   const lv = levelInfo(s.xp);
-  return `<div class="wallet"><span class="pill lv tnum" aria-label="Level ${lv.level}">Lv ${lv.level}</span><span class="pill tnum" aria-label="${s.coins} coins"><i class="coin"></i>${s.coins.toLocaleString()}</span><span class="pill tnum" aria-label="${s.xp} XP"><i class="xp">XP</i>${s.xp.toLocaleString()}</span></div>`;
+  return `<div class="wallet"><span class="pill lv tnum" aria-label="Level ${lv.level}">Lv ${lv.level}</span><button class="pill tnum coin-btn" data-act="nav:shop" aria-label="${s.coins} coins. Open the Pro Shop"><i class="coin"></i>${s.coins.toLocaleString()}<span class="coin-plus" aria-hidden="true">${icon('bag')}</span></button><span class="pill tnum" aria-label="${s.xp} XP"><i class="xp">XP</i>${s.xp.toLocaleString()}</span></div>`;
 }
 
 function bar(value: number, need: number): string {
@@ -52,11 +52,11 @@ function bar(value: number, need: number): string {
   return `<div class="bar" role="progressbar" aria-valuenow="${value}" aria-valuemax="${need}"><i style="width:${pct}%"></i></div>`;
 }
 
-export function bottomNav(active: 'play' | 'career' | 'club'): string {
+export function bottomNav(active: 'play' | 'career' | 'club' | 'shop'): string {
   const b = (id: string, label: string, ic: string) => `<button class="nav-btn${active === id ? ' on' : ''}" data-act="nav:${id === 'play' ? 'home' : id}" ${active === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span></button>`;
   // Liquid Glass (src/ui/glass.ts): the bar material and the sliding lens sit under the tabs
-  const i = ['play', 'career', 'club'].indexOf(active);
-  return `<nav class="bottom-nav" aria-label="Main" style="--i:${i}"><span class="lg-bar" aria-hidden="true"></span><span class="lg-lens" aria-hidden="true"></span>${b('play', 'Play', 'play')}${b('career', 'Career', 'trophy')}${b('club', 'Club', 'club')}</nav>`;
+  const i = ['play', 'career', 'club', 'shop'].indexOf(active);
+  return `<nav class="bottom-nav" aria-label="Main" style="--i:${i}"><span class="lg-bar" aria-hidden="true"></span><span class="lg-lens" aria-hidden="true"></span>${b('play', 'Play', 'play')}${b('career', 'Career', 'trophy')}${b('club', 'Club', 'club')}${b('shop', 'Shop', 'bag')}</nav>`;
 }
 
 /** goal artwork: what the goal actually rewards */
@@ -369,8 +369,8 @@ export function academyScreen(s: SaveData): string {
 }
 
 // ---------------------------------------------------------------- club
-type St = { label: string; cls: string; action: string; actionLabel: string; note: string };
-function itemState(s: SaveData, it: Item): St {
+export type St = { label: string; cls: string; action: string; actionLabel: string; note: string };
+export function itemState(s: SaveData, it: Item): St {
   const owned = s.owned.includes(it.id);
   const equipped = s.equipped[it.slot] === it.id;
   const vOpen = isVenueOpen(s, it.venue);
@@ -391,7 +391,7 @@ function itemState(s: SaveData, it: Item): St {
   if (!vOpen) return { label: `Opens at ${venue(it.venue).name}`, cls: 'locked', action: 'noop', actionLabel: 'Locked', note: `${venue(it.venue).name} opens at ${venue(it.venue).xp.toLocaleString()} XP.` };
   if (it.price > 0) {
     const short = it.price - s.coins;
-    return { label: `${it.price}`, cls: 'price', action: short > 0 ? 'noop' : `buy:${it.id}`, actionLabel: short > 0 ? `${short} more coins` : `Buy · ${it.price}`, note: short > 0 ? `You have ${s.coins} coins.` : '' };
+    return { label: `${it.price}`, cls: 'price', action: short > 0 ? 'noop' : `buy:${it.id}`, actionLabel: short > 0 ? `${short} more coins` : `Buy & equip · ${it.price}`, note: short > 0 ? `You have ${s.coins} coins.` : '' };
   }
   return { label: 'Earn it', cls: 'earn', action: 'noop', actionLabel: 'Not yet earned', note: it.desc };
 }
@@ -426,7 +426,7 @@ function cardSwatch(it: Item): string {
     : `<span class="card-sw frame" style="--a:${a};--b:${b};--c:${hi}" role="img" aria-label="${esc(it.name)} card frame"><i></i></span>`;
 }
 
-function swatch(it: Item): string {
+export function swatch(it: Item): string {
   if (it.slot === 'cue') return cueSvg(it);
   if (it.slot === 'trim') return trimPreview(it);
   if (it.slot === 'emblem' || it.slot === 'frame') return cardSwatch(it);
@@ -537,7 +537,7 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
   return `<div class="screen has-nav"><div class="column">
     ${topBar('My Club')}
     ${wallet(s)}
-    ${slot('club-top', s)}
+    ${slot('club-shop', s)}${slot('club-top', s)}
     ${tabBar}
     ${body}
   </div>${bottomNav('club')}</div>`;

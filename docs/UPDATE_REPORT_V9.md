@@ -123,3 +123,33 @@ Screen change time at 4× CPU throttle, single-file build (first visit / repeat 
 | Club Nights | 428 ms | 101 ms |
 
 Frame timing (`docs/update-v9/perf-ab-v9.1.jsonl`) stays level with V8 for aiming, the break, Career and Club, and Club scrolling has fewer slow frames than V8. Still emulation only: the real check is the phone that showed the lag.
+
+## V9.2: Pro Shop
+
+Buying used to happen inside Club's Cue Locker and Decor tabs, mixed in with earned rewards, and a bought item still had to be equipped in a second step. V9.2 adds a dedicated shop and makes buying one tap.
+
+- **Pro Shop screen** (`src/features/shop.ts`, `shop.css`).
+  - **Your coins** card at the top, with an Earn button that starts a rack.
+  - **Section tabs:** Featured, Cues, Ball sets, Cloth, Table trim and Extras. Each tab shows how many items you can afford.
+  - **Featured:** "Ready to buy" (what you can afford, mixing cues, balls, cloth and trim), "Saving up" (closest first), "New at" your newest venue, and "Coming with" the next venue.
+  - **Each section:** For sale, Yours and Opens later. A card links to Club for items that are earned rather than bought.
+  - **Every card shows its price.** Gold price tags mark what you can afford, and locked items name their venue.
+- **Product sheet.** Tapping an item shows it on a still of your own table, with the price and your coins before and after, and a single **Buy & equip** button. After buying, the sheet confirms "Bought and equipped" and offers Play a rack or Keep shopping.
+  - If you are short, it shows a savings bar, "Need N more coins" and a Play button.
+  - Locked items show the XP they unlock at.
+  - Cues, balls, cloth and trim can be compared in Collection Studio.
+- **Ways in:**
+  - A fourth **Shop** tab in the bottom bar. It shows a dot when something new becomes affordable; the dot is cleared by visiting the shop and stored in `ext.shop-seen`.
+  - The coin counter on Home, Career and Club is now a button with a bag icon.
+  - A Pro Shop card at the top of Club.
+  - A Shop link on Results when you can afford something.
+- **One-tap buying everywhere.** Club's Buy button and Studio's confirm now buy and equip together.
+
+No prices, items or save fields changed, apart from the optional `ext.shop-seen` list.
+
+Checks:
+
+- `npx tsc --noEmit` is clean.
+- `npx vitest run`: 25 files, 411 tests, including 9 new Shop tests.
+- The buy flow was driven at 390×844, 320×568 and 844×390 for a rich save and an early save. No page errors and no horizontal overflow.
+- The layout sweep now includes `shop`.

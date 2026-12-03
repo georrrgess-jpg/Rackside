@@ -39,7 +39,7 @@ export interface ScreenPlugin {
   /** music context while this screen shows (defaults to the menu theme) */
   music?: MusicContext;
   /** bottom nav tab this screen belongs to, for transitions */
-  tab?: 'play' | 'career' | 'club';
+  tab?: 'play' | 'career' | 'club' | 'shop';
 }
 export type ActionFn = (app: PluginHost, args: string[], el?: HTMLElement) => void;
 export type SlotFn = (s: SaveData, r?: ResultSummary) => string;

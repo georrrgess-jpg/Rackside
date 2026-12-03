@@ -917,9 +917,10 @@ export class App implements Host {
       case 'buy': {
         const r = buy(s, b);
         if (r.ok) {
-          this.commit(r.save);
+          // one tap: a bought item is put straight to use (the old two-step buy-then-equip confused players)
+          this.commit(equip(r.save, b));
           sfx.chime();
-          this.toast(`Bought ${item(b)?.name}. Equip it to use it.`);
+          this.toast(`${item(b)?.name} bought and ${item(b)?.slot === 'sign' ? 'applied' : 'equipped'}.`);
         } else this.toast(r.reason);
         this.render();
         return;

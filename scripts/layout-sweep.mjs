@@ -31,7 +31,7 @@ const VIEWPORTS = [
   { name: 'z150-1280', w: 853, h: 533, dpr: 1.5 },
   { name: 'z200-1280', w: 640, h: 400, dpr: 2 },
 ];
-const DEFAULT_SCREENS = ['home', 'career', 'academy', 'club', 'settings', 'results', 'nights', 'ranked', 'workshop', 'studio', 'tours', 'breaklab', 'versus', 'story'];
+const DEFAULT_SCREENS = ['home', 'career', 'academy', 'club', 'settings', 'results', 'nights', 'ranked', 'workshop', 'studio', 'tours', 'breaklab', 'versus', 'story', 'shop'];
 const SCREENS = argScreens ? argScreens.split(',') : DEFAULT_SCREENS;
 
 /** save fixtures, applied on top of the game's own fresh save */

@@ -34,6 +34,8 @@ const P: Record<string, string> = {
   pauseSm: '<rect x="6.5" y="5" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.5" fill="currentColor"/>',
   rotate: '<rect x="7" y="3" width="10" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 9a9 9 0 0 1 4-5M21 15a9 9 0 0 1-4 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   home2: '<path d="M3.5 11.5L12 4l8.5 7.5V20h-5.5v-5h-6v5H3.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>',
+  bag: '<path d="M5 8h14l-1.2 12.2a1.5 1.5 0 0 1-1.5 1.3H7.7a1.5 1.5 0 0 1-1.5-1.3z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
   cue: '<path d="M3 21 L19 5" stroke="#e9c98f" stroke-width="3" stroke-linecap="round"/><path d="M3 21 L9 15" stroke="#6b3a24" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="4" r="1.6" fill="#3f78c8"/>',
 };
 
