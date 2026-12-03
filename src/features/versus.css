@@ -20,12 +20,6 @@
 .vs-opt input:focus-visible + span { outline: 2px solid var(--turq); outline-offset: 2px; }
 @media (max-width: 360px) { .vs-names { grid-template-columns: 1fr; } }
 
-.vs-home { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; text-align: left; width: 100%; color: inherit; font: inherit; }
-.vs-home-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--amber); background: rgba(255, 196, 95, 0.14); }
-.vs-home-ico svg { width: 22px; height: 22px; }
-.vs-home-txt { display: grid; gap: 1px; min-width: 0; }
-.vs-home-txt b { font: 700 19px/1.1 var(--display); color: var(--cream); }
-
 /* table: two named players; whose turn it is is also spelled out in the turn badge and status line */
 .match .sb-side .avatar.vs-av { display: grid; place-items: center; font: 800 16px/1 var(--display); color: var(--cream); background: var(--plum-2); }
 .match .vs-board .sb-side.active .vs-av { background: var(--turq); color: var(--ink); }
@@ -48,7 +42,7 @@
 .vs-ho-grp { margin: 0; font-size: 15px; color: var(--lav); }
 .vs-ho-grp b { color: var(--amber); font-weight: 700; }
 .vs-ho-score { margin: 0; font-size: 14px; color: var(--lav-2); font-variant-numeric: tabular-nums; }
-.vs-ho-card .btn { margin-top: 6px; border-radius: 24px; }
+.vs-ho-card .btn { margin-top: 6px; }
 
 .vs-over .vs-why { margin: 0; text-align: center; color: var(--lav); font-size: 15px; }
 .vs-board-big { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }

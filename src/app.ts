@@ -2,7 +2,7 @@ import { makeStore, load, persist, Store, SaveData, LiveMatch, newSave, exportSa
 import { settleRack, settleLesson, settleNight, buy, equip, unequip, pin, isVenueOpen, clone } from './game/economy';
 import { rival, venue, VENUES, LESSONS, ITEMS, item, cup as getCup, cupRival, night, encounterById } from './game/data';
 import { MatchController, Host, StartOpts } from './game/controller';
-import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, CareerUi, ClubUi } from './ui/screens';
+import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, dailySheet, CareerUi, ClubUi } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
 import { enterScreen, animateResults, screenDir, closeSheetAnimated, tabFade, softFocus, watchKeyboardFocus, revealSelectedChip } from './ui/fx';
 import { Title } from './ui/title';
@@ -542,6 +542,16 @@ export class App implements Host {
     }
   }
 
+  /** keep an open Today sheet in step with a claim made from it */
+  private refreshDailySheet(): void {
+    const sh = this.root.querySelector('[data-sheet="daily"] .daily');
+    if (!sh) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = dailySheet(this.data);
+    const fresh = tmp.querySelector('.daily');
+    if (fresh) sh.replaceWith(fresh);
+  }
+
   private quickRival(): string {
     const r = rival(this.data.lastRival);
     return isVenueOpen(this.data, r.venue) ? r.id : 'mia';
@@ -631,6 +641,7 @@ export class App implements Host {
         this.persist();
         audio.outcome(r.item ? 'cup-title' : 'unlock');
         this.render();
+        this.refreshDailySheet();
         this.toast(r.item ? `+${r.coins} coins · Seven-day streak! Hot Streak cue unlocked` : `+${r.coins} coins · +${r.xp} XP`);
         return;
       }
@@ -640,10 +651,16 @@ export class App implements Host {
         this.persist();
         audio.outcome('cup-title');
         this.render();
+        this.root.querySelector('[data-sheet="daily"]')?.remove();
         this.root.insertAdjacentHTML('beforeend', chestSheet(r.coins, r.xp, this.data.daily.streak));
         softFocus(this.root.querySelector('[data-sheet="chest"] .btn-primary') as HTMLElement | null);
         return;
       }
+      case 'daily-sheet':
+        // V10 Home: the Today strip opens the full quest list as a sheet
+        this.root.querySelector('.sheet-wrap')?.remove();
+        this.root.insertAdjacentHTML('beforeend', dailySheet(s));
+        return;
       case 'sound-toggle': {
         audio.unlock();
         // if the browser is holding audio back, the first tap enables it instead of muting

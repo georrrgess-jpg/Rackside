@@ -2,36 +2,45 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { VENUES, RIVALS, ITEMS, LESSONS, CUPS, GOALS, TRACKS, DECOR_SETS, LEVELS, NIGHTS, TOURS, item, rival, venue } from '../src/game/data';
 import { V8_VENUE_IDS, V8_PRICES } from '../src/game/chapters8';
+import { V10_VENUE_IDS, V10_PRICES } from '../src/game/chapters10';
 
 const V3 = ['corner-diner', 'vinyl-room', 'ember-theater', 'aurora-club'];
 const V8: readonly string[] = V8_VENUE_IDS;
+const V10: readonly string[] = V10_VENUE_IDS;
 
 const ART = new Set(readdirSync('src/assets/art').filter((f) => f.endsWith('.webp')).map((f) => f.replace('.webp', '')));
 const LEGACY_CUES = ['cue-house', 'cue-club-colors', 'cue-dusk-stripe', 'cue-harbor-teal', 'cue-midnight', 'cue-crown'];
 
 describe('content catalog', () => {
   it('has the target counts', () => {
-    expect(VENUES.length).toBe(22); // 14 + 8 World Tour venues
-    expect(RIVALS.length).toBe(61); // 37 + 24
+    // V10 totals (audit-content 3.10): 6 venues, 18 rivals, 37 cues, 12 drills, 6 cups, 13 levels, 7 trims, 15 ball sets, 3 Tours
+    expect(VENUES.length).toBe(28); // 14 + 8 World Tour + 6 V10 venues
+    expect(RIVALS.length).toBe(79); // 37 + 24 + 18
     const cues = ITEMS.filter((i) => i.slot === 'cue');
-    expect(cues.length).toBe(112); // 60 catalog finishes + streak cue + 3 Ranked cues + 48 World Tour finishes
-    expect(cues.filter((c) => !LEGACY_CUES.includes(c.id) && c.price > 0).length).toBe(54);
-    expect(cues.filter((c) => c.earn?.kind === 'rival').length).toBe(18);
-    expect(cues.filter((c) => c.earn?.kind === 'cup').length).toBe(12);
-    expect(cues.filter((c) => c.earn?.kind === 'tour').length).toBe(8);
+    expect(cues.length).toBe(149); // 112 + 36 V10 venue finishes + the level-30 cue
+    expect(cues.filter((c) => !LEGACY_CUES.includes(c.id) && c.price > 0).length).toBe(72); // 54 + 18 V10 shop cues
+    expect(cues.filter((c) => c.earn?.kind === 'rival').length).toBe(24);
+    expect(cues.filter((c) => c.earn?.kind === 'cup').length).toBe(18);
+    expect(cues.filter((c) => c.earn?.kind === 'tour').length).toBe(14);
+    expect(cues.filter((c) => c.earn?.kind === 'level').length).toBe(1);
     expect(cues.filter((c) => c.earn?.kind === 'night').length).toBe(4);
     expect(cues.filter((c) => c.earn?.kind === 'track').length).toBe(6);
-    expect(LESSONS.length).toBe(48);
-    expect(CUPS.length).toBe(20);
+    expect(LESSONS.length).toBe(60);
+    expect(CUPS.length).toBe(26);
     expect(DECOR_SETS.length).toBe(6);
     expect(TRACKS.length).toBe(6);
-    expect(LEVELS.length).toBe(17);
+    expect(LEVELS.length).toBe(30);
     expect(NIGHTS.length).toBe(8);
     expect(NIGHTS.flatMap((n) => n.encounters).length).toBe(24);
     const trims = ITEMS.filter((i) => i.slot === 'trim');
-    expect(trims.length).toBe(23);
+    expect(trims.length).toBe(30); // 23 + 6 V10 ledger trims + the level-29 trim
     expect(trims.filter((t) => t.price > 0).length).toBe(6);
-    expect(trims.filter((t) => t.earn).length).toBe(16);
+    expect(trims.filter((t) => t.earn).length).toBe(23);
+    // V10 cosmetic slots: chalk and ferrule lines, card frames
+    expect(ITEMS.filter((i) => i.slot === 'chalk').length).toBe(9); // brass + 4 shop (one free) + level 21 + 3 drill clears
+    expect(ITEMS.filter((i) => i.slot === 'ferrule').length).toBe(5); // brass, ivory (free), silver, carbon, black horn (level 27)
+    expect(ITEMS.filter((i) => i.slot === 'frame').length).toBe(8); // 2 Ranked + 3 level + 3 Tour frames
+    expect(ITEMS.filter((i) => i.slot === 'felt').length).toBe(37); // 25 + 12
   });
   it('ships the World Tour additions exactly as authored', () => {
     const v8 = VENUES.filter((v) => V8.includes(v.id));
@@ -45,7 +54,7 @@ describe('content catalog', () => {
     expect(CUPS.filter((c) => V8.includes(c.venue)).length).toBe(8);
     expect(new Set(CUPS.filter((c) => V8.includes(c.venue)).map((c) => c.trophy)).size).toBe(8);
     expect(LESSONS.filter((l) => V8.includes(l.venue)).length).toBe(16);
-    expect(TOURS.length).toBe(4);
+    expect(TOURS.length).toBe(7); // 4 World Tour + 3 V10
     for (const t of TOURS) expect(t.stops.length).toBe(3);
     for (const v of v8) {
       // row order: three shop cues, rival cue, cup cue, Tour cue
@@ -67,8 +76,38 @@ describe('content catalog', () => {
     }
     // every ball set uses a finish the renderer draws and is distinct within its shelf
     const sets = ITEMS.filter((i) => i.slot === 'balls');
-    expect(sets.length).toBe(17);
-    expect(new Set(sets.map((b) => b.name)).size).toBe(17);
+    expect(sets.length).toBe(32); // 17 + 12 V10 + 3 legacy backfill
+    expect(new Set(sets.map((b) => b.name)).size).toBe(32);
+  });
+  it('ships the V10 venues in the same row shape', () => {
+    const v10 = VENUES.filter((v) => V10.includes(v.id));
+    expect(v10.length).toBe(6);
+    // one venue per even level 18-28, no shared gates
+    expect(v10.map((v) => LEVELS.indexOf(v.xp) + 1)).toEqual([18, 20, 22, 24, 26, 28]);
+    const byVenue = (slot: string) => ITEMS.filter((i) => i.slot === slot && V10.includes(i.venue));
+    expect(RIVALS.filter((r) => V10.includes(r.venue)).length).toBe(18);
+    expect(byVenue('cue').length).toBe(36);
+    expect(byVenue('balls').length).toBe(12);
+    expect(byVenue('felt').length).toBe(12);
+    expect(byVenue('trim').length).toBe(6);
+    expect(CUPS.filter((c) => V10.includes(c.venue)).length).toBe(6);
+    expect(LESSONS.filter((l) => V10.includes(l.venue)).length).toBe(12);
+    for (const v of v10) {
+      const row = byVenue('cue').filter((c) => c.venue === v.id);
+      expect(row.map((c) => (c.price > 0 ? 'shop' : c.earn!.kind))).toEqual(['shop', 'shop', 'shop', 'rival', 'cup', 'tour']);
+      expect(row.slice(0, 3).map((c) => c.price)).toEqual(V10_PRICES[v.id].cues);
+      const last = rival(v.rivals[2]);
+      expect(last.reward).toBe(row[3].id);
+      const c = CUPS.find((x) => x.id === v.cup)!;
+      expect(c.stages[c.stages.length - 1].rival).toBe(last.id);
+      expect(item(c.reward!)?.earn).toEqual({ kind: 'cup', id: c.id, text: expect.any(String) });
+      const balls = byVenue('balls').filter((b) => b.venue === v.id);
+      expect(balls.map((b) => (b.price > 0 ? b.price : b.earn!.kind))).toEqual([V10_PRICES[v.id].balls, 'cup']);
+      const felts = byVenue('felt').filter((f) => f.venue === v.id);
+      expect(felts.map((f) => (f.price > 0 ? f.price : f.earn!.kind))).toEqual([V10_PRICES[v.id].felt, 'rivals']);
+      expect(byVenue('trim').filter((t) => t.venue === v.id).map((t) => t.earn!.kind)).toEqual(['ledger']);
+      expect(new Set(row.map((c) => `${c.pattern}|${c.mat}|${c.grip}`)).size).toBe(6);
+    }
   });
   it('keeps legacy content and prices intact', () => {
     expect(item('cue-club-colors')!.price).toBe(200);
@@ -116,7 +155,7 @@ describe('content catalog', () => {
     for (const l of LESSONS) expect(VENUES.some((v) => v.id === l.venue)).toBe(true);
   });
   it('venue gates are increasing and fall on level thresholds', () => {
-    // World Tour venues share six existing gates; a level-up can open two venues at once
+    // World Tour venues share six existing gates; a level-up can open two venues at once (V10 gates are never shared)
     for (let i = 1; i < VENUES.length; i++) expect(VENUES[i].xp).toBeGreaterThanOrEqual(VENUES[i - 1].xp);
     for (const xp of new Set(VENUES.map((v) => v.xp))) expect(VENUES.filter((v) => v.xp === xp).length).toBeLessThanOrEqual(2);
     for (const v of VENUES) expect(LEVELS).toContain(v.xp);
@@ -128,7 +167,7 @@ describe('content catalog', () => {
       expect(v.rivals.some((r) => rival(r).reward)).toBe(true);
       expect(v.cup).toBeTruthy();
       expect(LESSONS.filter((l) => l.venue === v.id).length).toBeGreaterThanOrEqual(2);
-      if (!V3.includes(v.id) && !V8.includes(v.id)) expect(v.decor).toBeTruthy();
+      if (!V3.includes(v.id) && !V8.includes(v.id) && !V10.includes(v.id)) expect(v.decor).toBeTruthy();
       expect(ITEMS.filter((i) => i.slot === 'cue' && i.venue === v.id && i.price > 0).length).toBe(3);
     }
   });

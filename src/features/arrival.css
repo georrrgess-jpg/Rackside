@@ -40,7 +40,6 @@
 .wt-line { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px !important; }
 .wt-line .trophy { flex: none; margin-top: 2px; }
 .wt-sh { display: flex; gap: 3px; flex: none; }
-.wt-arrive-card .btn-primary { background: var(--room-accent); color: var(--room-bg); border-color: var(--room-accent); }
 
 /* swatches */
 .wt-sw { display: inline-block; width: 26px; height: 26px; border-radius: 7px; flex: none; background: rgba(255, 255, 255, 0.08); }
@@ -85,3 +84,13 @@
 @media (min-width: 700px) {
   .wt-home-row { grid-template-columns: 1fr 1fr; }
 }
+
+/* V10: one arrival card at a time with a pager */
+.wt-arrive-card[hidden] { display: none; }
+.wt-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: -4px; }
+.wt-dots { display: inline-flex; gap: 5px; flex-wrap: wrap; justify-content: center; max-width: 220px; }
+.wt-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(201, 189, 230, 0.35); transition: background-color var(--t-ui) ease, transform var(--t-ui) var(--ease-spring); }
+.wt-dots i.on { background: var(--turq); transform: scale(1.3); }
+.wt-count { font-size: 13px; font-weight: 700; color: var(--lav); }
+.wt-arrive-acts { display: flex; gap: 8px; }
+.wt-arrive-acts .btn { flex: 1 1 0; }

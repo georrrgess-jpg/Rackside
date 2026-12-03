@@ -12,7 +12,7 @@ import type { SaveData } from '../game/save';
 import { rival, venue } from '../game/data';
 import { art, bg } from '../art';
 import { icon } from '../ui/icons';
-import { esc } from '../ui/screens';
+import { esc, screenHeader, bottomNav } from '../ui/screens';
 import { CHAPTERS, ensureStory, markSeen, clearRecap, nextScene, replayScene, chapterProgress, currentChapter, nextObjective, stateOf, type Scene, type Line } from '../game/story';
 import './story.css';
 
@@ -320,6 +320,8 @@ function journal(app: PluginHost): string {
       const n = v.index + 1;
       if (v.state === 'locked') {
         const near = v.index === firstLocked;
+        // V10: later locked chapters fold into one row below the list
+        if (!near) return '';
         return `<section class="card st-ch locked" aria-label="Chapter ${n}, locked">
           ${near ? `<div class="st-ch-art" style="background:${bg(venue(c.venue).art)}"><span class="st-ch-n">Chapter ${n}</span></div>` : ''}
           <div class="st-ch-body">${near ? '' : `<span class="kicker">Chapter ${n}</span>`}<b class="st-ch-title">${near ? esc(c.title) : 'Locked'}</b>${near ? `<p>${esc(c.teaser)}</p>` : ''}<p class="st-lock">${icon('lock')}<span>Unlocks: ${esc(v.unlock)}</span></p></div>
@@ -338,11 +340,14 @@ function journal(app: PluginHost): string {
     })
     .join('');
   const done = views.filter((v) => v.state === 'done').length;
-  return `<div class="screen story-screen"><div class="column">
-    <div class="top-bar"><button class="icon-btn" data-act="nav:home" aria-label="Back">${icon('back')}</button><h1 class="screen-title">Story</h1><button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div>
+  const later = views.filter((v) => v.state === 'locked' && v.index !== firstLocked).length;
+  const laterRow = later ? `<div class="row-btn collapsed" role="note"><span class="rb-ico" aria-hidden="true">${icon('lock')}</span><span><b class="tnum">${later} more chapter${later === 1 ? '' : 's'}</b><small>Each one opens with a new room</small></span><span></span></div>` : '';
+  return `<div class="screen story-screen has-nav"><div class="column">
+    ${screenHeader({ title: 'Story', back: 'nav:home' })}
     <section class="card st-intro"><img class="st-intro-face" src="${art('coach_velvet')}" alt=""><div><span class="kicker">Last Call · ${done} of ${views.length} chapters complete</span><p>A corner bar, a coach with a past, and one gold card from the Gilded Hotel. Each room you open adds a scene.</p></div></section>
     ${cards}
-  </div></div>`;
+    ${laterRow}
+  </div>${bottomNav('play')}</div>`;
 }
 
 registerScreen('story', { render: journal, tab: 'play' });

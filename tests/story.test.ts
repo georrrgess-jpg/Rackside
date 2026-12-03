@@ -136,6 +136,8 @@ describe('beats fire in order and once', () => {
       }
     }
     for (const t of TOURS) s.tours[t.id] = [2, 2, 2];
+    // V10: the level-30 side beat needs the top of the level curve, past the last venue gate
+    s.xp = Math.max(s.xp, LEVELS[LEVELS.length - 1]);
     s.ranked.placement = 5;
     s.ranked.tiers = TIERS.map((t) => t.id);
     play();
@@ -148,7 +150,7 @@ describe('beats fire in order and once', () => {
     }
     expect(pendingBeats(s)).toEqual([]);
     expect(chapterProgress(s).every((v) => v.state === 'done')).toBe(true);
-    expect(currentChapter(s).id).toBe('house-lights');
+    expect(currentChapter(s).id).toBe('encore'); // V10 chapter 11 follows House Lights
   });
 
   it('nothing plays while the tutorial is pending', () => {

@@ -15,7 +15,7 @@ import { newRack, newStats, type MatchCore, type RackResult } from '../core/matc
 import { ENGINE_VERSION } from '../core/table';
 import { onEight } from '../core/rules';
 import { icon } from '../ui/icons';
-import { esc } from '../ui/screens';
+import { esc, screenHeader, modeTile, bottomNav } from '../ui/screens';
 import './versus.css';
 
 export type SeriesLen = 1 | 3 | 5;
@@ -345,7 +345,7 @@ function overHtml(sess: VsSession): string {
 // ---------------------------------------------------------------- setup screen
 function versusScreen(app: PluginHost): string {
   const saved = readVersus(app.data);
-  const top = `<div class="top-bar"><button class="icon-btn" data-act="nav:home" aria-label="Back">${icon('back')}</button><h1 class="screen-title">Local Versus</h1><span></span></div>`;
+  const top = screenHeader({ title: 'Local Versus', back: 'nav:home' });
   const prev = saved;
   const n = prev?.names ?? ['Player 1', 'Player 2'];
   const ser = prev?.series ?? 1;
@@ -354,7 +354,7 @@ function versusScreen(app: PluginHost): string {
     ? `<section class="card vs-saved" aria-label="Saved session"><span class="kicker">Saved session</span><b>${esc(saved.names[0])} vs ${esc(saved.names[1])}</b><span class="tnum muted small">${saved.series === 1 ? 'Single rack' : `Best of ${saved.series} · ${saved.score[0]}–${saved.score[1]}`} · rack ${saved.rackNo + 1}${saved.live && saved.live.core.shotNo > 0 ? ' in progress' : ''}</span><div class="row"><button class="btn btn-primary" data-act="vs-resume">${icon('play')}Resume</button><button class="btn btn-ghost" data-act="vs-discard">Discard</button></div></section>`
     : '';
   const radio = (name: string, val: string, label: string, on: boolean) => `<label class="vs-opt"><input type="radio" name="${name}" value="${val}"${on ? ' checked' : ''}><span>${label}</span></label>`;
-  return `<div class="screen vs-screen">${top}<div class="column">
+  return `<div class="screen vs-screen has-nav">${top}<div class="column">
     ${resume}
     <form class="card vs-setup" onsubmit="return false" aria-label="New local match">
       <p class="vs-lead">Two players, one device. Untimed. Pass the device when the turn changes.</p>
@@ -365,9 +365,9 @@ function versusScreen(app: PluginHost): string {
       <fieldset class="vs-field"><legend>Series</legend><div class="vs-seg">${radio('vs-series', '1', 'Single rack', ser === 1)}${radio('vs-series', '3', 'Best of 3', ser === 3)}${radio('vs-series', '5', 'Best of 5', ser === 5)}</div></fieldset>
       <fieldset class="vs-field"><legend>Guide · shared by both players</legend><div class="vs-seg">${radio('vs-guide', 'full', 'Full', gd === 'full')}${radio('vs-guide', 'short', 'Short', gd === 'short')}${radio('vs-guide', 'pro', 'Pro', gd === 'pro')}</div><small class="muted">Both players aim with the same guide. It can be changed at the table for both.</small></fieldset>
       <p class="muted small">Player 1 breaks the first rack; the break alternates every rack. Fouls give ball in hand, the 8 must be called. Local play earns nothing and never touches your saved rack.</p>
-      <button class="btn btn-primary" data-act="vs-start">${icon('play')}${resumable(saved) ? 'Start new (replaces saved)' : 'Start'}</button>
+      <button class="btn btn-primary btn-lg" data-act="vs-start">${icon('play')}${resumable(saved) ? 'Start new (replaces saved)' : 'Start'}</button>
     </form>
-  </div></div>`;
+  </div>${bottomNav('play')}</div>`;
 }
 
 function readForm(app: PluginHost): { names: [string, string]; series: SeriesLen; guide: GuideMode } {
@@ -380,10 +380,10 @@ function readForm(app: PluginHost): { names: [string, string]; series: SeriesLen
 
 registerScreen('versus', { render: versusScreen, tab: 'play' });
 
-registerSlot('home-play', (s) => {
+registerSlot('mode-versus', (s) => {
   const sv = readVersus(s);
   if (!resumable(sv)) return '';
-  return `<button class="card vs-home" data-act="vs-resume"><span class="vs-home-ico" aria-hidden="true">${icon('club')}</span><span class="vs-home-txt"><span class="kicker">Local Versus · saved</span><b>${esc(sv.names[0])} vs ${esc(sv.names[1])}</b><small class="muted tnum">${sv.series === 1 ? 'Single rack' : `Best of ${sv.series} · ${sv.score[0]}–${sv.score[1]}`} · tap to resume</small></span>${icon('right')}</button>`;
+  return modeTile({ act: 'vs-resume', ic: 'club', name: 'Versus', verb: `${sv.names[0]} vs ${sv.names[1]}`, state: sv.series === 1 ? 'Resume' : `Resume ${sv.score[0]}–${sv.score[1]}`, hot: true, cls: 'vs-home' });
 });
 
 registerAction('vs-open', (app) => app.go('versus'));

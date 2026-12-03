@@ -4,13 +4,16 @@ import type { GuideGeom } from '../core/geometry';
 import { View, RAIL, Rect } from './view';
 import { BallPainter, BALL_COLORS } from './balls';
 import { bakeTable, TableLook } from './table';
-import { cueSvgString, cueTier, type CueTier } from './cuemodel';
+import { cueSvgString, cueTier, cueBuildOf, type CueTier, type CueBuild } from './cuemodel';
 import { ITEMS } from '../game/data';
 
 const { R, W, H } = PHY;
-const SPARK_T = 0.32;
-const RING_T = 0.6;
-const DROP_T = 0.3;
+/** ball-ball contact flash: about two frames */
+const HIT_T = 0.036;
+const HIT_N = 8;
+/** pocket rim flicker after a pot, and the drop into the pocket (gravity ease-in) */
+const RING_T = 0.32;
+const DROP_T = 0.26;
 const FLOAT_T = 1.4;
 
 /** Aim-guide line lengths in table units. Pro shows the aim line and a faint ghost ball only. */
@@ -26,7 +29,18 @@ const easeBack = (t: number) => {
   const c = 1.9;
   return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
 };
-const TRAIL = 9;
+/** V10 cue strike FX timings (s) and pool sizes */
+const FLASH_T = 0.09;
+const CHALK_T = 0.5;
+const CHALK_N = 7;
+const KICK_T = 0.14;
+const CUSH_T = 0.2;
+const CUSH_N = 6;
+/** ease-out-back with a modest overshoot, for the follow-through */
+const easeOutBack = (t: number) => {
+  const c = 1.5;
+  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+};
 
 export interface CueLook {
   butt: string;
@@ -42,15 +56,21 @@ export interface CueLook {
   /** V8 material and grip; looked up from the catalog when not given */
   mat?: string;
   grip?: string;
+  /** V10 generator params (audit-content 3.4); looked up from the catalog when not given */
+  shaftKind?: CueBuild['shaft'];
+  points?: number;
+  joint?: CueBuild['joint'];
+  sleeve?: CueBuild['sleeve'];
 }
 
-const tierMemo = new Map<string, { tier: CueTier; mat?: string; grip?: string }>();
-function lookInfo(l: CueLook): { tier: CueTier; mat?: string; grip?: string } {
+type LookInfo = { tier: CueTier } & CueBuild;
+const tierMemo = new Map<string, LookInfo>();
+function lookInfo(l: CueLook): LookInfo {
   const key = `${l.butt}|${l.wrap}|${l.accent}|${l.pattern ?? ''}`;
   let t = tierMemo.get(key);
   if (t) return t;
   const it = ITEMS.find((i) => i.slot === 'cue' && i.colors && i.colors.butt === l.butt && i.colors.wrap === l.wrap && i.colors.accent === l.accent && (i.pattern ?? '') === (l.pattern ?? ''));
-  t = { tier: it ? cueTier(it) : 'standard', mat: it?.mat, grip: it?.grip };
+  t = { tier: it ? cueTier(it) : 'standard', ...cueBuildOf(it ?? {}) };
   tierMemo.set(key, t);
   return t;
 }
@@ -58,11 +78,10 @@ function lookInfo(l: CueLook): { tier: CueTier; mat?: string; grip?: string } {
 export function tierOfLook(l: CueLook): CueTier {
   return l.tier ?? lookInfo(l).tier;
 }
-/** the equipped cue's material and grip (the match look carries colours only) */
-export function buildOfLook(l: CueLook): { mat?: string; grip?: string } {
-  if (l.mat || l.grip) return { mat: l.mat, grip: l.grip };
+/** the equipped cue's build (material, grip and V10 params); the match look carries colours only */
+export function buildOfLook(l: CueLook): CueBuild {
   const i = lookInfo(l);
-  return { mat: i.mat, grip: i.grip };
+  return { mat: l.mat ?? i.mat, grip: l.grip ?? i.grip, shaft: l.shaftKind ?? i.shaft, points: l.points ?? i.points, joint: l.joint ?? i.joint, sleeve: l.sleeve ?? i.sleeve };
 }
 
 export interface Zone {
@@ -77,7 +96,8 @@ export interface DrawState {
   /** interpolated positions for balls (canonical) */
   px: Float64Array;
   py: Float64Array;
-  cue: { show: boolean; ang: number; pull: number; alpha: number; look: CueLook } | null;
+  /** `stroke`: a stroke is in flight (the controller's pull is drawn exactly, never eased) */
+  cue: { show: boolean; ang: number; pull: number; alpha: number; look: CueLook; stroke?: boolean } | null;
   guide: { g: GuideGeom; mode: 'full' | 'short' | 'pro'; legal: boolean; pot?: number } | null;
   ownBalls: number[];
   callPocket: number;
@@ -92,12 +112,6 @@ export interface DrawState {
   reducedMotion: boolean;
 }
 
-interface Spark {
-  x: number;
-  y: number;
-  t: number;
-  s: number;
-}
 interface Ring {
   p: number;
   t: number;
@@ -145,19 +159,14 @@ export class Scene {
   private layer: HTMLCanvasElement | null = null;
   private layerKey = '';
   private look: TableLook = { felt: '#137d73', feltDark: '#0d5c55', brass: false };
-  private sparks: Spark[] = [];
+  /** ball-ball contact flashes: HIT_N slots of x, y (table units), age, strength (fixed pool) */
+  private hits = new Float32Array(HIT_N * 4).fill(1);
+  private hitLive = false;
   private rings: Ring[] = [];
   drops: Drop[] = [];
   private floats: Float[] = [];
   private confetti: Confetti[] = [];
   private shake = 0;
-  /** cue-ball trail: ring buffer of recent positions (table units) */
-  private trailX = new Float32Array(TRAIL);
-  private trailY = new Float32Array(TRAIL);
-  private trailA = new Float32Array(TRAIL);
-  private trailHead = 0;
-  private trailN = 0;
-  private trailT = 0;
   /** last visible cue, kept for the follow-through after contact */
   private lastCue: { ang: number; pull: number; drop: number; look: CueLook; alpha: number; x: number; y: number } | null = null;
   private follow: { ang: number; look: CueLook; x: number; y: number; t: number; alpha: number; pow: number } | null = null;
@@ -167,10 +176,31 @@ export class Scene {
    * exactly, so the tip meets the cue ball on the contact frame.
    */
   private cueAnim = { shown: 0, prev: 0, stroke: false, peak: 0, easing: false, t: -1 };
+  /** V10 strike: the power of a stroke that just made contact (set by cueStrike, used by the next draw) */
+  private strikePow = -1;
+  /** tip impact flash at the contact point (t counts up; inactive once t >= FLASH_T) */
+  private flash = { t: 1, x: 0, y: 0, k: 0 };
+  /** chalk puff: CHALK_N particles of x, y, vx, vy, age, size (fixed pool, no per-frame allocation) */
+  private chalk = new Float32Array(CHALK_N * 6);
+  private chalkLive = false;
+  private chalkCol = '#3f78c8';
+  /** camera micro-kick on hard strokes: screen direction and strength */
+  private kick = { t: 1, k: 0, dx: 0, dy: 0 };
+  /** aiming idle: the cue breathes a little once the aim has been still for a moment */
+  private breath = { t0: 0, ang: NaN, v: 0 };
+  /** forward-stroke speed lines: the pull drawn on the previous frame */
+  private prevShown = NaN;
+  /** cushion hits: CUSH_N slots of wall, x, y, age, strength */
+  private cush = new Float32Array(CUSH_N * 5).fill(9);
+  private cushLive = false;
+  private flashImg: HTMLCanvasElement | null = null;
+  private streakImg: HTMLCanvasElement | null = null;
+  /** the pull currently shown (the pull strip strokes forward from here) */
+  get shownPull(): number {
+    return this.cueAnim.shown;
+  }
   /** Table Clarity: stronger guide contrast (balls are handled by the painter) */
   private clarity = false;
-  private glow: HTMLCanvasElement | null = null;
-  private glowGold: HTMLCanvasElement | null = null;
   private hidden = new Set<number>();
   /** static table canvas behind the dynamic one; redrawn only on layout or look changes */
   private bg: HTMLCanvasElement | null = null;
@@ -286,7 +316,7 @@ export class Scene {
   private ensureLayer(): void {
     const scale = this.view.s * this.dpr;
     const tr = this.look.trim;
-    const key = `${scale.toFixed(4)}|${this.look.felt}|${this.look.feltDark}|${this.look.brass}|${this.look.weave ?? ''}|${tr ? tr.wood + tr.wood2 + tr.metal + tr.dia : ''}`;
+    const key = `${scale.toFixed(4)}|${this.look.felt}|${this.look.feltDark}|${this.look.brass}|${this.look.weave ?? ''}|${tr ? tr.wood + tr.wood2 + tr.metal + tr.dia + (tr.sight ?? '') + (tr.cap ?? '') : ''}`;
     if (key === this.layerKey && this.layer) return;
     this.layer = bakeTable(scale, this.look);
     this.layerKey = key;
@@ -298,18 +328,33 @@ export class Scene {
     this.lastSig = NaN;
   }
 
+  /**
+   * Ball-ball contact at (x, y) (the touch point, table units) with impact speed s: a two-frame additive
+   * flash exactly at the contact, only for firm hits. Fixed pool, no allocation; none in reduced motion.
+   */
   addSpark(x: number, y: number, s: number): void {
     const k = Math.min(1, s / 1500);
-    if (k < 0.08 || this.rm) return; // feather touches stay quiet; no flashes in reduced motion
-    // a cluster of contacts (the break) reads as one flash, not a pile of rings
-    for (const o of this.sparks) {
-      if (o.t < 0.1 && Math.abs(o.x - x) < 26 && Math.abs(o.y - y) < 26) {
-        o.s = Math.max(o.s, k);
-        return;
+    if (k < 0.4 || this.rm) return;
+    const a = this.hits;
+    let slot = 0;
+    let age = -1;
+    for (let i = 0; i < HIT_N; i++) {
+      const t = a[i * 4 + 2];
+      if (t >= HIT_T) {
+        slot = i;
+        break;
+      }
+      if (t > age) {
+        age = t;
+        slot = i;
       }
     }
-    if (this.sparks.length >= 8) this.sparks.shift();
-    this.sparks.push({ x, y, t: 0, s: k });
+    const o = slot * 4;
+    a[o] = x;
+    a[o + 1] = y;
+    a[o + 2] = 0;
+    a[o + 3] = k;
+    this.hitLive = true;
   }
   addPocket(n: number, x: number, y: number, p: number): void {
     this.rings.push({ p, t: 0, gold: n === 8 });
@@ -345,11 +390,11 @@ export class Scene {
     this.shake = Math.max(this.shake, k);
   }
   clearFx(): void {
-    this.sparks = [];
+    this.hits.fill(1);
+    this.hitLive = false;
     this.rings = [];
     this.drops = [];
     this.floats = [];
-    this.trailN = 0;
     this.resetCue();
     this.lastSig = NaN;
   }
@@ -359,11 +404,72 @@ export class Scene {
     this.follow = null;
     this.lastCue = null;
     this.cueAnim = { shown: 0, prev: 0, stroke: false, peak: 0, easing: false, t: -1 };
+    this.strikePow = -1;
+    this.flash.t = 1;
+    this.chalkLive = false;
+    this.kick.t = 1;
+    this.cushLive = false;
+    this.prevShown = NaN;
+    this.breath.ang = NaN;
     this.lastSig = NaN;
   }
 
+  /**
+   * The cue tip met the cue ball this frame (called by the controller on the contact frame, before the
+   * draw). The next draw starts the follow-through, the tip flash and the chalk puff, and a hard stroke
+   * gives the table a small camera kick. Reduced motion: the cue simply goes.
+   */
+  cueStrike(pow: number, _ai = false): void {
+    this.strikePow = Math.max(0, Math.min(1, pow));
+  }
+
+  /**
+   * A ball hit a cushion (wall 0 top, 1 bottom, 2 left, 3 right, -1 jaw) at the given speed: a short light
+   * ripple runs along the cushion nose from the contact point. Fixed pool, no allocation.
+   */
+  addCushionHit(w: number, x: number, y: number, s: number): void {
+    if (this.rm || w < 0) return;
+    const k = Math.min(1, (s - 320) / 1500);
+    if (k <= 0) return;
+    const c = this.cush;
+    // reuse the oldest slot
+    let slot = 0;
+    let age = -1;
+    for (let i = 0; i < CUSH_N; i++) {
+      const a = c[i * 5 + 3];
+      if (a >= CUSH_T) {
+        slot = i;
+        age = 1e9;
+        break;
+      }
+      if (a > age) {
+        age = a;
+        slot = i;
+      }
+    }
+    const o = slot * 5;
+    c[o] = w;
+    c[o + 1] = w === 2 ? 0 : w === 3 ? W : x;
+    c[o + 2] = w === 0 ? 0 : w === 1 ? H : y;
+    c[o + 3] = 0;
+    c[o + 4] = k;
+    this.cushLive = true;
+  }
+
+  /** anything of the cue strike or cushion FX still animating */
+  private cueFxBusy(): boolean {
+    return this.flash.t < FLASH_T || this.chalkLive || this.kick.t < KICK_T || this.cushLive || this.strikePow >= 0;
+  }
+
   update(dt: number): void {
-    for (const s of this.sparks) s.t += dt;
+    if (this.hitLive) {
+      let live = false;
+      for (let i = 0; i < HIT_N; i++) {
+        this.hits[i * 4 + 2] += dt;
+        if (this.hits[i * 4 + 2] < HIT_T) live = true;
+      }
+      this.hitLive = live;
+    }
     for (const r of this.rings) r.t += dt;
     for (const d of this.drops) d.t += dt;
     for (const f of this.floats) f.t += dt;
@@ -379,10 +485,8 @@ export class Scene {
       this.confetti = this.confetti.filter((c) => c.t < 2.6 && c.y < this.cssH + 40);
     }
     if (this.follow) this.follow.t += dt;
+    this.updateCueFx(dt);
     if (this.follow && this.follow.t > Scene.followDur(this.follow.pow)) this.follow = null;
-    this.trailT += dt;
-    for (let i = 0; i < TRAIL; i++) this.trailA[i] = Math.max(0, this.trailA[i] - dt * 3.2);
-    if (this.sparks.length && this.sparks[0].t >= SPARK_T) this.sparks = this.sparks.filter((s) => s.t < SPARK_T);
     if (this.rings.length && this.rings[0].t >= RING_T) this.rings = this.rings.filter((r) => r.t < RING_T);
     if (this.drops.length && this.drops[0].t >= DROP_T) this.drops = this.drops.filter((d) => d.t < DROP_T);
     if (this.floats.length && this.floats[0].t >= FLOAT_T) this.floats = this.floats.filter((f) => f.t < FLOAT_T);
@@ -395,9 +499,10 @@ export class Scene {
    * idle frame is mostly the compositor uploading the full-screen canvas, not the drawing itself.
    */
   private frameSig(st: DrawState): number {
-    if (this.sparks.length || this.rings.length || this.drops.length || this.floats.length || this.confetti.length || this.follow || this.shake > 0 || this.cueAnim.easing) return NaN;
-    if (this.trailN > 1 && this.trailA[(this.trailHead - 1 + TRAIL) % TRAIL] > 0.04) return NaN;
-    if (this.painter.pending((n) => st.balls[n].on && !this.hidden.has(n))) return NaN;
+    if (this.cueFxBusy()) return NaN;
+    if (this.hitLive || this.rings.length || this.drops.length || this.floats.length || this.confetti.length || this.follow || this.shake > 0 || this.cueAnim.easing) return NaN;
+    this.drawSt = st;
+    if (this.painter.pending(this.onTable)) return NaN;
     const v = this.view;
     let h = 0x2545f491;
     const mix = (x: number) => {
@@ -452,6 +557,7 @@ export class Scene {
     }
     mix(st.targetPocket + 7);
     mix(st.reducedMotion ? 1 : 0);
+    mix(Math.round(this.breath.v * 12));
     mix(this.clarity ? 1 : 0);
     // the only idle animation left: a slow pulse on a called / target pocket, at 15 fps
     if (!st.reducedMotion && (st.targetPocket >= 0 || (st.callPocket >= 0 && st.callKind))) mix(Math.floor(st.time * 15));
@@ -459,6 +565,7 @@ export class Scene {
   }
 
   draw(st: DrawState): void {
+    this.breathe(st);
     const sig = this.frameSig(st);
     if (sig === this.lastSig) {
       this.stats.skipped++;
@@ -481,10 +588,19 @@ export class Scene {
       ox = Math.sin(st.time * 90) * this.shake * 5;
       oy = Math.cos(st.time * 77) * this.shake * 4;
     }
+    // hard-stroke camera kick: a quick push along the shot with a tiny zoom punch, then a soft settle
+    let ks = 0;
+    if (this.kick.t < KICK_T && !st.reducedMotion) {
+      const u = this.kick.t / KICK_T;
+      const e = (u < 0.22 ? u / 0.22 : (1 - (u - 0.22) / 0.78) ** 2) * this.kick.k;
+      ox += this.kick.dx * 2.4 * e;
+      oy += this.kick.dy * 2.4 * e;
+      ks = 0.008 * e;
+    }
     if (this.bg) {
       // the table is static: shake moves both canvases with a compositor transform
       this.paintBg();
-      const tr = ox || oy ? `translate(${ox.toFixed(1)}px,${oy.toFixed(1)}px)` : '';
+      const tr = ox || oy || ks ? `translate(${ox.toFixed(1)}px,${oy.toFixed(1)}px)${ks ? ` scale(${(1 + ks).toFixed(4)})` : ''}` : '';
       if (tr !== this.lastTr) {
         this.canvas.style.transform = tr;
         this.bg.style.transform = tr;
@@ -552,45 +668,6 @@ export class Scene {
       }
     }
 
-    // cue-ball motion trail on fast shots
-    const cb = st.balls[0];
-    if (!st.reducedMotion && !this.lite && cb.on) {
-      const sp = Math.hypot(cb.vx, cb.vy);
-      if (this.trailT >= 1 / 60) {
-        this.trailT = 0;
-        if (sp > 260) {
-          this.trailX[this.trailHead] = st.px[0];
-          this.trailY[this.trailHead] = st.py[0];
-          this.trailA[this.trailHead] = Math.min(1, (sp - 260) / 900);
-          this.trailHead = (this.trailHead + 1) % TRAIL;
-          if (this.trailN < TRAIL) this.trailN++;
-        }
-      }
-      if (this.trailN > 1) {
-        // one soft, short streak behind the cue ball (a single path, so no overlapping round caps)
-        const n = Math.min(this.trailN, 5);
-        const i1 = (this.trailHead - n + TRAIL) % TRAIL;
-        const a = this.trailA[(this.trailHead - 1 + TRAIL) % TRAIL];
-        const tx = this.trailX[i1];
-        const ty = this.trailY[i1];
-        if (a > 0.04 && Math.hypot(st.px[0] - tx, st.py[0] - ty) < 220) {
-          const gr = ctx.createLinearGradient(st.px[0], st.py[0], tx, ty);
-          gr.addColorStop(0, `rgba(255,248,230,${(a * 0.22).toFixed(3)})`);
-          gr.addColorStop(1, 'rgba(255,248,230,0)');
-          ctx.strokeStyle = gr;
-          ctx.lineCap = 'round';
-          ctx.lineWidth = R * 1.3;
-          ctx.beginPath();
-          ctx.moveTo(st.px[0], st.py[0]);
-          for (let i = 1; i <= n; i++) {
-            const idx = (this.trailHead - i + TRAIL) % TRAIL;
-            ctx.lineTo(this.trailX[idx], this.trailY[idx]);
-          }
-          ctx.stroke();
-        }
-      }
-    } else this.trailN = 0;
-
     if (st.guide) this.drawGuide(st);
 
     if (st.bihGhost) {
@@ -615,141 +692,97 @@ export class Scene {
       ctx.setLineDash([]);
     }
 
-    // balls in screen space so the light stays fixed
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const S = this.painter.size;
-    const sh = this.painter.shadow;
-    this.painter.update((n) => st.balls[n].on && !this.hidden.has(n));
-    for (const b of st.balls) {
-      if (!b.on || this.hidden.has(b.n)) continue;
-      const p = v.toScreen(st.px[b.n], st.py[b.n]);
-      const X = (p.x + ox) * dpr;
-      const Y = (p.y + oy) * dpr;
-      if (sh) ctx.drawImage(sh, X - sh.width / 2 + S * 0.12, Y - sh.height / 2 + S * 0.17);
-    }
-    for (const b of st.balls) {
-      if (!b.on || this.hidden.has(b.n)) continue;
-      const p = v.toScreen(st.px[b.n], st.py[b.n]);
-      ctx.drawImage(this.painter.sprite(b.n), (p.x + ox) * dpr - S / 2, (p.y + oy) * dpr - S / 2);
-    }
-    // pocket glow under the drops, then the drops: ease into the pocket, shrink and darken as they sink
-    for (const r of this.rings) {
-      const k = r.t / RING_T;
-      const P = POCKETS[r.p];
-      const p = v.toScreen(P.mx, P.my);
-      const gl = this.glowSprite(r.gold);
-      const a = this.rm ? 1 - k : k < 0.12 ? k / 0.12 : 1 - easeOut((k - 0.12) / 0.88);
-      const gz = this.rm ? S * 3.2 : S * 3.2 * (0.8 + 0.35 * easeOut(Math.min(1, k * 1.5)));
-      ctx.globalAlpha = a * (r.gold ? 0.85 : 0.6);
-      ctx.drawImage(gl, (p.x + ox) * dpr - gz / 2, (p.y + oy) * dpr - gz / 2, gz, gz);
-      ctx.globalAlpha = 1;
-    }
-    for (const d of this.drops) {
-      const k = Math.min(1, d.t / DROP_T);
-      // rolls over the lip, then falls: slow start, accelerating finish
-      const e = k * k * (2 - k * 0.6) / 1.4;
-      const P = POCKETS[d.p];
-      const x = d.x + (P.x - d.x) * e;
-      const y = d.y + (P.y - d.y) * e;
-      const p = v.toScreen(x, y);
-      const sz = S * (1 - 0.62 * e);
-      const X = (p.x + ox) * dpr;
-      const Y = (p.y + oy) * dpr;
-      ctx.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
-      ctx.drawImage(this.painter.sprite(d.n), X - sz / 2, Y - sz / 2, sz, sz);
-      ctx.fillStyle = `rgba(6,3,12,${(0.82 * e).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(X, Y, sz / 2 + 0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
+    this.drawCushionHits();
+
+    // balls, shadows, occlusion, pocket drops (screen space so the light stays fixed)
+    this.drawBalls(st, ox, oy);
 
     // cue stick
     T(ctx);
+    this.drawChalk();
     if (st.cue && st.cue.show && st.balls[0].on) {
-      const shown = this.strokePull(st.cue.pull, st.time, st.reducedMotion || this.lite);
-      this.drawCue(st.cue.ang, shown, st.cue.look, st.cue.alpha, st.px[0], st.py[0]);
+      const c = st.cue;
+      let shown: number;
+      if (c.stroke) {
+        // a stroke in flight: draw the controller's timeline exactly (the tip meets the ball on the contact frame)
+        const a = this.cueAnim;
+        a.stroke = true;
+        a.peak = Math.max(a.peak, c.pull);
+        a.easing = false;
+        a.prev = c.pull;
+        a.t = st.time;
+        shown = a.shown = st.reducedMotion ? 0 : c.pull;
+      } else shown = this.strokePull(c.pull, st.time, st.reducedMotion) + this.breath.v;
+      // forward-stroke speed: one or two faint after-images between last frame's cue and this one
+      const dp = this.prevShown - shown;
+      if (c.stroke && dp > 7 && !this.lite && !st.reducedMotion) {
+        this.drawCue(c.ang, shown + dp * 0.62, c.look, c.alpha * 0.16, st.px[0], st.py[0], false);
+        this.drawCue(c.ang, shown + dp * 0.3, c.look, c.alpha * 0.28, st.px[0], st.py[0], false);
+      }
+      this.drawCue(c.ang, shown, c.look, c.alpha, st.px[0], st.py[0]);
+      this.prevShown = c.stroke ? shown : NaN;
       const lc = this.lastCue;
       if (lc) {
-        lc.ang = st.cue.ang;
-        lc.drop = lc.pull - st.cue.pull;
-        lc.pull = st.cue.pull;
-        lc.look = st.cue.look;
-        lc.alpha = st.cue.alpha;
+        lc.ang = c.ang;
+        lc.drop = lc.pull - c.pull;
+        lc.pull = c.pull;
+        lc.look = c.look;
+        lc.alpha = c.alpha;
         lc.x = st.px[0];
         lc.y = st.py[0];
-      } else this.lastCue = { ang: st.cue.ang, pull: st.cue.pull, drop: 0, look: st.cue.look, alpha: st.cue.alpha, x: st.px[0], y: st.py[0] };
+      } else this.lastCue = { ang: c.ang, pull: c.pull, drop: 0, look: c.look, alpha: c.alpha, x: st.px[0], y: st.py[0] };
     } else if (this.lastCue) {
-      // the cue just struck: push through the contact point, then recover and fade. Only after a stroke
-      // (the cue was moving forward), never when it is simply hidden; never in reduced motion or low quality.
+      // the cue just struck: drive through the contact point with a little overshoot, settle, then fade.
+      // Only after a stroke (never when the cue is simply hidden); never in reduced motion.
       const a = this.cueAnim;
-      const struck = (a.stroke || this.lastCue.drop > 0.5) && this.lastCue.pull < 14;
-      if (struck && !st.reducedMotion && !this.lite) {
-        const pow = Math.max(0, Math.min(1, (a.peak - 20) / 70));
-        this.follow = { ang: this.lastCue.ang, look: this.lastCue.look, x: this.lastCue.x, y: this.lastCue.y, t: 0, alpha: this.lastCue.alpha, pow };
-      }
+      const lc = this.lastCue;
+      let pow = -1;
+      if (this.strikePow >= 0) pow = this.strikePow;
+      else if ((a.stroke || lc.drop > 0.5) && lc.pull < 14) pow = Math.max(0, Math.min(1, (a.peak - 20) / 70));
+      if (pow >= 0 && !st.reducedMotion) {
+        const f = this.follow;
+        if (f) {
+          f.ang = lc.ang;
+          f.look = lc.look;
+          f.x = lc.x;
+          f.y = lc.y;
+          f.t = 0;
+          f.alpha = lc.alpha;
+          f.pow = pow;
+        } else this.follow = { ang: lc.ang, look: lc.look, x: lc.x, y: lc.y, t: 0, alpha: lc.alpha, pow };
+        if (this.strikePow >= 0) this.startStrikeFx(lc.ang, lc.x, lc.y, lc.look, pow);
+      } else this.prevShown = NaN;
+      this.strikePow = -1;
       this.lastCue = null;
-      this.cueAnim = { shown: 0, prev: 0, stroke: false, peak: 0, easing: false, t: -1 };
-    }
+      a.shown = a.prev = a.peak = 0;
+      a.stroke = a.easing = false;
+      a.t = -1;
+    } else this.strikePow = -1;
     if (this.follow) {
-      // contact (tip on the ball, pull -4), a short power-scaled push through, then ease back and fade
+      // follow-through: contact (pull -4), an ease-out-back push past the ball, a short settle, then a fade
       const f = this.follow;
-      const k = Math.min(1, f.t / Scene.followDur(f.pow));
-      const reach = 6 + 16 * f.pow;
-      const push = k < 0.32 ? easeOut(k / 0.32) : 1 - easeInOut((k - 0.32) / 0.68) * 0.65;
-      const fade = k < 0.45 ? 1 : 1 - easeInOut((k - 0.45) / 0.55);
-      this.drawCue(f.ang, -4 - reach * push, f.look, f.alpha * fade, f.x, f.y);
+      const push = Scene.followPush(f.pow);
+      const reach = 12 + 28 * f.pow;
+      let d: number;
+      let fade = 1;
+      if (f.t < push) d = reach * easeOutBack(f.t / push);
+      else if (f.t < push + 0.08) d = reach * (1 - 0.22 * easeInOut((f.t - push) / 0.08));
+      else {
+        const u = Math.min(1, (f.t - push - 0.08) / 0.2);
+        d = reach * (0.78 - 0.12 * u);
+        fade = 1 - easeInOut(u);
+      }
+      const shown = -4 - d;
+      const dp = this.prevShown - shown;
+      if (dp > 7 && !this.lite) this.drawCue(f.ang, shown + dp * 0.4, f.look, f.alpha * 0.22, f.x, f.y, false);
+      this.prevShown = f.t < push ? shown : NaN;
+      this.drawCue(f.ang, shown, f.look, f.alpha * fade, f.x, f.y);
     }
+    this.drawStrikeFx();
 
     // effects
-    // contact sparks: a quick flash ring plus short streaks, both scaled by impact
-    ctx.lineCap = 'round';
-    for (const s of this.sparks) {
-      const k = s.t / SPARK_T;
-      const e = easeOut(k);
-      const a = (1 - k) * (0.35 + 0.65 * s.s);
-      ctx.strokeStyle = `rgba(255,246,224,${(a * 0.85).toFixed(3)})`;
-      ctx.lineWidth = 1.2 + 1.6 * s.s * (1 - k);
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, 3 + e * (8 + 16 * s.s), 0, Math.PI * 2);
-      ctx.stroke();
-      if (s.s > 0.45 && !this.lite) {
-        const n = s.s > 0.75 ? 6 : 4;
-        const r0 = 4 + e * 10 * s.s;
-        const r1 = r0 + 3 + 9 * s.s * (1 - k);
-        const rot = s.x * 0.37 + s.y * 0.11;
-        ctx.strokeStyle = `rgba(255,214,140,${(a * 0.9).toFixed(3)})`;
-        ctx.beginPath();
-        for (let i = 0; i < n; i++) {
-          const ang = rot + (i / n) * Math.PI * 2;
-          const cx = Math.cos(ang);
-          const cy = Math.sin(ang);
-          ctx.moveTo(s.x + cx * r0, s.y + cy * r0);
-          ctx.lineTo(s.x + cx * r1, s.y + cy * r1);
-        }
-        ctx.stroke();
-      }
-    }
-    for (const r of this.rings) {
-      if (this.rm) continue; // reduced motion: the glow alone marks the pot
-      const P = POCKETS[r.p];
-      const k = r.t / RING_T;
-      const e = easeOut(k);
-      const col = r.gold ? '255,214,106' : '73,228,210';
-      ctx.strokeStyle = `rgba(${col},${((1 - k) * 0.95).toFixed(3)})`;
-      ctx.lineWidth = 3.2 * (1 - k) + 0.8;
-      ctx.beginPath();
-      ctx.arc(P.mx, P.my, 16 + e * 34, 0, Math.PI * 2);
-      ctx.stroke();
-      if (r.gold && k > 0.12) {
-        const k2 = (k - 0.12) / 0.88;
-        ctx.strokeStyle = `rgba(${col},${((1 - k2) * 0.5).toFixed(3)})`;
-        ctx.lineWidth = 2 * (1 - k2) + 0.5;
-        ctx.beginPath();
-        ctx.arc(P.mx, P.my, 14 + easeOut(k2) * 26, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
+    // ball-ball contact flashes
+    this.drawHits(ox, oy);
     // floats: upright text in screen space
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.textAlign = 'center';
@@ -790,8 +823,12 @@ export class Scene {
     }
   }
 
+  /** follow-through: push (ease-out-back, 120-160 ms), settle 80 ms, fade 200 ms */
+  static followPush(pow: number): number {
+    return 0.12 + 0.04 * pow;
+  }
   static followDur(pow: number): number {
-    return 0.22 + 0.1 * pow;
+    return Scene.followPush(pow) + 0.28;
   }
 
   /**
@@ -812,9 +849,10 @@ export class Scene {
       a.stroke = false;
       a.peak = 0;
     }
-    // stroke start: a jump back (Power + Shoot, or the release of a held pull), or a fast forward move from a
-    // held pull that does not land exactly on 0 (0 from a held pull is a cancel)
-    if (!a.stroke && ((raw - prev > 10 && dt > 0) || (prev >= 6 && raw < prev - 6 && raw !== 0))) {
+    // V10: strokes are flagged by the controller (DrawState.cue.stroke) and drawn exactly by the caller; the
+    // old jump heuristics are gone (a quick first pull used to read as a stroke and lose its smoothing).
+    // A drop from a held pull that does not land on 0 still reads as a stroke for hosts without the flag.
+    if (!a.stroke && prev >= 6 && raw < prev - 6 && raw !== 0) {
       a.stroke = true;
       a.peak = Math.max(raw, prev);
     }
@@ -837,25 +875,231 @@ export class Scene {
     return a.shown;
   }
 
-  /** soft pocket glow, baked once per ball size */
-  private glowSprite(gold: boolean): HTMLCanvasElement {
-    const key = gold ? 'glowGold' : 'glow';
-    const S = Math.max(8, this.painter.size);
-    let c = this[key];
-    if (c && c.width === Math.ceil(S * 3.2)) return c;
-    c = document.createElement('canvas');
-    c.width = c.height = Math.ceil(S * 3.2);
-    const g = c.getContext('2d')!;
-    const h = c.width / 2;
-    const gr = g.createRadialGradient(h, h, 0, h, h, h);
-    const col = gold ? '255,214,106' : '73,228,210';
-    gr.addColorStop(0, `rgba(${col},0.55)`);
-    gr.addColorStop(0.35, `rgba(${col},0.22)`);
-    gr.addColorStop(1, `rgba(${col},0)`);
-    g.fillStyle = gr;
-    g.fillRect(0, 0, c.width, c.height);
-    this[key] = c;
-    return c;
+  /** the DrawState being drawn (for the allocation-free onTable predicate) */
+  private drawSt: DrawState | null = null;
+  private onTable = (n: number): boolean => {
+    const st = this.drawSt;
+    return !!st && st.balls[n].on && !this.hidden.has(n);
+  };
+  /** per-frame ball centres in device px (fixed buffers) */
+  private bx = new Float32Array(16);
+  private by = new Float32Array(16);
+
+  /**
+   * Balls in screen space (the light is fixed to the screen): soft cast shadows that lean away from the
+   * lamp over the table centre, occlusion where two balls touch, light motion blur on fast balls, the
+   * sprites at whole device pixels, then the pocket drops.
+   */
+  private drawBalls(st: DrawState, ox: number, oy: number): void {
+    const ctx = this.ctx;
+    const v = this.view;
+    const dpr = this.dpr;
+    const pt = this.painter;
+    const S = pt.size;
+    const snap = dpr >= 1.5;
+    this.drawSt = st;
+    pt.update(this.onTable);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const bx = this.bx;
+    const by = this.by;
+    for (let n = 0; n < 16; n++) {
+      const x = st.px[n];
+      const y = st.py[n];
+      bx[n] = (v.a * x + v.c * y + v.e + ox) * dpr;
+      by[n] = (v.b * x + v.d * y + v.f + oy) * dpr;
+    }
+    const cX = (v.a * (W / 2) + v.c * (H / 2) + v.e + ox) * dpr;
+    const cY = (v.b * (W / 2) + v.d * (H / 2) + v.f + oy) * dpr;
+    const sh = pt.shadow;
+    if (sh) {
+      const half = sh.width / 2;
+      const lean = 0.0055;
+      for (let n = 0; n < 16; n++) {
+        if (!this.onTable(n)) continue;
+        const X = bx[n];
+        const Y = by[n];
+        ctx.drawImage(sh, X - half + pt.shadowOff.x + (X - cX) * lean, Y - half + pt.shadowOff.y + (Y - cY) * lean);
+      }
+    }
+    // occlusion between touching or nearly touching balls, under both
+    const ao = pt.aoSprite;
+    if (ao) {
+      const aw = ao.width / 2;
+      const lim = 2.3 * R;
+      for (let i = 0; i < 16; i++) {
+        if (!this.onTable(i)) continue;
+        for (let j = i + 1; j < 16; j++) {
+          if (!this.onTable(j)) continue;
+          const dx = st.px[i] - st.px[j];
+          const dy = st.py[i] - st.py[j];
+          const d2 = dx * dx + dy * dy;
+          if (d2 > lim * lim) continue;
+          const d = Math.sqrt(d2);
+          const a = Math.max(0, Math.min(1, 1 - (d - 2 * R) / (0.3 * R)));
+          if (a <= 0.02) continue;
+          ctx.globalAlpha = a * 0.85;
+          ctx.drawImage(ao, (bx[i] + bx[j]) / 2 - aw, (by[i] + by[j]) / 2 - aw);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+    const half = S / 2;
+    if (!st.reducedMotion && !this.lite) {
+      // light motion blur: each fast ball's sprite stretched along its last frame of travel, faint, under all balls
+      for (let n = 0; n < 16; n++) {
+        if (!this.onTable(n)) continue;
+        const b = st.balls[n];
+        const svx = ((v.a * b.vx + v.c * b.vy) * dpr) / 60;
+        const svy = ((v.b * b.vx + v.d * b.vy) * dpr) / 60;
+        const sp = Math.hypot(svx, svy);
+        const thr = 4 * dpr;
+        if (sp <= thr) continue;
+        const k = Math.min(1, (sp - thr) / (8 * dpr));
+        const len = Math.min(sp, S * 1.6);
+        ctx.setTransform(1, 0, 0, 1, bx[n] - (svx / sp) * len * 0.5, by[n] - (svy / sp) * len * 0.5);
+        ctx.rotate(Math.atan2(svy, svx));
+        ctx.scale((S + len) / S, 0.94);
+        ctx.globalAlpha = 0.4 * k;
+        ctx.drawImage(pt.sprite(n), -half, -half);
+      }
+      ctx.globalAlpha = 1;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    for (let n = 0; n < 16; n++) {
+      if (!this.onTable(n)) continue;
+      let X = bx[n] - half;
+      let Y = by[n] - half;
+      if (snap) {
+        X = Math.round(X);
+        Y = Math.round(Y);
+      }
+      ctx.drawImage(pt.sprite(n), X, Y);
+    }
+    if (this.rings.length || this.drops.length) this.drawPots(st, ox, oy);
+  }
+
+  /**
+   * Pocket drops: the ball rolls over the lip along its entry line and falls (gravity ease-in), clipped to the
+   * pocket hole plus the table side, so it slides under the far lip instead of shrinking on top of the rail. It
+   * darkens with depth and rattles a little when it came in at an angle. A short warm flicker runs along the
+   * far side of the liner (gold for the 8).
+   */
+  private drawPots(st: DrawState, ox: number, oy: number): void {
+    const ctx = this.ctx;
+    const v = this.view;
+    const dpr = this.dpr;
+    const S = this.painter.size;
+    const tableT = () => ctx.setTransform(v.a * dpr, v.b * dpr, v.c * dpr, v.d * dpr, (v.e + ox) * dpr, (v.f + oy) * dpr);
+    for (const r of this.rings) {
+      const P = POCKETS[r.p];
+      const rad = P.corner ? 22 : 20;
+      const k = Math.min(1, r.t / RING_T);
+      let ux = P.x - W / 2;
+      let uy = P.y - H / 2;
+      const ul = Math.hypot(ux, uy) || 1;
+      ux /= ul;
+      uy /= ul;
+      const ang = Math.atan2(uy, ux);
+      const flick = this.rm ? 1 : 0.75 + 0.25 * Math.sin(r.t * 95);
+      tableT();
+      ctx.globalAlpha = (1 - k) * (1 - k) * flick * (r.gold ? 0.85 : 0.55);
+      ctx.strokeStyle = r.gold ? '#ffd56a' : '#ffd9ae';
+      ctx.lineWidth = r.gold ? 2.2 : 1.6;
+      ctx.beginPath();
+      ctx.arc(P.x, P.y, rad - 0.6, ang - 1.05, ang + 1.05);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    for (const d of this.drops) {
+      const P = POCKETS[d.p];
+      const rad = P.corner ? 22 : 20;
+      const k = Math.min(1, d.t / DROP_T);
+      let ux = P.x - d.x;
+      let uy = P.y - d.y;
+      let ul = Math.hypot(ux, uy);
+      if (ul < 0.5) {
+        ux = P.x - W / 2;
+        uy = P.y - H / 2;
+        ul = Math.hypot(ux, uy);
+      }
+      ux /= ul;
+      uy /= ul;
+      // ideal entry: straight into a corner from the table centre, square into a side pocket
+      let ix = P.corner ? P.x - W / 2 : 0;
+      let iy = P.corner ? P.y - H / 2 : Math.sign(P.y - H / 2);
+      const il = Math.hypot(ix, iy) || 1;
+      ix /= il;
+      iy /= il;
+      const off = Math.abs(ux * iy - uy * ix);
+      const e = k * k;
+      const ex = P.x + ux * rad * 0.6;
+      const ey = P.y + uy * rad * 0.6;
+      let x = d.x + (ex - d.x) * e;
+      let y = d.y + (ey - d.y) * e;
+      if (off > 0.3) {
+        const lat = Math.sin(k * 40) * (1 - k) * (1 - k) * R * 0.14 * Math.min(1, (off - 0.3) * 3);
+        x += -uy * lat;
+        y += ux * lat;
+      }
+      ctx.save();
+      tableT();
+      // clip: the hole's far half plus everything on the table side of the line through the hole centre
+      // (one simple outline, so the clip never depends on winding)
+      const wx = -uy,
+        wy = ux;
+      const aw = Math.atan2(wy, wx);
+      ctx.beginPath();
+      ctx.moveTo(P.x + wx * 200, P.y + wy * 200);
+      ctx.lineTo(P.x + wx * rad, P.y + wy * rad);
+      ctx.arc(P.x, P.y, rad, aw, aw - Math.PI, true);
+      ctx.lineTo(P.x - wx * 200, P.y - wy * 200);
+      ctx.lineTo(P.x - wx * 200 - ux * 400, P.y - wy * 200 - uy * 400);
+      ctx.lineTo(P.x + wx * 200 - ux * 400, P.y + wy * 200 - uy * 400);
+      ctx.closePath();
+      ctx.clip();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const X = (v.a * x + v.c * y + v.e + ox) * dpr;
+      const Y = (v.b * x + v.d * y + v.f + oy) * dpr;
+      const sz = S * (1 - 0.15 * e);
+      ctx.globalAlpha = k > 0.85 ? Math.max(0, 1 - (k - 0.85) / 0.15) : 1;
+      ctx.drawImage(this.painter.sprite(d.n), X - sz / 2, Y - sz / 2, sz, sz);
+      // depth: the ball darkens as it sinks below the cloth
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.globalAlpha = Math.min(0.9, e * 1.05);
+      ctx.fillStyle = '#05030a';
+      ctx.beginPath();
+      ctx.arc(X, Y, sz / 2 + 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /** ball-ball contact flashes: one additive sprite at the touch point, two frames long */
+  private drawHits(ox: number, oy: number): void {
+    if (!this.hitLive) return;
+    const fl = this.painter.flash;
+    if (!fl) return;
+    const ctx = this.ctx;
+    const v = this.view;
+    const dpr = this.dpr;
+    const a = this.hits;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < HIT_N; i++) {
+      const o = i * 4;
+      const t = a[o + 2];
+      if (t >= HIT_T) continue;
+      const k = a[o + 3];
+      const x = a[o];
+      const y = a[o + 1];
+      const X = (v.a * x + v.c * y + v.e + ox) * dpr;
+      const Y = (v.b * x + v.d * y + v.f + oy) * dpr;
+      const sz = fl.width * (0.7 + 0.5 * k);
+      ctx.globalAlpha = Math.min(1, (0.35 + 0.65 * k) * (1 - (t / HIT_T) * 0.55));
+      ctx.drawImage(fl, X - sz / 2, Y - sz / 2, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   private pocketRing(p: number, color: string, time: number, scale: number, label?: string): void {
@@ -1078,19 +1322,248 @@ export class Scene {
     ctx.restore();
   }
 
+  // ---------------------------------------------------------------- V10 cue strike FX (no per-frame allocation)
+
+  private updateCueFx(dt: number): void {
+    if (this.flash.t < FLASH_T) this.flash.t += dt;
+    if (this.kick.t < KICK_T) this.kick.t += dt;
+    if (this.chalkLive) {
+      const c = this.chalk;
+      let live = false;
+      const drag = Math.exp(-dt * 7);
+      for (let i = 0; i < CHALK_N; i++) {
+        const o = i * 6;
+        if (c[o + 4] >= CHALK_T) continue;
+        c[o] += c[o + 2] * dt;
+        c[o + 1] += c[o + 3] * dt;
+        c[o + 2] *= drag;
+        c[o + 3] *= drag;
+        c[o + 4] += dt;
+        if (c[o + 4] < CHALK_T) live = true;
+      }
+      this.chalkLive = live;
+    }
+    if (this.cushLive) {
+      const c = this.cush;
+      let live = false;
+      for (let i = 0; i < CUSH_N; i++) {
+        if (c[i * 5 + 3] < CUSH_T) {
+          c[i * 5 + 3] += dt;
+          live = true;
+        }
+      }
+      this.cushLive = live;
+    }
+  }
+
+  /** start the strike FX at the contact point (cue ball centre minus the shot direction times R) */
+  private startStrikeFx(ang: number, x: number, y: number, look: CueLook, pow: number): void {
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    const cx = x - dx * R;
+    const cy = y - dy * R;
+    this.flash.t = 0;
+    this.flash.x = cx;
+    this.flash.y = cy;
+    this.flash.k = 0.45 + 0.55 * pow;
+    if (!this.lite) {
+      // chalk dust kicks back off the tip and fans out sideways
+      this.chalkCol = chalkDust(look.tip);
+      const c = this.chalk;
+      for (let i = 0; i < CHALK_N; i++) {
+        const o = i * 6;
+        const side = (i % 2 ? 1 : -1) * (0.8 + 0.5 * Math.random());
+        const back = -0.15 + 0.55 * Math.random();
+        const sp = (55 + 70 * Math.random()) * (0.55 + 0.7 * pow);
+        c[o] = cx - dx * 2;
+        c[o + 1] = cy - dy * 2;
+        c[o + 2] = (-dx * back - dy * side) * sp;
+        c[o + 3] = (-dy * back + dx * side) * sp;
+        c[o + 4] = Math.random() * 0.06;
+        c[o + 5] = 0.9 + Math.random() * 1.3;
+      }
+      this.chalkLive = true;
+    }
+    if (pow > 0.55) {
+      // a hard stroke punches the camera a touch along the shot
+      const sd = this.view.dirToScreen(dx, dy);
+      this.kick.t = 0;
+      this.kick.k = (pow - 0.55) / 0.45;
+      this.kick.dx = sd.x;
+      this.kick.dy = sd.y;
+    }
+  }
+
+  /** tip flash, in table space (call with the table transform applied); drawn over the cue */
+  private drawStrikeFx(): void {
+    const ctx = this.ctx;
+    if (this.flash.t < FLASH_T) {
+      const u = this.flash.t / FLASH_T;
+      const img = this.flashSprite();
+      const sz = R * (1.9 + 1.6 * this.flash.k) * (0.7 + 0.6 * u);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = this.flash.k * (1 - u) * (1 - u);
+      ctx.drawImage(img, this.flash.x - sz / 2, this.flash.y - sz / 2, sz, sz);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /** chalk puff, in table space; drawn under the cue so the follow-through passes over the dust */
+  private drawChalk(): void {
+    const ctx = this.ctx;
+    if (this.chalkLive) {
+      const c = this.chalk;
+      ctx.fillStyle = this.chalkCol;
+      for (let i = 0; i < CHALK_N; i++) {
+        const o = i * 6;
+        const a = c[o + 4];
+        if (a >= CHALK_T) continue;
+        const u = a / CHALK_T;
+        ctx.globalAlpha = 0.6 * (1 - u) * (1 - u);
+        const r = c[o + 5] * (1 + 1.6 * u);
+        ctx.beginPath();
+        ctx.arc(c[o], c[o + 1], r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /** cushion ripples: a light pulse running both ways along the nose, and a brief dark dent (table space) */
+  private drawCushionHits(): void {
+    if (!this.cushLive) return;
+    const ctx = this.ctx;
+    const c = this.cush;
+    const img = this.streakSprite();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < CUSH_N; i++) {
+      const o = i * 5;
+      const a = c[o + 3];
+      if (a >= CUSH_T) continue;
+      const w = c[o];
+      const x = c[o + 1];
+      const y = c[o + 2];
+      const k = c[o + 4];
+      const u = a / CUSH_T;
+      const horiz = w < 2;
+      // inward normal: the ripple sits on the nose, a hair over the cloth side
+      const nx = w === 2 ? 1 : w === 3 ? -1 : 0;
+      const ny = w === 0 ? 1 : w === 1 ? -1 : 0;
+      const run = easeOut(u) * R * 2.4;
+      const len = R * (1.4 + 0.6 * k) * (1 - 0.4 * u);
+      const th = 3.2;
+      ctx.globalAlpha = k * (1 - u) * 0.9;
+      for (let sgn = -1; sgn <= 1; sgn += 2) {
+        const px = x + (horiz ? sgn * run : 0) - nx * 1.5;
+        const py = y + (horiz ? 0 : sgn * run) - ny * 1.5;
+        if (horiz) ctx.drawImage(img, px - len / 2, py - th / 2, len, th);
+        else {
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(Math.PI / 2);
+          ctx.drawImage(img, -len / 2, -th / 2, len, th);
+          ctx.restore();
+        }
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // the dent: the cushion gives for an instant at the contact point
+    ctx.fillStyle = '#000';
+    for (let i = 0; i < CUSH_N; i++) {
+      const o = i * 5;
+      const a = c[o + 3];
+      if (a >= CUSH_T * 0.45) continue;
+      const w = c[o];
+      const u = a / (CUSH_T * 0.45);
+      const d = (0.8 + 1.4 * c[o + 4]) * Math.sin(Math.PI * u);
+      const half = R * 0.9;
+      ctx.globalAlpha = 0.35 * c[o + 4] * (1 - u);
+      if (w < 2) ctx.fillRect(c[o + 1] - half, w === 0 ? -d : H, half * 2, d);
+      else ctx.fillRect(w === 2 ? -d : W, c[o + 2] - half, d, half * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  private flashSprite(): HTMLCanvasElement {
+    if (this.flashImg) return this.flashImg;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.18, 'rgba(255,250,235,0.85)');
+    gr.addColorStop(0.45, 'rgba(255,236,200,0.28)');
+    gr.addColorStop(1, 'rgba(255,230,190,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    return (this.flashImg = c);
+  }
+
+  private streakSprite(): HTMLCanvasElement {
+    if (this.streakImg) return this.streakImg;
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 8;
+    const g = c.getContext('2d')!;
+    const gx = g.createLinearGradient(0, 0, 64, 0);
+    gx.addColorStop(0, 'rgba(255,255,255,0)');
+    gx.addColorStop(0.5, 'rgba(235,255,245,0.9)');
+    gx.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gx;
+    g.fillRect(0, 2, 64, 4);
+    g.globalAlpha = 0.5;
+    g.fillRect(0, 1, 64, 6);
+    return (this.streakImg = c);
+  }
+
+  /**
+   * Aiming idle: once the aim has rested for a moment the cue feathers a little (about 1 px), then settles
+   * again after a few seconds so an idle table stops redrawing. Off in reduced motion and low quality.
+   */
+  private breathe(st: DrawState): number {
+    const b = this.breath;
+    const c = st.cue;
+    if (!c || !c.show || c.stroke || c.pull !== 0 || st.reducedMotion || this.lite) {
+      b.ang = NaN;
+      return (b.v = 0);
+    }
+    if (c.ang !== b.ang) {
+      b.ang = c.ang;
+      b.t0 = st.time;
+    }
+    const idle = st.time - b.t0;
+    if (idle < 0.7 || idle > 11) return (b.v = 0);
+    const env = Math.min(1, (idle - 0.7) / 0.9) * Math.min(1, (11 - idle) / 1.5);
+    // quantised so the frame signature only changes when the cue visibly moves
+    return (b.v = Math.round(env * 2.2 * (0.5 - 0.5 * Math.cos((idle - 0.7) * 2.3)) * 12) / 12);
+  }
+
   /** rasterised cue sprites (from the shared cue model) and their soft shadows, per look and scale */
   private cueCache = new Map<string, { img: HTMLCanvasElement | null; shadow: HTMLCanvasElement; loading: boolean }>();
   private static readonly CUE_L = 470;
-  private static readonly CUE_TIP = 2.5;
-  private static readonly CUE_BUTT = 6.2;
+  /** V10: a slightly fuller butt (7.2, was 6.2) so the cue's identity reads at match scale */
+  private static readonly CUE_TIP = 2.6;
+  private static readonly CUE_BUTT = 7.2;
+  /** shadow sprite padding (table units) around the silhouette, room for the blur */
+  private static readonly SH_PAD = 5;
+  /** the last sprite lookup: the match passes an equal look every frame, so skip the key string */
+  private cueMemo: { look: CueLook | null; scale: number; e: { img: HTMLCanvasElement | null; shadow: HTMLCanvasElement; loading: boolean } | null } = { look: null, scale: 0, e: null };
 
   private cueSprite(look: CueLook): { img: HTMLCanvasElement | null; shadow: HTMLCanvasElement } {
     const scale = Math.max(0.5, Math.round(this.view.s * this.dpr * 1.5 * 8) / 8);
+    const m = this.cueMemo;
+    if (m.e && m.look && m.scale === scale && sameLook(m.look, look) && !m.e.loading) return m.e;
     const tier = tierOfLook(look);
     const build = buildOfLook(look);
-    const key = `${look.butt}|${look.wrap}|${look.shaft}|${look.accent}|${look.accent2 ?? ''}|${look.ferrule}|${look.tip}|${look.pattern ?? ''}|${tier}|${build.mat ?? ''}|${build.grip ?? ''}|${scale}`;
+    const key = `${look.butt}|${look.wrap}|${look.shaft}|${look.accent}|${look.accent2 ?? ''}|${look.ferrule}|${look.tip}|${look.pattern ?? ''}|${tier}|${build.mat ?? ''}|${build.grip ?? ''}|${build.shaft ?? ''}|${build.points ?? 0}|${build.joint ?? ''}|${build.sleeve ?? ''}|${scale}`;
     let e = this.cueCache.get(key);
-    if (e) return e;
+    if (e) {
+      m.look = look;
+      m.scale = scale;
+      m.e = e;
+      return e;
+    }
     const L = Scene.CUE_L;
     const pad = 1;
     const { svg, h } = cueSvgString(
@@ -1101,26 +1574,7 @@ export class Scene {
       tier,
       build,
     );
-    // soft shadow: a tapered silhouette drawn small, then scaled up (a cheap blur), baked once
-    const sw = Math.ceil(L * scale * 0.25);
-    const shh = Math.ceil(h * scale * 0.25) + 6;
-    const small = document.createElement('canvas');
-    small.width = sw;
-    small.height = shh;
-    const sg = small.getContext('2d')!;
-    sg.fillStyle = 'rgba(0,0,0,0.5)';
-    sg.beginPath();
-    const k = scale * 0.25;
-    const cy = shh / 2;
-    sg.moveTo(0, cy - Scene.CUE_BUTT * k);
-    sg.lineTo(sw, cy - Scene.CUE_TIP * k);
-    sg.lineTo(sw, cy + Scene.CUE_TIP * k);
-    sg.lineTo(0, cy + Scene.CUE_BUTT * k);
-    sg.fill();
-    const shadow = document.createElement('canvas');
-    shadow.width = Math.ceil(L * scale);
-    shadow.height = Math.ceil((h + 12) * scale);
-    shadow.getContext('2d')!.drawImage(small, 0, 0, shadow.width, shadow.height);
+    const shadow = Scene.bakeCueShadow(scale);
     e = { img: null, shadow, loading: true };
     this.cueCache.set(key, e);
     if (this.cueCache.size > 12) this.cueCache.delete(this.cueCache.keys().next().value as string);
@@ -1142,25 +1596,96 @@ export class Scene {
     return e;
   }
 
-  private drawCue(ang: number, pull: number, look: CueLook, alpha: number, cx: number, cy: number): void {
+  /**
+   * The cue's cast shadow, baked once per scale: a tapered silhouette with a rounded tip, 1 unit wider than
+   * the cue on each side, blurred (canvas filter where supported, else a two-step downsample). Tip at x = 0.
+   */
+  private static shadowMemo = new Map<number, HTMLCanvasElement>();
+  private static bakeCueShadow(scale: number): HTMLCanvasElement {
+    const hit = Scene.shadowMemo.get(scale);
+    if (hit) return hit;
+    const L = Scene.CUE_L;
+    const P = Scene.SH_PAD;
+    const k = scale * 0.5;
+    const w = Math.ceil((L + 2 * P) * k);
+    const hh = Math.ceil(2 * (Scene.CUE_BUTT + 1 + P) * k);
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = hh;
+    const g = out.getContext('2d')!;
+    const sil = (gg: CanvasRenderingContext2D, kk: number) => {
+      const cy = (Scene.CUE_BUTT + 1 + P) * kk;
+      const t0 = Scene.CUE_TIP + 1;
+      const t1 = Scene.CUE_BUTT + 1;
+      gg.fillStyle = '#000';
+      gg.beginPath();
+      gg.moveTo((P + t0) * kk, cy - t0 * kk);
+      gg.lineTo((P + L) * kk, cy - t1 * kk);
+      gg.lineTo((P + L) * kk, cy + t1 * kk);
+      gg.lineTo((P + t0) * kk, cy + t0 * kk);
+      gg.arc((P + t0) * kk, cy, t0 * kk, Math.PI / 2, (Math.PI * 3) / 2);
+      gg.fill();
+    };
+    const blur = 2 * k;
+    if ('filter' in g && typeof g.filter === 'string') {
+      g.filter = `blur(${blur.toFixed(2)}px)`;
+      sil(g, k);
+      g.filter = 'none';
+    }
+    // no canvas filter (older Safari): a quarter-size silhouette scaled up twice is a passable blur
+    const probe = g.getImageData(Math.floor(w / 2), Math.floor(hh / 2), 1, 1).data[3];
+    if (!probe) {
+      const q = document.createElement('canvas');
+      q.width = Math.ceil(w / 4);
+      q.height = Math.ceil(hh / 4);
+      sil(q.getContext('2d')!, k / 4);
+      const hf = document.createElement('canvas');
+      hf.width = Math.ceil(w / 2);
+      hf.height = Math.ceil(hh / 2);
+      const hg = hf.getContext('2d')!;
+      hg.imageSmoothingQuality = 'high';
+      hg.drawImage(q, 0, 0, hf.width, hf.height);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(hf, 0, 0, w, hh);
+    }
+    Scene.shadowMemo.set(scale, out);
+    return out;
+  }
+
+  /**
+   * One cue, tip `pull` units behind the cue ball's edge (+4 gap). The shadow is sheared, not just moved:
+   * the tip nearly touches the cloth (3 units of offset) and the raised butt casts further (14 units).
+   */
+  private drawCue(ang: number, pull: number, look: CueLook, alpha: number, cx: number, cy: number, shadow = true): void {
     const sp = this.cueSprite(look);
     if (!sp.img) return this.drawCueFallback(ang, pull, look, alpha, cx, cy);
     const ctx = this.ctx;
     const L = Scene.CUE_L;
     const tip = R + 4 + pull;
     const h = (sp.img.height / sp.img.width) * L;
+    const th = ang + Math.PI;
+    const cs = Math.cos(th);
+    const sn = Math.sin(th);
     ctx.save();
-    ctx.globalAlpha = alpha;
-    // shadow falls down-right of the cue in screen space, whatever the table orientation
-    const off = this.view.portrait ? { x: -7, y: 4 } : { x: 4, y: 7 };
-    ctx.save();
-    ctx.translate(cx + off.x, cy + off.y);
-    ctx.rotate(ang + Math.PI);
-    ctx.globalAlpha = alpha * 0.85;
-    ctx.drawImage(sp.shadow, tip, -(sp.shadow.height / sp.shadow.width) * L / 2, L, (sp.shadow.height / sp.shadow.width) * L);
-    ctx.restore();
     ctx.translate(cx, cy);
-    ctx.rotate(ang + Math.PI);
+    ctx.rotate(th);
+    if (shadow) {
+      // light from the upper left of the screen: the shadow falls down-right whatever the table orientation
+      const ox = this.view.portrait ? -0.868 : 0.496;
+      const oy = this.view.portrait ? 0.496 : 0.868;
+      const lx = ox * cs + oy * sn;
+      const ly = -ox * sn + oy * cs;
+      const c1 = 11 / L;
+      const c0 = 3 - c1 * tip;
+      ctx.save();
+      ctx.transform(1 + lx * c1, ly * c1, 0, 1, lx * c0, ly * c0);
+      ctx.globalAlpha = alpha * 0.55;
+      const P = Scene.SH_PAD;
+      const sh = Scene.CUE_BUTT + 1 + P;
+      ctx.drawImage(sp.shadow, tip - P, -sh, L + 2 * P, sh * 2);
+      ctx.restore();
+    }
+    ctx.globalAlpha = alpha;
     // the sprite has the butt at x = 0; flip it so the tip faces the cue ball
     ctx.translate(tip + L, 0);
     ctx.scale(-1, 1);
@@ -1242,6 +1767,26 @@ function shadeHex(hex: string, k: number): string {
 }
 
 export { BALL_COLORS };
+
+/** chalk dust: the chalk colour lifted toward white (memoised per colour) */
+const dustMemo = new Map<string, string>();
+function chalkDust(hex: string): string {
+  let d = dustMemo.get(hex);
+  if (d) return d;
+  const v = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  const m = (c: number) => Math.round(c + (255 - c) * 0.35);
+  d = `rgb(${m((v >> 16) & 255)},${m((v >> 8) & 255)},${m(v & 255)})`;
+  dustMemo.set(hex, d);
+  return d;
+}
+
+/** field-by-field look equality (no string building), for the per-frame sprite memo */
+function sameLook(a: CueLook, b: CueLook): boolean {
+  return (
+    a === b ||
+    (a.butt === b.butt && a.wrap === b.wrap && a.shaft === b.shaft && a.accent === b.accent && a.accent2 === b.accent2 && a.ferrule === b.ferrule && a.tip === b.tip && a.pattern === b.pattern && a.tier === b.tier && a.mat === b.mat && a.grip === b.grip && a.shaftKind === b.shaftKind && a.points === b.points && a.joint === b.joint && a.sleeve === b.sleeve)
+  );
+}
 
 function strHash(t: string): number {
   let h = 0;

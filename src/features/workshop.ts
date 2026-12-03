@@ -7,7 +7,7 @@ import { toBlobUrl } from '../art';
 import './workshop/workshop.css';
 import { registerScreen, registerAction, registerSlot, type PluginHost } from '../ui/plugins';
 import { icon } from '../ui/icons';
-import { esc, bottomNav } from '../ui/screens';
+import { esc, bottomNav, screenHeader, modeTile } from '../ui/screens';
 import { PHY, POCKETS } from '../core/table';
 import { canPlace, nearestFree, type Ball } from '../core/physics';
 import { lessonBalls } from '../game/lessons';
@@ -194,7 +194,7 @@ const isPortrait = () => window.innerHeight >= window.innerWidth;
 
 // ---------------------------------------------------------------- screens
 function top(title: string, back: string): string {
-  return `<div class="top-bar"><button class="icon-btn" data-act="${back}" aria-label="Back">${icon('back')}</button><h1 class="screen-title">${esc(title)}</h1><button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div>`;
+  return screenHeader({ title, back });
 }
 const kindChip = (k: WKind) => `<span class="ws-kind ws-kind-${k}">${esc(KIND_LABEL[k])}</span>`;
 
@@ -206,7 +206,7 @@ function homeView(app: PluginHost): string {
     return `<article class="card ws-item">
       <img class="ws-thumb" src="${thumb(app, t)}" alt="${esc(t.name)} layout">
       <div class="ws-body"><div class="ws-row1"><b>${esc(t.name)}</b>${done ? `<span class="chip open sm">${icon('check')}Cleared</span>` : ''}</div>${kindChip(t.kind)}<small>${esc(t.blurb)}</small>
-        <div class="ws-acts"><button class="btn btn-primary btn-sm" data-act="ws-play:starter:${t.id}">${icon('play')}Play</button><button class="btn btn-ghost btn-sm" data-act="ws-copy:starter:${t.id}">Copy code</button></div></div>
+        <div class="ws-acts"><button class="btn btn-secondary btn-sm" data-act="ws-play:starter:${t.id}">${icon('play')}Play</button><button class="btn btn-ghost btn-sm" data-act="ws-copy:starter:${t.id}">Copy code</button></div></div>
     </article>`;
   }).join('');
   const mine = s.items
@@ -218,7 +218,7 @@ function homeView(app: PluginHost): string {
       return `<article class="card ws-item">
         <img class="ws-thumb" src="${thumb(app, t)}" alt="${esc(t.name)} layout">
         <div class="ws-body"><div class="ws-row1"><b>${esc(t.name)}</b><span class="chip sm">${e.source === 'made' ? 'Made by you' : 'Imported'}</span></div>${kindChip(t.kind)}<small>${e.clears ? `Cleared ${e.clears}×` : 'Not cleared yet'}</small>
-          <div class="ws-acts"><button class="btn btn-primary btn-sm" data-act="ws-play:item:${esc(e.id)}">${icon('play')}Play</button><button class="btn btn-ghost btn-sm" data-act="ws-copy:item:${esc(e.id)}">Copy code</button><button class="btn btn-ghost btn-sm${del ? ' danger' : ''}" data-act="ws-del:${esc(e.id)}">${del ? 'Tap again to delete' : 'Delete'}</button></div></div>
+          <div class="ws-acts"><button class="btn btn-secondary btn-sm" data-act="ws-play:item:${esc(e.id)}">${icon('play')}Play</button><button class="btn btn-ghost btn-sm" data-act="ws-copy:item:${esc(e.id)}">Copy code</button><button class="btn btn-ghost btn-sm${del ? ' danger' : ''}" data-act="ws-del:${esc(e.id)}">${del ? 'Tap again to delete' : 'Delete'}</button></div></div>
       </article>`;
     })
     .join('');
@@ -229,7 +229,7 @@ function homeView(app: PluginHost): string {
       <span class="kicker">Build · prove · share</span>
       <h2>Make a shot a friend can play</h2>
       <p class="muted">Set up to six balls, pick a challenge, then sink it yourself to unlock a share code. Codes work offline, no account needed.</p>
-      <div class="ws-hero-acts"><button class="btn btn-primary" data-act="ws-new">${icon('brush')}${draft ? 'Continue building' : 'Build a table'}</button>${draft ? `<button class="btn btn-ghost btn-sm" data-act="ws-new:fresh">Start a fresh table</button>` : ''}</div>
+      <div class="ws-hero-acts"><button class="btn btn-primary is-hero" data-act="ws-new">${icon('brush')}${draft ? 'Continue building' : 'Build a table'}</button>${draft ? `<button class="btn btn-ghost btn-sm" data-act="ws-new:fresh">Start a fresh table</button>` : ''}</div>
     </section>
     <h2 class="section-h">Play a friend's table</h2>
     <section class="card ws-import">
@@ -801,9 +801,8 @@ registerScreen('workshop', {
   },
 });
 
-registerSlot('home-play', (s) => {
+registerSlot('mode-workshop', (s) => {
   if (s.onboarding.tutorial === 'pending') return '';
   const w = readStore(s.ext.workshop);
-  const sub = w.items.length ? `${w.items.length} table${w.items.length === 1 ? '' : 's'} saved · build or play` : 'Build a shot for a friend to play';
-  return `<button class="tile tile-wide ws-tile" data-act="ws-open">${icon('brush')}<span><b>Table Workshop</b><small>${esc(sub)}</small></span></button>`;
+  return modeTile({ act: 'ws-open', ic: 'brush', name: 'Workshop', verb: 'Build a shot', state: w.items.length ? `${w.items.length} saved` : 'Build', cls: 'ws-tile' });
 });

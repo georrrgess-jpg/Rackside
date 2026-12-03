@@ -11,3 +11,4 @@ import './rivalfiles';
 import './breaklab';
 import './versus';
 import './story';
+import './levelup';

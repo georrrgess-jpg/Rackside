@@ -909,5 +909,171 @@
    }
   ],
   "precision": "relaxed"
+ },
+ "margin-note": {
+  "witness": [
+   {
+    "ang": 2.70763,
+    "pow": 0.594,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -1.22981,
+    "pow": 0.504,
+    "a": 0,
+    "b": -0.5,
+    "call": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "card-catalog": {
+  "witness": [
+   {
+    "ang": -0.42434,
+    "pow": 0.59,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": 1.09007,
+    "pow": 0.602,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "off-the-boards": {
+  "witness": [
+   {
+    "ang": 1.9069,
+    "pow": 0.404,
+    "a": 0,
+    "b": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "dump-and-chase": {
+  "witness": [
+   {
+    "ang": 4.03724,
+    "pow": 0.467,
+    "a": 0,
+    "b": 0.5
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "quarter-past": {
+  "witness": [
+   {
+    "ang": -2.63049,
+    "pow": 0.6,
+    "a": 0,
+    "b": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "twelfth-chime": {
+  "witness": [
+   {
+    "ang": 2.79505,
+    "pow": 0.569,
+    "a": 0,
+    "b": 0.5,
+    "call": 3
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "conjunction": {
+  "witness": [
+   {
+    "ang": 0.45449,
+    "pow": 0.594,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "star-cluster": {
+  "witness": [
+   {
+    "ang": -0.1249,
+    "pow": 0.662,
+    "a": 0,
+    "b": -0.5
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "lee-shore": {
+  "witness": [
+   {
+    "ang": 2.5141,
+    "pow": 0.177,
+    "a": 0,
+    "b": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "two-rail-light": {
+  "witness": [
+   {
+    "ang": 3.61414,
+    "pow": 0.559,
+    "a": 0,
+    "b": 0.5
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "title-shot": {
+  "witness": [
+   {
+    "ang": -0.43296,
+    "pow": 0.583,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": 2.03146,
+    "pow": 0.571,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -2.76255,
+    "pow": 0.565,
+    "a": 0,
+    "b": 1,
+    "call": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "final-frame": {
+  "witness": [
+   {
+    "ang": -0.54369,
+    "pow": 0.596,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": 1.83139,
+    "pow": 0.36,
+    "a": 0,
+    "b": 1,
+    "call": 4
+   }
+  ],
+  "precision": "relaxed"
  }
 }

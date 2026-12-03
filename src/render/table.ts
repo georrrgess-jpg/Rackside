@@ -6,15 +6,16 @@ export interface TableLook {
   feltDark: string;
   brass: boolean;
   /** Table Trim: outer rail material and small accents only (cloth, cushions and pockets never change) */
-  trim?: { wood: string; wood2: string; metal: string; dia: string } | null;
-  /** cloth weave texture (plain, twill, herringbone, fine, wool); presentation only */
+  trim?: { wood: string; wood2: string; metal: string; dia: string; sight?: string; cap?: string } | null;
+  /** cloth weave texture (plain, twill, herringbone, fine, wool; V10 baize, tweed, speed); presentation only */
   weave?: string;
   /** equipped ball set (render spec) and Table Clarity; read by the scene, not baked into the table */
   balls?: { finish: string; band?: string; edge?: string; pin?: string };
   clarity?: boolean;
 }
 
-const CUSH = 14;
+/** visual cushion depth (V10: 12, was 14, so the wood rail reads more substantial; matches the 12-unit corner jaws) */
+const CUSH = 12;
 
 /** deterministic PRNG so the baked table is identical every time */
 function rng(seed: number): () => number {
@@ -38,14 +39,21 @@ function clothNoise(): HTMLCanvasElement {
   const g = c.getContext('2d')!;
   const img = g.createImageData(n, n);
   const r = rng(7);
+  const field = new Float32Array(n * n);
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
-      const o = (y * n + x) * 4;
       const weave = ((x + y) % 4 === 0 ? 0.5 : 0) + ((x - y + 400) % 6 === 0 ? 0.3 : 0);
-      const v = r() * 0.9 + weave * 0.45;
-      const light = v > 0.55;
-      img.data[o] = img.data[o + 1] = img.data[o + 2] = light ? 255 : 0;
-      img.data[o + 3] = Math.round(Math.abs(v - 0.55) * 46);
+      field[y * n + x] = r() * 0.9 + weave * 0.45 - 0.55;
+    }
+  // V10: low-pass the noise (3x3, wrapping) and halve its strength, so the cloth reads as nap, not static
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      let sum = 0;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) sum += field[((y + j + n) % n) * n + ((x + i + n) % n)] * (i || j ? 1 : 2);
+      const v = sum / 10 + field[y * n + x] * 0.35;
+      const o = (y * n + x) * 4;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = v > 0 ? 255 : 0;
+      img.data[o + 3] = Math.round(Math.min(1, Math.abs(v)) * 30);
     }
   g.putImageData(img, 0, 0);
   clothTile = c;
@@ -58,10 +66,10 @@ const weaveTiles = new Map<string, HTMLCanvasElement>();
  * (no hue), alpha kept under ~7% so guides, balls and pockets read the same on every cloth.
  */
 function weaveTile(weave: string): HTMLCanvasElement | null {
-  if (!weave || !['plain', 'twill', 'herringbone', 'fine', 'wool'].includes(weave)) return null;
+  if (!weave || !['plain', 'twill', 'herringbone', 'fine', 'wool', 'baize', 'tweed', 'speed'].includes(weave)) return null;
   const hit = weaveTiles.get(weave);
   if (hit) return hit;
-  const n = weave === 'herringbone' ? 48 : weave === 'wool' ? 128 : 32;
+  const n = weave === 'herringbone' ? 48 : weave === 'wool' || weave === 'baize' || weave === 'tweed' ? 128 : 32;
   const c = document.createElement('canvas');
   c.width = c.height = n;
   const g = c.getContext('2d')!;
@@ -102,8 +110,25 @@ function weaveTile(weave: string): HTMLCanvasElement | null {
         case 'wool':
           v = mottle(x, y) * 0.9 + (r() - 0.5) * 0.6;
           break;
+        case 'baize':
+          // felted club baize: a soft, slow mottle with a faint nap along the table
+          v = mottle(x * 0.5, y) * 0.55 + Math.sin((y * Math.PI * 2 * 3) / n) * 0.18 + (r() - 0.5) * 0.35;
+          break;
+        case 'tweed': {
+          // tweed: short light and dark flecks running in both thread directions over a plain weave
+          v = ((x >> 1) + (y >> 1)) % 2 ? 0.25 : -0.2;
+          const f = r();
+          if (f > 0.93) v = 1;
+          else if (f < 0.07) v = -1;
+          if ((x * 7 + y * 13) % 29 === 0 || (x * 11 + y * 3) % 31 === 0) v = v > 0 ? 1 : -1;
+          break;
+        }
+        case 'speed':
+          // worsted speed cloth: very tight diagonal, almost glassy
+          v = (x + y) % 3 === 0 ? 0.5 : (x + y) % 3 === 1 ? -0.35 : 0;
+          break;
       }
-      const a = weave === 'fine' ? 7 : weave === 'wool' ? 13 : 14;
+      const a = weave === 'fine' ? 7 : weave === 'speed' ? 6 : weave === 'wool' ? 13 : weave === 'baize' ? 12 : weave === 'tweed' ? 16 : 14;
       img.data[o] = img.data[o + 1] = img.data[o + 2] = v > 0 ? 255 : 0;
       img.data[o + 3] = Math.round(Math.min(1, Math.abs(v)) * a);
     }
@@ -215,44 +240,54 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
   }
 
   // ---------------------------------------------------------------- pocket caps: shaded metal plates
-  for (const P of POCKETS) {
-    const cx = P.corner ? (P.x < 0 ? -RAIL + 13 : W + RAIL - 13) : P.x;
-    const cy = P.corner ? (P.y < 0 ? -RAIL + 13 : H + RAIL - 13) : P.y < 0 ? -RAIL + 7 : H + RAIL - 7;
-    const rr = P.corner ? 24 : 18;
-    g.save();
+  // V10: round (default), square or none (trim `cap`); clipped to the frame so corner caps follow its radius
+  const capKind = tr?.cap ?? 'round';
+  const capPath = (P: (typeof POCKETS)[number], cx: number, cy: number, rr: number, grow: number) => {
     g.beginPath();
-    if (P.corner) g.arc(cx, cy, rr, 0, Math.PI * 2);
-    else g.ellipse(cx, cy, rr * 1.15, rr * 0.85, 0, 0, Math.PI * 2);
+    if (capKind === 'square') {
+      if (P.corner) roundRect(g, cx - rr - grow, cy - rr - grow, (rr + grow) * 2, (rr + grow) * 2, 4);
+      else roundRect(g, cx - rr * 1.25 - grow, cy - rr * 0.8 - grow, (rr * 1.25 + grow) * 2, (rr * 0.8 + grow) * 2, 3);
+    } else if (P.corner) g.arc(cx, cy, rr + grow, 0, Math.PI * 2);
+    else g.ellipse(cx, cy, rr * 1.15 + grow, rr * 0.85 + grow, 0, 0, Math.PI * 2);
+  };
+  if (capKind !== 'none') {
+    g.save();
+    roundRect(g, OX + 0.4, OY + 0.4, OW - 0.8, OH - 0.8, fr);
     g.clip();
-    const mg = g.createLinearGradient(cx - rr, cy - rr, cx + rr, cy + rr);
-    mg.addColorStop(0, shade(metal, 1.35));
-    mg.addColorStop(0.35, shade(metal, 1.05));
-    mg.addColorStop(0.6, shade(metal, 0.72));
-    mg.addColorStop(1, shade(metal, 0.5));
-    g.fillStyle = mg;
-    g.fillRect(cx - rr * 1.3, cy - rr * 1.3, rr * 2.6, rr * 2.6);
-    // brushed sheen and a bright rim
-    g.strokeStyle = 'rgba(255,255,255,0.12)';
-    g.lineWidth = 0.4;
-    for (let i = -rr; i < rr; i += 1.6) {
-      g.beginPath();
-      g.moveTo(cx - rr, cy + i);
-      g.lineTo(cx + rr, cy + i + rr * 0.4);
+    for (const P of POCKETS) {
+      const cx = P.corner ? (P.x < 0 ? -RAIL + 13 : W + RAIL - 13) : P.x;
+      const cy = P.corner ? (P.y < 0 ? -RAIL + 13 : H + RAIL - 13) : P.y < 0 ? -RAIL + 7 : H + RAIL - 7;
+      const rr = P.corner ? 24 : 18;
+      g.save();
+      capPath(P, cx, cy, rr, 0);
+      g.clip();
+      const mg = g.createLinearGradient(cx - rr, cy - rr, cx + rr, cy + rr);
+      mg.addColorStop(0, shade(metal, 1.35));
+      mg.addColorStop(0.35, shade(metal, 1.05));
+      mg.addColorStop(0.6, shade(metal, 0.72));
+      mg.addColorStop(1, shade(metal, 0.5));
+      g.fillStyle = mg;
+      g.fillRect(cx - rr * 1.4, cy - rr * 1.4, rr * 2.8, rr * 2.8);
+      // brushed sheen and a bright rim
+      g.strokeStyle = 'rgba(255,255,255,0.12)';
+      g.lineWidth = 0.4;
+      for (let i = -rr; i < rr; i += 1.6) {
+        g.beginPath();
+        g.moveTo(cx - rr * 1.3, cy + i);
+        g.lineTo(cx + rr * 1.3, cy + i + rr * 0.4);
+        g.stroke();
+      }
+      g.restore();
+      capPath(P, cx, cy, rr, -0.6);
+      g.strokeStyle = 'rgba(255,255,255,0.38)';
+      g.lineWidth = 0.9;
+      g.stroke();
+      capPath(P, cx, cy, rr, 0.3);
+      g.strokeStyle = 'rgba(0,0,0,0.45)';
+      g.lineWidth = 1;
       g.stroke();
     }
     g.restore();
-    g.beginPath();
-    if (P.corner) g.arc(cx, cy, rr - 0.6, 0, Math.PI * 2);
-    else g.ellipse(cx, cy, rr * 1.15 - 0.6, rr * 0.85 - 0.6, 0, 0, Math.PI * 2);
-    g.strokeStyle = 'rgba(255,255,255,0.38)';
-    g.lineWidth = 0.9;
-    g.stroke();
-    g.strokeStyle = 'rgba(0,0,0,0.45)';
-    g.lineWidth = 1;
-    g.beginPath();
-    if (P.corner) g.arc(cx, cy, rr + 0.3, 0, Math.PI * 2);
-    else g.ellipse(cx, cy, rr * 1.15 + 0.3, rr * 0.85 + 0.3, 0, 0, Math.PI * 2);
-    g.stroke();
   }
 
   // ---------------------------------------------------------------- cloth
@@ -289,6 +324,26 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
     g.fillStyle = wp;
     g.fillRect(-CUSH, -CUSH, W + 2 * CUSH, H + 2 * CUSH);
   }
+  // V10 cloth lighting: a faint directional nap (a touch darker toward the head rail, where the nap runs
+  // away from the eye) and a soft falloff into the rails; both very low contrast so the balls still lead
+  const nap = g.createLinearGradient(-CUSH, 0, W + CUSH, 0);
+  nap.addColorStop(0, 'rgba(0,0,0,0.075)');
+  nap.addColorStop(0.45, 'rgba(0,0,0,0)');
+  nap.addColorStop(1, 'rgba(255,255,255,0.03)');
+  g.fillStyle = nap;
+  g.fillRect(-CUSH, -CUSH, W + 2 * CUSH, H + 2 * CUSH);
+  for (const [x0, y0, x1, y1, x, y, w, h] of [
+    [0, -CUSH, 0, 40, -CUSH, -CUSH, W + 2 * CUSH, 40 + CUSH],
+    [0, H + CUSH, 0, H - 40, -CUSH, H - 40, W + 2 * CUSH, 40 + CUSH],
+    [-CUSH, 0, 40, 0, -CUSH, -CUSH, 40 + CUSH, H + 2 * CUSH],
+    [W + CUSH, 0, W - 40, 0, W - 40, -CUSH, 40 + CUSH, H + 2 * CUSH],
+  ]) {
+    const fo = g.createLinearGradient(x0, y0, x1, y1);
+    fo.addColorStop(0, 'rgba(0,0,0,0.12)');
+    fo.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = fo;
+    g.fillRect(x, y, w, h);
+  }
 
   // pocket mouths fall away into shadow, so the jaws read as a recess rather than a flat patch
   g.save();
@@ -307,57 +362,104 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
   g.restore();
 
   // ---------------------------------------------------------------- cushions: shaped rubber under cloth
+  // V10: darker than the bed along the back, a lit crest just behind the nose, a bright nose line, angled
+  // jaw facings with a lit strip, and a crisp undercut shadow on the bed
   const hx = W / 2;
+  const sj = (3 * CUSH) / 16; // side jaws lean in 3 units over their 16-unit depth (core/table)
   const cushion = (pts: [number, number][], nose: [number, number, number, number]) => {
     const [ax, ay, bx, by] = nose;
-    // gradient from the rail (dark) to the nose (lit)
     const mx = (ax + bx) / 2;
     const my = (ay + by) / 2;
     const backX = (pts[2][0] + pts[3][0]) / 2;
     const backY = (pts[2][1] + pts[3][1]) / 2;
     const gr = g.createLinearGradient(backX, backY, mx, my);
-    gr.addColorStop(0, shade(look.felt, 0.55));
-    gr.addColorStop(0.55, shade(look.felt, 0.82));
-    gr.addColorStop(0.9, shade(look.felt, 1.05));
+    gr.addColorStop(0, shade(look.felt, 0.48));
+    gr.addColorStop(0.45, shade(look.felt, 0.72));
+    gr.addColorStop(0.8, shade(look.felt, 1.02));
+    gr.addColorStop(0.9, shade(look.felt, 1.14));
     gr.addColorStop(1, shade(look.felt, 0.9));
-    g.beginPath();
-    g.moveTo(pts[0][0], pts[0][1]);
-    for (const p of pts.slice(1)) g.lineTo(p[0], p[1]);
-    g.closePath();
+    const poly = () => {
+      g.beginPath();
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+      g.closePath();
+    };
+    poly();
     g.fillStyle = gr;
     g.fill();
-    g.fillStyle = tile ?? 'transparent';
-    if (tile) g.fill();
-    // a crisp lit nose line
-    g.strokeStyle = 'rgba(255,255,255,0.2)';
-    g.lineWidth = 1;
+    if (tile) {
+      g.fillStyle = tile;
+      g.fill();
+    }
+    // jaw facings: the angled ends of the rubber, lit where they turn toward the table
+    g.save();
+    poly();
+    g.clip();
+    for (const [e0, e1] of [
+      [pts[0], pts[3]],
+      [pts[1], pts[2]],
+    ]) {
+      g.lineCap = 'round';
+      g.strokeStyle = shade(look.felt, 1.3);
+      g.globalAlpha = 0.55;
+      g.lineWidth = 3.4;
+      g.beginPath();
+      g.moveTo(e0[0], e0[1]);
+      g.lineTo(e1[0], e1[1]);
+      g.stroke();
+      g.globalAlpha = 1;
+      g.strokeStyle = 'rgba(255,255,255,0.22)';
+      g.lineWidth = 1;
+      g.stroke();
+    }
+    // nose highlight: the crest of the rubber catching the lamp
+    const nlx = mx - backX;
+    const nly = my - backY;
+    const nl = Math.hypot(nlx, nly) || 1;
+    const ix = (nlx / nl) * 1.3;
+    const iy = (nly / nl) * 1.3;
+    g.strokeStyle = 'rgba(255,255,255,0.3)';
+    g.lineWidth = 1.1;
     g.beginPath();
-    g.moveTo(ax, ay);
-    g.lineTo(bx, by);
+    g.moveTo(ax - ix, ay - iy);
+    g.lineTo(bx - ix, by - iy);
+    g.stroke();
+    g.restore();
+    // the facing's outer edge where it meets the pocket shelf
+    g.strokeStyle = 'rgba(0,0,0,0.35)';
+    g.lineWidth = 0.7;
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    g.lineTo(pts[3][0], pts[3][1]);
+    g.moveTo(pts[1][0], pts[1][1]);
+    g.lineTo(pts[2][0], pts[2][1]);
     g.stroke();
   };
-  cushion([[CM, 0], [hx - SM, 0], [hx - SM + 3, -CUSH], [CM - CUSH, -CUSH]], [CM, 0, hx - SM, 0]);
-  cushion([[hx + SM, 0], [W - CM, 0], [W - CM + CUSH, -CUSH], [hx + SM - 3, -CUSH]], [hx + SM, 0, W - CM, 0]);
-  cushion([[CM, H], [hx - SM, H], [hx - SM + 3, H + CUSH], [CM - CUSH, H + CUSH]], [CM, H, hx - SM, H]);
-  cushion([[hx + SM, H], [W - CM, H], [W - CM + CUSH, H + CUSH], [hx + SM - 3, H + CUSH]], [hx + SM, H, W - CM, H]);
+  cushion([[CM, 0], [hx - SM, 0], [hx - SM + sj, -CUSH], [CM - CUSH, -CUSH]], [CM, 0, hx - SM, 0]);
+  cushion([[hx + SM, 0], [W - CM, 0], [W - CM + CUSH, -CUSH], [hx + SM - sj, -CUSH]], [hx + SM, 0, W - CM, 0]);
+  cushion([[CM, H], [hx - SM, H], [hx - SM + sj, H + CUSH], [CM - CUSH, H + CUSH]], [CM, H, hx - SM, H]);
+  cushion([[hx + SM, H], [W - CM, H], [W - CM + CUSH, H + CUSH], [hx + SM - sj, H + CUSH]], [hx + SM, H, W - CM, H]);
   cushion([[0, CM], [0, H - CM], [-CUSH, H - CM + CUSH], [-CUSH, CM - CUSH]], [0, CM, 0, H - CM]);
   cushion([[W, CM], [W, H - CM], [W + CUSH, H - CM + CUSH], [W + CUSH, CM - CUSH]], [W, CM, W, H - CM]);
-  // soft contact shadow from every cushion onto the bed
+  // undercut: a crisp dark line right under the nose, then a soft contact shadow onto the bed
   const sh = 10;
-  const edge = (x: number, y: number, w: number, h: number, x2: number, y2: number) => {
-    const gr = g.createLinearGradient(x, y, x2, y2);
-    gr.addColorStop(0, 'rgba(0,0,0,0.3)');
-    gr.addColorStop(0.35, 'rgba(0,0,0,0.12)');
+  // (gradient runs from the nose line g0 into the bed g1; V9 passed a zero-length gradient for the bottom
+  // and right cushions, so they had no shadow at all)
+  const edge = (x: number, y: number, w: number, h: number, g0x: number, g0y: number, g1x: number, g1y: number) => {
+    const gr = g.createLinearGradient(g0x, g0y, g1x, g1y);
+    gr.addColorStop(0, 'rgba(0,0,0,0.46)');
+    gr.addColorStop(0.16, 'rgba(0,0,0,0.24)');
+    gr.addColorStop(0.42, 'rgba(0,0,0,0.09)');
     gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr;
     g.fillRect(x, y, w, h);
   };
-  edge(CM, 0, hx - SM - CM, sh, CM, sh);
-  edge(hx + SM, 0, W - CM - hx - SM, sh, hx + SM, sh);
-  edge(CM, H - sh, hx - SM - CM, sh, CM, H - sh);
-  edge(hx + SM, H - sh, W - CM - hx - SM, sh, hx + SM, H - sh);
-  edge(0, CM, sh, H - 2 * CM, sh, CM);
-  edge(W - sh, CM, sh, H - 2 * CM, W - sh, CM);
+  edge(CM, 0, hx - SM - CM, sh, 0, 0, 0, sh);
+  edge(hx + SM, 0, W - CM - hx - SM, sh, 0, 0, 0, sh);
+  edge(CM, H - sh, hx - SM - CM, sh, 0, H, 0, H - sh);
+  edge(hx + SM, H - sh, W - CM - hx - SM, sh, 0, H, 0, H - sh);
+  edge(0, CM, sh, H - 2 * CM, 0, 0, sh, 0);
+  edge(W - sh, CM, sh, H - 2 * CM, W, 0, W - sh, 0);
 
   // ---------------------------------------------------------------- pocket collars: a metal ring on the rail around each hole
   g.save();
@@ -388,60 +490,105 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
   g.restore();
 
   // ---------------------------------------------------------------- pockets: leather liner, deep throat
+  // V10 stack: a throat that is darkest on the far side (away from the table), a rolled leather liner lit
+  // from the table side, the near wall of the liner seen just inside the hole, and a lit lip edge
   for (const P of POCKETS) {
     const rad = P.corner ? 22 : 20;
-    // liner lip
+    const tx = W / 2 - P.x;
+    const ty = H / 2 - P.y;
+    const tl = Math.hypot(tx, ty);
+    const ux = tx / tl;
+    const uy = ty / tl;
+    const near = Math.atan2(uy, ux);
+    // liner ring: dark on the far side, warm leather toward the table
+    const lr = rad + 2.8;
+    const lin = g.createLinearGradient(P.x - ux * lr, P.y - uy * lr, P.x + ux * lr, P.y + uy * lr);
+    lin.addColorStop(0, '#0e0705');
+    lin.addColorStop(0.45, '#2a1810');
+    lin.addColorStop(0.8, '#5c3a26');
+    lin.addColorStop(1, '#7a5034');
     g.beginPath();
-    g.arc(P.x, P.y, rad + 2.2, 0, Math.PI * 2);
-    const lip = g.createRadialGradient(P.x, P.y, rad - 2, P.x, P.y, rad + 2.2);
-    lip.addColorStop(0, '#1a0f0b');
-    lip.addColorStop(0.6, '#3a2418');
-    lip.addColorStop(1, 'rgba(58,36,24,0)');
-    g.fillStyle = lip;
+    g.arc(P.x, P.y, lr, 0, Math.PI * 2);
+    g.fillStyle = lin;
     g.fill();
-    // throat: darkest toward the far wall (away from the table), lit lip on the near side
-    const toward = { x: W / 2 - P.x, y: H / 2 - P.y };
-    const tl = Math.hypot(toward.x, toward.y);
-    const ux = toward.x / tl;
-    const uy = toward.y / tl;
-    const hole = g.createRadialGradient(P.x - ux * 4, P.y - uy * 4, 1, P.x, P.y, rad);
+    // throat
+    const hole = g.createRadialGradient(P.x - ux * rad * 0.32, P.y - uy * rad * 0.32, 0, P.x + ux * rad * 0.12, P.y + uy * rad * 0.12, rad * 1.04);
     hole.addColorStop(0, '#000');
-    hole.addColorStop(0.7, '#050307');
-    hole.addColorStop(0.92, '#140c10');
-    hole.addColorStop(1, '#2a1a14');
+    hole.addColorStop(0.55, '#020103');
+    hole.addColorStop(0.82, '#0b0608');
+    hole.addColorStop(1, '#1a0f0b');
     g.beginPath();
     g.arc(P.x, P.y, rad, 0, Math.PI * 2);
     g.fillStyle = hole;
     g.fill();
-    // a thin highlight where the liner rolls over on the far side
-    const ang = Math.atan2(-uy, -ux);
-    g.strokeStyle = 'rgba(255,214,170,0.16)';
-    g.lineWidth = 1.2;
+    // the liner's near wall, falling away into the dark (a smooth crescent: the hole filled with a gradient
+    // that fades from the near rim inward)
+    const wall = g.createLinearGradient(P.x + ux * rad, P.y + uy * rad, P.x + ux * rad * 0.2, P.y + uy * rad * 0.2);
+    wall.addColorStop(0, 'rgba(120,78,52,0.62)');
+    wall.addColorStop(0.18, 'rgba(84,54,36,0.38)');
+    wall.addColorStop(0.5, 'rgba(40,24,16,0.12)');
+    wall.addColorStop(1, 'rgba(0,0,0,0)');
     g.beginPath();
-    g.arc(P.x, P.y, rad - 1, ang - 0.9, ang + 0.9);
+    g.arc(P.x, P.y, rad, 0, Math.PI * 2);
+    g.fillStyle = wall;
+    g.fill();
+    // lit lip edge where the leather rolls over toward the table, and a faint glint on the far rim
+    g.strokeStyle = 'rgba(255,214,170,0.4)';
+    g.lineWidth = 0.9;
+    g.beginPath();
+    g.arc(P.x, P.y, lr - 0.7, near - 0.95, near + 0.95);
+    g.stroke();
+    g.strokeStyle = 'rgba(255,214,170,0.1)';
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.arc(P.x, P.y, rad + 0.6, near + Math.PI - 0.7, near + Math.PI + 0.7);
     g.stroke();
   }
 
-  // ---------------------------------------------------------------- sights: mother-of-pearl diamonds with an inlay line
+  // ---------------------------------------------------------------- sights: mother-of-pearl inlays (diamond, dot, bar or star)
   const pearlBase = look.brass ? '#f3d58f' : tr ? tr.dia : '#f6efe4';
-  const dia = (x: number, y: number, along: 'x' | 'y') => {
-    const a = along === 'x' ? 4.6 : 3.2;
-    const b = along === 'x' ? 3.2 : 4.6;
+  const sightKind = tr?.sight ?? 'diamond';
+  const sightPath = (x: number, y: number, along: 'x' | 'y', grow: number) => {
+    const a = (along === 'x' ? 4.6 : 3.2) + grow;
+    const b = (along === 'x' ? 3.2 : 4.6) + grow;
     g.beginPath();
-    g.moveTo(x, y - b - 0.9);
-    g.lineTo(x + a + 0.9, y);
-    g.lineTo(x, y + b + 0.9);
-    g.lineTo(x - a - 0.9, y);
-    g.closePath();
+    switch (sightKind) {
+      case 'dot':
+        g.arc(x, y, 2.7 + grow, 0, Math.PI * 2);
+        break;
+      case 'bar': {
+        const l = 5.2 + grow;
+        const w = 1.5 + grow;
+        if (along === 'x') roundRect(g, x - l, y - w, l * 2, w * 2, w);
+        else roundRect(g, x - w, y - l, w * 2, l * 2, w);
+        break;
+      }
+      case 'star': {
+        const ro = 4.6 + grow;
+        const ri = 1.9 + grow * 0.6;
+        for (let i = 0; i < 10; i++) {
+          const an = -Math.PI / 2 + (i * Math.PI) / 5;
+          const rr = i % 2 ? ri : ro;
+          if (i) g.lineTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr);
+          else g.moveTo(x + Math.cos(an) * rr, y + Math.sin(an) * rr);
+        }
+        g.closePath();
+        break;
+      }
+      default:
+        g.moveTo(x, y - b);
+        g.lineTo(x + a, y);
+        g.lineTo(x, y + b);
+        g.lineTo(x - a, y);
+        g.closePath();
+    }
+  };
+  const dia = (x: number, y: number, along: 'x' | 'y') => {
+    sightPath(x, y, along, 0.9);
     g.fillStyle = 'rgba(20,8,4,0.6)';
     g.fill();
-    g.beginPath();
-    g.moveTo(x, y - b);
-    g.lineTo(x + a, y);
-    g.lineTo(x, y + b);
-    g.lineTo(x - a, y);
-    g.closePath();
-    const pg = g.createLinearGradient(x - a, y - b, x + a, y + b);
+    sightPath(x, y, along, 0);
+    const pg = g.createLinearGradient(x - 4.6, y - 4.6, x + 4.6, y + 4.6);
     pg.addColorStop(0, '#ffffff');
     pg.addColorStop(0.35, pearlBase);
     pg.addColorStop(0.6, shade(pearlBase, 0.86));
@@ -451,7 +598,7 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
     g.fill();
     g.fillStyle = 'rgba(255,255,255,0.85)';
     g.beginPath();
-    g.arc(x - a * 0.28, y - b * 0.28, 0.75, 0, Math.PI * 2);
+    g.arc(x - 1.1, y - 1.1, 0.75, 0, Math.PI * 2);
     g.fill();
   };
   const ry = -RAIL / 2 - CUSH / 2 + 1;

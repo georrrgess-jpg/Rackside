@@ -9,6 +9,7 @@ import { lessonBalls, judgeLesson } from '../src/game/lessons';
 import { TUTORIAL } from '../src/game/tutorial';
 import { applyStrike, strikeVec, run, cloneBalls, canPlace, type Ball } from '../src/core/physics';
 import { V8_DRILL_CHECKS, type DrillCheck } from '../src/game/drills8';
+import { V10_DRILL_CHECKS } from '../src/game/drills10';
 
 type W = { ang: number; pow: number; a: number; b: number; place?: [number, number]; call?: number };
 const OUT = 'src/game/witnesses.json';
@@ -174,7 +175,7 @@ for (const l of ALL) {
   if (only === '--missing' ? !!prev[l.id] : only && l.id !== only) continue;
   const t0 = Date.now();
   const base = lessonBalls(l);
-  const chk = V8_DRILL_CHECKS[l.id];
+  const chk = V8_DRILL_CHECKS[l.id] ?? V10_DRILL_CHECKS[l.id];
   const find = (b: Ball[], st: number) => (chk ? robustSearch(l, b, st, chk) : search(l, b, st));
   const first = find(base, 0);
   if (!first) {

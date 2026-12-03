@@ -1,5 +1,5 @@
 import type { Item } from '../game/data';
-import { cueMarkup, cueTier, CUE_SECTIONS } from '../render/cuemodel';
+import { cueMarkup, cueTier, cueBuildOf, CUE_SECTIONS } from '../render/cuemodel';
 
 const DEFAULT_COLORS = { butt: '#5a3420', wrap: '#2a1810', shaft: '#e9c98f', accent: '#c48a4a' };
 const GEOM = { len: 400, tipHalf: 3.6, buttHalf: 11, pad: 3 };
@@ -12,7 +12,7 @@ function markup(it: Item, uid: string): { body: string; h: number } {
     GEOM,
     uid,
     cueTier(it),
-    { mat: it.mat, grip: it.grip },
+    cueBuildOf(it),
   );
 }
 

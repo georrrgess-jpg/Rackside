@@ -48,8 +48,11 @@ export interface LiveMatch {
   tour?: { tourId: string; stop: number };
 }
 
-/** a named equipment loadout (v7): only the visual table/cue slots */
-export const LOADOUT_SLOTS = ['cue', 'balls', 'felt', 'trim'] as const;
+/** a named equipment loadout (v7): only the visual table/cue slots. V10 adds chalk and ferrule; older
+ * loadouts lack those keys, and applying one keeps the chalk and ferrule currently equipped. */
+export const LOADOUT_SLOTS = ['cue', 'balls', 'felt', 'trim', 'chalk', 'ferrule'] as const;
+/** loadout slots added after v7: a loadout saved without them leaves them as equipped */
+export const LOADOUT_OPTIONAL: readonly LoadoutSlot[] = ['chalk', 'ferrule'];
 export type LoadoutSlot = (typeof LOADOUT_SLOTS)[number];
 export interface Loadout {
   name: string;
@@ -214,6 +217,8 @@ export interface ResultSummary {
   ranked?: RankedSummary;
   /** District Tour stop outcome (v7) */
   tour?: { id: string; stop: number; points: number; bonus: boolean; bestBefore: number; bestAfter: number; total: number; next: number | null };
+  /** V10: levels paid by this result (coins already included in `coins`) and Club Mastery stars */
+  levelUp?: { levels: { level: number; coins: number; items: string[] }[]; stars: number; starCoins: number; starsTotal: number; coins: number };
   tip: string;
   rivalId: string | null;
   lessonId: string | null;

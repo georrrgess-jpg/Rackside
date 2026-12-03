@@ -78,7 +78,8 @@ function showIntro(app: PluginHost, live: LiveMatch): void {
       if (introCtl === ctl && el.isConnected) ctl?.hold?.(true);
     }),
   );
-  introTimer = window.setTimeout(closeIntro, 4200);
+  // V10: the card starts the rack on its own (the bar on the button shows when); a tap anywhere starts it sooner
+  introTimer = window.setTimeout(closeIntro, 1600);
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();

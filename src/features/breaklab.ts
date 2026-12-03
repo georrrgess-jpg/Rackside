@@ -19,7 +19,7 @@ import type { Judgement } from '../core/rules';
 import { PHY, FOOT_SPOT, HEAD_STRING } from '../core/table';
 import { rival } from '../game/data';
 import { icon } from '../ui/icons';
-import { esc } from '../ui/screens';
+import { esc, screenHeader, bottomNav } from '../ui/screens';
 import './breaklab.css';
 
 const { R, W, H } = PHY;
@@ -403,7 +403,7 @@ function readoutHtml(p: Preset, r: BreakReport, best: BreakReport | null, newBes
 
 function labScreen(app: PluginHost): string {
   const st = readLab(app.data);
-  const top = `<div class="top-bar"><button class="icon-btn" data-act="nav:home" aria-label="Back">${icon('back')}</button><h1 class="screen-title">Break Lab</h1><button class="icon-btn" data-act="nav:academy" aria-label="Academy">${icon('cap')}</button></div>`;
+  const top = screenHeader({ title: 'Break Lab', back: 'nav:academy' });
   const cards = PRESETS.map((p) => {
     const b = st.best[p.id];
     const l = st.last[p.id];
@@ -415,10 +415,10 @@ function labScreen(app: PluginHost): string {
       ${icon('play')}
     </button>`;
   }).join('');
-  return `<div class="screen breaklab">${top}<div class="column">
+  return `<div class="screen breaklab has-nav">${top}<div class="column">
     <section class="card bl-intro"><p>Practise the opening break on a full, seeded rack. Set the cue ball behind the line, aim, choose power and spin, then shoot. Same cloth, rules and physics as a real rack.</p><p class="muted small">Practice only: no coins, XP, technique marks, Tour points or rank. Your best per preset is kept for legal, scratch-free breaks.</p></section>
-    <div class="bl-list">${cards}</div>
-  </div></div>`;
+    <div class="bl-list stagger">${cards}</div>
+  </div>${bottomNav('play')}</div>`;
 }
 
 registerScreen('breaklab', { render: labScreen, tab: 'play', music: 'academy' });

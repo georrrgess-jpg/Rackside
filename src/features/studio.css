@@ -48,9 +48,6 @@
 .studio .column {
   min-width: 0;
 }
-.st-wallet {
-  justify-self: end;
-}
 .st-coin {
   display: inline-flex;
   align-items: center;
@@ -244,12 +241,9 @@
 .st-seg .chip-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 14px;
 }
 .st-seg .chip-btn svg {
   width: 14px;
-  height: 14px;
 }
 .st-note {
   margin: 0;
@@ -318,10 +312,6 @@
   margin: 6px 0 0;
   font-size: 14px;
   color: var(--lav);
-}
-.studio .btn-sm {
-  min-height: 44px;
-  font-size: 15px;
 }
 
 /* filters */
@@ -554,10 +544,6 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-}
-.st-acts .btn svg {
-  width: 16px;
-  height: 16px;
 }
 .st-why {
   display: inline-flex;

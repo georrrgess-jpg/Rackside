@@ -12,8 +12,8 @@
  *   replace the fallbacks without touching the rest of the file.
  */
 import { registerScreen, registerAction, registerSlot, registerHook, ACTIONS, type PluginHost } from '../ui/plugins';
-import { ITEMS, VENUES, GOALS, TRACKS, DEFAULT_EQUIPPED, item, venue, goal, type Item } from '../game/data';
-import { buy, equip, pin, canPin, isVenueOpen, saveLoadout, applyLoadout, restoreDefaultLook, venueLedger, tourBests, tourTotal, trackValue, currentTarget, clone } from '../game/economy';
+import { ITEMS, VENUES, GOALS, TRACKS, DEFAULT_EQUIPPED, item, venue, goal, tipColor, ferruleColor, type Item } from '../game/data';
+import { buy, equip, pin, canPin, isVenueOpen, saveLoadout, applyLoadout, restoreDefaultLook, venueLedger, tourBests, tourTotal, trackValue, clone } from '../game/economy';
 import { LOADOUT_SLOTS, type SaveData, type LoadoutSlot, type LiveMatch } from '../game/save';
 import { tableLook } from '../render/look';
 import { Scene, type CueLook } from '../render/scene';
@@ -24,7 +24,7 @@ import { rack } from '../core/physics';
 import { HEAD_STRING, PHY } from '../core/table';
 import { RAIL } from '../render/view';
 import { icon } from '../ui/icons';
-import { esc } from '../ui/screens';
+import { esc, screenHeader, bottomNav } from '../ui/screens';
 import './studio.css';
 
 // ---------------------------------------------------------------- catalog model (pure, tested)
@@ -226,6 +226,8 @@ const SLOT_NAME: Record<LoadoutSlot, string> = {
   balls: 'Balls',
   felt: 'Felt',
   trim: 'Trim',
+  chalk: 'Chalk',
+  ferrule: 'Ferrule',
 };
 /** apply a loadout and say, in words, which slot fell back to what */
 export function swapLoadout(s: SaveData, i: number): { save: SaveData; message: string } {
@@ -301,7 +303,7 @@ registerHook('rack-settled', (p: { live?: LiveMatch; app?: PluginHost }) => {
 export type CueView = 'full' | 'grip' | 'inlay' | 'tip';
 const CUE_VIEWS: readonly CueView[] = ['full', 'grip', 'inlay', 'tip'];
 
-function cueLookFor(id: string): CueLook {
+function cueLookFor(id: string, chalk?: string | null, ferrule?: string | null): CueLook {
   const it = item(id) ?? item('cue-house')!;
   const c = it.colors ?? {};
   return {
@@ -310,8 +312,8 @@ function cueLookFor(id: string): CueLook {
     shaft: c.shaft ?? '#e9c98f',
     accent: c.accent ?? '#c48a4a',
     accent2: c.accent2,
-    ferrule: '#f4efe4',
-    tip: '#3f78c8',
+    ferrule: ferruleColor(it.id, ferrule),
+    tip: tipColor(it.id, chalk),
     pattern: it.pattern,
     tier: cueTier(it),
     mat: it.mat,
@@ -321,7 +323,7 @@ function cueLookFor(id: string): CueLook {
 
 /** a large close-up of ball n in a ball set on a felt (drawBallPreview caches its sprites per set and size) */
 function ballCloseup(cv: HTMLCanvasElement, setId: string, felt: string, n: number, css: number, clarity: boolean): void {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
   const px = Math.round(css * dpr);
   if (cv.width !== px || cv.height !== px) {
     cv.width = px;
@@ -330,8 +332,8 @@ function ballCloseup(cv: HTMLCanvasElement, setId: string, felt: string, n: numb
   const g = cv.getContext('2d')!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, css, css);
-  // a slight turn so stripes and numbers read like a ball, not a sticker
-  drawBallPreview(g, item(setId) ?? null, n, css / 2, css / 2, css * 0.44, n >= 9 ? { x: 0.25 } : undefined, { felt, clarity });
+  // the resting pose already turns the ball so stripes and numbers read as a sphere; r 0.38 keeps the shadow inside
+  drawBallPreview(g, item(setId) ?? null, n, css / 2, css / 2, css * 0.38, undefined, { felt, clarity });
 }
 
 /** full cue artwork or a close-up of the grip, forearm inlay or tip, from the same cue model the match draws */
@@ -369,7 +371,7 @@ function drawStage(target: HTMLCanvasElement, eq: Record<LoadoutSlot, string>, s
   const cssW = Math.max(200, Math.round(target.clientWidth || 360));
   const cssH = Math.round((cssW * TH) / TW);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const key = `${eq.cue}|${eq.balls}|${eq.felt}|${eq.trim}|${s.equipped.rail ?? ''}|${!!s.settings?.clarity}|${cssW}|${dpr}`;
+  const key = `${eq.cue}|${eq.chalk ?? ''}|${eq.ferrule ?? ''}|${eq.balls}|${eq.felt}|${eq.trim}|${s.equipped.rail ?? ''}|${!!s.settings?.clarity}|${cssW}|${dpr}`;
   const w = Math.round(cssW * dpr);
   const h = Math.round(cssH * dpr);
   if (target.width !== w || target.height !== h) {
@@ -406,7 +408,7 @@ function drawStage(target: HTMLCanvasElement, eq: Record<LoadoutSlot, string>, s
     px[b.n] = b.x;
     py[b.n] = b.y;
   }
-  const look = cueLookFor(eq.cue);
+  const look = cueLookFor(eq.cue, eq.chalk, eq.ferrule);
   const st = {
     balls: PREVIEW_BALLS,
     px,
@@ -453,8 +455,10 @@ interface Ui {
   focus: string | null;
   msg: string;
 }
+/** V10: the Studio is the Locker's preview and compare tool, so its list opens on what you own */
+const STUDIO_FILTERS: Filters = { ...DEFAULT_FILTERS, own: 'owned' };
 const ui: Ui = {
-  f: { ...DEFAULT_FILTERS },
+  f: { ...STUDIO_FILTERS },
   sel: null,
   pv: {},
   cueView: 'full',
@@ -513,7 +517,7 @@ function detail(s: SaveData, it: Item): string {
   if (!owned && it.price > 0) {
     if (!open) acts.push(`<span class="st-why">${icon('lock')}Opens with ${esc(venue(it.venue).name)} at ${venue(it.venue).xp.toLocaleString()} XP</span>`);
     else if (s.coins < it.price) acts.push(`<span class="st-why tnum">Needs ${(it.price - s.coins).toLocaleString()} more coins</span>`);
-    else acts.push(`<button class="btn btn-primary btn-sm" data-act="st-buy:${it.id}">Buy · ${it.price.toLocaleString()}</button>`);
+    else acts.push(`<button class="btn btn-secondary btn-sm" data-act="sp-open:${it.id}">${icon('bag')}Buy in the Shop · ${it.price.toLocaleString()}</button>`);
   }
   const route = !owned && it.price <= 0 ? routeFor(it) : null;
   if (route && open) acts.push(`<button class="btn btn-ghost btn-sm" data-act="${route}">Show me ${icon('right')}</button>`);
@@ -545,43 +549,6 @@ function row(s: SaveData, it: Item): string {
       <span class="st-rt"><b>${esc(it.name)}</b><span class="st-sub">${esc(CAT_LABEL[catOf(it)])} · ${esc(venue(it.venue).name)}${pv ? ' · <em>previewing</em>' : ''}</span><span class="st-cnd">${it.price > 0 ? `${it.price.toLocaleString()} coins` : esc(conditionText(it))}</span></span>
       <span class="st-st ${st.cls}">${st.cls === 'eq' ? icon('check') : st.cls === 'locked' ? icon('lock') : ''}${esc(st.cls === 'price' ? (s.coins >= it.price ? 'Buy' : 'Save up') : st.label)}</span>
     </button>${open ? detail(s, it) : ''}</li>`;
-}
-
-function select(name: keyof Filters, label: string, opts: [string, string][], value: string): string {
-  return `<label class="st-f"><span>${label}</span><select data-f="${name}">${opts.map(([v, l]) => `<option value="${v}"${v === value ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-}
-
-/** one nearby objective and one aspirational reward (pinned goal first; nothing that expires) */
-function objectives(s: SaveData): string {
-  let near = '';
-  const t = currentTarget(s);
-  if (t) {
-    const g = goal(t.id)!;
-    const act = t.id.startsWith('item-')
-      ? `st-sel:${t.id.slice(5)}`
-      : g.kind === 'ledger'
-        ? `ledger:${g.venue}`
-        : g.kind === 'tour' && ACTIONS['tr-open']
-          ? `tr-open:${t.id.slice(5)}`
-          : 'nav:club:goals';
-    near = `<button class="st-obj" data-act="${act}"><span class="kicker">${icon('target')}Pinned</span><b>${esc(t.name)}</b><span class="tnum">${esc(t.label)}</span></button>`;
-  } else {
-    const shop = SORTED.filter((it) => it.price > 0 && !s.owned.includes(it.id) && isVenueOpen(s, it.venue) && PREVIEW_SLOTS.includes(it.slot as LoadoutSlot)).sort((a, b) => a.price - b.price)[0];
-    if (shop)
-      near = `<button class="st-obj" data-act="st-sel:${shop.id}"><span class="kicker">Next up</span><b>${esc(shop.name)}</b><span class="tnum">${s.coins >= shop.price ? 'Affordable now' : `${(shop.price - s.coins).toLocaleString()} coins to go`}</span></button>`;
-  }
-  const open = [...VENUES].filter((v) => isVenueOpen(s, v.id)).sort((a, b) => b.xp - a.xp);
-  let asp: Item | undefined;
-  for (const v of open) {
-    asp = SORTED.find((it) => it.venue === v.id && it.slot === 'cue' && it.earn?.kind === 'cup' && !s.owned.includes(it.id));
-    if (asp) break;
-  }
-  asp ??= SORTED.filter((it) => !s.owned.includes(it.id) && isVenueOpen(s, it.venue) && it.slot === 'cue').sort((a, b) => b.price - a.price)[0];
-  const aspHtml = asp
-    ? `<button class="st-obj asp" data-act="st-sel:${asp.id}"><span class="kicker">${icon('star')}Aim high</span><b>${esc(asp.name)}</b><span>${esc(conditionText(asp))}</span></button>`
-    : '';
-  if (!near && !aspHtml) return '';
-  return `<section class="st-objs" aria-label="Objectives">${near}${aspHtml}</section>`;
 }
 
 function stage(s: SaveData): string {
@@ -631,35 +598,23 @@ function studioScreen(app: PluginHost): string {
   const s = app.data;
   const list = filterItems(s, ui.f);
   const f = ui.f;
-  const venues: [string, string][] = [['all', 'All venues'], ...[...VENUES].sort((a, b) => a.xp - b.xp).map((v) => [v.id, v.name] as [string, string])];
+  // chip filters (no native dropdowns): category and owned; search stays for big collections
+  const chip = (k: keyof Filters, v: string, l: string) => `<button class="chip-btn${f[k] === v ? ' on' : ''}" data-act="st-f:${k}:${v}" aria-pressed="${f[k] === v}">${esc(l)}</button>`;
+  const isDefault = JSON.stringify(f) === JSON.stringify(STUDIO_FILTERS);
   const filtersHtml = `<section class="st-filters" aria-label="Search and filters">
+    <div class="chip-row st-chips" role="group" aria-label="Show">${chip('own', 'owned', 'Owned')}${chip('own', 'not', 'Not owned')}${chip('own', 'all', 'Everything')}</div>
+    <div class="chip-row st-chips" role="group" aria-label="Category">${chip('cat', 'all', 'All')}${CAT_ORDER.map((c) => chip('cat', c, CAT_LABEL[c])).join('')}</div>
     <label class="st-q"><span class="sr-only">Search by name</span><input id="st-q" type="search" placeholder="Search by name or venue" value="${esc(f.q)}" autocomplete="off" enterkeyhint="search"></label>
-    <div class="st-fs">
-      ${select('cat', 'Category', [['all', 'All'], ...CAT_ORDER.map((c) => [c, CAT_LABEL[c]] as [string, string])], f.cat)}
-      ${select('src', 'Unlock', [['all', 'Any source'], ...(Object.keys(SRC_LABEL) as Src[]).map((k) => [k, SRC_LABEL[k]] as [string, string])], f.src)}
-      ${select('venue', 'Venue', venues, f.venue)}
-      ${select(
-        'own',
-        'Owned',
-        [
-          ['all', 'All'],
-          ['owned', 'Owned'],
-          ['not', 'Not owned'],
-        ],
-        f.own,
-      )}
-    </div>
-    <p class="st-count tnum" role="status">${list.length} item${list.length === 1 ? '' : 's'}${JSON.stringify(f) !== JSON.stringify(DEFAULT_FILTERS) ? ` · <button class="linkish" data-act="st-reset">Clear filters</button>` : ''}</p>
+    <p class="st-count tnum" role="status">${list.length} item${list.length === 1 ? '' : 's'}${isDefault ? '' : ` · <button class="linkish" data-act="st-reset">Clear filters</button>`}</p>
   </section>`;
-  return `<div class="screen studio"><div class="column">
-    <div class="top-bar"><button class="icon-btn" data-act="nav:club" aria-label="Back">${icon('back')}</button><h1 class="screen-title">Collection Studio</h1><span class="st-wallet">${coin(s.coins)}</span></div>
-    ${objectives(s)}
+  return `<div class="screen studio has-nav"><div class="column">
+    ${screenHeader({ title: 'Studio', back: 'nav:club' })}
     ${stage(s)}
     ${loadouts(s)}
     <h2 class="section-h" id="st-list-h">Collection <small class="tnum">${s.owned.filter((id) => item(id)).length}/${ITEMS.length} owned</small></h2>
     ${filtersHtml}
     <ul class="st-list" aria-labelledby="st-list-h">${list.map((it) => row(s, it)).join('') || '<li class="st-empty">Nothing matches. Try clearing a filter.</li>'}</ul>
-  </div></div>`;
+  </div>${bottomNav('club')}</div>`;
 }
 
 function paintCloseups(root: HTMLElement, s: SaveData): void {
@@ -918,8 +873,14 @@ registerAction('st-default', (app) => {
   app.toast(`Default look restored: ${item(DEFAULT_EQUIPPED.balls!)?.name} balls on ${item(DEFAULT_EQUIPPED.felt!)?.name}.${app.data.live ? ' Your rack in progress keeps its look.' : ''}`);
 });
 registerAction('st-reset', (app) => {
-  ui.f = { ...DEFAULT_FILTERS };
+  ui.f = { ...STUDIO_FILTERS };
   rerender(app);
+});
+/** chip filters: st-f:<key>:<value> */
+registerAction('st-f', (app, [k, v]) => {
+  if (k !== 'own' && k !== 'cat') return;
+  ui.f = { ...ui.f, [k]: v } as Filters;
+  rerender(app, `st-f:${k}:${v}`);
 });
 
 // test surface
@@ -931,7 +892,7 @@ registerHook('screen-render', () => paintBallSwatches(document));
 export function paintBallSwatches(root: ParentNode): void {
   const cvs = root.querySelectorAll<HTMLCanvasElement>('canvas.ball-sw-cv[data-set]');
   if (!cvs.length) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
   for (const cv of cvs) {
     const w = 78;
     const h = 26;

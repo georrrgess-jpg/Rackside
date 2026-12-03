@@ -12,13 +12,15 @@ import type { SaveData } from '../game/save';
 import { VENUES, LESSONS, ITEMS, CUP_BALLS, V8_ROOM, TOURS, rival, venue, cup, item, goal, type Venue, type Item } from '../game/data';
 import { isVenueOpen, tourOpen, tourBests, tourTotal, venueLedger, currentTarget, canPin, recommendation } from '../game/economy';
 import { V8_VENUE_IDS } from '../game/chapters8';
+import { V10_VENUE_IDS } from '../game/chapters10';
 import { art, bg } from '../art';
 import { icon } from '../ui/icons';
 import { esc, careerVenueId } from '../ui/screens';
 import { cueSvg } from '../ui/cue';
 import './arrival.css';
 
-const V8 = new Set<string>(V8_VENUE_IDS);
+/** World Tour-style venues (V8 and V10): arrival cards, the Career venue card and Home goals */
+const V8 = new Set<string>([...V8_VENUE_IDS, ...V10_VENUE_IDS]);
 export const arriveKey = (id: string) => `arrive:${id}`;
 
 /** open V8 venues whose arrival card has not been shown yet (newest first) */
@@ -54,7 +56,7 @@ function sameGate(v: Venue): Venue[] {
   return VENUES.filter((x) => x.xp === v.xp && x.id !== v.id);
 }
 
-function arrivalCard(s: SaveData, v: Venue): string {
+function arrivalCard(s: SaveData, v: Venue, i = 0, n = 1): string {
   const c = v.cup ? cup(v.cup) : undefined;
   const rivals = v.rivals
     .map((id) => {
@@ -64,7 +66,7 @@ function arrivalCard(s: SaveData, v: Venue): string {
     .join('');
   const sh = shelf(v.id);
   const gate = sameGate(v);
-  return `<article class="wt-arrive-card" style="${roomStyle(v.id)}" aria-label="${esc(v.name)}">
+  return `<article class="wt-arrive-card" style="${roomStyle(v.id)}" aria-label="${esc(v.name)}${n > 1 ? `, ${i + 1} of ${n}` : ''}"${i ? ' hidden' : ''}>
     <div class="wt-arrive-art" style="background:${bg(v.art)}"><span class="wt-arrive-name"><span class="kicker">Now open · ${v.xp.toLocaleString()} XP</span><b>${esc(v.name)}</b></span></div>
     <div class="wt-arrive-body">
       <p>${esc(v.blurb)}</p>
@@ -72,16 +74,20 @@ function arrivalCard(s: SaveData, v: Venue): string {
       <ul class="wt-rivals" aria-label="Rivals">${rivals}</ul>
       ${c ? `<p class="wt-line"><i class="trophy" aria-hidden="true"></i><span><b>${esc(c.name)}</b> · ${esc(c.conditions)}</span></p>` : ''}
       <p class="wt-line wt-shelf"><span><b>Shelf</b> · ${sh.map((i) => `${esc(i.name)} <span class="tnum">${i.price}</span>`).join(' · ')}</span></p>
-      <button class="btn btn-primary btn-sm" data-act="wt-visit:${v.id}">Visit ${esc(v.name)} ${icon('right')}</button>
+      <button class="btn btn-primary" data-act="wt-visit:${v.id}">Visit ${esc(v.name)} ${icon('right')}</button>
     </div>
   </article>`;
 }
 
 function arrivalSheet(s: SaveData, list: Venue[], reduced: boolean): string {
-  return `<div class="sheet-wrap wt-arrive-wrap${reduced ? ' still' : ''}" data-sheet="arrival"><div class="card sheet wt-arrive" role="dialog" aria-modal="true" aria-label="${list.length > 1 ? `${list.length} new venues open` : `${esc(list[0].name)} is open`}">
-    <h2>${list.length > 1 ? `${list.length} new venues` : 'New venue'}</h2>
-    ${list.map((v) => arrivalCard(s, v)).join('')}
-    <button class="btn btn-ghost" data-act="wt-arrive-skip">${list.length > 1 ? 'Skip all' : 'Not now'}</button>
+  // V10: one venue at a time with a pager, never a wall of cards
+  const n = list.length;
+  const pager = n > 1 ? `<div class="wt-pager"><span class="wt-dots" aria-hidden="true">${list.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span><span class="tnum wt-count" aria-live="polite">1 of ${n}</span></div>` : '';
+  return `<div class="sheet-wrap wt-arrive-wrap${reduced ? ' still' : ''}" data-sheet="arrival"><div class="card sheet wt-arrive" role="dialog" aria-modal="true" aria-label="${n > 1 ? `${n} new venues open` : `${esc(list[0].name)} is open`}">
+    <h2>${n > 1 ? 'New venues' : 'New venue'}</h2>
+    ${pager}
+    ${list.map((v, i) => arrivalCard(s, v, i, n)).join('')}
+    <div class="wt-arrive-acts">${n > 1 ? `<button class="btn btn-secondary btn-sm" data-act="wt-arrive-next">Next venue ${icon('right')}</button>` : ''}<button class="btn btn-ghost btn-sm" data-act="wt-arrive-skip">${n > 1 ? 'Skip all' : 'Not now'}</button></div>
   </div></div>`;
 }
 
@@ -102,6 +108,20 @@ registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
   showArrivals(p.app);
 });
 
+/** pager: show the next arrival card (the last one swaps Next for Done) */
+registerAction('wt-arrive-next', (app) => {
+  const sh = app.root.querySelector('[data-sheet="arrival"]');
+  if (!sh) return;
+  const cards = [...sh.querySelectorAll<HTMLElement>('.wt-arrive-card')];
+  const k = cards.findIndex((c) => !c.hidden);
+  const next = Math.min(cards.length - 1, k + 1);
+  cards.forEach((c, i) => (c.hidden = i !== next));
+  sh.querySelectorAll('.wt-dots i').forEach((d, i) => d.classList.toggle('on', i === next));
+  const count = sh.querySelector('.wt-count');
+  if (count) count.textContent = `${next + 1} of ${cards.length}`;
+  if (next === cards.length - 1) sh.querySelector('[data-act="wt-arrive-next"]')?.remove();
+  sh.querySelector('.sheet')?.scrollTo({ top: 0 });
+});
 registerAction('wt-arrive-skip', (app) => {
   app.root.querySelector('[data-sheet="arrival"]')?.remove();
 });
@@ -111,13 +131,11 @@ registerAction('wt-visit', (app, [id]) => {
   // a deliberate choice: same route as the Career venue chips (and Results' Visit)
   (app as unknown as { action(a: string): void }).action(app.screen === 'career' ? `venue:${id}` : `visit:${id}`);
 });
-/** route straight to a shop item in the Club */
+/** route straight to a shop item: the Shop is the one place to buy (V10) */
 registerAction('wt-shop', (app, [id]) => {
-  const it = item(id);
-  if (!it) return;
-  const host = app as unknown as { clubUi: { tab: string; sel: string | null; filter: string } };
-  host.clubUi = { tab: it.slot === 'cue' || it.slot === 'ferrule' ? 'cues' : 'decor', sel: id, filter: 'all' };
-  app.go('club');
+  if (!item(id)) return;
+  app.go('shop');
+  (app as unknown as { action(a: string): void }).action(`sp-open:${id}`);
 });
 
 // ---------------------------------------------------------------- Career venue card (V8 venues)

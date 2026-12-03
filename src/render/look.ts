@@ -18,7 +18,7 @@ export function tableLook(s: SaveData, override?: { trim?: string; felt?: string
     felt: felt.felt ?? '#137d73',
     feltDark: felt.dark ?? '#0d5c55',
     brass: !c && s.equipped.rail === 'brass-rail',
-    trim: c ? { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia } : null,
+    trim: c ? { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia, sight: t?.sight, cap: t?.cap } : null,
     weave: fi?.slot === 'felt' ? fi.pattern : undefined,
     balls: ballSpec(bi),
     clarity: !!s.settings?.clarity,

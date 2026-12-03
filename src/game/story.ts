@@ -273,6 +273,67 @@ export const CHAPTERS: Chapter[] = [
       { id: 'rank-master', when: { k: 'rank', tier: 'master' }, lines: [V('esme', 'Master on the ladder. Thursday doubles just got interesting.')], venue: 'gilded-hotel', side: true },
     ],
   },
+  // V10: six rooms past the Gilded and a televised final. Velvet still coaches; Ezra is the city's champion.
+  {
+    id: 'encore',
+    title: 'Encore',
+    venue: 'grand-arena',
+    teaser: 'The city has a few more rooms, and one of them is on television.',
+    recap: 'After the Grand Suite the city kept going: six more rooms, and a final under the cameras.',
+    beats: [
+      venueBeat('lantern-library', [
+        V('narrator', 'A library after closing. Green lamps, and one table where the reading desks used to be.'),
+        V('velvet', 'Esme says the city has more rooms for you. Then a television.'),
+        V('margot', 'Rack quietly. I keep a record of everyone who plays here.', 'intro'),
+      ]),
+      winBeat('beat-margot', 'margot', [V('margot', 'Filed under: dangerous. I will be writing about that rack.', 'bad')]),
+      venueBeat('rinkside-lounge', [
+        V('narrator', 'Glass walls above the ice. The red line glows under the floor.'),
+        V('kai', 'Two lines on every table, {name}. You see one. I see both.', 'intro'),
+      ]),
+      winBeat('beat-kai', 'kai', [V('kai', 'Both lines. Fine. Next time I draw a third.', 'bad')]),
+      venueBeat('clocktower-loft', [
+        V('narrator', 'Behind the great clock face, the gears turn and the numerals glow amber.'),
+        V('pax', 'You are four minutes late. The table is not.', 'intro'),
+      ]),
+      winBeat('beat-pax', 'pax', [V('pax', 'Off schedule. Mine, not yours.', 'bad'), V('velvet', 'Pax used to time Ezra’s matches. Ezra plays on television now.')]),
+      venueBeat('observatory', [
+        V('narrator', 'A table under the dome. A slit of night sky, and the stars very still.'),
+        V('selene', 'Ezra comes here to think. You are standing in his light.', 'intro'),
+      ]),
+      winBeat('beat-selene', 'selene', [V('selene', 'Every eclipse ends. That is the point of one.', 'bad')]),
+      venueBeat('lighthouse-keep', [
+        V('narrator', 'A round white room at the top of the stairs. The beam sweeps through the storm.'),
+        V('gus', 'Storm nights, nobody climbs up here. Except the ones who mean it.', 'intro'),
+      ]),
+      winBeat('beat-gus', 'gus', [V('gus', 'Keep the light on for me, then.', 'good'), V('velvet', 'One room left. The one with cameras.')]),
+      venueBeat('grand-arena', [
+        V('narrator', 'Black stage, broadcast rigs, one table in a cone of white light.'),
+        V('ezra', 'So you’re Velvet’s. The whole city is watching tonight. No pressure.', 'intro'),
+        V('velvet', 'Ignore the cameras. Play the table.'),
+      ]),
+      winBeat('beat-ezra', 'ezra', [V('ezra', 'One rack on television means nothing. The City Final is best of five.', 'bad')]),
+      cupBeat(
+        'city-final',
+        'city-final',
+        [
+          V('narrator', 'The last 8 drops under the lights. Somewhere a director cuts to the crowd.'),
+          V('ezra', 'Champion of the city. Enjoy it. The cameras will want a rematch.', 'good'),
+          V('velvet', 'Last call was a long time ago, {name}. This is the encore.', 'wave'),
+        ],
+        false,
+      ),
+      cupBeat('cup-reading-room', 'reading-room-cup', [V('margot', 'The Reading Room Cup. I have written your name in ink, not pencil.', 'good')]),
+      cupBeat('cup-faceoff', 'faceoff-classic', [V('kai', 'Faceoff Classic. They will put your rack on the replay board.', 'good')]),
+      cupBeat('cup-twelve-bells', 'twelve-bells', [V('pax', 'Twelve Bells, rung on time. I approve.', 'good')]),
+      cupBeat('cup-transit', 'meridian-transit', [V('selene', 'Meridian Transit. You crossed the whole sky in one evening.', 'good')]),
+      cupBeat('cup-beacon', 'beacon-trophy', [V('gus', 'Beacon Trophy. Ships will steer by you now.', 'good')]),
+      { id: 'tour-paper-ice', when: { k: 'tour', id: 'paper-and-ice' }, lines: [V('velvet', 'Library, rink, Vinyl Room. Quiet, cold, then loud. Good evening.')], venue: 'rinkside-lounge', side: true },
+      { id: 'tour-mechanism', when: { k: 'tour', id: 'midnight-mechanism' }, lines: [V('velvet', 'Clock, dome and the old theater. You ran the whole mechanism.')], venue: 'clocktower-loft', side: true },
+      { id: 'tour-final-light', when: { k: 'tour', id: 'final-light' }, lines: [V('esme', 'The keep, the arena and my hotel. Final Light suits you too.')], venue: 'grand-arena', side: true },
+      { id: 'level-thirty', when: { k: 'level', n: 30 }, lines: [V('velvet', 'Level thirty. They had to make a new cue just for you.', 'wave')], venue: 'neighborhood', side: true },
+    ],
+  },
 ];
 
 export const BEATS: Beat[] = CHAPTERS.flatMap((c) => c.beats);

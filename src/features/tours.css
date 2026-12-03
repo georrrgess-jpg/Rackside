@@ -54,14 +54,6 @@
 li.own .tr-state { color: var(--turq); font-weight: 700; }
 .tr-patch { width: 34px; height: 40px; flex: none; clip-path: polygon(50% 0, 100% 18%, 100% 72%, 50% 100%, 0 72%, 0 18%); background: radial-gradient(circle at 50% 42%, var(--pc) 0 18%, var(--pa) 19% 52%, var(--pb) 53%); }
 
-.tr-home { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; text-align: left; width: 100%; }
-.tr-home.locked { opacity: 0.8; }
-.tr-home-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--amber); background: rgba(255, 196, 95, 0.14); }
-.tr-home-ico svg { width: 22px; height: 22px; }
-.tr-home-txt { display: grid; gap: 1px; min-width: 0; }
-.tr-home-txt small { font-size: 13px; }
-.tr-home > svg { width: 20px; height: 20px; color: var(--lav); }
-
 .tr-res { padding: 12px 14px; display: grid; gap: 8px; border-left: 4px solid var(--room); }
 .tr-res-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tr-res-pts { display: inline-flex; align-items: center; gap: 6px; }

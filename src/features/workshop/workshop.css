@@ -1,13 +1,4 @@
 /* Table Workshop: home list, editor, share sheet. Uses the shared tokens from styles.css. */
-.ws-tile {
-  width: 100%;
-  margin: 0 0 var(--sp-2, 10px);
-  background: linear-gradient(120deg, rgba(73, 228, 210, 0.14), rgba(255, 196, 95, 0.1)), var(--surface);
-  border-color: rgba(73, 228, 210, 0.35);
-}
-.ws-tile svg {
-  color: var(--turq);
-}
 
 .ws-screen .column {
   gap: 12px;
@@ -162,13 +153,6 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
-}
-.ws-acts .btn {
-  min-height: 40px;
-}
-.ws-acts .btn.danger {
-  color: #ff9a9a;
-  border-color: rgba(255, 120, 120, 0.5);
 }
 @media (max-width: 360px) {
   .ws-item {
@@ -356,10 +340,6 @@
 .ws-go {
   display: grid;
   gap: 8px;
-}
-.ws-go .btn-primary[aria-disabled='true'] {
-  opacity: 0.55;
-  filter: saturate(0.6);
 }
 .ws-done h2 {
   text-align: center;

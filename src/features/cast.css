@@ -80,3 +80,25 @@
 .cr-line b { color: var(--cream); margin-right: 4px; }
 @keyframes cr-in { from { opacity: 0; transform: translate(-50%, -8px); } }
 .cast-intro.still, .cast-intro.still .ci-card, .cast-react.still { animation: none; transition: none; }
+
+/* V10: the intro starts the rack by itself; the button's bar runs down to show when */
+.cast-intro .ci-go::after {
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(36, 21, 54, 0.45);
+  transform-origin: left center;
+  animation: ci-run 1.6s linear both;
+}
+@keyframes ci-run {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.cast-intro.still .ci-go::after,
+.reduced .cast-intro .ci-go::after {
+  animation: none;
+}

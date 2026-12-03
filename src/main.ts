@@ -2,6 +2,8 @@ import './styles.css';
 import './match.css';
 import './features';
 import { App, debugApi } from './app';
+// V10: the component layer loads after every screen stylesheet so it alone sets a control's look
+import './ui/components.css';
 import { audio } from './audio/engine';
 import { installNoBounce } from './ui/nobounce';
 

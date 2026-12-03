@@ -15,7 +15,7 @@ import { pickOpponent, profile, PROFILES } from '../game/ranked';
 import { rival, item } from '../game/data';
 import { art } from '../art';
 import { icon } from '../ui/icons';
-import { esc } from '../ui/screens';
+import { esc, screenHeader, modeTile, bottomNav } from '../ui/screens';
 import './ranked.css';
 
 export const RANKED_RULES = 'Standard 8-ball: call the 8, ball in hand on fouls, early 8 loses';
@@ -146,18 +146,18 @@ function history(s: SaveData): string {
 
 function rankedScreen(app: PluginHost): string {
   const s = app.data;
-  const top = `<div class="top-bar"><button class="icon-btn" data-act="nav:home" aria-label="Back">${icon('back')}</button><h1 class="screen-title">Ranked Rivals</h1><button class="icon-btn" data-act="rk-rules" aria-label="Ranked rules">${icon('info')}</button></div>`;
+  const top = screenHeader({ title: 'Ranked Rivals', back: 'nav:home', right: 'info', info: { act: 'rk-rules', label: 'Ranked rules' } });
   if (!rankedUnlocked(s)) {
-    return `<div class="screen ranked">${top}<div class="column"><section class="card rk-lock"><span class="kicker">Locked</span><p>Finish one Career or Quick rack to open the Ranked ladder.</p><button class="btn btn-primary" data-act="quick">${icon('play')}Quick rack</button></section></div></div>`;
+    return `<div class="screen ranked has-nav">${top}<div class="column"><section class="card rk-lock"><span class="kicker">Locked</span><p>Finish one Career or Quick rack to open the Ranked ladder.</p><button class="btn btn-primary" data-act="quick">${icon('play')}Quick rack</button></section></div>${bottomNav('play')}</div>`;
   }
-  return `<div class="screen ranked has-foot">${top}<div class="column">
+  return `<div class="screen ranked has-foot has-nav">${top}<div class="column">
     <section class="card rk-hero">${standing(s)}</section>
     ${warmup(s)}
     ${pairingCard(s)}
     ${milestoneTrack(s)}
     ${ladder(s)}
     ${history(s)}
-  </div></div>`;
+  </div>${bottomNav('play')}</div>`;
 }
 
 function rulesSheet(): string {
@@ -232,12 +232,12 @@ registerAction('rk-recover', (app) => {
 });
 
 // ---------------------------------------------------------------- home + results slots
-registerSlot('home-play', (s) => {
+// V10 Home: Ranked fills its tile in the modes grid (Home draws a locked tile when this is empty)
+registerSlot('mode-ranked', (s) => {
   if (!rankedUnlocked(s)) return '';
   const rk = s.ranked;
-  const sub = placed(s) ? `${tierOf(rk.rating).name} · ${rk.rating}` : rk.placement ? `Placement ${rk.placement}/${RATING.placementRacks}` : 'New · 5 placement racks';
-  const t = tierOf(rk.rating);
-  return `<button class="card rk-home" data-act="nav:ranked" style="--tc:${placed(s) ? t.color : '#49e4d2'}"><span class="rk-home-ico" aria-hidden="true">${icon('trophy')}</span><span class="rk-home-txt"><span class="kicker">Ranked Rivals</span><b>${esc(sub)}</b><small class="muted">${rk.pending && pendingOk(rk.pending) ? `Next: ${esc(rival(profile(rk.pending.profileId)!.rival).name)} · ${esc(rk.pending.label)}` : 'Fair, rated racks against the cast'}</small></span>${icon('right')}</button>`;
+  const state = placed(s) ? `${tierOf(rk.rating).name} ${rk.rating}` : rk.placement ? `${rk.placement}/${RATING.placementRacks} placed` : 'New';
+  return modeTile({ act: 'nav:ranked', ic: 'trophy', name: 'Ranked', verb: 'Rated racks', state, hot: !rk.placement && !placed(s), cls: 'rk-home' });
 });
 
 function rankedResult(s: SaveData, r: ResultSummary): string {

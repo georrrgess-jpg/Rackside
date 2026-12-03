@@ -1,0 +1,791 @@
+/* =====================================================================
+ * V10 component layer: the one place buttons, selection controls, the screen header,
+ * list rows and the level-up sheet get their look. Tokens live in the single :root (styles.css).
+ * Loaded last (src/main.ts) so earlier screen files only set layout, never a control's look.
+ * ===================================================================== */
+
+/* ---------------------------------------------------------------- buttons
+ * one .btn + variant (primary | secondary | ghost, plus .danger) + size (lg | md default | sm)
+ */
+.btn {
+  --lip: transparent;
+  --lip-h: 0px;
+  --glow: 0 0 0 transparent;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 1.5px solid transparent;
+  border-radius: var(--r-pill);
+  font-family: var(--display);
+  font-weight: 800;
+  font-style: italic;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--cream);
+  background: transparent;
+  box-shadow: 0 var(--lip-h) 0 var(--lip), var(--glow);
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform var(--t-release) var(--ease-spring),
+    box-shadow var(--t-release) var(--ease-out),
+    filter var(--t-ui) ease,
+    background-color var(--t-ui) ease;
+}
+.btn > svg {
+  width: 0.9em;
+  height: 0.9em;
+  flex: none;
+}
+.btn:active:not([aria-disabled='true']):not([disabled]) {
+  transform: translateY(2px) scale(0.96);
+  box-shadow: 0 min(var(--lip-h), 1px) 0 var(--lip);
+  transition-duration: var(--t-press);
+  transition-timing-function: linear;
+}
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 var(--lip-h) 0 var(--lip), 0 0 0 3px var(--ink), 0 0 0 6px var(--turq);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not([aria-disabled='true']):not([disabled]) {
+    filter: brightness(1.07);
+  }
+}
+
+/* primary: amber, one per screen, the next action */
+.btn.btn-primary {
+  --lip: #a8551a;
+  --lip-h: 4px;
+  --glow: 0 10px 24px rgba(242, 155, 47, 0.3);
+  color: #241536;
+  border-color: rgba(255, 236, 190, 0.9);
+  background: linear-gradient(180deg, #ffe08a 0%, var(--amber) 46%, var(--amber-2) 100%);
+  box-shadow: 0 var(--lip-h) 0 var(--lip), var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.55);
+}
+.btn.btn-primary:active:not([aria-disabled='true']):not([disabled]) {
+  box-shadow: 0 1px 0 var(--lip), 0 4px 10px rgba(242, 155, 47, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* secondary: plum, alternate actions */
+.btn.btn-secondary {
+  --lip: #1b1230;
+  --lip-h: 3px;
+  color: var(--cream);
+  border-color: rgba(160, 130, 220, 0.7);
+  background: linear-gradient(180deg, var(--plum-2) 0%, #2f2250 100%);
+  box-shadow: 0 var(--lip-h) 0 var(--lip), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* ghost: tertiary, leave, cancel */
+.btn.btn-ghost {
+  color: var(--lav);
+  border-color: var(--line);
+  background: rgba(23, 17, 39, 0.35);
+}
+.btn.danger,
+.btn.btn-concede {
+  color: #ffb3b3;
+  border-color: rgba(255, 107, 107, 0.6);
+  background: rgba(23, 17, 39, 0.35);
+  box-shadow: none;
+  text-shadow: none;
+}
+.btn.confirming {
+  color: #fff;
+  background: rgba(255, 107, 107, 0.22);
+  border-color: var(--red);
+}
+/* a toggled action button (review speed, pinned goal) reads as selected: turquoise */
+.btn[aria-pressed='true'],
+.btn.on {
+  color: var(--sel-ink);
+  border-color: var(--sel);
+  background: var(--sel);
+  box-shadow: none;
+  text-shadow: none;
+}
+
+/* sizes */
+.btn.btn-lg,
+.sticky-cta > .btn-primary,
+.res-foot > .btn-primary,
+.sheet > .btn-primary {
+  min-height: 60px;
+  padding: 0 28px;
+  font-size: 28px;
+}
+.btn.btn-sm,
+.btn.sm {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 16px;
+  gap: 6px;
+}
+@media (max-width: 359px) {
+  .btn.btn-lg,
+  .sticky-cta > .btn-primary,
+  .res-foot > .btn-primary,
+  .sheet > .btn-primary {
+    font-size: 24px;
+  }
+}
+
+/* disabled: one look; stays focusable so a tap can explain why */
+.btn[aria-disabled='true'],
+.btn[disabled] {
+  opacity: 1;
+  cursor: not-allowed;
+  filter: saturate(0.3) brightness(0.8);
+  box-shadow: none;
+  text-shadow: none;
+}
+.btn[disabled] {
+  pointer-events: none;
+}
+
+/* loading: the label is replaced by a 3-dot pulse at the same width */
+.btn.is-loading {
+  color: transparent;
+  pointer-events: none;
+}
+.btn.is-loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  color: var(--ink);
+  box-shadow: -14px 0 0 currentColor, 14px 0 0 currentColor;
+  animation: btn-dots 0.9s ease-in-out infinite;
+}
+@keyframes btn-dots {
+  50% { opacity: 0.35; }
+}
+
+/* the hero sheen: one element per screen, once, 400 ms after the screen enters */
+.btn.btn-primary.is-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -40%;
+  width: 30%;
+  z-index: -1;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(0) skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.screen.enter .btn.btn-primary.is-hero::before {
+  animation: hero-sheen 0.9s var(--ease-out) 0.4s 1 both;
+}
+@keyframes hero-sheen {
+  0% { opacity: 1; transform: translateX(0) skewX(-18deg); }
+  100% { opacity: 1; transform: translateX(560%) skewX(-18deg); }
+}
+
+/* pill links: a small visual, a full 44 px hit area */
+.pill-hit {
+  position: relative;
+}
+.pill-hit::after {
+  content: '';
+  position: absolute;
+  inset: 50% -4px auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+/* ---------------------------------------------------------------- icon buttons */
+.icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  transition: transform var(--t-release) var(--ease-spring), box-shadow var(--t-release) var(--ease-out);
+}
+.icon-btn:active {
+  transform: translateY(2px) scale(0.94);
+  transition-duration: var(--t-press);
+}
+.icon-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* ---------------------------------------------------------------- selection: turquoise = selected */
+.seg {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1.5px solid var(--edge);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.seg button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  font-family: var(--ui);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--lav);
+  background: transparent;
+  transition: background-color var(--t-ui) var(--ease-out), color var(--t-ui) ease, transform var(--t-release) var(--ease-spring);
+  position: relative;
+}
+.seg button::after {
+  content: '';
+  position: absolute;
+  inset: -4px -1px;
+}
+.seg button.on,
+.seg button[aria-checked='true'] {
+  color: var(--sel-ink);
+  background: var(--sel);
+  box-shadow: 0 2px 8px rgba(73, 228, 210, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.seg button:active {
+  transform: scale(0.95);
+  transition-duration: var(--t-press);
+}
+
+/* boolean settings: a switch (right = on) */
+.switch {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.switch::before {
+  content: '';
+  position: absolute;
+  inset: 6px 2px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1.5px solid var(--edge);
+  transition: background-color var(--t-ui) ease, border-color var(--t-ui) ease;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--lav);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+  transition: transform var(--t-ui) var(--ease-spring), background-color var(--t-ui) ease;
+}
+.switch[aria-checked='true']::before {
+  background: var(--sel);
+  border-color: var(--sel);
+}
+.switch[aria-checked='true']::after {
+  transform: translateX(20px);
+  background: #fff;
+}
+.switch:focus-visible {
+  outline: none;
+}
+.switch:focus-visible::before {
+  box-shadow: var(--focus);
+}
+
+/* sliders: a 44 px hit area around the visible track */
+input[type='range'] {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+/* chips: filters and venue pickers inside a screen */
+.chip-btn {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1.5px solid var(--edge);
+  background: rgba(23, 17, 39, 0.55);
+  color: var(--lav);
+  font-family: var(--ui);
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--t-ui) ease, border-color var(--t-ui) ease, color var(--t-ui) ease, transform var(--t-release) var(--ease-spring);
+}
+.chip-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.chip-btn:active {
+  transform: scale(0.95);
+  transition-duration: var(--t-press);
+}
+.chip-btn.on,
+.chip-btn[aria-pressed='true'] {
+  color: var(--sel-ink);
+  background: var(--sel);
+  border-color: var(--sel);
+}
+.chip-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* in-screen tabs: a segmented track, same selection language */
+.tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1.5px solid var(--edge);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.tab {
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  font-family: var(--display);
+  font-weight: 800;
+  font-style: italic;
+  font-size: clamp(15px, 4.4vw, 19px);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--lav);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--t-ui) var(--ease-out), color var(--t-ui) ease, transform var(--t-release) var(--ease-spring);
+}
+.tab.on {
+  color: var(--sel-ink);
+  background: var(--sel);
+  box-shadow: 0 2px 8px rgba(73, 228, 210, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.tab:active {
+  transform: scale(0.96);
+  transition-duration: var(--t-press);
+}
+.tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* ---------------------------------------------------------------- screen header
+ * back (left) · title (centre) · one right slot: wallet on tab roots, info on drill-ins, or nothing
+ */
+.top-bar {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+}
+.top-bar > :first-child {
+  justify-self: start;
+}
+.top-bar > :last-child {
+  justify-self: end;
+}
+.top-bar .hd-slot {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+.screen-title {
+  margin: 0;
+  min-width: 0;
+  text-align: center;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: clamp(24px, 7.4vw, 30px);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 4px;
+  background: linear-gradient(180deg, #fff6e2 30%, #ffd37a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(23, 17, 39, 0.6));
+}
+.top-bar .icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.top-bar .icon-btn svg {
+  width: 22px;
+  height: 22px;
+}
+/* the wallet: coins, opens the Shop */
+.hd-wallet {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  border-radius: var(--r-pill);
+  border: 1.5px solid var(--gold-edge);
+  background: linear-gradient(180deg, rgba(58, 42, 92, 0.9), rgba(30, 21, 52, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: var(--cream);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: transform var(--t-release) var(--ease-spring);
+}
+.hd-wallet:active {
+  transform: scale(0.95);
+  transition-duration: var(--t-press);
+}
+.hd-wallet .coin {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+span.hd-wallet {
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- list rows and collapsed walls */
+.row-btn {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: var(--r-card);
+  border: 1.5px solid var(--edge);
+  background: var(--glass);
+  box-shadow: var(--shadow-1);
+  color: var(--cream);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--t-release) var(--ease-spring), border-color var(--t-ui) ease;
+}
+.row-btn:active {
+  transform: scale(0.98);
+  transition-duration: var(--t-press);
+}
+.row-btn > .rb-ico {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: rgba(23, 17, 39, 0.55);
+  border: 1.5px solid var(--edge);
+  color: var(--lav);
+}
+.row-btn > .rb-ico svg {
+  width: 22px;
+  height: 22px;
+}
+.row-btn b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+}
+.row-btn small {
+  display: block;
+  font-size: 14px;
+  color: var(--lav);
+  margin-top: 2px;
+}
+.row-btn > svg:last-child {
+  width: 22px;
+  height: 22px;
+  color: var(--lav);
+}
+.row-btn.danger b {
+  color: #ffb3b3;
+}
+.row-btn.collapsed {
+  background: rgba(23, 17, 39, 0.45);
+  border-style: dashed;
+}
+details.more-locked > summary {
+  list-style: none;
+}
+details.more-locked > summary::-webkit-details-marker {
+  display: none;
+}
+details.more-locked[open] > summary > svg:last-child {
+  transform: rotate(90deg);
+}
+details.more-locked > .more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* locked cards: full-contrast text with a lock chip; only the art is dimmed */
+.screen .drill.locked,
+.screen .item.locked,
+.screen .night-row.locked {
+  opacity: 1;
+  filter: none;
+}
+.screen .drill.locked .d-body b,
+.screen .item.locked .nm {
+  color: var(--cream);
+}
+.screen .drill.locked .d-body small,
+.screen .drill.locked .meta,
+.screen .item.locked .st {
+  color: #d9cff0;
+  opacity: 1;
+}
+.screen .drill.locked .ballchip,
+.screen .drill.locked .badge,
+.screen .item.locked .swatch {
+  filter: grayscale(0.7) brightness(0.7);
+}
+
+/* ---------------------------------------------------------------- level-up moment
+ * markup: src/features/levelup.ts (Content). .lvl-sheet > .kicker, .lvl-title, .lvl-rows > .lvl-row
+ * (.lvl-n badge + .lvl-what: .lvl-coins, .lvl-items > .lvl-item > .lvl-sw), .lvl-mastery, .lvl-next, .lvl-note
+ */
+.sheet.lvl-sheet {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  border: 1.5px solid var(--gold-edge);
+  background:
+    radial-gradient(90% 60% at 50% 0%, rgba(255, 196, 95, 0.28), transparent 65%),
+    linear-gradient(180deg, #43306a 0%, #2a1e46 60%, #231939 100%);
+}
+.sheet.lvl-sheet::before {
+  content: '';
+  position: absolute;
+  inset: -40% -20% auto;
+  height: 220px;
+  background: conic-gradient(from 0deg, transparent 0 8%, rgba(255, 220, 150, 0.18) 10% 14%, transparent 16% 33%, rgba(255, 220, 150, 0.18) 35% 39%, transparent 41% 58%, rgba(255, 220, 150, 0.18) 60% 64%, transparent 66% 83%, rgba(255, 220, 150, 0.18) 85% 89%, transparent 91%);
+  animation: lvl-rays 12s linear infinite;
+  pointer-events: none;
+}
+.lvl-sheet > * {
+  position: relative;
+}
+.lvl-sheet > .kicker {
+  color: var(--amber);
+  letter-spacing: 0.12em;
+}
+.lvl-sheet .lvl-title {
+  margin: 0;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 52px;
+  line-height: 1;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff6e2 25%, #ffd37a 70%, #f29b2f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(23, 17, 39, 0.7));
+  animation: lvl-pop 0.5s var(--ease-spring) 0.08s both;
+}
+.lvl-sheet .lvl-rows,
+.lvl-sheet .lvl-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.lvl-sheet .lvl-rows {
+  max-height: 44vh;
+  overflow-y: auto;
+  text-align: left;
+}
+.lvl-sheet .lvl-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: var(--r-card);
+  background: rgba(23, 17, 39, 0.5);
+  border: 1.5px solid rgba(255, 196, 95, 0.3);
+  animation: lvl-item 0.32s var(--ease-spring) both;
+}
+.lvl-sheet .lvl-row:nth-child(2) { animation-delay: 0.06s; }
+.lvl-sheet .lvl-row:nth-child(3) { animation-delay: 0.12s; }
+.lvl-sheet .lvl-row:nth-child(n + 4) { animation-delay: 0.18s; }
+.lvl-sheet .lvl-n {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 24px;
+  color: #241536;
+  background: linear-gradient(180deg, #ffe08a, var(--amber) 50%, var(--amber-2));
+  box-shadow: 0 3px 0 #a8551a, inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.lvl-sheet .lvl-what {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.lvl-sheet .lvl-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: var(--amber);
+}
+.lvl-sheet .lvl-item {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.lvl-sheet .lvl-item b {
+  display: block;
+  font-size: 15px;
+}
+.lvl-sheet .lvl-item small {
+  color: var(--lav);
+  font-size: 13px;
+  text-transform: capitalize;
+}
+.lvl-sheet .lvl-sw {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.lvl-sheet .lvl-sw > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+.lvl-sheet .lvl-mastery {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+}
+.lvl-sheet .lvl-mastery svg {
+  width: 20px;
+  height: 20px;
+  color: var(--amber);
+}
+.lvl-sheet .lvl-next,
+.lvl-sheet .lvl-note {
+  margin: 0;
+}
+@keyframes lvl-pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes lvl-item {
+  0% { transform: translateY(8px) scale(0.96); opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes lvl-rays {
+  to { transform: rotate(360deg); }
+}
+
+/* ---------------------------------------------------------------- motion: staggered list entrance (≤ 240 ms) */
+.screen.enter .stagger > * {
+  animation: st-in 0.2s var(--ease-spring-soft) both;
+}
+.screen.enter .stagger > :nth-child(2) { animation-delay: 0.03s; }
+.screen.enter .stagger > :nth-child(3) { animation-delay: 0.06s; }
+.screen.enter .stagger > :nth-child(4) { animation-delay: 0.09s; }
+.screen.enter .stagger > :nth-child(5) { animation-delay: 0.12s; }
+.screen.enter .stagger > :nth-child(n + 6) { animation-delay: 0.14s; }
+@keyframes st-in {
+  0% { opacity: 0; transform: translateY(10px) scale(0.98); }
+  100% { opacity: 1; transform: none; }
+}
+/* cards press visibly */
+.screen button.card:active,
+.screen .drill:not(.locked):active,
+.screen .rival-card:active,
+.screen .item:active,
+.screen .mode-tile:active,
+.screen .goal-line:active,
+.screen .objective:active {
+  transform: scale(0.97);
+  transition-duration: var(--t-press);
+}
+
+.reduced .btn,
+.reduced .chip-btn,
+.reduced .tab,
+.reduced .seg button,
+.reduced .row-btn,
+.reduced .icon-btn {
+  transition: none;
+}
+.reduced .screen .stagger > *,
+.reduced .btn.is-hero::before,
+.reduced .lvl-sheet *,
+.reduced .lvl-sheet *::before,
+.reduced .lvl-sheet::before,
+.reduced .btn.is-loading::after {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .chip-btn,
+  .tab,
+  .seg button,
+  .row-btn {
+    transition: none;
+  }
+  .screen .stagger > *,
+  .btn.is-hero::before,
+  .lvl-sheet *,
+  .lvl-sheet *::before,
+  .lvl-sheet::before {
+    animation: none !important;
+  }
+}

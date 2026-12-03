@@ -222,7 +222,7 @@ export const V8_TRIMS: Item[] = [
 
 // ---------------------------------------------------------------- cups
 const guideText = { full: 'Any guide', short: 'Short guide at most', pro: 'Pro guide (aim line only)' } as const;
-function cupDef(id: string, name: string, venue: string, stages: [string, number][], guideMax: 'full' | 'short' | 'pro', clock: number, trophyName: string, reward: string, names: Record<string, string>): Cup {
+export function cupDef(id: string, name: string, venue: string, stages: [string, number][], guideMax: 'full' | 'short' | 'pro', clock: number, trophyName: string, reward: string, names: Record<string, string>): Cup {
   const st = stages.map(([rival, wins]) => ({ rival, wins }));
   const fmt = st.length === 2 ? `One rack against ${names[st[0].rival]}, then best of ${st[1].wins * 2 - 1} against ${names[st[1].rival]}.` : `Best of ${st[0].wins * 2 - 1} racks against ${names[st[0].rival]}.`;
   const clk = clock ? `a ${clock} second shot clock` : 'no shot clock';
@@ -341,13 +341,16 @@ const patchColors: Record<string, [string, string]> = {
   'last-light-circuit': ['#e6c27a', '#0f2236'],
 };
 /** three patches per Tour (player-card emblems): complete all three stops, 5 points, 8 points */
-export const TOUR_PATCHES: Item[] = TOURS.flatMap((t) => {
-  const [a, b] = patchColors[t.id];
-  return [
-    { id: `emblem-tour-${t.id}`, name: `${t.name} Patch`, slot: 'emblem' as const, price: -1, venue: t.opensWith[0], desc: `Tour patch for completing every stop of ${t.name}.`, pattern: 'patch', colors: { a, b, c: '#fff4e0' }, earn: { kind: 'tour' as const, id: `${t.id}:patch`, text: `Score at all three stops of ${t.name}` } },
-    { id: `emblem-tour-${t.id}-silver`, name: `${t.name} Silver`, slot: 'emblem' as const, price: -1, venue: t.opensWith[0], desc: `Silver patch: ${TOUR_PATCH_TIERS.silver} total points on ${t.name}.`, pattern: 'patch', colors: { a: '#e3e9f0', b, c: a }, earn: { kind: 'tour' as const, id: `${t.id}:silver`, text: `${TOUR_PATCH_TIERS.silver}+ total points on ${t.name}, all stops scored` } },
-    { id: `emblem-tour-${t.id}-gold`, name: `${t.name} Gold`, slot: 'emblem' as const, price: -1, venue: t.opensWith[0], desc: `Gold patch: ${TOUR_PATCH_TIERS.gold} total points on ${t.name}.`, pattern: 'patch', colors: { a: '#ffcf5a', b, c: '#fff1b8' }, earn: { kind: 'tour' as const, id: `${t.id}:gold`, text: `${TOUR_PATCH_TIERS.gold}+ total points on ${t.name}, all stops scored` } },
-  ];
-});
+export function tourPatches(tours: Tour[], colors: Record<string, [string, string]>): Item[] {
+  return tours.flatMap((t) => {
+    const [a, b] = colors[t.id];
+    return [
+      { id: `emblem-tour-${t.id}`, name: `${t.name} Patch`, slot: 'emblem' as const, price: -1, venue: t.opensWith[0], desc: `Tour patch for completing every stop of ${t.name}.`, pattern: 'patch', colors: { a, b, c: '#fff4e0' }, earn: { kind: 'tour' as const, id: `${t.id}:patch`, text: `Score at all three stops of ${t.name}` } },
+      { id: `emblem-tour-${t.id}-silver`, name: `${t.name} Silver`, slot: 'emblem' as const, price: -1, venue: t.opensWith[0], desc: `Silver patch: ${TOUR_PATCH_TIERS.silver} total points on ${t.name}.`, pattern: 'patch', colors: { a: '#e3e9f0', b, c: a }, earn: { kind: 'tour' as const, id: `${t.id}:silver`, text: `${TOUR_PATCH_TIERS.silver}+ total points on ${t.name}, all stops scored` } },
+      { id: `emblem-tour-${t.id}-gold`, name: `${t.name} Gold`, slot: 'emblem' as const, price: -1, venue: t.opensWith[0], desc: `Gold patch: ${TOUR_PATCH_TIERS.gold} total points on ${t.name}.`, pattern: 'patch', colors: { a: '#ffcf5a', b, c: '#fff1b8' }, earn: { kind: 'tour' as const, id: `${t.id}:gold`, text: `${TOUR_PATCH_TIERS.gold}+ total points on ${t.name}, all stops scored` } },
+    ];
+  });
+}
+export const TOUR_PATCHES: Item[] = tourPatches(TOURS, patchColors);
 
 export const V8_ITEMS: Item[] = [...V8_CUES, DEFAULT_BALLS, ...V8_BALLS, ...V8_FELTS, ...V8_TRIMS, ...TOUR_PATCHES];

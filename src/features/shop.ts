@@ -10,7 +10,7 @@ import { registerScreen, registerAction, registerSlot, registerHook, ACTIONS, ty
 import { ITEMS, VENUES, item, venue, type Item } from '../game/data';
 import { buy, equip, isVenueOpen, nextVenue } from '../game/economy';
 import { LOADOUT_SLOTS, type SaveData, type LoadoutSlot } from '../game/save';
-import { bottomNav, esc, swatch } from '../ui/screens';
+import { bottomNav, esc, swatch, screenHeader } from '../ui/screens';
 import { icon } from '../ui/icons';
 import { paintBallSwatches, paintLook } from './studio';
 import { closeSheetAnimated } from '../ui/fx';
@@ -112,7 +112,7 @@ function category(s: SaveData, cat: Cat): string {
   const later = sale.filter((it) => shopState(s, it) === 'locked').sort((a, b) => venue(a.venue).xp - venue(b.venue).xp || byPrice(a, b));
   const earned = all.filter((it) => it.price < 0 && !s.owned.includes(it.id)).length;
   const earnNote = earned
-    ? `<button class="card sp-earned" data-act="sp-club:${cat}">${icon('trophy')}<span><b><span class="tnum">${earned}</span> more ${esc(def.name.toLowerCase())} are earned, not bought</b><span class="muted small">Rivals, cups, tours and goals award them. See where each one comes from in Club.</span></span>${icon('right')}</button>`
+    ? `<button class="card sp-earned" data-act="sp-club:${cat}">${icon('trophy')}<span><b><span class="tnum">${earned}</span> more ${esc(def.name.toLowerCase())} are earned, not bought</b><span class="muted small">Rivals, cups, tours and goals award them. Your Locker shows how each one is earned.</span></span>${icon('right')}</button>`
     : '';
   return `${grid('For sale', now.length ? `<span class="tnum">${now.filter((it) => s.coins >= it.price).length}</span> you can afford` : '', now, s)}
     ${now.length ? '' : `<p class="muted small sp-none">${later.length ? 'Everything open to you here is bought. More stock arrives as new venues open.' : 'You own every item here that is for sale.'}</p>`}
@@ -130,7 +130,7 @@ function shopScreen(app: PluginHost): string {
     return `<button class="chip-btn${ui.cat === c.id ? ' on' : ''}" role="tab" aria-selected="${ui.cat === c.id}" data-act="sp-cat:${c.id}">${c.name}${n ? `<span class="sp-n tnum" aria-label="${n} affordable">${n}</span>` : ''}</button>`;
   }).join('');
   return `<div class="screen has-nav shop"><div class="column">
-    <div class="top-bar"><span></span><h1 class="screen-title">Pro Shop</h1><button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div>
+    ${screenHeader({ title: 'Pro Shop', right: 'wallet', coins: s.coins, walletStatic: true })}
     <div class="card sp-bank">
       <span class="sp-bank-ico" aria-hidden="true">${icon('bag')}</span>
       <span class="sp-bank-t"><span class="kicker">Your coins</span><b class="tnum">${coins(s.coins, 'big')}</b><span class="muted small">Win racks, clear drills and finish daily quests to earn more.</span></span>
@@ -175,7 +175,7 @@ function sheetHtml(s: SaveData, it: Item, done = false): string {
     main = `<button class="btn btn-ghost sp-buy" aria-disabled="true" data-act="noop">${icon('lock')}Unlocks at ${v.xp.toLocaleString()} XP</button>`;
     sub = `<p class="muted small sp-lock-note">Sold once ${esc(v.name)} opens. You have <span class="tnum">${s.xp.toLocaleString()}</span> XP, and every rack you play earns more.</p>`;
   }
-  const studio = stage && !done ? `<button class="btn btn-ghost btn-sm" data-act="sp-studio:${it.id}">${icon('brush')}Compare in Collection Studio</button>` : '';
+  const studio = stage && !done ? `<button class="btn btn-ghost btn-sm" data-act="sp-studio:${it.id}">${icon('brush')}Compare in the Studio</button>` : '';
   return `<div class="sheet-wrap" data-sheet="shop"><div class="card sheet sp-sheet${done ? ' done' : ''}" role="dialog" aria-modal="true" aria-labelledby="sp-h">
     ${art}
     <span class="kicker">${esc(SLOT_NAME[it.slot] ?? it.slot)} · ${esc(v.name)}</span>
@@ -278,9 +278,9 @@ registerAction('sp-studio', (app, [id]) => {
   ACTIONS['st-pv']?.(app, [id]);
 });
 registerAction('sp-club', (app, [cat]) => {
-  // Club's Cue Locker holds cues; everything else lives under Decor
+  // the Club Locker opens on the same slot; its "more" row lists how each item is earned
   const host = app as PluginHost & { clubUi?: { tab: string; sel: string | null; filter: string } };
-  if (host.clubUi) host.clubUi = { tab: cat === 'cue' ? 'cues' : 'decor', sel: null, filter: cat === 'cue' ? 'earned' : 'all' };
+  if (host.clubUi) host.clubUi = { tab: 'locker', sel: null, filter: cat === 'extras' ? 'extras' : cat };
   app.go('club');
 });
 

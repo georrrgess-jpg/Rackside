@@ -1,39 +1,53 @@
 /**
- * Rolling-ball painter. Each ball keeps an orientation matrix; the light is fixed on the
- * screen so the highlight stays put while stripes, numbers and surface patterns roll underneath it.
- * Repaints are budgeted per frame and only balls that turned are repainted; a still ball is never repainted.
+ * Rolling-ball painter (V10 "Pro Finish").
  *
- * Ball sets (V8): every set shares the standard colour per number, the white cue ball, the black 8 and
- * the number-disc convention. A set changes only the material: highlight shape, sheen, band edge and a
- * subtle surface pattern that rolls with the ball. Material layers are rebuilt only on a size or set change.
+ * Every ball keeps an orientation matrix (ball frame -> screen frame). The light is fixed on the screen, so
+ * the shading of a ball never changes while it rolls: it is baked once per sprite size, ball set and cloth
+ * into a compact per-pixel lighting table (a coloured diffuse multiplier and an additive reflection term,
+ * supersampled so the softbox window has a crisp, antialiased edge). Each frame only the albedo is evaluated
+ * per pixel (stripe band, number discs, numeral, cue-ball marks, finish pattern from a cached cube map),
+ * multiplied into the lighting table and written as packed 32-bit pixels. No allocation happens per frame.
+ *
+ * Ball design follows regulation balls: solids carry two number discs on their poles; stripes carry a
+ * coloured band with the two number discs centred on the band and white caps at the poles. Numerals are
+ * printed on the sphere in the disc's own frame, so they roll and foreshorten with the ball.
+ *
+ * Material: soft key light, true-white specular, a crisp softbox window plus a faint fill window, Fresnel
+ * clear coat that reflects the lit cloth at the limb (instead of an outline), felt-coloured bounce light,
+ * and limb occlusion. Contact shadows, neighbour occlusion and the contact flash sprites live here too so
+ * they always match the sprite size.
  */
 import type { Item } from '../game/data';
 
 export const BALL_COLORS: Record<number, string> = {
-  0: '#fbf8ef',
-  1: '#ffc61a',
-  2: '#1f5cff',
-  3: '#f2252b',
-  4: '#8b3ce0',
-  5: '#ff6a12',
-  6: '#0fae58',
+  0: '#fbfbf8',
+  1: '#ffc21a',
+  2: '#1d4fe0',
+  3: '#e8242a',
+  4: '#7d36d0',
+  5: '#ff6512',
+  6: '#0d9e52',
   7: '#7a1230',
-  8: '#16141c',
-  9: '#ffc61a',
-  10: '#1f5cff',
-  11: '#f2252b',
-  12: '#8b3ce0',
-  13: '#ff6a12',
-  14: '#0fae58',
+  8: '#141218',
+  9: '#ffc21a',
+  10: '#1d4fe0',
+  11: '#e8242a',
+  12: '#7d36d0',
+  13: '#ff6512',
+  14: '#0d9e52',
   15: '#7a1230',
 };
 
-/** What the renderer needs from a ball-set item: the finish and its optional band / edge / pin colours. */
+/** What the renderer needs from a ball-set item: the finish, its colours and the V10 marking options. */
 export interface BallSetSpec {
   finish: string;
   band?: string;
   edge?: string;
   pin?: string;
+  /** cue-ball mark colour (default #d62834) */
+  spot?: string;
+  cueBall?: 'measle' | 'dot' | 'ring';
+  numerals?: 'sans' | 'condensed';
 }
 
 export const CLASSIC_SET: BallSetSpec = { finish: 'classic' };
@@ -44,24 +58,33 @@ export function ballSpec(it?: Item | BallSetSpec | null): BallSetSpec {
   if ('finish' in it) return it;
   if (it.slot !== 'balls') return CLASSIC_SET;
   const c = it.colors ?? {};
-  return { finish: it.pattern && FINISHES[it.pattern] ? it.pattern : 'classic', band: c.band, edge: c.edge, pin: c.pin };
+  const x = it as Item & { cueBall?: BallSetSpec['cueBall']; numerals?: BallSetSpec['numerals'] };
+  return {
+    finish: it.pattern && FINISHES[it.pattern] ? it.pattern : 'classic',
+    band: c.band,
+    edge: c.edge,
+    pin: c.pin,
+    spot: c.spot,
+    cueBall: x.cueBall,
+    numerals: x.numerals,
+  };
 }
 
-const specKey = (s: BallSetSpec) => `${s.finish}|${s.band ?? ''}|${s.edge ?? ''}|${s.pin ?? ''}`;
+const specKey = (s: BallSetSpec) => `${s.finish}|${s.band ?? ''}|${s.edge ?? ''}|${s.pin ?? ''}|${s.spot ?? ''}|${s.cueBall ?? ''}|${s.numerals ?? ''}`;
 
-type Tex = '' | 'pearl' | 'marble' | 'crackle' | 'agate' | 'opal' | 'resin' | 'glass' | 'sunset';
+type Tex = '' | 'pearl' | 'marble' | 'crackle' | 'agate' | 'opal' | 'resin' | 'glass' | 'sunset' | 'tortoise' | 'ice' | 'speckle' | 'nebula' | 'abalone' | 'granite' | 'goldleaf' | 'etch';
 
 /** Material description for one finish. Lighting terms are screen fixed; `tex` rolls with the ball. */
 interface Finish {
-  /** hot specular strength and tightness */
+  /** specular strength (hot core and softbox window) and tightness of the core */
   spec: number;
   pow: number;
   /** broad sheen (satin lobe) */
   sheen: number;
   sheenPow: number;
-  /** soft fill-light highlight on the upper right */
+  /** faint fill window on the lower right */
   fill: number;
-  /** clear-coat window reflection */
+  /** clear-coat strength: window brightness and the Fresnel reflection at the limb */
   env: number;
   /** window softness: 0 crisp, 1 soft */
   soft: number;
@@ -71,8 +94,10 @@ interface Finish {
   /** colour value and saturation multipliers */
   depth: number;
   sat: number;
+  /** tint of the room reflected near the limb, and its strength */
   rim: [number, number, number];
   rimK: number;
+  /** felt bounce strength */
   bounce: number;
   tex: Tex;
   texK: number;
@@ -88,19 +113,32 @@ const fin = (o: Partial<Finish>): Finish => ({ ...base, ...o });
 export const FINISHES: Record<string, Finish> = {
   classic: base,
   gloss: fin({ spec: 1.4, pow: 260, sheen: 0.08, sheenPow: 26, fill: 0.24, env: 1.45, soft: 0.12, wrap: 0.3 }),
-  enamel: fin({ spec: 0.75, pow: 64, sheen: 0.2, sheenPow: 9, fill: 0.08, env: 0.42, soft: 0.8, wrap: 0.6, amb: 0.27, sat: 0.96 }),
-  lacquer: fin({ spec: 1.45, pow: 300, sheen: 0.1, sheenPow: 30, fill: 0.22, env: 1.25, soft: 0.2, wrap: 0.28, depth: 0.86, sat: 1.12 }),
-  pearl: fin({ spec: 1.1, pow: 150, sheen: 0.22, sheenPow: 12, env: 0.9, tex: 'pearl', texK: 1 }),
+  enamel: fin({ spec: 0.75, pow: 64, sheen: 0.2, sheenPow: 9, fill: 0.08, env: 0.42, soft: 0.8, wrap: 0.6, amb: 0.27, sat: 0.96, specTint: [1, 0.97, 0.9] }),
+  lacquer: fin({ spec: 1.45, pow: 300, sheen: 0.1, sheenPow: 30, fill: 0.22, env: 1.25, soft: 0.2, wrap: 0.28, depth: 0.86, sat: 1.12, rim: [120, 90, 160], rimK: 0.6 }),
+  pearl: fin({ spec: 1.1, pow: 150, sheen: 0.22, sheenPow: 12, env: 0.9, tex: 'pearl', texK: 1, rim: [235, 170, 220], rimK: 0.8 }),
   porcelain: fin({ spec: 0.5, pow: 34, sheen: 0.3, sheenPow: 6, fill: 0.06, env: 0.3, soft: 1, wrap: 0.5, amb: 0.25, sat: 0.92, depth: 1.03 }),
   marbled: fin({ spec: 0.95, pow: 110, sheen: 0.16, env: 0.75, tex: 'marble', texK: 1 }),
   sunset: fin({ spec: 1.25, pow: 180, env: 0.95, soft: 0.35, rim: [255, 158, 92], rimK: 1.05, bounce: 0.35, tex: 'sunset', texK: 1, specTint: [1, 0.93, 0.82] }),
   ceramic: fin({ spec: 1, pow: 95, sheen: 0.22, sheenPow: 11, env: 0.8, soft: 0.6, tex: 'crackle', texK: 1 }),
   satin: fin({ spec: 0.26, pow: 22, sheen: 0.3, sheenPow: 5, fill: 0.05, env: 0.1, soft: 1, wrap: 0.45 }),
-  resin: fin({ spec: 1.15, pow: 170, env: 0.85, depth: 0.93, tex: 'resin', texK: 1 }),
+  resin: fin({ spec: 1.15, pow: 170, env: 0.85, depth: 0.93, tex: 'resin', texK: 1, rim: [255, 150, 80], rimK: 0.7 }),
   agate: fin({ spec: 1.1, pow: 140, env: 0.8, tex: 'agate', texK: 1 }),
-  glass: fin({ spec: 1.5, pow: 280, sheen: 0.06, env: 1.1, soft: 0.25, wrap: 0.3, amb: 0.2, tex: 'glass', texK: 1 }),
-  deco: fin({ spec: 0.5, pow: 42, sheen: 0.26, sheenPow: 8, env: 0.3, soft: 0.9, wrap: 0.42 }),
+  glass: fin({ spec: 1.5, pow: 280, sheen: 0.06, env: 1.1, soft: 0.25, wrap: 0.3, amb: 0.2, tex: 'glass', texK: 1, rim: [170, 240, 235], rimK: 0.9 }),
+  deco: fin({ spec: 0.5, pow: 42, sheen: 0.26, sheenPow: 8, env: 0.3, soft: 0.9, wrap: 0.42, specTint: [1, 0.92, 0.78], rim: [230, 190, 120], rimK: 0.7 }),
   opal: fin({ spec: 1.3, pow: 230, env: 1.1, soft: 0.3, depth: 0.95, tex: 'opal', texK: 1 }),
+  // ---- V10 (audit-content 3.6)
+  vellum: fin({ spec: 0.4, pow: 28, sheen: 0.34, sheenPow: 5, env: 0.2, soft: 1, wrap: 0.55, specTint: [1, 0.95, 0.86], rim: [240, 215, 170], rimK: 0.5 }),
+  tortoise: fin({ spec: 1.2, pow: 200, env: 1.0, soft: 0.3, depth: 0.92, tex: 'tortoise', texK: 1, rim: [230, 160, 80], rimK: 0.6 }),
+  frost: fin({ spec: 0.6, pow: 50, env: 0.25, soft: 0.9, rim: [200, 230, 255], rimK: 0.9, sat: 0.9, depth: 1.04, tex: 'etch', texK: 1 }),
+  crystal: fin({ spec: 1.45, pow: 260, env: 1.2, soft: 0.15, tex: 'ice', texK: 1, rim: [190, 235, 255], rimK: 0.9 }),
+  patina: fin({ spec: 0.8, pow: 80, sheen: 0.24, specTint: [1, 0.88, 0.66], rim: [220, 170, 90], rimK: 0.8 }),
+  speckle: fin({ spec: 0.9, pow: 90, sheen: 0.18, env: 0.6, soft: 0.55, tex: 'speckle', texK: 1 }),
+  nightglass: fin({ spec: 1.5, pow: 320, depth: 0.8, sat: 1.1, env: 1.2, soft: 0.15, rim: COOL, rimK: 0.8 }),
+  nebula: fin({ spec: 1.2, pow: 210, env: 1.0, soft: 0.3, tex: 'nebula', texK: 1, rim: [170, 150, 255], rimK: 0.85 }),
+  abalone: fin({ spec: 1.25, pow: 190, env: 1.0, soft: 0.3, tex: 'abalone', texK: 1, rim: [150, 230, 210], rimK: 0.9 }),
+  seastone: fin({ spec: 0.7, pow: 60, sheen: 0.22, env: 0.45, soft: 0.75, wrap: 0.45, tex: 'granite', texK: 1, rim: [170, 200, 195], rimK: 0.5 }),
+  broadcast: fin({ spec: 1.6, pow: 340, env: 1.5, soft: 0.08, fill: 0.28 }),
+  goldleaf: fin({ spec: 1.3, pow: 220, env: 1.05, soft: 0.25, tex: 'goldleaf', texK: 1, specTint: [1, 0.95, 0.85], rim: [240, 200, 110], rimK: 0.7 }),
 };
 
 type M3 = Float64Array; // row-major 3x3, ball frame -> screen frame
@@ -153,18 +191,15 @@ function orthonormalize(m: M3): void {
   y0 /= l;
   y1 /= l;
   y2 /= l;
-  const z0 = x1 * y2 - x2 * y1;
-  const z1 = x2 * y0 - x0 * y2;
-  const z2 = x0 * y1 - x1 * y0;
   m[0] = x0;
   m[3] = x1;
   m[6] = x2;
   m[1] = y0;
   m[4] = y1;
   m[7] = y2;
-  m[2] = z0;
-  m[5] = z1;
-  m[8] = z2;
+  m[2] = x1 * y2 - x2 * y1;
+  m[5] = x2 * y0 - x0 * y2;
+  m[8] = x0 * y1 - x1 * y0;
 }
 
 function hexRgb(h: string): [number, number, number] {
@@ -172,11 +207,27 @@ function hexRgb(h: string): [number, number, number] {
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 }
 
-/** the resting pose: solids show the number, stripes show the band across the face */
+/**
+ * The resting pose. Solids show a number disc (ball -Z) facing the camera; stripes turn the band
+ * horizontal with one disc (ball +X) facing the camera and the white caps above and below. Every ball is
+ * tilted a little down and right (away from the key light, so the highlight never sits on the numeral)
+ * with a small per-ball variation, so the rack reads as real spheres rather than identical stickers.
+ */
 function basePose(n: number, m: M3): void {
   m.set([1, 0, 0, 0, 1, 0, 0, 0, 1]);
-  rotate(m, 1, 0, 0, n >= 9 ? Math.PI + 0.72 + (n % 3) * 0.1 : Math.PI + 0.3 + (n % 4) * 0.1);
-  rotate(m, 0, 0, 1, n * 0.9);
+  const j1 = (((n * 37) % 11) / 11 - 0.5) * 2;
+  const j2 = (((n * 53) % 13) / 13 - 0.5) * 2;
+  const j3 = (((n * 29) % 7) / 7 - 0.5) * 2;
+  if (n >= 9) {
+    rotate(m, 0, 1, 0, Math.PI / 2);
+    rotate(m, 0, 0, 1, Math.PI / 2);
+  } else if (n === 0) {
+    rotate(m, 1, 0, 0, 0.5);
+    rotate(m, 0, 1, 0, 0.62);
+  }
+  rotate(m, 0, 0, 1, 0.16 * j3);
+  rotate(m, 1, 0, 0, 0.34 + 0.1 * j1);
+  rotate(m, 0, 1, 0, -0.2 + 0.1 * j2);
 }
 
 interface Sprite {
@@ -184,9 +235,12 @@ interface Sprite {
   m: M3;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
-  img: ImageData;
+  img: ImageData | null;
+  px: Uint32Array | null;
   dirty: boolean;
   updates: number;
+  /** finish pattern cube map: per texel the colour-region RGB then the white-region RGB (lazy) */
+  tex: Uint8Array | null;
 }
 
 const smooth = (e0: number, e1: number, x: number): number => {
@@ -194,48 +248,201 @@ const smooth = (e0: number, e1: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+// ---------------------------------------------------------------- numerals
+
+interface GlyphLevel {
+  w: number;
+  a: Float32Array;
+}
+const glyphs = new Map<string, GlyphLevel[]>();
+/** bumps when the web fonts finish loading, so numerals drawn with a fallback font are redrawn */
+let fontGen = 0;
+let fontWatch = false;
+function watchFonts(): void {
+  if (fontWatch || typeof document === 'undefined' || !document.fonts) return;
+  fontWatch = true;
+  Promise.all([document.fonts.load('700 96px "DM Sans"'), document.fonts.load('600 96px "Barlow Condensed"')])
+    .then(() => {
+      glyphs.clear();
+      fontGen++;
+    })
+    .catch(() => {});
+}
+
 /**
- * Each ball is painted per pixel from a cached normal map:
- * - wrapped diffuse light from the upper left with a soft terminator
- * - a hot specular, a broad sheen and a clear-coat window, all screen fixed and shaped by the finish
- * - a fresnel rim and felt-coloured bounce light at the lower edge, plus a thin limb line against the cloth
- * - ambient occlusion where the ball meets the cloth
- * Stripe bands, number discs, numerals, cue-ball spots and finish patterns are evaluated in the ball's own
- * frame and antialiased across a one-pixel band, so edges stay smooth while rolling and never crawl.
+ * Numeral atlas for ball n (128 px across the disc diameter) with box-filtered mip levels at 64, 32 and 16,
+ * so small sprites sample a level close to their size and never shimmer. A clean grotesk at weight 700
+ * (or Barlow Condensed for the condensed sets), fitted to the disc; 6 and 9 get a thin underline.
+ */
+function glyph(n: number, font: 'sans' | 'condensed'): GlyphLevel[] {
+  const key = `${font}|${n}`;
+  let g = glyphs.get(key);
+  if (g) return g;
+  watchFonts();
+  const w = 128;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = w;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  const two = n >= 10;
+  const fam = font === 'condensed' ? '600 100px "Barlow Condensed", "Arial Narrow", sans-serif' : '700 100px "DM Sans", "Helvetica Neue", Arial, sans-serif';
+  x.font = fam;
+  x.textAlign = 'center';
+  x.textBaseline = 'alphabetic';
+  const txt = String(n);
+  const mt = x.measureText(txt);
+  const asc = mt.actualBoundingBoxAscent || 72;
+  const desc = mt.actualBoundingBoxDescent || 0;
+  const gh = asc + desc;
+  const gw = mt.width;
+  // glyph height ~62% of the disc (two digits ~56%), never wider than 80%
+  const targetH = w * (two ? 0.56 : 0.62);
+  let sy = targetH / gh;
+  let sx = sy * (two && font === 'sans' ? 0.86 : 1);
+  const maxW = w * 0.8;
+  if (gw * sx > maxW) sx = maxW / gw;
+  const under = n === 6 || n === 9;
+  const ulH = Math.max(2, w * 0.055);
+  const ulGap = w * 0.045;
+  const totalH = gh * sy + (under ? ulGap + ulH : 0);
+  const top = (w - totalH) / 2;
+  x.fillStyle = '#000';
+  x.save();
+  x.translate(w / 2, top + asc * sy);
+  x.scale(sx, sy);
+  x.fillText(txt, 0, 0);
+  x.restore();
+  if (under) {
+    const uw = gw * sx * 0.62;
+    const y0 = top + gh * sy + ulGap;
+    x.beginPath();
+    const r = ulH / 2;
+    x.moveTo(w / 2 - uw / 2 + r, y0);
+    x.lineTo(w / 2 + uw / 2 - r, y0);
+    x.arc(w / 2 + uw / 2 - r, y0 + r, r, -Math.PI / 2, Math.PI / 2);
+    x.lineTo(w / 2 - uw / 2 + r, y0 + ulH);
+    x.arc(w / 2 - uw / 2 + r, y0 + r, r, Math.PI / 2, (Math.PI * 3) / 2);
+    x.fill();
+  }
+  const raw = x.getImageData(0, 0, w, w).data;
+  const a0 = new Float32Array(w * w);
+  for (let i = 0; i < w * w; i++) a0[i] = raw[i * 4 + 3] / 255;
+  g = [{ w, a: a0 }];
+  let cur = g[0];
+  while (cur.w > 16) {
+    const h = cur.w >> 1;
+    const a = new Float32Array(h * h);
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < h; i++) {
+        const o = 2 * j * cur.w + 2 * i;
+        a[j * h + i] = (cur.a[o] + cur.a[o + 1] + cur.a[o + cur.w] + cur.a[o + cur.w + 1]) * 0.25;
+      }
+    cur = { w: h, a };
+    g.push(cur);
+  }
+  glyphs.set(key, g);
+  return g;
+}
+
+// ---------------------------------------------------------------- procedural noise (cube-map build only)
+
+function hash3(i: number, j: number, k: number): number {
+  const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+function noise3(x: number, y: number, z: number): number {
+  const i = Math.floor(x),
+    j = Math.floor(y),
+    k = Math.floor(z);
+  const fx = x - i,
+    fy = y - j,
+    fz = z - k;
+  const ux = fx * fx * (3 - 2 * fx),
+    uy = fy * fy * (3 - 2 * fy),
+    uz = fz * fz * (3 - 2 * fz);
+  const l = (a: number, b: number, t: number) => a + (b - a) * t;
+  return l(
+    l(l(hash3(i, j, k), hash3(i + 1, j, k), ux), l(hash3(i, j + 1, k), hash3(i + 1, j + 1, k), ux), uy),
+    l(l(hash3(i, j, k + 1), hash3(i + 1, j, k + 1), ux), l(hash3(i, j + 1, k + 1), hash3(i + 1, j + 1, k + 1), ux), uy),
+    uz,
+  );
+}
+function fbm(x: number, y: number, z: number): number {
+  return 0.55 * noise3(x, y, z) + 0.3 * noise3(x * 2.03, y * 2.03, z * 2.03) + 0.15 * noise3(x * 4.1, y * 4.1, z * 4.1);
+}
+/** distance to the nearest of a set of random points in a jittered 3D grid (0 at a point) */
+function cell(x: number, y: number, z: number): { d: number; h: number } {
+  const i = Math.floor(x),
+    j = Math.floor(y),
+    k = Math.floor(z);
+  let best = 9,
+    bh = 0;
+  for (let a = -1; a <= 1; a++)
+    for (let b = -1; b <= 1; b++)
+      for (let c = -1; c <= 1; c++) {
+        const h = hash3(i + a, j + b, k + c);
+        const px = i + a + 0.5 + 0.7 * (hash3(i + a + 17, j + b, k + c) - 0.5);
+        const py = j + b + 0.5 + 0.7 * (hash3(i + a, j + b + 31, k + c) - 0.5);
+        const pz = k + c + 0.5 + 0.7 * (h - 0.5);
+        const d = Math.hypot(x - px, y - py, z - pz);
+        if (d < best) {
+          best = d;
+          bh = hash3(i + a + 7, j + b + 3, k + c + 11);
+        }
+      }
+  return { d: best, h: bh };
+}
+
+const clamp255 = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
+
+/** tone curve: linear to 226, then a soft shoulder that reaches true white */
+const TONE = new Uint8ClampedArray(1024);
+for (let v = 0; v < 1024; v++) TONE[v] = v <= 226 ? v : 255 - 29 * Math.exp(-(v - 226) / 29);
+
+/**
+ * One painter per sprite size (match, title, each preview size). Public API is unchanged from V9:
+ * setFelt, setSet, resize, roll, pose, pending, markAll, update, sprite, fresh, shadow.
  */
 export class BallPainter {
   size = 0;
   private sprites: Sprite[] = [];
+  // geometry for the current size: only pixels with coverage are listed
+  private count = 0;
+  private pix!: Int32Array;
   private nx!: Float32Array;
   private ny!: Float32Array;
   private nz!: Float32Array;
-  private alpha!: Float32Array;
-  /** blend half-width in ball-frame units for one screen pixel at this point */
-  private edge!: Float32Array;
-  /** 0 inside, 1 on the outermost pixel ring (outline against the cloth) */
-  private limb!: Float32Array;
-  // material layers for the current finish (rebuilt on size or set change only)
-  private diffuse!: Float32Array;
-  private spec!: Float32Array;
-  private rim!: Float32Array;
-  private bounce!: Float32Array;
-  private env!: Float32Array;
-  /** finish-specific screen-fixed term: glass caustic, resin ember, sunset warm side */
+  /** -x/z and -y/z (limited at the limb): slopes for the analytic antialiasing width */
+  private tx!: Float32Array;
+  private ty!: Float32Array;
+  private cov!: Uint32Array;
+  /** per listed pixel: diffuse multiplier RGB, then additive reflection RGB (0..1+) */
+  private lit!: Float32Array;
+  /** finish-specific screen-fixed term (glass caustic, resin ember) */
   private aux!: Float32Array;
-  private numerals: Map<number, { data: Float32Array; w: number }> = new Map();
   private felt: [number, number, number] = [19, 125, 115];
   private rr = 0;
-  budgetMs = 2.2;
+  budgetMs = 4;
+  /** soft cast shadow with a contact core; draw centred on the ball centre + shadowOff */
   shadow: HTMLCanvasElement | null = null;
+  shadowOff = { x: 0, y: 0 };
+  /** occlusion blob for two touching balls (centred on the contact point) */
+  aoSprite: HTMLCanvasElement | null = null;
+  /** additive contact flash */
+  flash: HTMLCanvasElement | null = null;
   private rgb: Float32Array = new Float32Array(16 * 3);
   private set: BallSetSpec = CLASSIC_SET;
   private fin: Finish = base;
   private clarity = false;
-  private white: [number, number, number] = [251, 248, 239];
+  private white: [number, number, number] = [252, 251, 246];
   private edgeC: [number, number, number] | null = null;
   private pinC: [number, number, number] | null = null;
+  private spotC: [number, number, number] = [214, 40, 52];
   /** 0 at match size, 1 at large preview size: pattern amplitude and frequency follow it */
   private detail = 0;
+  private texRes = 32;
+  private fontGen = -1;
+  private glyphLv = 0;
   /** maximum sprite size (match sprites stay small; previews may go larger) */
   maxSize = 112;
 
@@ -244,14 +451,17 @@ export class BallPainter {
       const m = ident();
       basePose(n, m);
       const canvas = document.createElement('canvas');
-      this.sprites.push({ n, m, canvas, ctx: canvas.getContext('2d')!, img: null as unknown as ImageData, dirty: true, updates: 0 });
+      this.sprites.push({ n, m, canvas, ctx: canvas.getContext('2d')!, img: null, px: null, dirty: true, updates: 0, tex: null });
     }
     this.applyColors();
   }
 
   setFelt(hex: string): void {
-    this.felt = hexRgb(hex);
-    this.sprites.forEach((s) => (s.dirty = true));
+    const f = hexRgb(hex);
+    if (f[0] === this.felt[0] && f[1] === this.felt[1] && f[2] === this.felt[2]) return;
+    this.felt = f;
+    if (this.size) this.buildLight();
+    this.markAll();
   }
 
   /** Equip a ball set and the Table Clarity option. Only a real change rebuilds layers and repaints. */
@@ -261,13 +471,15 @@ export class BallPainter {
     this.set = sp;
     this.clarity = clarity;
     this.fin = FINISHES[sp.finish] ?? base;
-    this.white = sp.band ? hexRgb(sp.band) : [251, 248, 239];
+    this.white = sp.band ? hexRgb(sp.band) : [252, 251, 246];
     // the cue ball and the white parts stay clearly white whatever the band tint
     const wl = this.white[0] * 0.3 + this.white[1] * 0.59 + this.white[2] * 0.11;
     if (wl < 236) this.white = this.white.map((c) => c + (255 - c) * 0.5) as [number, number, number];
     this.edgeC = sp.edge ? hexRgb(sp.edge) : null;
     this.pinC = sp.pin ? hexRgb(sp.pin) : null;
+    this.spotC = sp.spot ? hexRgb(sp.spot) : [214, 40, 52];
     this.applyColors();
+    for (const s of this.sprites) s.tex = null;
     if (this.size) this.buildLight();
     this.markAll();
   }
@@ -286,18 +498,11 @@ export class BallPainter {
     const S = Math.max(8, Math.min(this.maxSize, Math.round(diameterPx)));
     if (S === this.size) return;
     this.size = S;
-    const N = S * S;
-    this.nx = new Float32Array(N);
-    this.ny = new Float32Array(N);
-    this.nz = new Float32Array(N);
-    this.alpha = new Float32Array(N);
-    this.edge = new Float32Array(N);
-    this.limb = new Float32Array(N);
     const r = S / 2;
-    this.detail = smooth(26, 72, S);
+    const covAll = new Float32Array(S * S);
+    let count = 0;
     for (let j = 0; j < S; j++)
       for (let i = 0; i < S; i++) {
-        const k = j * S + i;
         // 4x4 supersampled coverage for a clean, round silhouette
         let cov = 0;
         for (let sj = 0; sj < 4; sj++)
@@ -306,151 +511,270 @@ export class BallPainter {
             const sy = (j + (sj + 0.5) / 4 - r) / r;
             if (sx * sx + sy * sy < 1) cov++;
           }
-        this.alpha[k] = cov / 16;
-        if (!cov) continue;
-        let x = (i + 0.5 - r) / r;
-        let y = (j + 0.5 - r) / r;
-        const dc = Math.sqrt(x * x + y * y);
-        this.limb[k] = smooth(1 - 2.1 / r, 1 - 0.2 / r, dc);
-        let d2 = x * x + y * y;
-        if (d2 >= 0.995) {
-          // edge pixel centred outside the disc: shade it as the limb
-          const l = Math.sqrt(d2) / 0.997;
-          x /= l;
-          y /= l;
-          d2 = x * x + y * y;
-        }
-        const z = -Math.sqrt(Math.max(0, 1 - d2));
-        this.nx[k] = x;
-        this.ny[k] = y;
-        this.nz[k] = z;
-        // one screen pixel spans 1/r in normal space; on the ball surface that stretches toward the limb
-        this.edge[k] = Math.min(0.35, (0.9 / r) / Math.max(0.22, Math.abs(z)));
+        covAll[j * S + i] = cov / 16;
+        if (cov) count++;
       }
+    this.count = count;
+    this.pix = new Int32Array(count);
+    this.nx = new Float32Array(count);
+    this.ny = new Float32Array(count);
+    this.nz = new Float32Array(count);
+    this.tx = new Float32Array(count);
+    this.ty = new Float32Array(count);
+    this.cov = new Uint32Array(count);
+    let p = 0;
+    for (let k = 0; k < S * S; k++) {
+      const a = covAll[k];
+      if (a <= 0) continue;
+      const i = k % S;
+      const j = (k - i) / S;
+      let x = (i + 0.5 - r) / r;
+      let y = (j + 0.5 - r) / r;
+      let d2 = x * x + y * y;
+      if (d2 >= 0.995) {
+        // edge pixel centred outside the disc: shade it as the limb
+        const l = Math.sqrt(d2) / 0.997;
+        x /= l;
+        y /= l;
+        d2 = x * x + y * y;
+      }
+      const z = -Math.sqrt(Math.max(0, 1 - d2));
+      const zz = Math.min(z, -0.14);
+      this.pix[p] = k;
+      this.nx[p] = x;
+      this.ny[p] = y;
+      this.nz[p] = z;
+      this.tx[p] = -x / zz;
+      this.ty[p] = -y / zz;
+      this.cov[p] = Math.round(a * 255);
+      p++;
+    }
+    this.detail = smooth(26, 72, S);
+    this.texRes = Math.max(16, Math.min(128, Math.round(S * 0.9)));
+    // numeral mip: the smallest level at least 1.5x the disc's on-screen diameter
+    const discPx = S * 0.44;
+    const lv = [128, 64, 32, 16];
+    this.glyphLv = 0;
+    for (let i = 0; i < lv.length; i++) if (lv[i] >= discPx * 1.5) this.glyphLv = i;
     for (const s of this.sprites) {
       s.canvas.width = S;
       s.canvas.height = S;
       s.img = s.ctx.createImageData(S, S);
+      s.px = new Uint32Array(s.img.data.buffer);
       s.dirty = true;
+      s.tex = null;
     }
-    this.numerals.clear();
     this.buildLight();
-    this.makeShadow();
+    this.makeSprites();
   }
 
-  /** Screen-fixed material layers for the current finish and size. */
+  /**
+   * Screen-fixed lighting for the current size, finish and cloth, supersampled 3x3 per pixel.
+   * D (multiplies albedo): wrapped key light, sky ambient, felt bounce, limb occlusion, less what the clear
+   * coat reflects. A (added): Fresnel reflection of a simple room (a softbox window and a fill window above,
+   * the lit cloth below the horizon, a dim room between), a tight hot core and a broad sheen.
+   */
   private buildLight(): void {
     const S = this.size;
-    const N = S * S;
+    const P = this.count;
     const f = this.fin;
-    this.diffuse = new Float32Array(N);
-    this.spec = new Float32Array(N);
-    this.rim = new Float32Array(N);
-    this.bounce = new Float32Array(N);
-    this.env = new Float32Array(N);
-    this.aux = new Float32Array(N);
-    // key light from the upper left toward the viewer; a soft fill from the upper right
-    const L = norm(-0.42, -0.58, -0.7);
-    const Fl = norm(0.55, -0.35, -0.76);
+    this.lit = new Float32Array(P * 6);
+    this.aux = new Float32Array(P);
+    const L = norm(-0.36, -0.5, -0.79);
     const H = norm(L[0], L[1], L[2] - 1);
-    const H2 = norm(Fl[0], Fl[1], Fl[2] - 1);
-    const soft = 0.25 + 0.6 * f.soft;
-    for (let k = 0; k < N; k++) {
-      if (this.alpha[k] <= 0) continue;
-      const x = this.nx[k];
-      const y = this.ny[k];
-      const z = this.nz[k];
-      const nl = x * L[0] + y * L[1] + z * L[2];
-      const nf = x * Fl[0] + y * Fl[1] + z * Fl[2];
-      const wrap = Math.max(0, (nl + f.wrap) / (1 + f.wrap));
-      const fill = Math.max(0, (nf + 0.2) / 1.2) * 0.16;
-      // ambient occlusion toward the cloth contact (lower right, away from the light)
-      const d2 = x * x + y * y;
-      const ao = 1 - 0.34 * smooth(0.2, 1, y * 0.8 + x * 0.35) * smooth(0.35, 1, d2);
-      this.diffuse[k] = (f.amb + (0.92 + 0.2 - f.amb) * wrap * wrap + fill) * ao;
-      const nh = Math.max(0, x * H[0] + y * H[1] + z * H[2]);
-      const nh2 = Math.max(0, x * H2[0] + y * H2[1] + z * H2[2]);
-      this.spec[k] = Math.pow(nh, f.pow) * 1.25 * f.spec + Math.pow(nh, f.sheenPow) * f.sheen + Math.pow(nh2, 60) * f.fill;
-      const fres = Math.pow(1 - Math.abs(z), 3);
-      if (f.tex === 'sunset') {
-        // apricot rim light from the lower right (a low sun through a window), cool room above
-        this.rim[k] = fres * smooth(-0.4, 0.9, x * 0.75 + y * 0.45);
-        this.aux[k] = fres * 0.3 * smooth(-1, 0.3, -y);
-      } else this.rim[k] = fres * smooth(-1, 0.3, -y);
-      this.bounce[k] = fres * f.bounce * smooth(0, 1, y);
-      // clear coat: a rounded-rectangle window reflected on the upper half, stronger toward the limb
-      const wx = (x + 0.12) / 0.62;
-      const wy = (y + 0.5) / 0.2;
-      const win = (1 - smooth(1 - soft, 1, Math.abs(wx))) * (1 - smooth(1 - soft * 1.1, 1, Math.abs(wy)));
-      this.env[k] = win * (0.1 + 0.22 * Math.pow(1 - Math.abs(z), 1.5)) * f.env;
-      if (f.tex === 'glass') {
-        // light focused through the body: a caustic glow opposite the key light, and a darker core
-        const cx = x - 0.34;
-        const cy = y - 0.4;
-        this.aux[k] = Math.exp(-(cx * cx + cy * cy) / 0.045) * 0.75 + 0.2 * fres;
-        this.diffuse[k] *= 0.9 + 0.2 * fres;
-      } else if (f.tex === 'resin') {
-        // ember glow: light scattered inside the resin shows on the shadow side
-        this.aux[k] = (1 - wrap) * smooth(0.1, 0.9, Math.sqrt(d2)) * (1 - 0.5 * fres);
-      }
+    const fr = this.felt[0] / 255,
+      fg = this.felt[1] / 255,
+      fb = this.felt[2] / 255;
+    // lamp-lit cloth seen in the reflection is a little brighter than the cloth average
+    const cr = Math.min(1, fr * 1.25 + 0.03),
+      cg = Math.min(1, fg * 1.25 + 0.03),
+      cb = Math.min(1, fb * 1.25 + 0.03);
+    const rimR = f.rim[0] / 255,
+      rimG = f.rim[1] / 255,
+      rimB = f.rim[2] / 255;
+    const room = 0.05 + 0.1 * f.rimK;
+    const st = f.specTint ?? [1, 1, 1];
+    const coat = 0.3 + 0.7 * Math.min(1.5, f.env) / 1.5;
+    const F0 = 0.045;
+    // softbox: reflection-plane centre, half sizes, corner radius, edge softness
+    const bx = L[0] / -L[2],
+      by = L[1] / -L[2];
+    const hx = 0.44 + 0.18 * f.soft,
+      hy = 0.25 + 0.1 * f.soft;
+    const rc = 0.08 + 0.08 * f.soft;
+    const edge = 0.025 + 0.32 * f.soft * f.soft + 0.04 * f.soft;
+    const box = (20 + 12 * Math.min(1.6, f.spec)) * (0.55 + 0.45 * Math.min(1.5, f.env));
+    const fillK = box * 0.22 * (f.fill / 0.16);
+    const coreK = 0.55 * f.spec;
+    const corePow = f.pow * 2.2;
+    const w = f.wrap;
+    const r = S / 2;
+    const SS = 3;
+    const inv = 1 / (SS * SS);
+    for (let p = 0; p < P; p++) {
+      const k = this.pix[p];
+      const i = k % S;
+      const j = (k - i) / S;
+      let Dr = 0,
+        Dg = 0,
+        Db = 0,
+        Ar = 0,
+        Ag = 0,
+        Ab = 0,
+        AX = 0,
+        cnt = 0;
+      for (let sj = 0; sj < SS; sj++)
+        for (let si = 0; si < SS; si++) {
+          let x = (i + (si + 0.5) / SS - r) / r;
+          let y = (j + (sj + 0.5) / SS - r) / r;
+          let d2 = x * x + y * y;
+          if (d2 > 1) {
+            if (cnt > 0 || si + sj * SS < SS * SS - 1) continue;
+            const l = Math.sqrt(d2) / 0.999;
+            x /= l;
+            y /= l;
+            d2 = x * x + y * y;
+          }
+          cnt++;
+          const z = -Math.sqrt(Math.max(0, 1 - d2));
+          const ndl = x * L[0] + y * L[1] + z * L[2];
+          let dif = Math.max(0, (ndl + w) / (1 + w));
+          dif = Math.pow(dif, 1.45);
+          const sky = f.amb * (0.55 + 0.45 * -z);
+          const lim = 1 + z; // 0 at the centre, 1 at the limb
+          const ao = 1 - 0.32 * Math.pow(lim, 2.6);
+          const F = (F0 + (1 - F0) * Math.pow(lim, 5)) * coat;
+          const Fk = Math.min(0.62, F);
+          const kd = (0.96 * dif + sky) * ao * (1 - Fk * 0.85);
+          const bo = f.bounce * 0.3 * lim * lim;
+          Dr += kd + fr * bo;
+          Dg += kd + fg * bo;
+          Db += kd + fb * bo;
+          // reflected direction (viewer looks along +z)
+          const rx = -2 * z * x,
+            ry = -2 * z * y,
+            rz = 1 - 2 * z * z;
+          let er: number, eg: number, eb: number;
+          if (rz > 0) {
+            // below the horizon: the lit cloth around the ball
+            const t = smooth(0, 0.45, rz);
+            er = room * rimR * (1 - t) + cr * t;
+            eg = room * rimG * (1 - t) + cg * t;
+            eb = room * rimB * (1 - t) + cb * t;
+          } else {
+            const px = rx / -rz,
+              py = ry / -rz;
+            // rounded-rectangle softbox
+            const qx = Math.abs(px - bx) - hx + rc,
+              qy = Math.abs(py - by) - hy + rc;
+            const sd = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rc;
+            const win = 1 - smooth(-edge, edge, sd);
+            // slightly brighter toward the top of the window
+            const wv = win * (0.88 + 0.12 * smooth(by + hy, by - hy, py));
+            // fill window, lower right
+            const qx2 = Math.abs(px - 0.95) - 0.16,
+              qy2 = Math.abs(py - 0.72) - 0.08;
+            const sd2 = Math.hypot(Math.max(qx2, 0), Math.max(qy2, 0)) + Math.min(Math.max(qx2, qy2), 0);
+            const win2 = 1 - smooth(-edge * 0.8, edge * 0.8, sd2);
+            const up = smooth(0, 0.6, -rz);
+            const amb = room * (0.7 + 0.6 * up);
+            const lamp = box * wv + fillK * win2;
+            er = amb * rimR + lamp * st[0];
+            eg = amb * rimG + lamp * st[1];
+            eb = amb * rimB + lamp * st[2];
+          }
+          const nh = Math.max(0, x * H[0] + y * H[1] + z * H[2]);
+          const core = Math.pow(nh, corePow) * coreK + Math.pow(nh, f.sheenPow) * f.sheen * 0.55;
+          Ar += F * er + core * st[0];
+          Ag += F * eg + core * st[1];
+          Ab += F * eb + core * st[2];
+          if (f.tex === 'glass') {
+            // light focused through the body: a caustic glow opposite the key light
+            const gx = x - 0.34,
+              gy = y - 0.4;
+            AX += Math.exp(-(gx * gx + gy * gy) / 0.045) * 0.75 + 0.2 * Math.pow(lim, 3);
+          } else if (f.tex === 'resin') {
+            AX += (1 - dif) * smooth(0.1, 0.9, Math.sqrt(d2)) * (1 - 0.5 * Math.pow(lim, 3));
+          } else if (f.tex === 'sunset') {
+            // apricot rim light from the lower right (a low sun through a window)
+            const fres = Math.pow(lim, 3);
+            const s1 = fres * smooth(-0.4, 0.9, x * 0.75 + y * 0.45) * 0.9;
+            Ar += s1 * 1.0;
+            Ag += s1 * 0.6;
+            Ab += s1 * 0.33;
+          }
+        }
+      const ic = cnt ? 1 / cnt : inv;
+      const o = p * 6;
+      this.lit[o] = Dr * ic;
+      this.lit[o + 1] = Dg * ic;
+      this.lit[o + 2] = Db * ic;
+      this.lit[o + 3] = Ar * ic * 255;
+      this.lit[o + 4] = Ag * ic * 255;
+      this.lit[o + 5] = Ab * ic * 255;
+      this.aux[p] = AX * ic;
     }
   }
 
-  private makeShadow(): void {
-    // grounded contact shadow: a tight dark core right under the ball plus a soft penumbra away from the light
+  /** shadow, neighbour occlusion and contact flash sprites for this size */
+  private makeSprites(): void {
     const S = this.size;
+    // cast shadow: soft penumbra away from the key light plus a tight contact core under the ball
     const c = document.createElement('canvas');
-    c.width = Math.ceil(S * 1.6);
-    c.height = Math.ceil(S * 1.6);
+    const W = Math.ceil(S * 1.7);
+    c.width = W;
+    c.height = W;
     const g = c.getContext('2d')!;
-    const cx = c.width / 2;
-    const cy = c.height / 2;
+    const h = W / 2;
     g.save();
-    g.translate(cx, cy);
-    g.scale(1.08, 0.94);
-    const pen = g.createRadialGradient(0, 0, S * 0.15, 0, 0, S * 0.72);
-    pen.addColorStop(0, 'rgba(0,0,0,0.4)');
-    pen.addColorStop(0.55, 'rgba(0,0,0,0.18)');
+    g.translate(h, h);
+    g.scale(1.08, 1);
+    const pen = g.createRadialGradient(0, 0, S * 0.1, 0, 0, S * 0.74);
+    pen.addColorStop(0, 'rgba(0,0,0,0.36)');
+    pen.addColorStop(0.45, 'rgba(0,0,0,0.26)');
+    pen.addColorStop(0.75, 'rgba(0,0,0,0.09)');
     pen.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = pen;
-    g.beginPath();
-    g.arc(0, 0, S * 0.72, 0, Math.PI * 2);
-    g.fill();
+    g.fillRect(-h, -h, W, W);
     g.restore();
-    const core = g.createRadialGradient(cx - S * 0.08, cy - S * 0.11, 0, cx - S * 0.08, cy - S * 0.11, S * 0.42);
-    core.addColorStop(0, 'rgba(0,0,0,0.62)');
-    core.addColorStop(0.6, 'rgba(0,0,0,0.3)');
+    // contact core: sits under the ball centre (the sprite centre is offset toward the lower right)
+    const ox = -S * 0.09,
+      oy = -S * 0.12;
+    const core = g.createRadialGradient(h + ox, h + oy, S * 0.3, h + ox, h + oy, S * 0.56);
+    core.addColorStop(0, 'rgba(0,0,0,0.55)');
+    core.addColorStop(0.6, 'rgba(0,0,0,0.42)');
     core.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = core;
-    g.fillRect(0, 0, c.width, c.height);
+    g.fillRect(0, 0, W, W);
     this.shadow = c;
-  }
-
-  private numeral(n: number): { data: Float32Array; w: number } {
-    let m = this.numerals.get(n);
-    if (m) return m;
-    const w = 96;
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = w;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#000';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    // big, heavy glyphs: at match size the disc is only 12-16 device px across
-    g.font = `900 ${n >= 10 ? 62 : 72}px "DM Sans", "Helvetica Neue", Arial, sans-serif`;
-    g.save();
-    g.translate(w / 2, w / 2 + 4);
-    if (n >= 10) g.scale(0.8, 1); // condensed two-digit numbers keep their height
-    g.fillText(String(n), 0, 0);
-    g.restore();
-    if (n === 6 || n === 9) g.fillRect(w / 2 - 15, w / 2 + 34, 30, 6);
-    const raw = g.getImageData(0, 0, w, w).data;
-    const data = new Float32Array(w * w);
-    for (let i = 0; i < w * w; i++) data[i] = raw[i * 4 + 3] / 255;
-    m = { data, w };
-    this.numerals.set(n, m);
-    return m;
+    this.shadowOff = { x: S * 0.09, y: S * 0.12 };
+    // occlusion between touching balls
+    const a = document.createElement('canvas');
+    const AW = Math.max(4, Math.ceil(S * 0.7));
+    a.width = AW;
+    a.height = AW;
+    const ag = a.getContext('2d')!;
+    const ar = ag.createRadialGradient(AW / 2, AW / 2, 0, AW / 2, AW / 2, AW / 2);
+    ar.addColorStop(0, 'rgba(0,0,0,0.5)');
+    ar.addColorStop(0.5, 'rgba(0,0,0,0.22)');
+    ar.addColorStop(1, 'rgba(0,0,0,0)');
+    ag.fillStyle = ar;
+    ag.fillRect(0, 0, AW, AW);
+    this.aoSprite = a;
+    // contact flash (drawn additively)
+    const fl = document.createElement('canvas');
+    const FW = Math.max(4, Math.ceil(S * 0.9));
+    fl.width = FW;
+    fl.height = FW;
+    const fg = fl.getContext('2d')!;
+    const frd = fg.createRadialGradient(FW / 2, FW / 2, 0, FW / 2, FW / 2, FW / 2);
+    frd.addColorStop(0, 'rgba(255,255,255,1)');
+    frd.addColorStop(0.18, 'rgba(255,250,236,0.75)');
+    frd.addColorStop(0.5, 'rgba(255,240,210,0.18)');
+    frd.addColorStop(1, 'rgba(255,240,210,0)');
+    fg.fillStyle = frd;
+    fg.fillRect(0, 0, FW, FW);
+    this.flash = fl;
   }
 
   /** Roll a ball by its roll velocity (screen-space direction, px/s in table units scaled). */
@@ -482,29 +806,40 @@ export class BallPainter {
 
   /** true if any on-table sprite still needs a repaint (the scene must keep drawing) */
   pending(onTable: (n: number) => boolean): boolean {
+    this.checkFonts();
     for (const s of this.sprites) if (s.dirty && onTable(s.n)) return true;
     return false;
   }
 
   markAll(): void {
-    this.sprites.forEach((s) => (s.dirty = true));
+    for (const s of this.sprites) s.dirty = true;
   }
 
-  /** Repaint dirty sprites inside the frame budget (at least four per frame). */
+  private checkFonts(): void {
+    if (this.fontGen !== fontGen) {
+      this.fontGen = fontGen;
+      this.markAll();
+    }
+  }
+
+  /**
+   * Repaint dirty sprites. A sprite costs well under 0.1 ms at match size, so every moving ball is
+   * repainted every frame; the budget only guards pathological cases (at least eight per frame).
+   */
   update(onTable: (n: number) => boolean): void {
+    this.checkFonts();
     const t0 = performance.now();
     let painted = 0;
     for (let k = 0; k < 16; k++) {
       const s = this.sprites[(this.rr + k) % 16];
       if (!s.dirty || !onTable(s.n)) continue;
-      if (painted >= 4 && performance.now() - t0 > this.budgetMs) {
+      if (painted >= 8 && performance.now() - t0 > this.budgetMs) {
         this.rr = (this.rr + k) % 16;
         return;
       }
       this.paint(s);
       painted++;
     }
-    this.rr = (this.rr + 5) % 16;
   }
 
   sprite(n: number): HTMLCanvasElement {
@@ -518,144 +853,77 @@ export class BallPainter {
   fresh(n: number): HTMLCanvasElement {
     const s = this.sprites[n];
     if (!s.img) this.resize(this.size || 24);
+    this.checkFonts();
     if (s.dirty) this.paint(s);
     return s.canvas;
   }
 
-  private paint(s: Sprite): void {
-    const S = this.size;
-    const data = s.img.data;
-    const n = s.n;
+  /** Finish-pattern cube map for ball n: colour-region RGB and white-region RGB per texel. */
+  private buildTex(s: Sprite): Uint8Array {
+    const res = this.texRes;
+    const out = new Uint8Array(6 * res * res * 6);
     const f = this.fin;
-    const clar = this.clarity;
+    const tex = f.tex;
+    const n = s.n;
     const det = this.detail;
-    const br = this.rgb[n * 3];
-    const bg = this.rgb[n * 3 + 1];
-    const bb = this.rgb[n * 3 + 2];
-    const [wr, wg, wb] = this.white;
-    const stripe = n >= 9;
-    // stripe band edge: a slightly narrower band keeps stripes distinct from solids (clarity widens the white)
-    const capT = clar ? 0.48 : 0.44;
-    const cue = n === 0;
-    const eight = n === 8;
-    const m = s.m;
-    const num = cue ? null : this.numeral(n);
-    const nw = num ? num.w : 0;
-    const nd = num ? num.data : null;
-    const disc = clar ? 0.77 : 0.8;
-    const discR = Math.sqrt(1 - disc * disc);
-    // keep numerals upright on screen: each disc gets a reading frame (U right, V down) projected
-    // onto its plane, so the glyph never reads sideways or upside down however the ball has rolled
-    const D0 = m[2], D1 = m[5], D2 = m[8];
-    const frame = (s: number) => {
-      const dx = D0 * s, dy = D1 * s, dz = D2 * s;
-      let ux = 1 - dx * dx, uy = -dx * dy, uz = -dx * dz;
-      let ul = Math.hypot(ux, uy, uz);
-      if (ul < 0.2) {
-        // the pole points sideways: build U from the screen's vertical instead
-        const vx0 = -dy * dx, vy0 = 1 - dy * dy, vz0 = -dy * dz;
-        const vl0 = Math.hypot(vx0, vy0, vz0);
-        const Vx = vx0 / vl0, Vy = vy0 / vl0, Vz = vz0 / vl0;
-        // U = V x D (right-handed with screen x right, y down)
-        ux = Vy * dz - Vz * dy;
-        uy = Vz * dx - Vx * dz;
-        uz = Vx * dy - Vy * dx;
-        ul = Math.hypot(ux, uy, uz);
-        return [ux / ul, uy / ul, uz / ul, Vx, Vy, Vz];
-      }
-      ux /= ul;
-      uy /= ul;
-      uz /= ul;
-      let vx = -dy * dx,
-        vy = 1 - dy * dy,
-        vz = -dy * dz;
-      const du = vx * ux + vy * uy + vz * uz;
-      vx -= du * ux;
-      vy -= du * uy;
-      vz -= du * uz;
-      const vl = Math.hypot(vx, vy, vz) || 1;
-      return [ux, uy, uz, vx / vl, vy / vl, vz / vl];
-    };
-    const fP = frame(1);
-    const fN = frame(-1);
-    const fr = this.felt[0];
-    const fg = this.felt[1];
-    const fb = this.felt[2];
-    // a black ball needs a stronger, cooler rim to read against dark cloth
-    const rimK = f.rimK * (eight ? 1.9 : 1);
-    const [rr0, rg0, rb0] = f.rim;
-    const specK = (eight ? 1.15 : 1) * 255;
-    const st = f.specTint ?? [1, 1, 1];
-    const tex = cue ? '' : f.tex;
-    const texK = f.texK * (0.45 + 0.55 * det);
-    // pattern frequency: simpler (lower frequency) at match size, finer in large previews
     const fq = 0.75 + 0.5 * det;
-    // Table Clarity always inks the band edge (a light set edge would not read without hue)
-    const edgeC = clar ? ([18, 14, 24] as [number, number, number]) : this.edgeC;
-    const pinC = this.pinC;
-    const ink = clar ? 8 : 20;
-    for (let k = 0; k < S * S; k++) {
-      const a = this.alpha[k];
-      const o = k * 4;
-      if (a <= 0) {
-        data[o + 3] = 0;
-        continue;
-      }
-      const x = this.nx[k];
-      const y = this.ny[k];
-      const z = this.nz[k];
-      const e = this.edge[k];
-      // screen -> ball frame: q = M^T p
-      const qx = m[0] * x + m[3] * y + m[6] * z;
-      const qy = m[1] * x + m[4] * y + m[7] * z;
-      const qz = m[2] * x + m[5] * y + m[8] * z;
-      const az = qz < 0 ? -qz : qz;
-      let r: number, g: number, b: number;
-      /** how much of this pixel is ball colour (not white): finish glows act on colour only */
-      let colAmt = 0;
-      if (cue) {
-        // red measle spots on two axes, edges blended
-        const ax = qx < 0 ? -qx : qx;
-        const spot = Math.max(smooth(0.962 - e, 0.962 + e, az), smooth(0.962 - e, 0.962 + e, ax));
-        r = wr + (214 - wr) * spot;
-        g = wg + (40 - wg) * spot;
-        b = wb + (52 - wb) * spot;
-      } else {
-        // white amount: stripe caps, then the number disc
-        let wht = stripe ? smooth(capT - e, capT + e, az) : 0;
-        const dk = smooth(disc - e, disc + e, az);
-        if (dk > wht) wht = dk;
-        let cr = br,
-          cg = bg,
-          cb = bb;
-        let hr = wr,
-          hg = wg,
-          hb = wb;
-        // finish pattern in the ball's own frame (rolls with the ball, never on the number disc)
-        if (tex && dk < 1) {
-          const tk = texK * (1 - dk);
+    const tk = f.texK * (0.55 + 0.45 * det);
+    const br = this.rgb[n * 3],
+      bg = this.rgb[n * 3 + 1],
+      bb = this.rgb[n * 3 + 2];
+    const [wr, wg, wb] = this.white;
+    let o = 0;
+    for (let face = 0; face < 6; face++)
+      for (let j = 0; j < res; j++)
+        for (let i = 0; i < res; i++) {
+          const u = ((i + 0.5) / res) * 2 - 1;
+          const v = ((j + 0.5) / res) * 2 - 1;
+          let qx: number, qy: number, qz: number;
+          if (face < 2) {
+            qx = face === 0 ? 1 : -1;
+            qy = u;
+            qz = v;
+          } else if (face < 4) {
+            qx = u;
+            qy = face === 2 ? 1 : -1;
+            qz = v;
+          } else {
+            qx = u;
+            qy = v;
+            qz = face === 4 ? 1 : -1;
+          }
+          const l = Math.hypot(qx, qy, qz);
+          qx /= l;
+          qy /= l;
+          qz /= l;
+          let cr = br,
+            cg = bg,
+            cb = bb,
+            hr = wr,
+            hg = wg,
+            hb = wb;
           switch (tex) {
             case 'pearl': {
               const s1 = Math.sin(6.5 * fq * qx + 3.2 * Math.sin(4.3 * qy + 1.7) + 2.1 * qz);
               const s2 = Math.sin(5.1 * fq * qy - 2.7 * Math.sin(3.9 * qz) + 1.3 * qx);
-              cr += (18 * s1 + 10) * tk;
-              cg += (12 * s2 + 8) * tk;
-              cb += (-14 * s1 + 16) * tk;
-              hr += -6 * s2 * tk;
-              hg += 4 * s1 * tk;
-              hb += 8 * s2 * tk;
+              cr += (22 * s1 + 12) * tk;
+              cg += (14 * s2 + 9) * tk;
+              cb += (-16 * s1 + 20) * tk;
+              hr += -8 * s2 * tk;
+              hg += 5 * s1 * tk;
+              hb += 10 * s2 * tk;
               break;
             }
             case 'marble': {
-              const v = Math.sin(4.2 * fq * qx + 2.6 * Math.sin(3.1 * qy + 0.7) + 1.9 * Math.sin(5.3 * fq * qz));
-              const w = 0.3 - 0.12 * det;
-              const vein = Math.exp(-(v * v) / (w * w));
+              const vv = Math.sin(4.2 * fq * qx + 2.6 * Math.sin(3.1 * qy + 0.7) + 1.9 * Math.sin(5.3 * fq * qz));
+              const ww = 0.3 - 0.12 * det;
+              const vein = Math.exp(-(vv * vv) / (ww * ww));
               const mot = Math.sin(9 * fq * qy + 3 * Math.sin(7 * qx)) * 0.5;
-              const lk = (0.42 * vein + 0.06 * mot) * tk;
-              cr += (Math.min(255, cr * 1.3 + 40) - cr) * lk;
-              cg += (Math.min(255, cg * 1.3 + 40) - cg) * lk;
-              cb += (Math.min(255, cb * 1.3 + 40) - cb) * lk;
-              const dkv = 0.1 * vein * tk;
+              const lk = (0.48 * vein + 0.07 * mot) * tk;
+              cr += (Math.min(255, cr * 1.3 + 46) - cr) * lk;
+              cg += (Math.min(255, cg * 1.3 + 46) - cg) * lk;
+              cb += (Math.min(255, cb * 1.3 + 46) - cb) * lk;
+              const dkv = 0.12 * vein * tk;
               hr -= hr * dkv;
               hg -= hg * dkv * 0.9;
               hb -= hb * dkv * 0.8;
@@ -666,32 +934,30 @@ export class BallPainter {
               const f2 = Math.abs(Math.sin(13 * fq * qy + 2.5 * Math.sin(8 * qz) + 1));
               const f3 = Math.abs(Math.sin(12 * fq * qz + 2.5 * Math.sin(10 * qx) + 2));
               const mm = Math.min(f1, f2, f3);
-              const lw = 14 * fq * e;
-              const line = 1 - smooth(0.03, 0.06 + lw, mm);
-              const dl = line * (0.1 + 0.2 * det) * tk;
+              const line = 1 - smooth(0.03, 0.09 + 0.05 * (1 - det), mm);
+              const dl = line * (0.14 + 0.2 * det) * tk;
               cr -= cr * dl;
               cg -= cg * dl;
               cb -= cb * dl;
-              hr -= hr * dl * 0.6;
-              hg -= hg * dl * 0.6;
-              hb -= hb * dl * 0.55;
+              hr -= hr * dl * 0.7;
+              hg -= hg * dl * 0.7;
+              hb -= hb * dl * 0.6;
               break;
             }
             case 'agate': {
               const bnd = Math.sin((10 + 12 * det) * (qx * 0.8 + qy * 0.6) + 2.4 * Math.sin(3.3 * qz + 2 * qx));
-              const kk = 1 + 0.12 * bnd * tk;
-              cr = Math.min(255, cr * kk + 6 * bnd * tk);
-              cg = Math.min(255, cg * kk + 6 * bnd * tk);
-              cb = Math.min(255, cb * kk + 8 * bnd * tk);
-              hr -= 5 * (1 - bnd) * tk;
-              hg -= 3 * (1 - bnd) * tk;
+              const kk = 1 + 0.15 * bnd * tk;
+              cr = cr * kk + 8 * bnd * tk;
+              cg = cg * kk + 8 * bnd * tk;
+              cb = cb * kk + 10 * bnd * tk;
+              hr -= 6 * (1 - bnd) * tk;
+              hg -= 4 * (1 - bnd) * tk;
               break;
             }
             case 'opal': {
               const ph = 7 * qx + 5 * Math.sin(6 * qy) + 4 * qz;
-              // soft patches of play-of-colour (low frequency so it never reads as confetti)
               const fire = smooth(0.15, 0.85, Math.sin(4.2 * fq * qx + 2 * Math.sin(3.4 * qz)) * Math.sin(3.8 * fq * qy + 2 * Math.sin(2.6 * qx)));
-              const fk = 0.36 * fire * tk;
+              const fk = 0.4 * fire * tk;
               const ra = 128 + 127 * Math.sin(ph);
               const ga = 128 + 127 * Math.sin(ph + 2.1);
               const ba = 128 + 127 * Math.sin(ph + 4.2);
@@ -705,7 +971,7 @@ export class BallPainter {
             }
             case 'resin': {
               const cl = Math.sin(3 * qx + 2 * Math.sin(4 * qy)) * Math.sin(3.5 * qz + 1);
-              const kk = 1 + 0.1 * cl * tk;
+              const kk = 1 + 0.12 * cl * tk;
               cr *= kk;
               cg *= kk;
               cb *= kk;
@@ -720,17 +986,317 @@ export class BallPainter {
               hb += (255 - hb) * 0.3 * tk;
               break;
             }
+            case 'tortoise': {
+              // dark mottled amber: the ball colour sinks into brown, with warm flecks
+              const m1 = fbm(qx * 2.6 + 3, qy * 2.6, qz * 2.6);
+              const m2 = fbm(qx * 6 * fq, qy * 6 * fq + 9, qz * 6 * fq);
+              const dark = smooth(0.38, 0.7, m1) * 0.62 * tk;
+              cr += (cr * 0.42 + 22 - cr) * dark;
+              cg += (cg * 0.3 + 10 - cg) * dark;
+              cb += (cb * 0.18 + 4 - cb) * dark;
+              const fl = smooth(0.6, 0.72, m2) * 0.5 * tk;
+              cr += (226 - cr) * fl;
+              cg += (148 - cg) * fl;
+              cb += (52 - cb) * fl;
+              hr -= 4 * tk;
+              hg -= 10 * tk * m1;
+              hb -= 22 * tk * m1;
+              break;
+            }
+            case 'ice': {
+              // fine facets: each cell a flat tone, with a few glinting cells
+              const c0 = cell(qx * 7 * fq, qy * 7 * fq, qz * 7 * fq);
+              const t = (c0.h - 0.5) * 2;
+              cr += 22 * t * tk;
+              cg += 26 * t * tk;
+              cb += 34 * t * tk;
+              const glint = c0.h > 0.93 ? 0.55 * tk : 0;
+              cr += (255 - cr) * glint;
+              cg += (255 - cg) * glint;
+              cb += (255 - cb) * glint;
+              hr += (6 * t - 6) * tk;
+              hg += (6 * t - 2) * tk;
+              hb += 6 * tk;
+              break;
+            }
+            case 'speckle': {
+              // terrazzo: coloured chips on colour and white alike
+              const c0 = cell(qx * 8 * fq, qy * 8 * fq, qz * 8 * fq);
+              const chip = 1 - smooth(0.2, 0.28, c0.d);
+              if (chip > 0 && c0.h > 0.45) {
+                const k2 = chip * tk;
+                const pick = c0.h;
+                const [sr, sg, sb] = pick > 0.85 ? [30, 28, 34] : pick > 0.7 ? [248, 240, 222] : pick > 0.58 ? [196, 120, 70] : [120, 150, 160];
+                cr += (sr - cr) * k2 * 0.85;
+                cg += (sg - cg) * k2 * 0.85;
+                cb += (sb - cb) * k2 * 0.85;
+                hr += (sr - hr) * k2 * 0.6;
+                hg += (sg - hg) * k2 * 0.6;
+                hb += (sb - hb) * k2 * 0.6;
+              }
+              break;
+            }
+            case 'nebula': {
+              const cl = fbm(qx * 2.2 + qy * 0.8, qy * 2.2, qz * 2.2 + 5);
+              const bandv = Math.sin(5 * qx + 3 * qz + 4 * (cl - 0.5));
+              const k2 = smooth(-0.2, 0.9, bandv) * 0.45 * tk;
+              cr += (cr * 0.55 + 120 * cl - cr) * k2;
+              cg += (cg * 0.45 + 60 * cl - cg) * k2;
+              cb += (cb * 0.6 + 170 * cl - cb) * k2;
+              const star = hash3(Math.floor(qx * 40), Math.floor(qy * 40), Math.floor(qz * 40));
+              if (star > 0.985) {
+                cr = 255;
+                cg = 250;
+                cb = 240;
+              }
+              break;
+            }
+            case 'abalone': {
+              const sw = 9 * fq * (qx * 0.6 + qy * 0.8) + 3 * Math.sin(4 * qz + 2 * qx) + 2 * fbm(qx * 3, qy * 3, qz * 3);
+              const band = 0.5 + 0.5 * Math.sin(sw);
+              const ph = sw * 0.7;
+              const ra = 128 + 127 * Math.sin(ph);
+              const ga = 128 + 127 * Math.sin(ph + 2.1);
+              const ba = 128 + 127 * Math.sin(ph + 4.2);
+              const k2 = (0.25 + 0.35 * band) * tk;
+              cr += (ra - cr) * k2;
+              cg += (ga - cg) * k2;
+              cb += (ba - cb) * k2;
+              hr += (ra - hr) * k2 * 0.3;
+              hg += (ga - hg) * k2 * 0.3;
+              hb += (ba - hb) * k2 * 0.3;
+              break;
+            }
+            case 'granite': {
+              const g1 = fbm(qx * 9 * fq, qy * 9 * fq, qz * 9 * fq) - 0.5;
+              const g2 = hash3(Math.floor(qx * 60), Math.floor(qy * 60), Math.floor(qz * 60)) - 0.5;
+              const k2 = 1 + (0.22 * g1 + 0.1 * g2) * tk;
+              cr *= k2;
+              cg *= k2;
+              cb *= k2;
+              hr += (-10 + 26 * g1 + 14 * g2) * tk;
+              hg += (-8 + 26 * g1 + 14 * g2) * tk;
+              hb += (-10 + 26 * g1 + 14 * g2) * tk;
+              break;
+            }
+            case 'etch': {
+              // etched frost: a fine, pale, cool grain over colour and white
+              const g1 = hash3(Math.floor(qx * 70), Math.floor(qy * 70), Math.floor(qz * 70));
+              const g2 = fbm(qx * 5, qy * 5, qz * 5);
+              const k2 = (0.1 + 0.1 * g1 + 0.08 * g2) * tk;
+              cr += (236 - cr) * k2;
+              cg += (244 - cg) * k2;
+              cb += (255 - cb) * k2;
+              hr -= 10 * g1 * tk;
+              hg -= 6 * g1 * tk;
+              break;
+            }
+            case 'goldleaf': {
+              const c0 = cell(qx * 6 * fq, qy * 6 * fq, qz * 6 * fq);
+              const flake = (1 - smooth(0.16, 0.3, c0.d + 0.08 * Math.sin(c0.h * 40 + qx * 9))) * (c0.h > 0.35 ? 1 : 0);
+              const k2 = flake * 0.9 * tk;
+              const gl = 0.8 + 0.4 * c0.h;
+              hr += (226 * gl - hr) * k2;
+              hg += (176 * gl - hg) * k2;
+              hb += (78 * gl - hb) * k2;
+              break;
+            }
+            default:
+              break;
           }
+          out[o] = clamp255(cr);
+          out[o + 1] = clamp255(cg);
+          out[o + 2] = clamp255(cb);
+          out[o + 3] = clamp255(hr);
+          out[o + 4] = clamp255(hg);
+          out[o + 5] = clamp255(hb);
+          o += 6;
         }
-        r = cr + (hr - cr) * wht;
-        g = cg + (hg - cg) * wht;
-        b = cb + (hb - cb) * wht;
-        colAmt = 1 - wht;
+    return out;
+  }
+
+  private paint(s: Sprite): void {
+    const S = this.size;
+    const P = this.count;
+    const px = s.px!;
+    const n = s.n;
+    const f = this.fin;
+    const clar = this.clarity;
+    const stripe = n >= 9;
+    const cue = n === 0;
+    const m = s.m;
+    const m0 = m[0],
+      m1 = m[1],
+      m2 = m[2],
+      m3 = m[3],
+      m4 = m[4],
+      m5 = m[5],
+      m6 = m[6],
+      m7 = m[7],
+      m8 = m[8];
+    const br = this.rgb[n * 3],
+      bg = this.rgb[n * 3 + 1],
+      bb = this.rgb[n * 3 + 2];
+    const wr = this.white[0],
+      wg = this.white[1],
+      wb = this.white[2];
+    const tex = cue || f.tex === '' || f.tex === 'sunset' ? null : (s.tex ??= this.buildTex(s));
+    const res = this.texRes;
+    const rh = res * 0.5;
+    const glv = cue ? null : glyph(n, this.set.numerals === 'condensed' ? 'condensed' : 'sans')[this.glyphLv];
+    const gw = glv ? glv.w : 0;
+    const ga = glv ? glv.a : null;
+    // disc edge (cos of the half-angle) and band half-width; Table Clarity widens the disc and the caps
+    const disc = clar ? 0.87 : 0.9;
+    const discR = Math.sqrt(1 - disc * disc);
+    const gk = (0.5 * gw) / discR;
+    const gc = 0.5 * gw - 0.5;
+    const capT = clar ? 0.46 : 0.5;
+    const einv = 0.62 / (S / 2);
+    const edgeC = clar ? ([18, 14, 24] as const) : this.edgeC;
+    const pinC = this.pinC;
+    const ink = clar ? 6 : 16;
+    const inkR = ink,
+      inkG = ink * 0.85,
+      inkB = ink * 1.35;
+    const inkK = clar ? 1.12 : 1;
+    const cueMode = this.set.cueBall ?? 'measle';
+    const spR = this.spotC[0],
+      spG = this.spotC[1],
+      spB = this.spotC[2];
+    const glass = f.tex === 'glass';
+    const resin = f.tex === 'resin';
+    const lit = this.lit;
+    const aux = this.aux;
+    const nxA = this.nx,
+      nyA = this.ny,
+      nzA = this.nz,
+      txA = this.tx,
+      tyA = this.ty,
+      pix = this.pix,
+      cov = this.cov;
+    for (let p = 0; p < P; p++) {
+      const x = nxA[p],
+        y = nyA[p],
+        z = nzA[p];
+      // screen -> ball frame: q = M^T n
+      const qx = m0 * x + m3 * y + m6 * z;
+      const qy = m1 * x + m4 * y + m7 * z;
+      const qz = m2 * x + m5 * y + m8 * z;
+      const tx = txA[p],
+        ty = tyA[p];
+      let r: number, g: number, b: number;
+      let colAmt = 0;
+      if (cue) {
+        r = wr;
+        g = wg;
+        b = wb;
+        let spot = 0;
+        if (cueMode === 'ring') {
+          const gx = m2 + m8 * tx,
+            gy = m5 + m8 * ty;
+          const e = einv * Math.sqrt(gx * gx + gy * gy);
+          const az = qz < 0 ? -qz : qz;
+          spot = 1 - smooth(0.045 - e, 0.045 + e, az);
+        } else {
+          // spots on the axes (measle: all six, dot: the two poles), edges antialiased
+          const ax = qx < 0 ? -qx : qx,
+            ay = qy < 0 ? -qy : qy,
+            az = qz < 0 ? -qz : qz;
+          let a: number, gx: number, gy: number;
+          const th = cueMode === 'dot' ? 0.94 : 0.972;
+          if (cueMode === 'dot' || (az >= ax && az >= ay)) {
+            a = az;
+            gx = m2 + m8 * tx;
+            gy = m5 + m8 * ty;
+          } else if (ax >= ay) {
+            a = ax;
+            gx = m0 + m6 * tx;
+            gy = m3 + m6 * ty;
+          } else {
+            a = ay;
+            gx = m1 + m7 * tx;
+            gy = m4 + m7 * ty;
+          }
+          const e = einv * Math.sqrt(gx * gx + gy * gy);
+          spot = smooth(th - e, th + e, a);
+        }
+        if (spot > 0) {
+          r += (spR - r) * spot;
+          g += (spG - g) * spot;
+          b += (spB - b) * spot;
+        }
+      } else {
+        // colour and white of this point (finish pattern from the cube map)
+        let cr = br,
+          cg = bg,
+          cb = bb,
+          hr = wr,
+          hg = wg,
+          hb = wb;
+        if (tex) {
+          const ax = qx < 0 ? -qx : qx,
+            ay = qy < 0 ? -qy : qy,
+            az = qz < 0 ? -qz : qz;
+          let face: number, u: number, v: number;
+          if (ax >= ay && ax >= az) {
+            face = qx > 0 ? 0 : 1;
+            u = qy / ax;
+            v = qz / ax;
+          } else if (ay >= az) {
+            face = qy > 0 ? 2 : 3;
+            u = qx / ay;
+            v = qz / ay;
+          } else {
+            face = qz > 0 ? 4 : 5;
+            u = qx / az;
+            v = qy / az;
+          }
+          let iu = ((u + 1) * rh) | 0;
+          let iv = ((v + 1) * rh) | 0;
+          if (iu >= res) iu = res - 1;
+          if (iv >= res) iv = res - 1;
+          const o = ((face * res + iv) * res + iu) * 6;
+          cr = tex[o];
+          cg = tex[o + 1];
+          cb = tex[o + 2];
+          hr = tex[o + 3];
+          hg = tex[o + 4];
+          hb = tex[o + 5];
+        }
+        // number disc axis: ±Z on solids, ±X (on the band) on stripes
+        let dq: number, gdx: number, gdy: number;
         if (stripe) {
+          dq = qx;
+          gdx = m0 + m6 * tx;
+          gdy = m3 + m6 * ty;
+        } else {
+          dq = qz;
+          gdx = m2 + m8 * tx;
+          gdy = m5 + m8 * ty;
+        }
+        const adq = dq < 0 ? -dq : dq;
+        const ed = einv * Math.sqrt(gdx * gdx + gdy * gdy);
+        const dk = adq > disc - ed ? smooth(disc - ed, disc + ed, adq) : 0;
+        r = cr;
+        g = cg;
+        b = cb;
+        let cap = 0;
+        if (stripe) {
+          const az = qz < 0 ? -qz : qz;
+          const gzx = m2 + m8 * tx,
+            gzy = m5 + m8 * ty;
+          const ez = einv * Math.sqrt(gzx * gzx + gzy * gzy);
+          cap = smooth(capT - ez, capT + ez, az);
+          if (cap > 0) {
+            r += (hr - r) * cap;
+            g += (hg - g) * cap;
+            b += (hb - b) * cap;
+          }
           // band edge line (set edge colour, or ink in Table Clarity), then an inner pinstripe
           if (edgeC) {
-            const ew = 0.012 + (clar ? 0.012 : 0);
-            const ln = 1 - smooth(ew, ew + e * 1.1, Math.abs(az - capT));
+            const ew = 0.014 + (clar ? 0.012 : 0);
+            const ln = 1 - smooth(ew, ew + 2 * ez, Math.abs(az - capT));
             if (ln > 0) {
               const lk = ln * (clar ? 0.95 : 0.85);
               r += (edgeC[0] - r) * lk;
@@ -739,7 +1305,7 @@ export class BallPainter {
             }
           }
           if (pinC) {
-            const ln = 1 - smooth(0.007, 0.007 + e * 1.1, Math.abs(az - (capT - 0.075)));
+            const ln = 1 - smooth(0.008, 0.008 + 2 * ez, Math.abs(az - (capT - 0.08)));
             if (ln > 0) {
               const lk = ln * 0.8;
               r += (pinC[0] - r) * lk;
@@ -747,97 +1313,88 @@ export class BallPainter {
               b += (pinC[2] - b) * lk;
             }
           }
-          if (clar) {
-            // stripes carry a ring around the number: they read as stripes without hue
-            const ring = 1 - smooth(0.012, 0.012 + e * 1.1, Math.abs(az - (disc - 0.035)));
+        }
+        colAmt = 1 - cap;
+        if (dk > 0) {
+          // the disc is plain white whatever the finish
+          r += (wr - r) * dk;
+          g += (wg - g) * dk;
+          b += (wb - b) * dk;
+          colAmt *= 1 - dk;
+          if (clar && stripe) {
+            // Table Clarity: stripes carry a coloured ring around the number
+            const ring = 1 - smooth(0.012, 0.012 + 2 * ed, Math.abs(adq - (disc + 0.03)));
             if (ring > 0) {
               const lk = ring * 0.9;
-              r += (br * 0.5 - r) * lk;
-              g += (bg * 0.5 - g) * lk;
-              b += (bb * 0.5 - b) * lk;
+              r += (br * 0.55 - r) * lk;
+              g += (bg * 0.55 - g) * lk;
+              b += (bb * 0.55 - b) * lk;
             }
           }
-        } else {
-          // a fine printed ring around the number disc (solids; heavier in Table Clarity)
-          const ring = 1 - smooth(0, (clar ? 0.024 : 0.014) + e, Math.abs(az - (disc + 0.004)));
+          if (ga) {
+            // numeral in the disc's own tangent frame (rolls and foreshortens with the ball)
+            let u: number, v: number;
+            if (stripe) {
+              u = dq > 0 ? -qy : qy;
+              v = qz;
+            } else {
+              u = dq > 0 ? -qx : qx;
+              v = qy;
+            }
+            const fu = u * gk + gc;
+            const fv = v * gk + gc;
+            const ix = Math.floor(fu);
+            const iy = Math.floor(fv);
+            if (ix >= 0 && iy >= 0 && ix < gw - 1 && iy < gw - 1) {
+              const fx = fu - ix;
+              const fy = fv - iy;
+              const o = iy * gw + ix;
+              const a0 = ga[o] + (ga[o + 1] - ga[o]) * fx;
+              const a1 = ga[o + gw] + (ga[o + gw + 1] - ga[o + gw]) * fx;
+              let ik = (a0 + (a1 - a0) * fy) * dk * inkK;
+              if (ik > 0) {
+                if (ik > 1) ik = 1;
+                r += (inkR - r) * ik;
+                g += (inkG - g) * ik;
+                b += (inkB - b) * ik;
+              }
+            }
+          }
+        } else if (clar && stripe) {
+          const ring = 1 - smooth(0.012, 0.012 + 2 * ed, Math.abs(adq - (disc + 0.03)));
           if (ring > 0) {
-            const k2 = ring * (clar ? 0.6 : 0.35);
-            r *= 1 - k2;
-            g *= 1 - k2;
-            b *= 1 - k2;
-          }
-        }
-        if (dk > 0 && nd) {
-          // bilinear numeral lookup on the disc
-          const fr0 = qz > 0 ? fP : fN;
-          const u = (((x * fr0[0] + y * fr0[1] + z * fr0[2]) / discR) * 0.5 + 0.5) * nw - 0.5;
-          const v = (((x * fr0[3] + y * fr0[4] + z * fr0[5]) / discR) * 0.5 + 0.5) * nw - 0.5;
-          const ix = Math.floor(u);
-          const iy = Math.floor(v);
-          if (ix >= 0 && iy >= 0 && ix < nw - 1 && iy < nw - 1) {
-            const fx = u - ix;
-            const fy = v - iy;
-            const p0 = iy * nw + ix;
-            const inkA = (nd[p0] * (1 - fx) + nd[p0 + 1] * fx) * (1 - fy) + (nd[p0 + nw] * (1 - fx) + nd[p0 + nw + 1] * fx) * fy;
-            if (inkA > 0) {
-              const ik = Math.min(1, inkA * dk * (clar ? 1.15 : 1));
-              r += (ink - r) * ik;
-              g += (ink * 0.8 - g) * ik;
-              b += (ink * 1.4 - b) * ik;
-            }
+            const lk = ring * 0.9;
+            r += (br * 0.55 - r) * lk;
+            g += (bg * 0.55 - g) * lk;
+            b += (bb * 0.55 - b) * lk;
           }
         }
       }
-      const d = this.diffuse[k];
-      const sp = this.spec[k] * specK;
-      const rim = this.rim[k] * rimK;
-      const bo = this.bounce[k];
-      const env = this.env[k] * 255;
-      // room rim, felt bounce, then the specular on top
-      let R = r * d + rim * rr0 + fr * bo + sp * st[0] + env * 0.92;
-      let G = g * d + rim * rg0 + fg * bo + sp * st[1] + env * 0.96;
-      let B = b * d + rim * rb0 + fb * bo + sp * st[2] + env;
-      if (tex === 'glass') {
-        const ax = this.aux[k] * colAmt;
-        R += r * ax * 0.7;
-        G += g * ax * 0.7;
-        B += b * ax * 0.7;
-      } else if (tex === 'resin') {
-        const ax = this.aux[k] * 0.42 * (0.25 + 0.75 * colAmt);
+      const o = p * 6;
+      let Dr = lit[o],
+        Dg = lit[o + 1],
+        Db = lit[o + 2];
+      if (glass) {
+        const ax = aux[p] * colAmt * 1.15;
+        Dr += ax;
+        Dg += ax;
+        Db += ax;
+      }
+      let R = r * Dr + lit[o + 3];
+      let G = g * Dg + lit[o + 4];
+      let B = b * Db + lit[o + 5];
+      if (resin) {
+        const ax = aux[p] * 0.42 * (0.25 + 0.75 * colAmt);
         R += (r * 0.55 + 70) * ax;
         G += (g * 0.35 + 22) * ax;
         B += b * 0.12 * ax;
-      } else if (tex === 'sunset') {
-        const ax = this.aux[k];
-        R += 120 * ax;
-        G += 150 * ax;
-        B += 210 * ax;
       }
-      // outline: a thin dark line holds the silhouette against the cloth; the 8 gets a light one
-      const lb = this.limb[k];
-      if (lb > 0) {
-        if (eight) {
-          const lk = lb * (clar ? 0.55 : 0.25);
-          R += (190 - R) * lk;
-          G += (200 - G) * lk;
-          B += (222 - B) * lk;
-        } else {
-          const lk = lb * (clar ? 0.62 : 0.24);
-          R *= 1 - lk;
-          G *= 1 - lk;
-          B *= 1 - lk;
-        }
-      }
-      // soft shoulder instead of a hard clip keeps highlights smooth
-      if (R > 235) R = 235 + (R - 235) * 0.3;
-      if (G > 235) G = 235 + (G - 235) * 0.3;
-      if (B > 235) B = 235 + (B - 235) * 0.3;
-      data[o] = R;
-      data[o + 1] = G;
-      data[o + 2] = B;
-      data[o + 3] = a * 255;
+      const ri = R > 1023 ? 1023 : R | 0;
+      const gi = G > 1023 ? 1023 : G | 0;
+      const bi = B > 1023 ? 1023 : B | 0;
+      px[pix[p]] = (cov[p] << 24) | (TONE[bi] << 16) | (TONE[gi] << 8) | TONE[ri];
     }
-    s.ctx.putImageData(s.img, 0, 0);
+    s.ctx.putImageData(s.img!, 0, 0);
     s.dirty = false;
     s.updates++;
   }
@@ -855,14 +1412,15 @@ const previewPainters = new Map<string, { p: BallPainter; poses: string[] }>();
 export interface BallPreviewOpts {
   /** Table Clarity treatment */
   clarity?: boolean;
-  /** cloth colour for the bounce light (default Classic Teal) */
+  /** cloth colour for the bounce light and the limb reflection (default Classic Teal) */
   felt?: string;
   /** draw the contact shadow under the ball (default true) */
   shadow?: boolean;
 }
 
 /**
- * Draw one ball of any set at any size (Collection Studio, Locker, previews).
+ * Draw one ball of any set at any size (Collection Studio, Locker, Shop cards, previews) with the same
+ * renderer the match uses.
  *   ctx  target canvas context; its current transform scale picks the sprite resolution
  *   set  a ball-set Item (slot `balls`), a BallSetSpec, or null for Classic
  *   n    ball number 0..15 (0 = cue ball)
@@ -895,7 +1453,7 @@ export function drawBallPreview(
     p.resize(S);
     e = { p, poses: new Array(16).fill('') };
     previewPainters.set(key, e);
-    if (previewPainters.size > 8) previewPainters.delete(previewPainters.keys().next().value as string);
+    if (previewPainters.size > 24) previewPainters.delete(previewPainters.keys().next().value as string);
   }
   const nn = Math.max(0, Math.min(15, n | 0));
   const rx = typeof rot === 'object' ? rot.x ?? 0 : 0;
@@ -911,7 +1469,8 @@ export function drawBallPreview(
   if (opts.shadow !== false && e.p.shadow) {
     const sh = e.p.shadow;
     const k = d / S;
-    ctx.drawImage(sh, x - (sh.width * k) / 2 + d * 0.12, y - (sh.height * k) / 2 + d * 0.17, sh.width * k, sh.height * k);
+    const sw = sh.width * k;
+    ctx.drawImage(sh, x + e.p.shadowOff.x * k - sw / 2, y + e.p.shadowOff.y * k - sw / 2, sw, sw);
   }
   ctx.drawImage(img, x - r, y - r, d, d);
 }

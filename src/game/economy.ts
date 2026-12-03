@@ -2,8 +2,9 @@ import { RATING, TIERS, MILESTONES, expected, updateRating, tierOf } from './rat
 import { profile } from './ranked';
 import { ECONOMY, VENUES, GOALS, LESSONS, RIVALS, TRACKS, DECOR_SETS, LEVELS, ITEMS, NIGHTS, NIGHT_TIERS, TOURS, TOUR_PATCH_TIERS, night, goal, item, lesson, cup, rival, venue, tour, BRASS_RAIL_RACKS, DEFAULT_EQUIPPED, Venue, Slot, Track, type Tour, type TourBonus } from './data';
 import type { MatchCore } from '../core/match';
-import { LOADOUT_SLOTS, type SaveData, type LiveMatch, type ResultSummary, type RankedSummary, type Loadout, type LoadoutSlot } from './save';
+import { LOADOUT_SLOTS, LOADOUT_OPTIONAL, type SaveData, type LiveMatch, type ResultSummary, type RankedSummary, type Loadout, type LoadoutSlot } from './save';
 import { trackDaily } from './daily';
+import { LEVEL_COINS, FIRST_PAID_LEVEL, MASTERY_XP, MASTERY_COINS } from './chapters10';
 import type { Judgement } from '../core/rules';
 
 export function clone<T>(x: T): T {
@@ -41,6 +42,75 @@ export function levelOf(xp: number): number {
 export function levelInfo(xp: number): LevelInfo {
   const level = levelOf(xp);
   return { level, start: LEVELS[level - 1], next: level < LEVELS.length ? LEVELS[level] : null, nextVenue: nextVenue(xp) };
+}
+
+// ---------------------------------------------------------------- level rewards (V10)
+export const MAX_LEVEL = LEVELS.length;
+/** what reaching `level` gives (pure, for the UI): one-time coins from level 18 on, plus any level items */
+export function levelRewards(level: number): { coins: number; items: string[] } {
+  return {
+    coins: level >= FIRST_PAID_LEVEL && level <= MAX_LEVEL ? LEVEL_COINS : 0,
+    items: ITEMS.filter((i) => i.earn?.kind === 'level' && Number(i.earn.id) === level).map((i) => i.id),
+  };
+}
+/** levels newly reached by moving from xpBefore to xpAfter, in order */
+export function levelsReached(xpBefore: number, xpAfter: number): number[] {
+  const out: number[] = [];
+  for (let l = levelOf(xpBefore) + 1; l <= levelOf(xpAfter); l++) out.push(l);
+  return out;
+}
+/** Club Mastery stars earned at this XP: one per MASTERY_XP past the last level */
+export function masteryStars(xp: number): number {
+  return Math.max(0, Math.floor((xp - LEVELS[LEVELS.length - 1]) / MASTERY_XP));
+}
+/** progress toward the next Club Mastery star (only meaningful at the max level) */
+export function masteryInfo(xp: number): { stars: number; into: number; need: number } {
+  const past = Math.max(0, xp - LEVELS[LEVELS.length - 1]);
+  return { stars: masteryStars(xp), into: past % MASTERY_XP, need: MASTERY_XP };
+}
+/** save keys: s.ext.levels = highest level whose coins are paid; s.ext.mastery = stars paid */
+const LEVELS_KEY = 'levels';
+const MASTERY_KEY = 'mastery';
+export function paidLevel(s: SaveData): number {
+  const v = s.ext[LEVELS_KEY];
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(FIRST_PAID_LEVEL - 1, Math.min(MAX_LEVEL, Math.floor(v))) : FIRST_PAID_LEVEL - 1;
+}
+export function paidStars(s: SaveData): number {
+  const v = s.ext[MASTERY_KEY];
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+}
+export interface LevelUp {
+  /** each newly paid level with its coins and items (items are granted by grantEarned from saved XP) */
+  levels: { level: number; coins: number; items: string[] }[];
+  /** Club Mastery stars paid now, the coins they paid and the running total */
+  stars: number;
+  starCoins: number;
+  starsTotal: number;
+  coins: number;
+}
+/**
+ * Pay level coins and Club Mastery stars owed by the saved XP, exactly once each (idempotent: the
+ * paid marks live in s.ext). Level items arrive through grantEarned ('level' earn kind), so they are
+ * owned before this runs when called after grantLedgers. A migrated save above level 17 is paid for
+ * the levels it already holds on its first settlement.
+ */
+export function settleLevels(s: SaveData): LevelUp | null {
+  const lv = levelOf(s.xp);
+  const paid = paidLevel(s);
+  const levels: LevelUp['levels'] = [];
+  for (let l = paid + 1; l <= lv; l++) {
+    const r = levelRewards(l);
+    levels.push({ level: l, coins: r.coins, items: r.items });
+  }
+  const starsNow = masteryStars(s.xp);
+  const starsPaid = paidStars(s);
+  const stars = Math.max(0, starsNow - starsPaid);
+  if (!levels.length && !stars) return null;
+  const coins = levels.reduce((a, x) => a + x.coins, 0) + stars * MASTERY_COINS;
+  s.coins += coins;
+  if (levels.length) s.ext[LEVELS_KEY] = lv;
+  if (stars) s.ext[MASTERY_KEY] = starsNow;
+  return { levels, stars, starCoins: stars * MASTERY_COINS, starsTotal: starsNow, coins };
 }
 
 // ---------------------------------------------------------------- techniques
@@ -112,6 +182,8 @@ export function earnMet(s: SaveData, it: { slot: string; earn?: { kind: string; 
       return it.slot === 'trim' && venueLedger(s, e.id).complete;
     case 'tour':
       return tourAwardMet(s, e.id);
+    case 'level':
+      return levelOf(s.xp) >= Number(e.id);
   }
   return false;
 }
@@ -177,7 +249,7 @@ export function grantEarned(s: SaveData): string[] {
   const out: string[] = [];
   for (const it of ITEMS) {
     if (!it.earn || s.owned.includes(it.id)) continue;
-    if (!['cup', 'rivals', 'drills', 'night', 'tour'].includes(it.earn.kind) && !(it.earn.kind === 'ledger' && it.slot === 'trim')) continue;
+    if (!['cup', 'rivals', 'drills', 'night', 'tour', 'level'].includes(it.earn.kind) && !(it.earn.kind === 'ledger' && it.slot === 'trim')) continue;
     if (earnMet(s, it)) {
       s.owned.push(it.id);
       out.push(it.id);
@@ -228,6 +300,7 @@ export function settleNight(s0: SaveData, nightId: string, stars: number[], atte
   s.coins += coins;
   s.xp += xp;
   const led = grantLedgers(s);
+  const lu = settleLevels(s);
   const before = nextVenue(xpBefore);
   const records = total > bestBefore && paidBefore > 0 ? [`New best: ${total} star${total === 1 ? '' : 's'}`] : [];
   const summary: ResultSummary = {
@@ -238,7 +311,7 @@ export function settleNight(s0: SaveData, nightId: string, stars: number[], atte
     title: `${n.name}: ${nightTier(total)}`,
     detail: coins ? 'New tier reached. Each tier pays once.' : total > 0 ? 'Tiers already paid. Play again for a better run any time.' : 'No stars this time. Nights are free to replay.',
     eligible: coins > 0,
-    coins,
+    coins: coins + (lu?.coins ?? 0),
     xp,
     xpBefore,
     xpAfter: s.xp,
@@ -262,6 +335,7 @@ export function settleNight(s0: SaveData, nightId: string, stars: number[], atte
     records,
     decor: led.set,
     daily: dailyDone,
+    levelUp: lu ?? undefined,
     night: { id: nightId, stars: stars.slice(0, 3), paidBefore, paidAfter: rec.paid, bestBefore },
   };
   s.processed.push(id, ...keys);
@@ -489,7 +563,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     const again = settleRack({ ...clone(s0), processed: [] }, live, now).summary;
     const s = clone(s0);
     if (s.live?.core.id === core.id) s.live = null;
-    const summary: ResultSummary = { ...again, coins: 0, xp: 0, xpBefore: s0.xp, xpAfter: s0.xp, earned: [], cupBonus: 0, trophy: null, badge: null, venueOpened: null, venuesOpened: [], eligible: false, ranked: undefined, daily: [], records: [], rivalFirstWin: false, decor: null, detail: 'This rack was already settled. Nothing is paid twice.' };
+    const summary: ResultSummary = { ...again, coins: 0, xp: 0, xpBefore: s0.xp, xpAfter: s0.xp, earned: [], cupBonus: 0, trophy: null, badge: null, venueOpened: null, venuesOpened: [], eligible: false, ranked: undefined, daily: [], records: [], rivalFirstWin: false, decor: null, detail: 'This rack was already settled. Nothing is paid twice.', levelUp: undefined };
     return { save: s, summary, duplicate: true };
   }
   const s = clone(s0);
@@ -694,6 +768,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
 
   const led = grantLedgers(s);
   earned.push(...led.earned);
+  const lu = settleLevels(s);
 
   const before = nextVenue(xpBefore);
   const venueOpened = before && s.xp >= before.xp ? before.id : null;
@@ -709,7 +784,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     title: reasonConceded ? 'Rack conceded' : win ? 'Rack won' : 'Rack complete',
     detail: reasonConceded ? 'No award for a conceded rack.' : el.eligible ? (win ? `You beat ${rv.name}.` : `${rv.name} took this one. Your career still moves.`) : el.reason,
     eligible: el.eligible,
-    coins: coins + cupBonus,
+    coins: coins + cupBonus + (lu?.coins ?? 0),
     xp,
     xpBefore,
     xpAfter: s.xp,
@@ -737,6 +812,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     daily: dailyDone,
     ranked: rankedInfo,
     tour: tourInfo,
+    levelUp: lu ?? undefined,
   };
   if (rankedInfo) {
     summary.title = reasonConceded ? 'Conceded: rated loss' : win ? 'Ranked win' : 'Ranked loss';
@@ -784,6 +860,8 @@ export function settleLesson(s0: SaveData, lessonId: string, success: boolean, a
   s.xp += xp;
   const led = grantLedgers(s);
   earned.push(...led.earned);
+  const lu = settleLevels(s);
+  coins += lu?.coins ?? 0;
   const before = nextVenue(xpBefore);
   const summary: ResultSummary = {
     id,
@@ -816,6 +894,7 @@ export function settleLesson(s0: SaveData, lessonId: string, success: boolean, a
     levelAfter: levelOf(s.xp),
     decor: led.set,
     daily: dailyDone,
+    levelUp: lu ?? undefined,
   };
   return { save: s, summary };
 }
@@ -875,6 +954,8 @@ export function applyLoadout(s0: SaveData, index: number): { save: SaveData; fel
   const fellBack: LoadoutSlot[] = [];
   for (const sl of LOADOUT_SLOTS) {
     const id = lo.eq[sl];
+    // a pre-V10 loadout has no chalk or ferrule: keep what is equipped
+    if (id === undefined && LOADOUT_OPTIONAL.includes(sl)) continue;
     if (id && s.owned.includes(id) && item(id)?.slot === sl) s.equipped[sl] = id;
     else {
       if (id) fellBack.push(sl);

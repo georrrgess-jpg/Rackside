@@ -16,7 +16,7 @@ import { icon } from './icons';
 import { cueSvg } from './cue';
 import { slot } from './plugins';
 import { BALL_COLORS } from '../render/balls';
-import { DAILY, chestReady, chestCoins, questText, questAct } from '../game/daily';
+import { DAILY, chestReady, chestCoins, questText } from '../game/daily';
 import { bakeTable } from '../render/table';
 import './flow.css';
 import { nextObjective } from '../game/story';
@@ -38,8 +38,30 @@ function wordmark(small = false): string {
   return `<div class="wordmark${small ? ' sm' : ''}" aria-label="Rackside"><span class="wm">RACKSIDE</span><span class="wings"><i></i><span class="emblem"><b>8</b></span><i></i></span></div>`;
 }
 
-function topBar(title: string, back = ''): string {
-  return `<div class="top-bar">${back ? `<button class="icon-btn" data-act="${back === 'back' ? 'back' : `nav:${back}`}" aria-label="Back">${icon('back')}</button>` : '<span></span>'}<h1 class="screen-title">${esc(title)}</h1><button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div>`;
+/**
+ * The one screen header (V10). Rules: tab roots (Career, Club, Shop) carry the wallet on the right;
+ * drill-ins carry Back on the left and, when the screen has rules to explain, an info button on the right.
+ * Settings is reached from the Home band and the Pause sheet only, so no header shows a gear.
+ */
+export interface HeaderOpts {
+  title: string;
+  /** act for the Back button (e.g. 'back', 'nav:home'); omitted on tab roots */
+  back?: string;
+  right?: 'wallet' | 'info' | null;
+  /** coins for the wallet slot */
+  coins?: number;
+  /** the wallet is shown but does not navigate (on the Shop itself) */
+  walletStatic?: boolean;
+  info?: { act: string; label: string };
+}
+export function screenHeader(o: HeaderOpts): string {
+  const left = o.back ? `<button class="icon-btn" data-act="${esc(o.back)}" aria-label="Back">${icon('back')}</button>` : '<span class="hd-slot" aria-hidden="true"></span>';
+  let right = '<span class="hd-slot" aria-hidden="true"></span>';
+  if (o.right === 'wallet' && o.coins !== undefined) {
+    const n = o.coins.toLocaleString();
+    right = o.walletStatic ? `<span class="hd-wallet tnum" aria-label="${o.coins} coins"><i class="coin"></i>${n}</span>` : `<button class="hd-wallet tnum" data-act="nav:shop" aria-label="${o.coins} coins. Open the Shop"><i class="coin"></i>${n}</button>`;
+  } else if (o.right === 'info' && o.info) right = `<button class="icon-btn" data-act="${esc(o.info.act)}" aria-label="${esc(o.info.label)}">${icon('info')}</button>`;
+  return `<header class="top-bar">${left}<h1 class="screen-title">${esc(o.title)}</h1>${right}</header>`;
 }
 
 function wallet(s: SaveData): string {
@@ -114,14 +136,33 @@ function greeting(s: SaveData): string {
   return `<div class="home-greet"><span class="hg-k">${part}</span>${name ? `<b>${esc(name)}</b>` : ''}<small>${esc(line)}</small></div>`;
 }
 
+/** one Home mode tile: icon, name, a verb line and a one-word state; locked tiles say how they open */
+export interface ModeTile {
+  act: string;
+  ic: string;
+  name: string;
+  verb: string;
+  state?: string;
+  locked?: boolean;
+  hot?: boolean;
+  cls?: string;
+}
+export function modeTile(t: ModeTile): string {
+  const label = `${t.name}: ${t.verb}${t.state ? `. ${t.state}` : ''}`;
+  return `<button class="mode-tile${t.locked ? ' locked' : ''}${t.hot ? ' hot' : ''}${t.cls ? ` ${t.cls}` : ''}" data-act="${t.locked ? 'noop' : esc(t.act)}"${t.locked ? ' aria-disabled="true"' : ''} aria-label="${esc(label)}"><span class="mt-ico" aria-hidden="true">${icon(t.ic)}</span><span class="mt-txt"><b>${esc(t.name)}</b><small>${esc(t.verb)}</small></span>${t.state ? `<span class="mt-state tnum">${t.locked ? icon('lock') : ''}${esc(t.state)}</span>` : ''}</button>`;
+}
+
+/** acts that start (or resume) a rack in one tap: Home's hero button only ever does one of these */
+const PLAY_ACTS = new Set(['resume', 'career-rival', 'play-rival', 'quick', 'continue', 'lesson', 'tutorial-replay', 'tutorial-rack']);
+
 export function homeScreen(s: SaveData, storageOk: boolean): string {
   const live = s.live;
   const lv = levelInfo(s.xp);
   const fresh = s.stats.racks === 0 && s.xp === 0 && !Object.values(s.lessons).some((l) => l.cleared);
-  const rec = recommendation(s);
+  const pending = s.onboarding.tutorial === 'pending';
   const cupRun = s.cupRun && !live ? s.cupRun : null;
-  // V9 Flow: one "Up next" card holds the screen's only primary button. It follows the Story objective
-  // (nextObjective), the same source the story card and journal use, so Home never shows two different next steps.
+  // V10: the hero is always "play". The Story objective (nextObjective) still decides what comes next, but a
+  // scene, a visit or a menu becomes a small badge on the hero card, never the button.
   const obj = nextObjective(s);
   const [oa, ob = ''] = obj.act.split(':');
   const face = (url: string) => `<span class="un-face" style="background-image:url('${url}')" aria-hidden="true"></span>`;
@@ -129,73 +170,77 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
   let kicker = 'Up next';
   let pic = faceIcon('play');
   let act = obj.act;
-  let label = 'Go';
+  let label = 'Play';
+  let title = obj.label;
   let detail = obj.detail;
-  switch (oa) {
-    case 'resume': {
-      kicker = 'Rack in progress';
-      label = 'Resume rack';
-      if (live) {
-        pic = face(art(rival(live.rivalId).portrait));
-        const liveTour = live.mode === 'tour' && live.tour ? getTour(live.tour.tourId) : undefined;
-        detail = `${live.mode === 'cup' ? cup(live.cupId ?? '')?.name ?? 'Cup' : liveTour ? `${liveTour.name} · stop ${live.tour!.stop + 1}` : venue(live.venueId).name} · saved where you left it`;
+  let badge = '';
+  const playable = PLAY_ACTS.has(oa) || (oa === 'cup' && !!cupRun && cupRun.cupId === ob);
+  if (!playable) {
+    // the objective is not a rack: keep it one tap away as a badge, and make the hero play the next rival
+    const badgeLabel: Record<string, string> = { 'st-play': 'New scene', visit: `Visit ${ob ? venue(ob).name : ''}`, 'tr-open': 'District Tour', cup: 'See the cup', nav: ob === 'ranked' ? 'Ranked' : ob === 'career' ? 'Career' : 'Open' };
+    badge = `<button class="un-badge pill-hit" data-act="${esc(obj.act)}">${icon(oa === 'st-play' ? 'star' : 'right')}<span>${esc(badgeLabel[oa] ?? 'Open')}</span></button>`;
+    const rec = recommendation(s);
+    const last = rival(s.lastRival || 'mia');
+    const rid = rec && rec.act.startsWith('career-rival:') ? rec.act.split(':')[1] : isVenueOpen(s, last.venue) ? last.id : 'mia';
+    const r = rival(rid);
+    pic = face(art(r.portrait));
+    kicker = `Up next · ${venue(r.venue).name}`;
+    title = oa === 'st-play' ? `Rack up against ${r.name}` : obj.label;
+    detail = oa === 'st-play' ? obj.label : obj.detail;
+    act = `play-rival:${r.id}`;
+    label = `Play ${r.name}`;
+  } else {
+    switch (oa) {
+      case 'resume': {
+        kicker = 'Rack in progress';
+        label = 'Resume rack';
+        if (live) {
+          pic = face(art(rival(live.rivalId).portrait));
+          const liveTour = live.mode === 'tour' && live.tour ? getTour(live.tour.tourId) : undefined;
+          detail = `${live.mode === 'cup' ? cup(live.cupId ?? '')?.name ?? 'Cup' : liveTour ? `${liveTour.name} · stop ${live.tour!.stop + 1}` : venue(live.venueId).name} · saved where you left it`;
+        }
+        break;
       }
-      break;
+      case 'career-rival': {
+        const r = rival(ob);
+        pic = face(art(r.portrait));
+        kicker = fresh ? 'Your first rack' : `Up next · ${venue(r.venue).name}`;
+        act = isVenueOpen(s, r.venue) ? `play-rival:${r.id}` : obj.act;
+        label = `Play ${r.name}`;
+        if (fresh) detail = `${obj.detail}. Every finished rack pays coins and XP.`;
+        break;
+      }
+      case 'cup':
+        pic = faceIcon('trophy');
+        kicker = 'Up next · Cup';
+        label = 'Continue cup';
+        break;
+      case 'quick':
+      case 'continue':
+        label = 'Start rack';
+        break;
+      case 'lesson':
+        pic = faceIcon('cap');
+        label = 'Start drill';
+        break;
+      case 'tutorial-replay':
+      case 'tutorial-rack':
+        pic = face(art('coach_velvet'));
+        label = 'Start the lesson';
+        break;
     }
-    case 'career-rival': {
-      const r = rival(ob);
-      pic = face(art(r.portrait));
-      kicker = fresh ? 'Your first rack' : `Up next · ${venue(r.venue).name}`;
-      // one tap starts the rack (Career shows the same rival preselected)
-      act = isVenueOpen(s, r.venue) ? `play-rival:${r.id}` : obj.act;
-      label = `Play ${r.name}`;
-      if (fresh) detail = `${obj.detail}. Every finished rack pays coins and XP.`;
-      break;
-    }
-    case 'cup':
-      pic = faceIcon('trophy');
-      kicker = 'Up next · Cup';
-      label = cupRun && cupRun.cupId === ob ? 'Continue cup' : 'See the cup';
-      break;
-    case 'st-play':
-      pic = face(art('coach_velvet'));
-      kicker = 'Up next · Story';
-      label = 'Watch the scene';
-      break;
-    case 'quick':
-    case 'continue':
-      label = 'Start rack';
-      break;
-    case 'lesson':
-      pic = faceIcon('cap');
-      label = 'Start drill';
-      break;
-    case 'tutorial-replay':
-      pic = face(art('coach_velvet'));
-      label = 'Start the lesson';
-      break;
-    case 'visit':
-      pic = `<span class="un-face" style="background:${bg(venue(ob).art)};background-size:cover" aria-hidden="true"></span>`;
-      label = `Visit ${venue(ob).name}`;
-      break;
-    case 'tr-open':
-      pic = faceIcon('star');
-      kicker = 'Up next · District Tour';
-      label = 'Open the Tour';
-      break;
-    case 'nav':
-      label = ob === 'career' ? 'Open Career' : ob === 'ranked' ? 'Open Ranked' : 'Go';
-      break;
   }
-  const extra: string[] = [];
-  if (live) extra.push(`<button class="btn btn-ghost btn-sm" data-act="quick-new">${icon('play')}New quick rack</button>`);
-  else if (fresh) extra.push(`<button class="btn btn-ghost btn-sm" data-act="lesson:straight-in">${icon('cap')}New to pool? 30-second lesson</button>`);
-  else {
-    if (oa !== 'nav' || ob !== 'career') extra.push(`<button class="btn btn-ghost btn-sm" data-act="nav:career">${icon('trophy')}Choose rival</button>`);
-    if (oa !== 'quick') extra.push(`<button class="btn btn-ghost btn-sm" data-act="quick">${icon('play')}Quick rack</button>`);
-  }
-  const upNext = `<section class="card up-next" aria-label="Up next">${pic}<div class="un-text"><span class="kicker">${esc(kicker)}</span><b class="un-title">${esc(obj.label)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</div><button class="btn btn-primary" data-act="${esc(act)}">${esc(label)} ${icon('play')}</button>${extra.length ? `<div class="un-more">${extra.join('')}</div>` : ''}</section>`;
-  // one objective (next venue) beside one achievable goal
+  // the Journal stays one tap away from Home when no scene is waiting
+  if (!badge && !pending && !fresh) badge = `<button class="un-badge quiet pill-hit" data-act="nav:story">${icon('star')}<span>Journal</span></button>`;
+  const alt = live
+    ? `<button class="btn btn-ghost btn-sm" data-act="quick-new">${icon('play')}New quick rack</button>`
+    : fresh
+      ? `<button class="btn btn-ghost btn-sm" data-act="lesson:straight-in">${icon('cap')}New to pool? 30-second lesson</button>`
+      : oa !== 'quick'
+        ? `<button class="btn btn-ghost btn-sm" data-act="quick">${icon('play')}Quick rack</button>`
+        : '';
+  const upNext = `<section class="card up-next" aria-label="Up next">${pic}<div class="un-text"><span class="kicker">${esc(kicker)}</span><b class="un-title">${esc(title)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</div>${badge}<button class="btn btn-primary btn-lg is-hero" data-act="${esc(act)}">${esc(label)} ${icon('play')}</button>${alt ? `<div class="un-more">${alt}</div>` : ''}</section>`;
+  // Progress: next venue bar and the pinned goal on one card
   const nv = lv.nextVenue;
   const objective = nv
     ? `<button class="card objective" data-act="visit-next"><span class="thumb" style="background:${bg(nv.art)}"></span><span class="info"><span class="kicker">Level ${lv.level} · next venue</span><span class="label">${esc(nv.name)}</span><span class="muted small tnum">${s.xp.toLocaleString()} / ${nv.xp.toLocaleString()} XP · ${(nv.xp - s.xp).toLocaleString()} to go</span>${bar(s.xp - (VENUES[VENUES.indexOf(nv) - 1]?.xp ?? 0), nv.xp - (VENUES[VENUES.indexOf(nv) - 1]?.xp ?? 0))}</span></button>`
@@ -208,34 +253,28 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
     const sug = suggestedGoal(s);
     if (sug) goalLine = `<button class="goal-line" data-act="pin:${sug}"><span class="dot off"></span><span>Pin a goal: <b>${esc(goal(sug)!.name)}</b></span>${icon('target')}</button>`;
   }
-  const recLine = rec && !fresh && !(rec.act.startsWith('career-rival') && !live) ? `<button class="goal-line" data-act="${rec.act}"><span class="dot rec"></span><span><b>${esc(rec.title)}</b> · ${esc(rec.detail)}</span>${icon('right')}</button>` : '';
-  // grouped modes: every row is icon + name + one plain line saying what it is
-  const row = (act: string, ic: string, name: string, line: string, cls = '') => `<button class="mode-row${cls}" data-act="${act}"><span class="mr-ico" aria-hidden="true">${icon(ic)}</span><span class="mr-txt"><b>${name}</b><small>${line}</small></span>${icon('right')}</button>`;
+  // Modes: a fixed 2×3 grid. Features fill their own tile through a slot; a locked tile says how it opens.
   const goldNights = Object.values(s.nights).filter((r) => r.best >= 3).length;
-  const playSlot = slot('home-play', s);
-  // Ranked hides its entry until the first finished rack: say so instead of leaving the mode invisible
-  const rankedLocked = !playSlot.includes('rk-home') && s.stats.racks === 0 && s.onboarding.tutorial !== 'pending' ? `<div class="mode-row locked" role="note"><span class="mr-ico" aria-hidden="true">${icon('lock')}</span><span class="mr-txt"><b>Ranked Rivals</b><small>Rated racks against the cast · opens after your first rack</small></span><span></span></div>` : '';
-  const modes = `<section class="home-sec" aria-labelledby="hs-modes"><h2 class="section-h" id="hs-modes">More ways to play</h2><div class="mode-list">
-      ${playSlot}${rankedLocked}
-      ${row('nav:nights', 'star', 'Club Nights', s.nightRun ? `Resume ${esc(night(s.nightRun.nightId)!.name)} · encounter ${s.nightRun.index + 1} of 3` : `Three quick shot challenges · <span class="tnum">${goldNights}/${NIGHTS.length}</span> Gold`, ' mr-nights')}
-      ${row('nav:versus', 'club', 'Local Versus', 'Two players take turns on this device', ' mr-versus')}
-    </div></section>`;
   const cleared = LESSONS.filter((l) => s.lessons[l.id]?.cleared).length;
-  const practise = `<section class="home-sec" aria-labelledby="hs-learn"><h2 class="section-h" id="hs-learn">Learn and practise</h2><div class="learn-row">
-      <button class="learn-tile lt-academy" data-act="nav:academy">${icon('cap')}<b>Academy</b><small class="tnum">${cleared}/${LESSONS.length} drills</small></button>
-      <button class="learn-tile lt-practice" data-act="practice">${icon('cue')}<b>Practice</b><small>Free table</small></button>
-      <button class="learn-tile lt-break" data-act="nav:breaklab">${icon('target')}<b>Break Lab</b><small>The break</small></button>
-    </div></section>`;
-  const daily = dailyCard(s);
+  const openNights = NIGHTS.filter((n) => s.xp >= n.xp).length;
+  const tiles = [
+    slot('mode-ranked', s) || modeTile({ act: 'nav:ranked', ic: 'trophy', name: 'Ranked', verb: 'Rated racks', state: 'After 1st rack', locked: true }),
+    modeTile({ act: 'nav:nights', ic: 'star', name: 'Club Nights', verb: 'Beat 3 shots', state: s.nightRun ? 'Resume' : `${goldNights}/${NIGHTS.length} Gold`, hot: !!s.nightRun, locked: !openNights }),
+    slot('mode-tours', s) || modeTile({ act: 'tr-list', ic: 'star', name: 'Tours', verb: 'Three stops', state: 'Locked', locked: true }),
+    modeTile({ act: 'nav:academy', ic: 'cap', name: 'Academy', verb: 'Practise a skill', state: `${cleared}/${LESSONS.length}` }),
+    slot('mode-workshop', s) || modeTile({ act: 'ws-open', ic: 'brush', name: 'Workshop', verb: 'Build a shot', state: 'Build' }),
+    slot('mode-versus', s) || modeTile({ act: 'nav:versus', ic: 'club', name: 'Versus', verb: 'Pass and play', state: '2 players' }),
+  ].join('');
+  const modes = pending ? '' : `<section class="home-sec home-modes" aria-labelledby="hs-modes"><h2 class="section-h" id="hs-modes">Modes</h2><div class="mode-grid stagger">${tiles}</div></section>`;
+  const today = todayStrip(s);
   return `<div class="screen home has-nav">
     <div class="home-band" style="background:${bg('home_room')};background-size:cover;background-position:center 30%">${roomProps(s, 'home')}${greeting(s)}<div class="home-band-top"><button class="icon-btn sound-btn${s.settings.muted ? ' off' : ''}" data-act="sound-toggle" aria-label="${s.settings.muted ? 'Sound is off: tap to turn it on' : 'Sound is on: tap to mute'}" aria-pressed="${!s.settings.muted}">${icon(s.settings.muted ? 'mute' : 'sound')}</button>${wordmark()}<button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div></div>
     <div class="column">
       ${wallet(s)}
       ${upNext}
-      ${slot('home-story', s)}
-      ${fresh ? practise + modes : modes + practise}
-      ${daily ? `<section class="home-sec" aria-labelledby="hs-today"><h2 class="section-h" id="hs-today">Today</h2>${daily}</section>` : ''}
-      <section class="home-sec" aria-labelledby="hs-prog"><h2 class="section-h" id="hs-prog">Your progress</h2>${objective}${slot('home-goals', s) || goalLine + recLine}</section>
+      ${today}
+      ${modes}
+      <section class="home-sec home-prog" aria-labelledby="hs-prog"><h2 class="section-h" id="hs-prog">Progress</h2>${objective}${slot('home-goals', s) || goalLine}</section>
       ${storageOk ? '' : `<p class="muted small center">This browser view can't save progress. Full racks still play this session.</p>`}
     </div>
     ${bottomNav('play')}
@@ -244,10 +283,35 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
 }
 
 // ---------------------------------------------------------------- daily table
+/** Home's compact Today strip: three quest rings and the chest; the full list opens as a sheet */
+export function todayStrip(s: SaveData): string {
+  const d = s.daily;
+  if (d.quests.length !== 3 || s.onboarding.tutorial === 'pending') return '';
+  const claimed = d.quests.filter((q) => q.claimed).length;
+  const rings = d.quests
+    .map((q, i) => {
+      const done = q.progress >= q.need;
+      const ready = done && !q.claimed;
+      const pct = Math.max(0, Math.min(1, q.progress / Math.max(1, q.need)));
+      const inner = q.claimed ? icon('check') : ready ? `<b class="tnum">+${DAILY.quest.coins}</b>` : `<b class="tnum">${Math.min(q.progress, q.need)}/${q.need}</b>`;
+      return `<button class="td-ring${q.claimed ? ' done' : ready ? ' ready' : ''}" data-act="${ready ? `daily-claim:${i}` : 'daily-sheet'}" aria-label="${esc(questText(q))}: ${q.claimed ? 'claimed' : ready ? `claim ${DAILY.quest.coins} coins` : `${Math.min(q.progress, q.need)} of ${q.need}`}"><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${(94.2 * pct).toFixed(1)} 94.2"/></svg>${inner}</button>`;
+    })
+    .join('');
+  const ready = chestReady(d);
+  const chest = `<button class="td-chest${d.chest ? ' opened' : ready ? ' ready' : ''}" data-act="${!d.chest && ready ? 'daily-chest' : 'daily-sheet'}" aria-label="${d.chest ? 'Chest opened. Come back tomorrow' : ready ? 'Open the daily chest' : `Daily chest: ${claimed} of 3 quests claimed`}"><span class="chest-ico" aria-hidden="true"></span></button>`;
+  return `<section class="card today" aria-label="Today"><button class="td-head" data-act="daily-sheet"><span class="kicker">Today</span><b class="tnum">${claimed}/3 quests</b><small>${d.streak ? `${icon('flame')}<span class="tnum">${d.streak}</span>-day streak` : 'See the quests'}</small></button><div class="td-rings">${rings}</div>${chest}</section>`;
+}
+
+/** the Today strip's sheet: the three quests and the chest in full */
+export function dailySheet(s: SaveData): string {
+  return `<div class="sheet-wrap" data-sheet="daily"><div class="card sheet daily-sheet" role="dialog" aria-modal="true" aria-label="Today">${dailyCard(s)}<button class="btn btn-ghost" data-act="close-sheet">Close</button></div></div>`;
+}
+
 export function dailyCard(s: SaveData): string {
   const d = s.daily;
   if (d.quests.length !== 3 || s.onboarding.tutorial === 'pending') return '';
   const claimed = d.quests.filter((q) => q.claimed).length;
+  // quests track themselves: a row only carries a button when there is something to claim
   const rows = d.quests
     .map((q, i) => {
       const done = q.progress >= q.need;
@@ -255,7 +319,7 @@ export function dailyCard(s: SaveData): string {
         ? `<span class="chip open sm">${icon('check')}+${DAILY.quest.coins}</span>`
         : done
           ? `<button class="btn btn-primary btn-sm claim" data-act="daily-claim:${i}">Claim ${DAILY.quest.coins}</button>`
-          : `<button class="btn btn-ghost btn-sm" data-act="${questAct(q)}" aria-label="Go: ${esc(questText(q))}">Go</button>`;
+          : `<span class="reward-pill tnum"><i class="coin sm"></i>${DAILY.quest.coins}</span>`;
       return `<li class="q-row${q.claimed ? ' claimed' : done ? ' ready' : ''}"><span class="q-body"><b>${esc(questText(q))}</b>${bar(q.progress, q.need)}<small class="tnum">${Math.min(q.progress, q.need)} / ${q.need}</small></span>${btn}</li>`;
     })
     .join('');
@@ -308,14 +372,18 @@ export function careerScreen(s: SaveData, ui: CareerUi): string {
   const cupCard = c
     ? `<button class="card cup-card" data-act="cup:${c.id}"><i class="trophy${s.trophies.includes(c.trophy) ? '' : ' dim'}"></i><span><b>${esc(c.name)}</b><span class="muted small">${esc(cupFormat(c.id))}${run ? ` · in progress ${run.wins}–${run.losses}` : s.cupsWon.includes(c.id) ? ' · title won' : ''}</span></span>${icon('right')}</button>`
     : '';
-  const all = VENUES.map((x) => {
+  // V10: venue lists scale: every open venue, the next one to open, then one line for the rest
+  const sortedV = [...VENUES].sort((x, y) => x.xp - y.xp);
+  const firstShut = sortedV.findIndex((x) => s.xp < x.xp);
+  const shownV = firstShut < 0 ? sortedV : sortedV.slice(0, firstShut + 1);
+  const restV = firstShut < 0 ? 0 : sortedV.length - shownV.length;
+  const all = shownV.map((x) => {
     const o = s.xp >= x.xp;
     return `<li><button class="all-row${o ? '' : ' locked'}" data-act="${o ? `venue:${x.id}` : 'noop'}" ${o ? '' : 'aria-disabled="true"'}><span class="mini-pic" style="background:${bg(x.art)}"></span><span><b>${esc(x.name)}</b><small class="tnum">${o ? `${venueLedger(s, x.id).done}/${venueLedger(s, x.id).total} complete` : `Opens at ${x.xp.toLocaleString()} XP`}</small></span>${o ? icon('right') : icon('lock')}</button></li>`;
   }).join('');
   const rv = rival(ui.rival);
   return `<div class="screen has-nav has-cta"><div class="column">
-    ${topBar('Career')}
-    ${wallet(s)}
+    ${screenHeader({ title: 'Career', right: 'wallet', coins: s.coins })}
     <p class="screen-hint">Beat the rivals in each venue for coins and XP. XP opens new venues; each venue's cup is its final test.</p>
     <div class="venue-hero${room ? ' v8-room' : ''}" style="background:${bg(v.art)}${room ? `;--room-bg:${room.bg};--room-ink:${room.ink};--room-accent:${room.accent};--room-glow:${room.glow}` : ''}"><div class="vh-text"><span class="kicker">Venue</span><span class="vh-name">${esc(v.name)}</span><span class="muted small">${esc(v.blurb)}</span></div><button class="ledger-pill${led.complete ? ' complete' : ''}" data-act="ledger:${v.id}" aria-label="Venue completion ${led.done} of ${led.total}">${led.complete ? icon('check') : `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${(94.2 * led.done) / Math.max(1, led.total)} 94.2"/></svg>`}<span class="tnum">${led.done} of ${led.total}</span></button></div>
     ${open.length > 1 ? `<div class="chip-row" role="group" aria-label="Open venues">${chips}</div>` : ''}
@@ -324,7 +392,7 @@ export function careerScreen(s: SaveData, ui: CareerUi): string {
     ${cupCard}
     ${slot('career-venue', s)}
     ${nv ? `<div class="card next-venue"><span class="mini-pic" style="background:${bg(nv.art)}"></span><span><span class="kicker">Next venue</span><b>${esc(nv.name)}</b><span class="muted small tnum">${(nv.xp - s.xp).toLocaleString()} XP to go · ${esc(nv.opens.split(',')[0])}</span>${bar(s.xp, nv.xp)}</span></div>` : ''}
-    <details class="all-venues" ${ui.allOpen ? 'open' : ''}><summary>All venues</summary><ul>${all}</ul></details>
+    <details class="all-venues" ${ui.allOpen ? 'open' : ''}><summary>All venues <small class="tnum">${open.length}/${VENUES.length} open</small></summary><ul>${all}${restV ? `<li class="muted small all-more tnum">${restV} more venue${restV === 1 ? '' : 's'} open as you level up</li>` : ''}</ul></details>
     <div class="spacer"></div>
     <div class="sticky-cta"><button class="btn btn-primary" data-act="career-play">Play ${esc(rv.name)} ${icon('play')}</button></div>
   </div>${bottomNav('career')}</div>`;
@@ -346,25 +414,36 @@ const CATS: [Lesson['cat'], string][] = [
 export function academyScreen(s: SaveData): string {
   const next = LESSONS.find((l) => isVenueOpen(s, l.venue) && !s.lessons[l.id]?.cleared);
   const cleared = LESSONS.filter((l) => s.lessons[l.id]?.cleared).length;
+  const drillCard = (l: Lesson): string => {
+    const open = isVenueOpen(s, l.venue);
+    const rec = s.lessons[l.id];
+    const isNext = next?.id === l.id;
+    const state = rec?.cleared ? `<span class="chip open sm">${icon('check')}Cleared</span>` : isNext ? `<span class="chip gold sm">Up next</span>` : open ? `<span class="reward-pill tnum"><i class="coin sm"></i>${ECONOMY.academyFirst.coins}</span>` : `<span class="chip locked sm">${icon('lock')}<span class="tnum">${venue(l.venue).xp.toLocaleString()}</span> XP</span>`;
+    return `<button class="drill${open ? '' : ' locked'}${isNext ? ' next' : ''}" data-act="${open ? `lesson:${l.id}` : 'noop'}" ${open ? '' : 'aria-disabled="true"'}>
+          ${ballChip(lessonBall(l), !!rec?.cleared)}
+          <span class="d-body"><b>${esc(l.name)}</b><small>${esc(l.text)}</small><small class="meta">${open ? esc(venue(l.venue).name) : `Opens with ${esc(venue(l.venue).name)}`}${l.precision === 'precise' ? ' · precise aim' : ''}${rec ? ` · ${rec.cleared ? 'cleared' : 'not yet'} · ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}` : ''}</small></span>${state}
+        </button>`;
+  };
+  // V10: each skill shows what is playable plus the next drill to open; everything later folds into one row
+  const later: Lesson[] = [];
   const groups = CATS.map(([cat, name]) => {
     const ls = LESSONS.filter((l) => l.cat === cat);
-    return `<h2 class="section-h">${name} <small class="tnum">${ls.filter((l) => s.lessons[l.id]?.cleared).length}/${ls.length}</small></h2><div class="drill-list">${ls
-      .map((l) => {
-        const open = isVenueOpen(s, l.venue);
-        const rec = s.lessons[l.id];
-        const state = rec?.cleared ? `<span class="chip open sm">${icon('check')}Cleared</span>` : next?.id === l.id ? `<span class="chip gold sm">Up next</span>` : open ? `<span class="reward-pill tnum"><i class="coin sm"></i>${ECONOMY.academyFirst.coins}</span>` : `<span class="chip locked sm">${icon('lock')}${esc(venue(l.venue).name)}</span>`;
-        const isNext = next?.id === l.id;
-        return `<button class="drill${open ? '' : ' locked'}${isNext ? ' next' : ''}" data-act="${open ? `lesson:${l.id}` : 'noop'}" ${open ? '' : 'aria-disabled="true"'}>
-          ${ballChip(lessonBall(l), !!rec?.cleared)}
-          <span class="d-body"><b>${esc(l.name)}</b><small>${esc(l.text)}</small><small class="meta">${open ? esc(venue(l.venue).name) : `<span class="unlock">Opens with ${esc(venue(l.venue).name)} at <span class="tnum">${venue(l.venue).xp.toLocaleString()}</span> XP</span>`}${l.precision === 'precise' ? ' · precise aim' : ''}${rec ? ` · best: ${rec.cleared ? 'cleared' : 'not yet'} · ${rec.tries} ${rec.tries === 1 ? 'try' : 'tries'}` : ''}</small></span>${state}
-        </button>`;
-      })
-      .join('')}</div>`;
+    const open = ls.filter((l) => isVenueOpen(s, l.venue));
+    const locked = ls.filter((l) => !isVenueOpen(s, l.venue)).sort((x, y) => venue(x.venue).xp - venue(y.venue).xp);
+    later.push(...locked.slice(1));
+    const shown = [...open, ...locked.slice(0, 1)];
+    return `<h2 class="section-h">${name} <small class="tnum">${ls.filter((l) => s.lessons[l.id]?.cleared).length}/${ls.length}</small></h2><div class="drill-list stagger">${shown.map(drillCard).join('')}</div>`;
   }).join('');
+  later.sort((x, y) => venue(x.venue).xp - venue(y.venue).xp);
+  const firstLater = later[0] ? venue(later[0].venue) : null;
+  const laterRow = later.length
+    ? `<details class="more-locked"><summary class="row-btn collapsed"><span class="rb-ico" aria-hidden="true">${icon('lock')}</span><span><b class="tnum">${later.length} more drills</b><small>Next opens at ${esc(firstLater!.name)} (<span class="tnum">${firstLater!.xp.toLocaleString()}</span> XP)</small></span>${icon('right')}</summary><div class="more-body drill-list">${later.map(drillCard).join('')}</div></details>`
+    : '';
   return `<div class="screen has-nav"><div class="column">
-    ${topBar('Academy', 'home')}
+    ${screenHeader({ title: 'Academy', back: 'nav:home' })}
     <div class="card acad-head"><div><b class="tnum">${cleared} of ${LESSONS.length} drills cleared</b><small>One skill per drill. First clears pay ${ECONOMY.academyFirst.coins} coins and ${ECONOMY.academyFirst.xp} XP; retries are free.</small>${bar(cleared, LESSONS.length)}</div><div class="acad-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="lesson:${next.id}" aria-label="${cleared ? 'Next drill' : 'Start'}: ${esc(next.name)}">${icon('play')}${cleared ? 'Next drill' : 'Start drills'}</button>` : ''}<button class="btn btn-secondary btn-sm" data-act="practice">${icon('cue')}Free practice</button><button class="btn btn-ghost btn-sm" data-act="nav:breaklab">${icon('target')}Break Lab</button></div></div>
     ${groups}
+    ${laterRow}
   </div>${bottomNav('play')}</div>`;
 }
 
@@ -403,7 +482,7 @@ function trimPreview(it: Item): string {
   if (!u) {
     try {
       const c = it.colors!;
-      const cv = bakeTable(0.5, { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia } });
+      const cv = bakeTable(0.5, { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia, sight: it.sight, cap: it.cap } });
       // a blob: URL keeps the multi-hundred-KB PNG out of every Club render's HTML string
       u = toBlobUrl(cv.toDataURL('image/png'));
     } catch {
@@ -435,72 +514,92 @@ export function swatch(it: Item): string {
   if (it.slot === 'sign') return `<img src="${art('wall_sign')}" alt="" class="sw-img">`;
   if (it.slot === 'prop' && it.art) return `<img src="${art(it.art)}" alt="" class="sw-img">`;
   if (it.slot === 'shelf') return `<span class="shelf-sw"><i class="trophy"></i><i class="trophy silver"></i></span>`;
-  if (it.slot === 'ferrule') return `<span class="cue-mini" style="background:linear-gradient(90deg,#3f78c8 0 6%,#d9b36a 6% 22%,#f0d9a8 22%)"></span>`;
-  if (it.slot === 'chalk') return `<span class="chalk-sw"></span>`;
+  // V10: chalk and ferrule swatches show the item's own color (colors.tip / colors.ferrule)
+  if (it.slot === 'ferrule') return `<span class="cue-mini" role="img" aria-label="${esc(it.name)} ferrule" style="background:linear-gradient(90deg,#3f78c8 0 6%,${it.colors?.ferrule ?? '#d9b36a'} 6% 22%,#f0d9a8 22%)"></span>`;
+  if (it.slot === 'chalk') return `<span class="chalk-sw" role="img" aria-label="${esc(it.name)} chalk"${it.colors?.tip ? ` style="background:linear-gradient(135deg,color-mix(in srgb,${it.colors.tip} 70%,#fff),${it.colors.tip})"` : ''}></span>`;
   if (it.slot === 'rail') return `<span class="felt-sw" style="background:#137d73;border-color:#d9b36a"></span>`;
   return '';
 }
 
-function tile(s: SaveData, it: Item, ui: ClubUi): string {
+/** Locker slots: what the player changes, grouped the way they think about it */
+const LOCKER: { id: string; name: string; slots: Item['slot'][] }[] = [
+  { id: 'cue', name: 'Cue', slots: ['cue'] },
+  { id: 'balls', name: 'Balls', slots: ['balls'] },
+  { id: 'felt', name: 'Felt', slots: ['felt'] },
+  { id: 'trim', name: 'Trim', slots: ['trim'] },
+  { id: 'card', name: 'Card', slots: ['emblem', 'frame'] },
+  { id: 'room', name: 'Room', slots: ['prop', 'sign', 'shelf'] },
+  { id: 'extras', name: 'Extras', slots: ['chalk', 'ferrule', 'rail'] },
+];
+function lockerGroup(ui: ClubUi): (typeof LOCKER)[number] {
+  const byFilter = LOCKER.find((g) => g.id === ui.filter);
+  if (byFilter) return byFilter;
+  const sel = ui.sel ? item(ui.sel) : undefined;
+  return (sel && LOCKER.find((g) => g.slots.includes(sel.slot))) || LOCKER[0];
+}
+
+/** one owned item in the Locker: tapping it equips it (or removes a removable piece) */
+function lockerTile(s: SaveData, it: Item): string {
   const st = itemState(s, it);
-  return `<button class="item${ui.sel === it.id ? ' sel' : ''} ${st.cls}" data-act="sel:${it.id}" aria-pressed="${ui.sel === it.id}" aria-label="${esc(it.name)}, ${esc(st.label)}">
+  const eq = st.cls === 'eq';
+  const act = eq ? st.action : `equip:${it.id}`;
+  return `<button class="item lk-item${eq ? ' sel eq' : ''}" data-act="${act}" aria-pressed="${eq}" aria-label="${esc(it.name)}${eq ? (act === 'noop' ? ', equipped' : ', equipped. Tap to remove') : '. Tap to equip'}">
     <span class="swatch">${swatch(it)}</span><span class="nm">${esc(it.name)}</span>
-    <span class="st">${st.cls === 'price' ? `<i class="coin sm"></i>${st.label}` : st.cls === 'locked' ? `${icon('lock')}${esc(st.label)}` : esc(st.label)}</span>
-    ${st.cls === 'eq' ? `<span class="tick">${icon('check')}</span>` : ''}
+    <span class="st">${eq ? `${icon('check')}${esc(st.label)}` : 'Equip'}</span>
   </button>`;
 }
 
-function hero(s: SaveData, it: Item): string {
+/** an item the player does not own yet, as one compact row: buy it in the Shop or see how it is earned */
+function lockerMissingRow(s: SaveData, it: Item): string {
   const st = itemState(s, it);
-  const felt = it.slot === 'felt' && s.equipped.felt !== 'felt-teal' ? `<button class="linkish" data-act="equip:felt-teal">Use Classic Teal (clearest balls)</button>` : '';
-  return `<div class="card item-hero ${st.cls}"><div class="hero-art">${swatch(it)}</div><div class="hero-text"><span class="kicker">${esc(it.slot === 'cue' ? (it.earn ? 'Signature finish' : 'Cue finish') : it.slot === 'trim' ? 'Table trim' : it.slot)} · ${esc(venue(it.venue).name)}</span><b>${esc(it.name)}</b><span class="muted small">${esc(st.note || it.desc)}</span></div><button class="btn ${st.action === 'noop' ? 'btn-ghost' : st.cls === 'price' ? 'btn-primary' : 'btn-secondary'} hero-btn" data-act="${st.action}" ${st.action === 'noop' ? 'aria-disabled="true"' : ''}>${esc(st.actionLabel)}</button>${felt}</div>`;
+  const act = it.price > 0 && st.cls !== 'locked' ? `sp-open:${it.id}` : st.action;
+  const line = it.price > 0 ? (st.cls === 'locked' ? st.label : `${it.price.toLocaleString()} coins in the Shop`) : it.earn?.text ?? it.desc;
+  return `<button class="row-btn lk-miss" data-act="${esc(act)}"${act === 'noop' ? ' aria-disabled="true"' : ''}><span class="rb-ico" aria-hidden="true">${icon(it.price > 0 ? (st.cls === 'locked' ? 'lock' : 'bag') : 'trophy')}</span><span><b>${esc(it.name)}</b><small>${esc(line)}</small></span>${act === 'noop' ? '' : icon('right')}</button>`;
+}
+
+function locker(s: SaveData, ui: ClubUi): string {
+  const g = lockerGroup(ui);
+  const eqCue = item(s.equipped.cue ?? 'cue-house') ?? item('cue-house')!;
+  const look = (['balls', 'felt', 'trim'] as const).map((sl) => item(s.equipped[sl] ?? '')?.name).filter(Boolean) as string[];
+  const preview = `<section class="card lk-preview" aria-label="Your equipped look">
+      <div class="lk-cue">${cueSvg(eqCue)}</div>
+      <div class="lk-look"><span class="kicker">Equipped</span><b>${esc(eqCue.name)}</b><small>${look.map(esc).join(' · ')}</small></div>
+      <button class="btn btn-secondary btn-sm" data-act="nav:studio">${icon('brush')}Preview and compare</button>
+    </section>`;
+  // loadouts: one tap applies a saved look; "Save look" fills the first empty slot
+  const los = [0, 1, 2].map((i) => s.loadouts[i]).map((lo, i) => (lo ? `<button class="chip-btn lk-lo" data-act="st-lo-apply:${i}">${icon('check')}${esc(lo.name)}</button>` : '')).join('');
+  const free = [0, 1, 2].find((i) => !s.loadouts[i]);
+  const saveLo = free !== undefined ? `<button class="chip-btn lk-lo add" data-act="st-lo-save:${free}">${icon('target')}Save this look</button>` : `<button class="chip-btn lk-lo add" data-act="nav:studio">Manage loadouts</button>`;
+  const loRow = `<div class="chip-row lk-los" role="group" aria-label="Loadouts">${los}${saveLo}</div>`;
+  // slot strip: what is equipped in each slot, and how many you own
+  const strip = LOCKER.map((x) => {
+    const own = ITEMS.filter((i) => x.slots.includes(i.slot) && s.owned.includes(i.id)).length;
+    const eq = item(s.equipped[x.slots[0]] ?? '');
+    return `<button class="lk-slot${x.id === g.id ? ' on' : ''}" data-act="filter:${x.id}" aria-pressed="${x.id === g.id}" aria-label="${x.name}: ${eq ? esc(eq.name) : 'none equipped'}, ${own} owned"><span class="lk-slot-sw" aria-hidden="true">${eq && x.id !== 'card' && x.id !== 'room' && x.id !== 'extras' ? swatch(eq) : icon(x.id === 'card' ? 'star' : x.id === 'room' ? 'home2' : 'cue')}</span><b>${x.name}</b><small class="tnum">${own}</small></button>`;
+  }).join('');
+  const all = ITEMS.filter((i) => g.slots.includes(i.slot));
+  const owned = all.filter((i) => s.owned.includes(i.id) || s.equipped[i.slot] === i.id).sort((a, b) => Number(s.equipped[b.slot] === b.id) - Number(s.equipped[a.slot] === a.id));
+  const missing = all.filter((i) => !owned.includes(i));
+  const felt = g.id === 'felt' && s.equipped.felt !== 'felt-teal' && s.owned.includes('felt-teal') ? `<button class="linkish lk-hint" data-act="equip:felt-teal">Use Classic Teal (clearest balls)</button>` : '';
+  const more = missing.length
+    ? `<details class="more-locked"><summary class="row-btn collapsed"><span class="rb-ico" aria-hidden="true">${icon('lock')}</span><span><b class="tnum">${missing.length} more ${esc(g.name.toLowerCase())} ${missing.length === 1 ? 'item' : 'items'}</b><small>Buy them in the Shop or earn them at the table</small></span>${icon('right')}</summary><div class="more-body">${missing.slice(0, 40).map((i) => lockerMissingRow(s, i)).join('')}${missing.length > 40 ? `<button class="row-btn" data-act="nav:shop"><span class="rb-ico" aria-hidden="true">${icon('bag')}</span><span><b>See the rest in the Shop</b><small class="tnum">${missing.length - 40} more</small></span>${icon('right')}</button>` : ''}</div></details>`
+    : '';
+  return `${preview}${loRow}
+    <div class="lk-strip" role="group" aria-label="Slots">${strip}</div>
+    <h2 class="section-h">${esc(g.name)} <small class="tnum">${owned.length} owned</small></h2>
+    ${felt}
+    <div class="grid-items lk-grid stagger">${owned.map((i) => lockerTile(s, i)).join('') || `<p class="muted small">Nothing here yet.</p>`}</div>
+    ${more}`;
 }
 
 export function clubScreen(s: SaveData, ui: ClubUi): string {
-  const tabs = ['cues', 'decor', 'goals', 'trophies'];
-  const TAB_NAMES: Record<string, string> = { cues: 'Cue Locker', decor: 'Decor', goals: 'Goals', trophies: 'Trophies' };
-  const TAB_HINTS: Record<string, string> = {
-    cues: 'Tap a cue to see it, then buy or equip it. Earned cues say exactly where they come from.',
-    decor: 'Table trim, cloth, ball sets and your lounge. Equipped pieces show in your next rack.',
-    goals: 'Pin one goal and Home tracks it for you. Progress is kept when you switch.',
-    trophies: 'Technique medals, cup trophies and your records.',
-  };
-  const tabBar = `<div class="tabs" role="tablist" aria-label="Club sections">${tabs.map((t) => `<button class="tab${ui.tab === t ? ' on' : ''}" role="tab" aria-selected="${ui.tab === t}" data-act="tab:${t}">${TAB_NAMES[t] ?? esc(t)}</button>`).join('')}</div><p class="screen-hint">${TAB_HINTS[ui.tab] ?? ''}</p>`;
+  // V10: the Club is the Locker (only what you own, by slot), plus Goals and Trophies. Buying lives in the Shop.
+  const tab = ui.tab === 'goals' || ui.tab === 'trophies' ? ui.tab : 'locker';
+  const tabs: [string, string][] = [['locker', 'Locker'], ['goals', 'Goals'], ['trophies', 'Trophies']];
+  const tabBar = `<div class="tabs" role="tablist" aria-label="Club sections">${tabs.map(([t, n]) => `<button class="tab${tab === t ? ' on' : ''}" role="tab" aria-selected="${tab === t}" data-act="tab:${t}">${n}</button>`).join('')}</div>`;
   let body = '';
-  if (ui.tab === 'cues') {
-    const cues = ITEMS.filter((i) => i.slot === 'cue' || i.slot === 'ferrule');
-    const finishes = cues.filter((c) => c.slot === 'cue');
-    const owned = finishes.filter((c) => s.owned.includes(c.id)).length;
-    const filters: [string, string][] = [['all', 'All'], ['owned', 'Owned'], ['shop', 'Shop'], ['earned', 'Earned']];
-    const pass = (c: Item) => ui.filter === 'all' || (ui.filter === 'owned' && s.owned.includes(c.id)) || (ui.filter === 'shop' && c.price > 0 && !s.owned.includes(c.id)) || (ui.filter === 'earned' && !!c.earn);
-    const sel = item(ui.sel ?? '') && item(ui.sel!)!.slot === 'cue' ? item(ui.sel!)! : item(s.equipped.cue ?? 'cue-house')!;
-    const shelves: [string, Item[]][] = VENUES.map((v) => [v.name, cues.filter((c) => c.venue === v.id && !(c.earn?.kind === 'track')) ] as [string, Item[]]);
-    shelves.push(['Technique finishes', cues.filter((c) => c.earn?.kind === 'track')]);
-    body = `${hero(s, sel)}
-      <div class="chip-row">${filters.map(([f, l]) => `<button class="chip-btn${ui.filter === f ? ' on' : ''}" data-act="filter:${f}">${l}</button>`).join('')}<span class="muted small tnum count" aria-label="${owned} of ${finishes.length} cue finishes collected">${owned}/${finishes.length}</span></div>
-      ${shelves
-        .map(([name, list]) => {
-          const shown = list.filter(pass);
-          if (!shown.length) return '';
-          return `<h2 class="section-h">${esc(name)}</h2><div class="grid-items">${shown.map((c) => tile(s, c, ui)).join('')}</div>`;
-        })
-        .join('')}`;
-  } else if (ui.tab === 'decor') {
-    const list = ITEMS.filter((i) => !['cue', 'ferrule'].includes(i.slot));
-    const sel = ui.sel && item(ui.sel) && list.includes(item(ui.sel)!) ? item(ui.sel)! : null;
-    const sets = DECOR_SETS.map((d) => {
-      const L = venueLedger(s, d.venue);
-      return `<button class="set-row-btn" data-act="ledger:${d.venue}"><span><b>${esc(d.name)}</b><small>${esc(item(d.felt)!.name)} felt · ${esc(item(d.prop)!.name)}</small></span><span class="tnum muted small">${L.done}/${L.total}</span></button>`;
-    }).join('');
-    body = `${sel ? hero(s, sel) : `<div class="club-room" style="background:${bg('home_room')};background-size:cover;background-position:center 30%">${roomProps(s, 'room')}${s.equipped.shelf ? `<div class="shelf">${s.trophies.map(() => '<i class="trophy"></i>').join('')}</div>` : ''}</div>`}
-      ${['trim', 'felt', 'balls', 'emblem', 'frame', 'prop', 'sign', 'shelf', 'chalk', 'rail']
-        .map((slot) => {
-          const items = list.filter((i) => i.slot === slot);
-          return items.length ? `<h2 class="section-h">${{ trim: 'Table trim', felt: 'Felts', balls: 'Ball sets', emblem: 'Player card · emblems', frame: 'Player card · frames', prop: 'Room pieces', sign: 'Sign', shelf: 'Shelf', chalk: 'Chalk', rail: 'Rail trim' }[slot]}</h2><div class="grid-items">${items.map((i) => tile(s, i, ui)).join('')}</div>` : '';
-        })
-        .join('')}
-      <h2 class="section-h">Venue decor sets</h2><div class="card list-card">${sets}</div>`;
-  } else if (ui.tab === 'goals') {
+  if (tab === 'locker') body = locker(s, ui);
+  else if (tab === 'goals') {
     body =
       GOALS.map((g) => {
         const v = goalView(s, g.id)!;
@@ -510,12 +609,12 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
         const owned = !!rw && s.owned.includes(rw.id);
         const equipped = !!rw && s.equipped[rw.slot] === rw.id;
         let act: string;
-        if (g.kind === 'coins' && rw && !owned && v.available && s.coins >= rw.price && rw.price > 0) act = `<button class="btn btn-primary sm" data-act="buy-equip:${rw.id}">Buy · ${rw.price}</button>`;
-        else if (rw && owned && !equipped && rw.slot === 'sign') act = `<button class="btn btn-primary sm" data-act="apply-sign">Hang it</button>`;
-        else if (rw && owned && !equipped && (g.kind === 'coins' || g.kind === 'racks' || g.kind === 'track')) act = `<button class="btn btn-secondary sm" data-act="equip:${rw.id}">${rw.slot === 'cue' ? 'Equip' : rw.slot === 'shelf' ? 'Place' : 'Use'}</button>`;
+        if (g.kind === 'coins' && rw && !owned && v.available && s.coins >= rw.price && rw.price > 0) act = `<button class="btn btn-primary btn-sm" data-act="buy-equip:${rw.id}">Buy · ${rw.price}</button>`;
+        else if (rw && owned && !equipped && rw.slot === 'sign') act = `<button class="btn btn-secondary btn-sm" data-act="apply-sign">Hang it</button>`;
+        else if (rw && owned && !equipped && (g.kind === 'coins' || g.kind === 'racks' || g.kind === 'track')) act = `<button class="btn btn-secondary btn-sm" data-act="equip:${rw.id}">${rw.slot === 'cue' ? 'Equip' : rw.slot === 'shelf' ? 'Place' : 'Use'}</button>`;
         else if (v.done) act = `<span class="chip open sm">${icon('check')}Done</span>`;
         else if (!v.available) act = `<span class="chip locked sm">${icon('lock')}${esc(venue(g.venue).name)}</span>`;
-        else act = pinned ? `<button class="btn btn-ghost sm" data-act="pin:none" aria-pressed="true">${icon('target')}Pinned</button>` : `<button class="btn btn-secondary sm" data-act="pin:${g.id}">Pin</button>`;
+        else act = pinned ? `<button class="btn btn-ghost btn-sm" data-act="pin:none" aria-pressed="true">${icon('target')}Pinned</button>` : `<button class="btn btn-secondary btn-sm" data-act="pin:${g.id}">Pin</button>`;
         const ready = g.kind === 'coins' && !owned && v.value >= v.need;
         return `<div class="card goal-row${pinned ? ' hl' : ''}${v.done ? ' done' : ''}${ready ? ' ready' : ''}">${goalArt(s, g.id)}<span class="g-body"><b>${esc(g.name)}</b><small class="tnum">${ready ? 'Ready to buy' : esc(v.label)}</small>${bar(v.value, v.need)}<small>${esc(g.desc)}</small></span>${act}</div>`;
       }).join('') + `<p class="muted small center">Pin one goal at a time. Progress is kept when you switch.</p>`;
@@ -534,10 +633,8 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
     body = `<h2 class="section-h">Technique tracks</h2>${tracks}<h2 class="section-h">Cup trophies</h2>${cupsHtml}
       <h2 class="section-h">Records</h2><div class="card records tnum"><span><b>${s.records.bestRun}</b><small>Best run</small></span><span><b>${s.records.fastestWin || '–'}</b><small>Fastest win (shots)</small></span><span><b>${beaten}/${RIVALS.length}</b><small>Rivals beaten</small></span><span><b>${s.stats.wins}–${s.stats.losses}</b><small>Racks won–lost</small></span></div>`;
   }
-  return `<div class="screen has-nav"><div class="column">
-    ${topBar('My Club')}
-    ${wallet(s)}
-    ${slot('club-shop', s)}${slot('club-top', s)}
+  return `<div class="screen has-nav club"><div class="column">
+    ${screenHeader({ title: 'My Club', right: 'wallet', coins: s.coins })}
     ${tabBar}
     ${body}
   </div>${bottomNav('club')}</div>`;
@@ -546,6 +643,12 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
 // ---------------------------------------------------------------- settings
 function seg(name: string, value: string, opts: [string, string][]): string {
   return `<div class="seg" role="radiogroup" aria-label="${name}">${opts.map(([v, l]) => `<button role="radio" aria-checked="${v === value}" class="${v === value ? 'on' : ''}" data-act="set:${name}:${v}">${l}</button>`).join('')}</div>`;
+}
+
+/** a boolean setting as a switch (right = on); `invert` for settings stored as their opposite (Sound = !muted) */
+function toggle(name: string, label: string, on: boolean, invert = false): string {
+  const next = invert ? String(on) : String(!on);
+  return `<div class="set-row"><label id="sw-${name}">${label}</label><button class="switch" role="switch" aria-checked="${on}" aria-labelledby="sw-${name}" data-act="set:${name}:${next}"></button></div>`;
 }
 
 function slider(key: string, label: string, v: number): string {
@@ -564,8 +667,8 @@ function progressNote(local: boolean, cloud?: string): string {
 
 export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: string; commit: string; target: string; exportText: string | null; msg: string; audio: string }): string {
   const st = s.settings;
-  return `<div class="screen"><div class="column">
-    ${topBar('Settings', 'back')}
+  return `<div class="screen settings has-nav"><div class="column">
+    ${screenHeader({ title: 'Settings', back: 'back' })}
     <h2 class="section-h">Controls</h2>
     <div class="card">
       <div class="set-row"><label>Shot control</label>${seg('input', st.input, [['pull', 'Pull strip'], ['shoot', 'Power + Shoot']])}</div>
@@ -573,37 +676,44 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: 
       <div class="set-row"><label>Controls side</label>${seg('hand', st.hand, [['left', 'Left'], ['right', 'Right']])}</div>
       <div class="set-row"><label>Aim guide</label>${seg('guide', st.guide, [['full', 'Full'], ['short', 'Short'], ['pro', 'Pro']])}</div>
       <div class="set-row"><label>Rival pace</label>${seg('rivalPace', st.rivalPace, [['quick', 'Quick'], ['normal', 'Normal']])}</div>
-      <div class="set-row"><label>Haptics</label>${seg('haptics', String(st.haptics), [['false', 'Off'], ['true', 'On']])}</div>
+      ${toggle('haptics', 'Haptics', !!st.haptics)}
     </div>
     <h2 class="section-h">Display</h2>
     <div class="card">
       <div class="set-row"><label>Motion</label>${seg('motion', st.motion, [['system', 'System'], ['reduced', 'Reduced'], ['full', 'Full']])}</div>
       <div class="set-row"><label>Quality</label>${seg('quality', st.quality, [['auto', 'Auto'], ['high', 'High'], ['low', 'Battery']])}</div>
-      <div class="set-row"><label>Table Clarity</label>${seg('clarity', String(!!st.clarity), [['false', 'Off'], ['true', 'On']])}</div>
+      ${toggle('clarity', 'Table Clarity', !!st.clarity)}
       <p class="muted small preview">Bolder ball outlines, ringed stripes and darker numbers, plus a higher-contrast aim guide. Works with every ball set and cloth.</p>
-      <div class="set-row"><label>Performance stats</label>${seg('showStats', String(st.showStats), [['false', 'Off'], ['true', 'On']])}</div>
+      ${toggle('showStats', 'Performance stats', !!st.showStats)}
     </div>
     <h2 class="section-h">Audio</h2>
     <div class="card audio-card${st.muted ? ' is-muted' : ''}">
-      <div class="set-row"><label>Sound</label>${seg('muted', String(st.muted), [['false', 'On'], ['true', 'Muted']])}</div>
+      ${toggle('muted', 'Sound', !st.muted, true)}
       ${slider('music', 'Music', st.music)}
       ${slider('sfx', 'Effects', st.sfx)}
       ${slider('ambience', 'Ambience', st.ambience)}
       <p class="muted small preview audio-state">${info.audio}</p>
-      <div class="set-row"><label>Coach voice</label>${seg('voice', String(st.voice), [['true', 'On'], ['false', 'Off']])}</div>
-      <button class="btn btn-secondary" data-act="now-playing">${icon('note')}Now Playing · music and credits</button>
+      ${toggle('voice', 'Coach voice', !!st.voice)}
+      <button class="row-btn set-link" data-act="now-playing"><span class="rb-ico" aria-hidden="true">${icon('note')}</span><span><b>Music and credits</b><small>Preview every track</small></span>${icon('right')}</button>
     </div>
     <h2 class="section-h">Save</h2>
     <div class="card">
       <div class="set-row"><label>Progress</label><span class="muted small">${progressNote(info.storageOk, info.cloud)}</span></div>
-      <div class="set-row"><button class="btn btn-ghost sm" data-act="export">Export save</button><button class="btn btn-ghost sm" data-act="import">Import save</button></div>
+      <div class="set-row set-btns"><button class="btn btn-secondary btn-sm" data-act="export">Export save</button><button class="btn btn-secondary btn-sm" data-act="import">Import save</button></div>
       ${info.exportText !== null ? `<textarea id="savebox" aria-label="Save code">${esc(info.exportText)}</textarea><p class="muted small">Copy this code to move progress between the hosted game and the mobile file, or paste a code and press Import.</p>` : ''}
       ${info.msg ? `<p class="muted small warn">${esc(info.msg)}</p>` : ''}
-      <div class="set-row"><button class="btn btn-ghost sm" data-act="tutorial-replay">Replay tutorial with Velvet</button></div>
-      <div class="set-row"><button class="btn btn-ghost sm" data-act="rules">Rules</button><button class="btn btn-ghost sm danger" data-act="reset">Reset progress</button></div>
+    </div>
+    <h2 class="section-h">Help</h2>
+    <div class="card set-list">
+      <button class="row-btn set-link" data-act="rules"><span class="rb-ico" aria-hidden="true">${icon('info')}</span><span><b>Rules of 8-ball</b><small>Fouls, the break and calling the 8</small></span>${icon('right')}</button>
+      <button class="row-btn set-link" data-act="tutorial-replay"><span class="rb-ico" aria-hidden="true">${icon('cap')}</span><span><b>Replay the tutorial</b><small>A short rack with Velvet</small></span>${icon('right')}</button>
+    </div>
+    <h2 class="section-h">Danger zone</h2>
+    <div class="card set-list">
+      <button class="row-btn set-link danger" data-act="reset"><span class="rb-ico" aria-hidden="true">${icon('retry')}</span><span><b>Reset progress</b><small>Erases coins, XP, items and records. Asks first.</small></span>${icon('right')}</button>
     </div>
     <p class="foot-note">Rackside ${esc(info.target)} build · ${esc(info.commit)}</p>
-  </div></div>`;
+  </div>${bottomNav('play')}</div>`;
 }
 
 // ---------------------------------------------------------------- results
@@ -623,7 +733,10 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
   const rv = r.rivalId ? rival(r.rivalId) : null;
   const heroArt = r.kind !== 'rack' ? 'home_room' : venue(rv?.venue ?? 'neighborhood').art;
   const won = r.outcome === 'win' || r.outcome === 'cleared';
-  const gains = `<div class="gains"><div class="gain card"><i class="coin lg"></i><span><span class="big tnum" data-count="${r.coins}" data-prefix="+">+${r.coins}</span><span class="lbl">Coins</span></span></div><div class="gain card"><i class="xp lg">XP</i><span><span class="big tnum" data-count="${r.xp}" data-prefix="+">+${r.xp}</span><span class="lbl">XP</span></span></div></div>${levelStrip(r)}`;
+  // V10: a concession pays nothing, so it shows no zero tiles and no "losses still pay" line
+  const conceded = r.outcome === 'conceded';
+  const tip = conceded ? 'Finish a rack, even a losing one, and it pays coins and XP.' : r.tip;
+  const gains = conceded && !r.coins && !r.xp ? '' : `<div class="gains"><div class="gain card"><i class="coin lg"></i><span><span class="big tnum" data-count="${r.coins}" data-prefix="+">+${r.coins}</span><span class="lbl">Coins</span></span></div><div class="gain card"><i class="xp lg">XP</i><span><span class="big tnum" data-count="${r.xp}" data-prefix="+">+${r.xp}</span><span class="lbl">XP</span></span></div></div>${levelStrip(r)}`;
   // one feature card: newest reward first, then venue, level, next unlock
   const earnedItems = r.earned.map((e) => item(e)).filter(Boolean) as Item[];
   let feature = '';
@@ -686,8 +799,8 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
   // headline: calm and specific (the table already shouted RACK WON)
   const head = r.kind === 'rack' ? (r.outcome === 'win' ? 'Victory' : r.outcome === 'conceded' ? 'Rack conceded' : 'Good game') : r.title;
   const progress = details.length
-    ? `<section class="card progress-card"><h2 class="pc-h">This ${r.kind === 'lesson' ? 'drill' : r.kind === 'night' ? 'Night' : 'rack'}</h2><ul>${details.slice(0, 4).map((d) => `<li>${d}</li>`).join('')}</ul>${details.length > 4 ? `<details><summary>${details.length - 4} more</summary><ul>${details.slice(4).map((d) => `<li>${d}</li>`).join('')}</ul></details>` : ''}<p class="muted small tip">${esc(r.tip)}</p></section>`
-    : `<p class="muted small center tip">${esc(r.tip)}</p>`;
+    ? `<section class="card progress-card"><h2 class="pc-h">This ${r.kind === 'lesson' ? 'drill' : r.kind === 'night' ? 'Night' : 'rack'}</h2><ul>${details.slice(0, 4).map((d) => `<li>${d}</li>`).join('')}</ul>${details.length > 4 ? `<details><summary>${details.length - 4} more</summary><ul>${details.slice(4).map((d) => `<li>${d}</li>`).join('')}</ul></details>` : ''}<p class="muted small tip">${esc(tip)}</p></section>`
+    : `<p class="muted small center tip">${esc(tip)}</p>`;
   const back = r.kind === 'night' ? `<button class="btn btn-ghost btn-sm" data-act="nav:nights">${icon('star')}Nights</button>` : r.kind === 'lesson' ? `<button class="btn btn-ghost btn-sm" data-act="nav:academy">${icon('cap')}Academy</button>` : `<button class="btn btn-ghost btn-sm" data-act="nav:career">${icon('trophy')}Career</button>`;
   const review = canReview && r.kind !== 'night' && r.outcome !== 'conceded' ? `<button class="btn btn-ghost btn-sm" data-act="review">${icon('replay')}Replay</button>` : '';
   return `<div class="screen results has-foot"><div class="column">
@@ -771,7 +884,7 @@ export function nightsScreen(s: SaveData): string {
   const cont = run && next
     ? `<button class="card continue-drill night-continue" data-act="night:${next.id}"><span class="kicker">Resume · encounter ${run.index + 1} of 3</span><b>${esc(next.name)}</b><small>${esc(next.theme)}</small><span class="night-meta">${starRow(run.stars.reduce((a, b) => a + b, 0), run.index)}</span></button>`
     : '';
-  const list = NIGHTS.map((n) => {
+  const row = (n: Night): string => {
     const open = s.xp >= n.xp;
     const rec = s.nights[n.id];
     const best = rec?.best ?? 0;
@@ -781,12 +894,22 @@ export function nightsScreen(s: SaveData): string {
       <span class="badge${best >= 3 ? ' done' : ''}"><b>${NIGHTS.indexOf(n) + 1}</b></span>
       <span class="d-body"><b>${esc(n.name)}</b><small>${esc(n.theme)}</small><small class="meta">${esc(nightPrize(s, n))} · ${n.guideMax === 'full' ? 'Full guide' : n.guideMax === 'short' ? 'Short guide' : 'Pro guide'}${rec ? ` · ${rec.plays} ${rec.plays === 1 ? 'run' : 'runs'}` : ''}</small></span>${status}
     </button>`;
-  }).join('');
+  };
+  // V10: open Nights plus the next one to open; later Nights fold into one row
+  const locked = NIGHTS.filter((n) => s.xp < n.xp);
+  const list = [...openN, ...locked.slice(0, 1)].map(row).join('');
+  const more = locked.slice(1);
+  const moreRow = more.length
+    ? `<details class="more-locked"><summary class="row-btn collapsed"><span class="rb-ico" aria-hidden="true">${icon('lock')}</span><span><b class="tnum">${more.length} more Night${more.length === 1 ? '' : 's'}</b><small>Next at <span class="tnum">${more[0].xp.toLocaleString()}</span> XP</small></span>${icon('right')}</summary><div class="more-body drill-list">${more.map(row).join('')}</div></details>`
+    : '';
+  const tierChips = NIGHT_TIERS.map((t, i) => `<span class="nt-chip t${i + 1}" role="listitem"><em aria-hidden="true">${'★'.repeat(i + 1)}</em><span class="sr-only">${i + 1} star${i ? 's' : ''}:</span>${TIER[i + 1]}<b class="tnum"><i class="coin sm" aria-hidden="true"></i>${t.coins}</b></span>`).join('');
   return `<div class="screen has-nav"><div class="column">
-    ${topBar('Club Nights', 'home')}
-    <p class="screen-hint">Each Night is three short shot challenges. Clear one for a star: <b>1 star</b> Bronze, <b>2</b> Silver, <b>3</b> Gold. Each tier pays once (<span class="tnum">${NIGHT_TIERS.map((t) => t.coins).join(' · ')}</span> coins). Tap a Night to see its shots.</p>
+    ${screenHeader({ title: 'Club Nights', back: 'nav:home' })}
+    <p class="screen-hint">Three short shot challenges. Each star tier pays once.</p>
+    <div class="nt-chips" role="list" aria-label="Star rewards">${tierChips}</div>
     ${cont}
-    <div class="drill-list">${list}</div>
+    <div class="drill-list stagger">${list}</div>
+    ${moreRow}
   </div>${bottomNav('play')}</div>`;
 }
 

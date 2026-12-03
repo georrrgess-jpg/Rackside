@@ -40,6 +40,8 @@ function rack(t: Tour, stop: number, finish: Finish, id = `t${++seq}`): LiveMatc
 function openSave(xp = 6000): SaveData {
   const s = newSave(0);
   s.xp = xp;
+  // V10: level coins for the levels this XP already holds count as paid, so racks pay their ordinary amount
+  s.ext.levels = 30;
   return s;
 }
 function play(s: SaveData, t: Tour, stop: number, f: Finish) {

@@ -12,7 +12,7 @@ import { TOURS, TOUR_PATCH_TIERS, ITEMS, bonusText, rival, venue, item, tour as 
 import { tourOpen, tourBests, tourTotal, isVenueOpen, canPin } from '../game/economy';
 import { art, bg } from '../art';
 import { icon } from '../ui/icons';
-import { esc, careerVenueId } from '../ui/screens';
+import { esc, careerVenueId, screenHeader, modeTile, bottomNav } from '../ui/screens';
 import { cueSvg } from '../ui/cue';
 import './tours.css';
 
@@ -94,11 +94,11 @@ function toursScreen(app: PluginHost): string {
     </button>`;
   }).join('');
   const openN = TOURS.filter((t) => tourOpen(s, t)).length;
-  return `<div class="screen tours-screen"><div class="column">
-    <div class="top-bar"><button class="icon-btn" data-act="nav:home" aria-label="Back">${icon('back')}</button><h1 class="screen-title">District Tours</h1><button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div>
+  return `<div class="screen tours-screen has-nav"><div class="column">
+    ${screenHeader({ title: 'District Tours', back: 'nav:home' })}
     <section class="card tr-intro"><p>Three stops per Tour, each one free rack with no shot clock. Replay any stop whenever you like: only your best counts.</p><p class="muted small">${POINTS_TEXT}.</p><p class="muted small">${openN} of ${TOURS.length} Tours open. Each opens once both of its new venues are open.</p></section>
     ${cards}
-  </div></div>`;
+  </div>${bottomNav('play')}</div>`;
 }
 
 // ---------------------------------------------------------------- Tour detail
@@ -154,8 +154,8 @@ function tourScreen(app: PluginHost): string {
     .filter((x) => !x.st.guest && x.it)
     .map(({ st, i, it }) => `<li class="${s.owned.includes(it!.id) ? 'own' : ''}"><span class="tr-cue">${cueSvg(it!)}</span><span><b>${esc(it!.name)} cue</b><small>2+ points at stop ${i + 1} (${esc(venue(st.venue).name)})</small></span><span class="tr-state tnum">${s.owned.includes(it!.id) ? `${icon('check')}Owned` : `Best ${b[i]}/3`}</span></li>`)
     .join('');
-  return `<div class="screen tour-screen"><div class="column">
-    <div class="top-bar"><button class="icon-btn" data-act="tr-list" aria-label="Back">${icon('back')}</button><h1 class="screen-title">District Tour</h1><button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div>
+  return `<div class="screen tour-screen has-nav"><div class="column">
+    ${screenHeader({ title: 'District Tour', back: 'tr-list' })}
     <section class="card tr-head">
       <h2 class="tr-name">${esc(t.name)}</h2>
       <p>${esc(t.blurb)}</p>
@@ -174,7 +174,7 @@ function tourScreen(app: PluginHost): string {
     ${t.stops.map((_, i) => stopCard(s, t, i, open)).join('')}
     <h2 class="section-h">Rewards</h2>
     <section class="card tr-rewards"><ul>${cues}${rewards}</ul><p class="muted small">Every reward is granted once, the moment its condition is met. Replays never pay a reward twice.</p></section>
-  </div></div>`;
+  </div>${bottomNav('play')}</div>`;
 }
 
 // ---------------------------------------------------------------- starting stops
@@ -219,13 +219,11 @@ function anyOpen(s: SaveData): Tour[] {
 }
 
 /** Play: one compact entry once Maple Rec is open (locked text until the first Tour opens) */
-registerSlot('home-play', (s) => {
-  if (!isVenueOpen(s, 'maple-rec') || s.onboarding.tutorial === 'pending') return '';
+registerSlot('mode-tours', (s) => {
+  if (s.onboarding.tutorial === 'pending') return '';
   const open = anyOpen(s);
-  const sub = open.length
-    ? `${open.length} of ${TOURS.length} open · ${open.map((t) => `${esc(t.name)} ${tourTotal(s, t.id)}/9`).join(' · ')}`
-    : `First Tour opens with ${esc(venue('bowling-annex').name)} at ${venue('bowling-annex').xp} XP`;
-  return `<button class="card tr-home${open.length ? '' : ' locked'}" data-act="tr-list"><span class="tr-home-ico" aria-hidden="true">${icon('star')}</span><span class="tr-home-txt"><span class="kicker">District Tours</span><b>${open.length ? 'Three stops, best points count' : 'Locked'}</b><small class="muted">${sub}</small></span>${icon('right')}</button>`;
+  if (!open.length) return modeTile({ act: 'tr-list', ic: 'star', name: 'Tours', verb: 'Three stops', state: `${venue('bowling-annex').xp.toLocaleString()} XP`, locked: true, cls: 'tr-home' });
+  return modeTile({ act: 'tr-list', ic: 'star', name: 'Tours', verb: 'Three stops', state: `${open.length}/${TOURS.length} open`, cls: 'tr-home' });
 });
 
 /** Career: the Tour that visits this venue, plus the Tours list */

@@ -54,13 +54,6 @@
 .up { color: var(--turq); }
 .down { color: #ff9a9a; }
 
-.rk-home { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; text-align: left; width: 100%; border: 1px solid color-mix(in srgb, var(--tc) 40%, transparent); background: linear-gradient(100deg, color-mix(in srgb, var(--tc) 14%, transparent), transparent 60%), var(--glass, var(--surface)); }
-.rk-home-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--tc); background: color-mix(in srgb, var(--tc) 16%, transparent); }
-.rk-home-ico svg { width: 22px; height: 22px; }
-.rk-home-txt { display: grid; gap: 1px; min-width: 0; }
-.rk-home-txt b { font: 700 19px/1.1 var(--display); color: var(--cream); }
-.rk-home-txt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
 .rk-res { padding: 14px; display: grid; gap: 8px; }
 .rk-res.promo { border: 1px solid rgba(255, 196, 95, 0.55); box-shadow: 0 0 0 1px rgba(255, 196, 95, 0.15), 0 10px 30px rgba(255, 196, 95, 0.12); }
 .rk-res-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -68,7 +61,6 @@
 .rk-after { color: var(--lav); font-size: 15px; }
 .rk-after b { color: var(--cream); }
 .rk-res-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--lav); }
-.btn.confirming { background: rgba(255, 107, 107, 0.18) !important; color: #fff !important; }
 
 @media (max-width: 360px) {
   .rk-ladder li { grid-template-columns: 104px 44px 1fr auto; font-size: 12px; }

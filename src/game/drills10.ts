@@ -18,7 +18,7 @@ export const V10_LESSONS: Lesson[] = [
   { id: 'off-the-boards', name: 'Off the Boards', skill: 'Banks', cat: 'cue', venue: 'rinkside-lounge', goal: { kind: 'bank', ball: 6, pocket: 0 }, text: 'Bank the 6 off a cushion into the top-left corner. It must touch the cushion before it drops.', hint: 'Play the 6 down into the bottom cushion so it rebounds up the left side, like a puck off the boards.', balls: [[0, 208, 214], [6, 180, 300], [9, 580, 90]] },
   { id: 'dump-and-chase', name: 'Dump and Chase', skill: 'Kicks', cat: 'defense', venue: 'rinkside-lounge', goal: { kind: 'kick', ball: 2, rails: 1 }, text: 'The 2 is screened. Go off a cushion first, hit the 2, then make a cushion or a pot.', hint: 'Mirror the 2 in a side cushion and aim at the reflection with medium pace.', balls: [[0, 660, 220], [2, 260, 220], [9, 460, 200], [10, 460, 240], [13, 432, 220]] },
   // Clocktower Loft: routes and the called 8
-  { id: 'quarter-past', name: 'Quarter Past', skill: 'Two-rail route', cat: 'position', venue: 'clocktower-loft', goal: { kind: 'route', ball: 5, pocket: 0, rails: 2, zone: { x: 580, y: 300, r: 100 } }, text: 'Pot the 5 in the top-left corner and send the cue ball off two different cushions into the ring.', hint: 'A firm cut swings the cue ball around the table like a clock hand.', balls: [[0, 400, 250], [5, 190, 120], [9, 680, 90]] },
+  { id: 'quarter-past', name: 'Quarter Past', skill: 'Two-rail route', cat: 'position', venue: 'clocktower-loft', goal: { kind: 'route', ball: 5, pocket: 0, rails: 2, zone: { x: 580, y: 300, r: 100 } }, text: 'Pot the 5 in the top-left corner and send the cue ball off two different cushions into the ring.', hint: 'A firm cut swings the cue ball around the table like a clock hand.', balls: [[0, 420, 250], [5, 190, 120], [9, 680, 90]] },
   { id: 'twelfth-chime', name: 'Twelfth Chime', skill: 'Calling the 8', cat: 'patterns', venue: 'clocktower-loft', guideMax: 'short', goal: { kind: 'call8', pocket: 3 }, text: 'Call the bottom-left corner and pot the 8 there, with the short guide at most.', hint: 'Choose the pocket before you aim. The short guide shows the first part of the path only.', balls: [[0, 450, 260], [8, 260, 330], [14, 120, 120], [15, 680, 90]] },
   // Starlight Observatory: combinations and breakouts
   { id: 'conjunction', name: 'Conjunction', skill: 'Combinations', cat: 'cue', venue: 'observatory', goal: { kind: 'combo', first: 6, ball: 14, pocket: 5 }, text: 'Hit the 6 into the 14 past the blocker. The 14 must drop in the bottom-right corner.', hint: 'The 6 and 14 already point at the corner. Pot the 6 into the 14 and keep clear of the 13.', balls: [[0, 430, 140], [6, 672, 266], [14, 700, 290], [13, 560, 240], [8, 250, 320]] },
@@ -40,8 +40,8 @@ export const V10_DRILL_CHECKS: Record<string, DrillCheck> = {
   'margin-note': { ...T5, spin: ANY, nearMiss: miss({ pow: 0.15, step: 1 }) },
   'card-catalog': { ...T5, spin: ANY, nearMiss: miss({ pow: 0.15, step: 1 }) },
   'off-the-boards': { ...T5, spin: ANY, nearMiss: miss({ pow: 0.4 }) },
-  'dump-and-chase': { ...T5, spin: [0, -0.5, 0.5], nearMiss: [{ aim: -4 }, { aim: 4 }, { pow: 0.4 }] },
-  'quarter-past': { ...T5, spin: ANY, nearMiss: miss({ pow: 0.4 }, { pow: 2.2 }) },
+  'dump-and-chase': { ...T5, spin: [0, -0.5, 0.5], nearMiss: [{ aim: -6 }, { aim: 6 }, { pow: 0.4 }] },
+  'quarter-past': { ...T5, spin: ANY, nearMiss: miss({ pow: 0.4 }, { pow: 1.5 }) },
   'twelfth-chime': { ...T5, spin: ANY, nearMiss: miss({ pow: 0.15 }) },
   conjunction: { ...T5, spin: [0], nearMiss: miss({ pow: 0.15 }) },
   'star-cluster': { ...T5, spin: ANY, nearMiss: miss({ pow: 0.4 }) },

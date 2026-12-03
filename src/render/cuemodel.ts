@@ -9,6 +9,10 @@
  * V8: the butt takes a material treatment from the item's `mat` (maple, ash, birch, cedar, teak, walnut,
  * ebony, lacquer, metal, stone, glass) and the wrap a texture from its `grip` (nylon, linen, leather,
  * woven, rope, velvet). Items without them fall back to the material tier. Geometry never changes.
+ *
+ * V10 (audit-content 3.4): `shaft` (maple, carbon, stained), spliced `points` (4 or 6), `joint` collar
+ * (steel, brass, ivory, black), butt `sleeve` (plain, checker, stack), grips `wrapless` and `stacked`, and
+ * materials `burl`, `zebra`, `koa` and `carbon`. Absent = the V9 render.
  */
 
 export interface CueColors {
@@ -42,10 +46,33 @@ export function cueTier(it: { price: number; earn?: { kind: string } }): CueTier
   return 'basic';
 }
 
-/** optional material and grip (V8 cues); omitted = derived from the tier */
+/** optional material and grip (V8 cues); omitted = derived from the tier. V10 adds the generator params. */
 export interface CueBuild {
   mat?: string;
   grip?: string;
+  /** shaft: maple (default), carbon (dark weave + accent band at the joint), stained (colors.shaft as given) */
+  shaft?: 'maple' | 'carbon' | 'stained';
+  /** spliced points in the forearm: 0 (default), 4 or 6 */
+  points?: number;
+  /** joint collar: steel (default), brass, ivory, black */
+  joint?: 'steel' | 'brass' | 'ivory' | 'black';
+  /** butt sleeve: plain (default), checker, stack */
+  sleeve?: 'plain' | 'checker' | 'stack';
+}
+
+/** the build fields of a catalog cue (optional V10 fields read defensively) */
+export function cueBuildOf(it: { mat?: string; grip?: string; shaft?: string; points?: number; joint?: string; sleeve?: string }): CueBuild {
+  const shaft = it.shaft === 'carbon' || it.shaft === 'stained' || it.shaft === 'maple' ? it.shaft : undefined;
+  const joint = it.joint === 'brass' || it.joint === 'ivory' || it.joint === 'black' || it.joint === 'steel' ? it.joint : undefined;
+  const sleeve = it.sleeve === 'checker' || it.sleeve === 'stack' || it.sleeve === 'plain' ? it.sleeve : undefined;
+  const points = it.points === 4 || it.points === 6 ? it.points : undefined;
+  return { mat: it.mat, grip: it.grip, shaft, points, joint, sleeve };
+}
+
+/** relative luminance 0..1 of a #rrggbb colour */
+function lum(hex: string): number {
+  const v = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  return (0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255;
 }
 
 export interface CueGeom {
@@ -90,6 +117,11 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
   const T = tier === 'basic' ? 0 : tier === 'standard' ? 1 : tier === 'premium' ? 2 : 3;
   const mat = build.mat ?? (T >= 3 ? 'ebony' : T === 2 ? 'walnut' : 'maple');
   const grip = build.grip ?? (T === 0 ? 'nylon' : T >= 3 ? 'leather' : 'linen');
+  // V10 generator params (all optional; absent = the V9 render)
+  const shaftK = build.shaft ?? 'maple';
+  const pts = build.points === 4 || build.points === 6 ? build.points : 0;
+  const jointK = build.joint;
+  const sleeveK = build.sleeve ?? 'plain';
   const { len, tipHalf, buttHalf, pad } = g;
   const H = 2 * (buttHalf + pad);
   const y = H / 2;
@@ -537,15 +569,24 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
 <pattern id="${id('brs')}" width="30" height="1.1" patternUnits="userSpaceOnUse"><rect width="30" height=".35" fill="#fff" opacity=".18"/><rect y=".6" width="19" height=".25" fill="#000" opacity=".16"/></pattern>
 <linearGradient id="${id('gls')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".16" stop-color="#fff" stop-opacity=".06"/><stop offset=".5" stop-color="#000" stop-opacity=".18"/><stop offset=".72" stop-color="#fff" stop-opacity=".2"/><stop offset=".86" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".4"/></linearGradient>
 <clipPath id="${id('fa')}"><rect x="${r2(fa0 - 2)}" y="0" width="${r2(fl + 4)}" height="${r2(H)}"/></clipPath>
+<pattern id="${id('cw')}" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.4" height="2.4" fill="#18181c"/><rect width="1.2" height="1.2" fill="#3a3a44" opacity=".55"/><rect x="1.2" y="1.2" width="1.2" height="1.2" fill="#2a2a32" opacity=".55"/></pattern>
+<linearGradient id="${id('brz')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3c10"/><stop offset=".3" stop-color="#f6d98a"/><stop offset=".55" stop-color="#c89436"/><stop offset="1" stop-color="#4a300a"/></linearGradient>
+<linearGradient id="${id('ivy')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a806c"/><stop offset=".3" stop-color="#fbf5e6"/><stop offset=".6" stop-color="#e6dcc4"/><stop offset="1" stop-color="#7a705c"/></linearGradient>
+<linearGradient id="${id('blk')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050506"/><stop offset=".3" stop-color="#4a4a52"/><stop offset=".5" stop-color="#16161a"/><stop offset="1" stop-color="#030304"/></linearGradient>
+<pattern id="${id('burl')}" width="9" height="7" patternUnits="userSpaceOnUse"><path d="M1 3.5c0-2 3-2.6 3.6-.6S2.2 6 1.4 4.6M5.4 1.2c1.6-.6 3.2.4 2.6 1.8S5.6 3.6 6.2 2.4" stroke="${shadeHex(c.butt, 0.45)}" stroke-width=".55" fill="none" opacity=".75"/><path d="M6 5.6c1-.8 2.4-.2 2.2.9M2.6 .6c.8.4.6 1.2-.2 1.3" stroke="${shadeHex(c.butt, 1.45)}" stroke-width=".4" fill="none" opacity=".5"/><circle cx="4.4" cy="5.2" r=".45" fill="${shadeHex(c.butt, 0.4)}" opacity=".7"/></pattern>
+<pattern id="${id('zeb')}" width="5.2" height="${r2(H)}" patternUnits="userSpaceOnUse"><path d="M1.3 0Q2.9 ${r2(H * 0.3)} 1.1 ${r2(H * 0.55)}T1.5 ${r2(H)}" stroke="${shadeHex(c.butt, 0.32)}" stroke-width="1.7" fill="none" opacity=".9"/><path d="M3.9 0Q3 ${r2(H * 0.4)} 4.2 ${r2(H * 0.7)}T3.8 ${r2(H)}" stroke="${shadeHex(c.butt, 0.45)}" stroke-width=".6" fill="none" opacity=".6"/></pattern>
+<pattern id="${id('koa')}" width="3.6" height="${r2(H)}" patternUnits="userSpaceOnUse" patternTransform="skewX(-14)"><rect width="1.3" height="${r2(H)}" fill="#ffe2a0" opacity=".26"/><rect x="2.1" width=".9" height="${r2(H)}" fill="#2a1404" opacity=".22"/></pattern>
+<pattern id="${id('cbm')}" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="${c.butt}"/><rect width="1" height="1" fill="#fff" opacity=".09"/><rect x="1" y="1" width="1" height="1" fill="#fff" opacity=".05"/><rect x="1" width="1" height="1" fill="#000" opacity=".22"/></pattern>
 </defs>`;
 
   // wood grain: straight maple grain on the shaft (long, slightly wandering lines of varying length)
   let grain = '';
-  for (let i = 0; i < 6; i++) {
+  const darkShaft = lum(c.shaft) < 0.35;
+  for (let i = 0; i < (shaftK === 'carbon' ? 0 : 6); i++) {
     const yy = y + ((i - 2.5) / 2.8) * tipHalf * 0.75;
     const x0 = X(F.joint) + 6 + ((i * 37) % 23);
     const x1 = X(F.shaft) - 4 - ((i * 53) % 40);
-    grain += `<path d="M${r2(x0)} ${r2(yy)} Q${r2(X(0.68 + (i % 3) * 0.04))} ${r2(yy + (i % 2 ? 0.3 : -0.3))} ${r2(x1)} ${r2(y + (yy - y) * 0.82)}" stroke="${shadeHex(c.shaft, 0.7)}" stroke-width="${i % 3 ? 0.3 : 0.42}" fill="none" opacity=".42"/>`;
+    grain += `<path d="M${r2(x0)} ${r2(yy)} Q${r2(X(0.68 + (i % 3) * 0.04))} ${r2(yy + (i % 2 ? 0.3 : -0.3))} ${r2(x1)} ${r2(y + (yy - y) * 0.82)}" stroke="${darkShaft ? shadeHex(c.shaft, 1.9) : shadeHex(c.shaft, 0.7)}" stroke-width="${i % 3 ? 0.3 : 0.42}" fill="none" opacity="${darkShaft ? 0.3 : 0.42}"/>`;
   }
   // butt material: grain, figure, polish or body by `mat` (straight lines are cheap and read at match scale)
   const lines = (f0: number, f1: number, n: number, col: string, w: number, op: number, wob: number, spread = 0.62) => {
@@ -582,6 +623,18 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
         return lines(f0, f1, 5, shadeHex(c.butt, 0.45), 0.45, 0.5, 0.6) + lines(f0, f1, 2, shadeHex(c.butt, 1.3), 0.9, 0.22, 0.4, 0.3);
       case 'lacquer':
         return '';
+      case 'burl':
+        // swirled figure: tight curls and eyes
+        return seg(f0, f1, `url(#${id('burl')})`) + lines(f0, f1, 2, shadeHex(c.butt, 0.5), 0.5, 0.3, 1.8);
+      case 'zebra':
+        // bold dark stripes across the butt
+        return seg(f0, f1, `url(#${id('zeb')})`);
+      case 'koa':
+        // golden curl: shimmering fiddleback bands plus a little dark grain
+        return seg(f0, f1, `url(#${id('koa')})`) + lines(f0, f1, 3, shadeHex(c.butt, 0.5), 0.45, 0.4, 0.9);
+      case 'carbon':
+        // matte weave
+        return seg(f0, f1, `url(#${id('cbm')})`);
       case 'metal':
         return seg(f0, f1, `url(#${id('brs')})`) + seg(f0, f1, `url(#${id('mtl')})`);
       case 'stone': {
@@ -600,6 +653,26 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
   };
   grain += buttGrain(F.ring2, F.forearm) + buttGrain(F.cap, F.sleeve);
 
+  // V10 spliced points: long veneered spears from the wrap ring toward the joint (the strongest silhouette cue
+  // at match scale). Side view: 4 points show one full point and two edge halves, 6 points two full and two edges.
+  let points = '';
+  if (pts) {
+    const xb = X(F.ring2);
+    const xa = at(0.86);
+    const hb = half(xb);
+    const ha = half(xa);
+    const spear = (yc: number, hw: number) => {
+      const ya = y + ((yc - y) * ha) / hb;
+      const v = 0.8;
+      return (
+        `<path d="M${r2(xb)} ${r2(yc - hw - v)}L${r2(xa + 2.2)} ${r2(ya)}L${r2(xb)} ${r2(yc + hw + v)}Z" fill="${a2}"/>` +
+        `<path d="M${r2(xb)} ${r2(yc - hw)}L${r2(xa)} ${r2(ya)}L${r2(xb)} ${r2(yc + hw)}Z" fill="${c.accent}"/>`
+      );
+    };
+    if (pts === 4) points = spear(y, hb * 0.6) + spear(y - hb, hb * 0.4) + spear(y + hb, hb * 0.4);
+    else points = spear(y - hb * 0.5, hb * 0.38) + spear(y + hb * 0.5, hb * 0.38) + spear(y - hb, hb * 0.16) + spear(y + hb, hb * 0.16);
+  }
+
   // inlay finish: basic cues have painted decals (flat, a little muted); premium inlays are pearl with a sheen;
   // legendary inlays are pearl framed in gold wire
   let inlay = deco;
@@ -613,7 +686,29 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
 
   // sleeve points: premium and legendary butts carry a set of pearl / gold diamonds in the sleeve
   let sleeve = '';
-  if (T >= 2) {
+  if (sleeveK === 'checker') {
+    // a two-row checker of accent and butt colour, framed by thin accent rings
+    const x0 = X(F.cap) + 1.2;
+    const x1 = X(F.sleeve) - 1.2;
+    const n = 9;
+    const w = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) {
+      const x = x0 + i * w;
+      const h = half(x);
+      for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) sleeve += `<rect x="${r2(x)}" y="${r2(j ? y : y - h)}" width="${r2(w)}" height="${r2(h)}" fill="${c.accent}"/>`;
+    }
+    sleeve += seg(F.cap + 0.002, F.cap + 0.004, c.accent) + seg(F.sleeve - 0.004, F.sleeve - 0.002, c.accent);
+  } else if (sleeveK === 'stack') {
+    // stacked leather rings with dark seams
+    const x0 = X(F.cap);
+    const x1 = X(F.sleeve);
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      const xa = x0 + ((x1 - x0) * i) / n;
+      const xb = x0 + ((x1 - x0) * (i + 1)) / n;
+      sleeve += seg(xa / len, xb / len, shadeHex(c.butt, i % 2 ? 0.78 : 1.12)) + seg(xb / len - 0.0008, xb / len, '#000', 'opacity=".4"');
+    }
+  } else if (T >= 2) {
     for (let i = 0; i < 3; i++) {
       const x = X(F.cap) + (X(F.sleeve) - X(F.cap)) * ((i + 0.5) / 3);
       const h = half(x) * 0.5;
@@ -632,8 +727,22 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
   };
   // wrap: nylon on basic, Irish linen on standard and premium, stitched leather on legendary
   const GRIP: Record<string, string> = { nylon: 'nyl', linen: 'lin', leather: 'lea', woven: 'wov', rope: 'rop', velvet: 'vel' };
-  const wrapFill = `url(#${id(GRIP[grip] ?? 'lin')})`;
+  let wrapFill = `url(#${id(GRIP[grip] ?? 'lin')})`;
   let stitch = '';
+  if (grip === 'wrapless') {
+    // no wrap: the butt material runs straight through
+    wrapFill = c.butt;
+    stitch = buttGrain(F.ring1, F.wrap);
+  } else if (grip === 'stacked') {
+    // stacked leather washers in two tones with fine dark seams and an occasional accent washer
+    wrapFill = c.wrap;
+    const n = 27;
+    for (let i = 0; i < n; i++) {
+      const fa = F.ring1 + ((F.wrap - F.ring1) * i) / n;
+      const fb = F.ring1 + ((F.wrap - F.ring1) * (i + 1)) / n;
+      stitch += seg(fa, fb, i % 9 === 4 ? c.accent : shadeHex(c.wrap, i % 2 ? 0.86 : 1.22)) + seg(fb - 0.0005, fb, '#000', 'opacity=".35"');
+    }
+  }
   if (grip === 'rope') {
     // twisted strands: soft dark grooves between the turns
     for (let i = 0; i < 14; i++) {
@@ -652,8 +761,10 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
     }
   }
   // joint collar: plain on basic, steel on the rest; premium and legendary get accent-trimmed steel / gold edges
-  const collar =
-    T === 0
+  const JOINT: Record<string, string> = { steel: `url(#${id('met')})`, brass: `url(#${id('brz')})`, ivory: `url(#${id('ivy')})`, black: `url(#${id('blk')})` };
+  const collar = jointK
+    ? seg(F.forearm, F.joint, JOINT[jointK]) + seg(F.forearm + 0.004, F.forearm + 0.007, c.accent) + seg(F.joint - 0.006, F.joint - 0.003, c.accent)
+    : T === 0
       ? seg(F.forearm, F.joint, '#1d1b20') + seg(F.forearm + 0.005, F.forearm + 0.008, c.accent, 'opacity=".7"')
       : seg(F.forearm, F.joint, `url(#${id('met')})`) +
         seg(F.forearm + 0.004, F.forearm + 0.008, T >= 3 ? `url(#${id('gold')})` : c.accent) +
@@ -692,9 +803,10 @@ ${ring(F.wrap, F.ring2)}
 ${seg(F.ring2, F.forearm, c.butt)}
 ${grain}
 ${sleeve}
-<g clip-path="url(#${id('fa')})">${inlay}</g>
+<g clip-path="url(#${id('fa')})">${points}${inlay}</g>
 ${collar}
-${seg(F.joint, F.shaft, `url(#${id('sh')})`)}
+${seg(F.joint, F.shaft, shaftK === 'carbon' ? `url(#${id('cw')})` : `url(#${id('sh')})`)}
+${shaftK === 'carbon' ? seg(F.joint + 0.0015, F.joint + 0.0075, c.accent) + seg(F.joint + 0.009, F.joint + 0.0105, c.accent, 'opacity=".7"') : ''}
 ${gap}
 ${seg(F.shaft, F.ferrule, `url(#${id('fer')})`)}
 ${seg(F.ferrule, 1, `url(#${id('tip')})`)}

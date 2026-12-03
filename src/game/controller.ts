@@ -9,7 +9,7 @@ import { guideGeometry, suggestPocket, castRail, nearestPocket, GuideGeom } from
 import type { Zone as LZone } from './data';
 import { mixSeed } from '../core/rng';
 import { Scene, CueLook, DrawState, Zone } from '../render/scene';
-import { rival, lesson as getLesson, item, cup as getCup, cupRival, lessonTarget, lessonSteps, lessonOn8, night as getNight, encounterLesson, tour as getTour, Lesson, Night } from './data';
+import { rival, lesson as getLesson, item, tipColor, ferruleColor, cup as getCup, cupRival, lessonTarget, lessonSteps, lessonOn8, night as getNight, encounterLesson, tour as getTour, Lesson, Night } from './data';
 import { lessonBalls, judgeLesson } from './lessons';
 import { TUTORIAL } from './tutorial';
 import type { SaveData, LiveMatch, GuideMode, Mode } from './save';
@@ -166,6 +166,20 @@ const FOUL_TEXT: Record<string, string> = {
 
 const GUIDE_ORDER: GuideMode[] = ['full', 'short', 'pro'];
 
+/** a stroke in flight: presentation timeline around the unchanged strike (see MatchController.newStroke) */
+interface StrokeAnim {
+  t: number;
+  dur: number;
+  strike: Strike;
+  call: ShotCall;
+  ai: boolean;
+  pull: number;
+  from: number;
+  prac: number;
+  back: number;
+  hold: number;
+}
+
 export class MatchController {
   host: Host;
   mode: Mode;
@@ -196,7 +210,14 @@ export class MatchController {
   prevY = new Float64Array(16);
   ix = new Float64Array(16);
   iy = new Float64Array(16);
-  private stroke: { t: number; dur: number; strike: Strike; call: ShotCall; ai: boolean; pull: number } | null = null;
+  /**
+   * A stroke in flight (V10 presentation timeline; physics untouched): optional AI practice stroke `prac`,
+   * an eased backswing `back` from the displayed pull `from` to `pull`, a short `hold`, then the forward
+   * stroke `dur` (the V9 duration) that accelerates into the ball. Contact fires at prac + back + hold + dur.
+   */
+  private stroke: StrokeAnim | null = null;
+  /** the pull shown when the pull strip was released: the forward stroke starts there (never jerks back) */
+  private releasePull = -1;
   private pace: { t: number; dur: number; next: () => void } | null = null;
   private ai: { gen: Generator<void, Decision>; token: number; t: number; min: number; decision: Decision | null; skip: boolean } | null = null;
   private aiMove: { t: number; dur: number; from: number; to: number; place: { x: number; y: number } | null; decision: Decision } | null = null;
@@ -403,7 +424,7 @@ export class MatchController {
     const top = isLesson || isPractice
       ? `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${isSandbox ? esc(this.sandbox!.title) : isTut ? 'Lesson with Velvet' : isNight ? this.night!.name : isLesson ? 'Academy' : 'Practice'}</div><div class="muted small">${isSandbox ? esc(this.sandbox!.subtitle) : isTut ? `Step ${this.tutorialStep + 1} of ${TUTORIAL.length} · ${this.lesson!.skill}` : isNight ? `Club Night · encounter ${this.encounter + 1} of 3` : isLesson ? this.lesson!.name : 'Free table · no awards'}</div></div></div></div>`
       : `<div class="scoreboard">
-          <div class="sb-side me"><div class="avatar" style="background-image:url('${art('avatar_player')}')"></div><div class="sb-info"><div class="nm">${esc(s.onboarding.name || 'You')}</div><div class="mini-balls mine"></div></div></div>
+          <div class="sb-side me"><div class="avatar" style="background-image:url('${art('avatar_player')}')"></div><div class="sb-info"><div class="nm${(s.onboarding.name || '').length > 7 ? ' long' : ''}" title="${esc(s.onboarding.name || 'You')}">${esc(s.onboarding.name || 'You')}</div><div class="mini-balls mine"></div></div></div>
           <div class="sb-mid"><span class="turn-badge">Your turn</span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>
           <div class="sb-side r them"><div class="avatar" style="background-image:url('${art(rv!.portrait)}')"></div><div class="sb-info"><div class="nm">${rv!.name} <small>AI</small></div><div class="mini-balls theirs"></div></div></div>
         </div>`;
@@ -424,7 +445,7 @@ export class MatchController {
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="skip-encounter">Skip</button>`
         : isLesson
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="hint">Hint</button><button class="tg" data-act="retry">Retry</button>`
-        : `<button class="tg" data-act="safety"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>Safety</span></button><button class="tg" data-act="bank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l8-12 8 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 20h20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Bank</span></button><button class="tg" data-act="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg><span>Guide</span></button>`;
+        : `<button class="tg" data-act="safety" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>Safety</span></button><button class="tg" data-act="bank" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l8-12 8 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 20h20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Bank</span></button><button class="tg" data-act="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg><span>Guide</span></button>`;
     return `
       <canvas class="table-canvas" aria-hidden="true"></canvas>
       <canvas class="match-canvas" aria-label="Pool table. Drag on the table to aim."></canvas>
@@ -486,7 +507,8 @@ export class MatchController {
     }
     const slot = this.els.slot.getBoundingClientRect();
     const q = this.settings().quality;
-    const dprMax = q === 'low' ? 1.25 : q === 'high' ? 2.5 : 2;
+    // V10: balls, cue and guides render at the device's full DPR (up to 3) in auto and high; the table is a frozen image
+    const dprMax = q === 'low' ? 1.25 : 3;
     const dpr = Math.min(window.devicePixelRatio || 1, dprMax);
     this.scene.layout(r.width, r.height, { x: slot.left - r.left, y: slot.top - r.top, w: slot.width, h: slot.height }, portrait, dpr);
     // any held aim or power gesture is cancelled by a layout change; nothing fires
@@ -625,7 +647,7 @@ export class MatchController {
     if (!this.balls[0].on) return;
     const pow = Math.max(0.02, Math.min(1, power));
     const call: ShotCall = { pocket8: this.pocket8, safety: this.safety, bankPocket: this.bankOn ? this.bankPocket : -1 };
-    this.stroke = { t: 0, dur: 0.15 - 0.075 * pow, strike: { ang: this.ang, pow, a: this.spinA, b: this.spinB }, call, ai: false, pull: 20 + 70 * pow };
+    this.stroke = this.newStroke({ ang: this.ang, pow, a: this.spinA, b: this.spinB }, call, false);
     this.phase = 'stroke';
     this.clock = -1;
     this.playerShots++;
@@ -633,9 +655,52 @@ export class MatchController {
     this.updateHud();
   }
 
+  /**
+   * Build the stroke timeline (presentation only; the strike itself is unchanged). A released pull strip
+   * strokes forward from where the cue is shown; Power + Shoot and the rival take an eased 220-320 ms
+   * backswing and a 50 ms hold first, and an unhurried rival adds one short practice stroke. Reduced
+   * motion keeps the V9 timing (the cue stays still and contact follows the forward duration).
+   */
+  private newStroke(strike: Strike, call: ShotCall, ai: boolean): StrokeAnim {
+    const pow = strike.pow;
+    const dur = (0.15 - 0.075 * pow) * (ai ? 1.1 : 1);
+    const pull = 20 + 70 * pow;
+    const rm = this.host.reducedMotion();
+    const from = this.releasePull;
+    this.releasePull = -1;
+    if (rm) return { t: 0, dur, strike, call, ai, pull, from: pull, prac: 0, back: 0, hold: 0 };
+    if (from >= 0) return { t: 0, dur, strike, call, ai, pull: from, from, prac: 0, back: 0, hold: 0.04 };
+    const prac = ai && this.settings().rivalPace !== 'quick' ? 0.46 : 0;
+    return { t: 0, dur, strike, call, ai, pull, from: 0, prac, back: 0.22 + 0.1 * pow, hold: 0.05 };
+  }
+
+  /** the pull to draw for the stroke in flight (table units behind the cue ball; -4 = tip on the ball) */
+  private strokePull(s: StrokeAnim): number {
+    let t = s.t;
+    if (t < s.prac) {
+      // practice stroke: a slow, shallow feather back and through, stopping just short of the ball
+      const u = t / s.prac;
+      return (6 + 0.3 * s.pull) * (0.5 - 0.5 * Math.cos(u * Math.PI * 2));
+    }
+    t -= s.prac;
+    if (t < s.back) {
+      const u = t / s.back;
+      const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      return s.from + (s.pull - s.from) * e;
+    }
+    t -= s.back;
+    if (t < s.hold) return s.pull;
+    t -= s.hold;
+    // forward stroke: accelerates into the ball (a harder shot is a sharper, later burst)
+    const k = Math.min(1, t / s.dur);
+    const e = Math.pow(k, 1.5 + s.strike.pow);
+    return s.pull * (1 - e) - 4 * e;
+  }
+
   private contact(): void {
     const st = this.stroke!;
     this.stroke = null;
+    this.scene.cueStrike(st.strike.pow, st.ai);
     sfx.strike(st.strike.pow);
     this.haptic(12);
     if (!st.ai) {
@@ -953,8 +1018,10 @@ export class MatchController {
         break;
       case 'stroke': {
         const s = this.stroke!;
-        s.t += dt * (s.ai ? 0.9 : 1);
-        if (s.t >= s.dur) this.contact();
+        // the lead-in (practice, backswing, hold) hurries along with fast-forward; the forward stroke never does
+        const pre = s.prac + s.back + s.hold;
+        s.t += dt * (s.ai ? 0.9 : 1) * (this.ff && s.t < pre ? 3 : 1);
+        if (s.t >= pre + s.dur) this.contact();
         break;
       }
       case 'roll': {
@@ -1004,7 +1071,9 @@ export class MatchController {
           const d = m.decision;
           this.aiMove = null;
           this.ang = d.strike.ang;
-          this.stroke = { t: 0, dur: (0.15 - 0.075 * d.strike.pow) * 1.1, strike: d.strike, call: d.call, ai: true, pull: 20 + 70 * d.strike.pow };
+          this.stroke = this.newStroke(d.strike, d.call, true);
+          // a skipped or quick rival goes straight into its stroke
+          if (m.dur < 0.2) this.stroke.prac = 0;
           this.phase = 'stroke';
         }
         break;
@@ -1039,6 +1108,7 @@ export class MatchController {
         if (breakShot && e.s > 900 && (e.a === 0 || e.b === 0) && !this.host.reducedMotion()) this.scene.addShake(0.6);
       } else if (e.t === 'cu') {
         sfx.cushion(e.s, !!e.j);
+        this.scene.addCushionHit(e.w, this.balls[e.a].x, this.balls[e.a].y, e.s);
       } else if (e.t === 'pk') {
         sfx.pocket(e.a, this.evPots++ === 0);
         this.haptic(8);
@@ -1063,8 +1133,9 @@ export class MatchController {
       wrap: cueItem.wrap ?? '#2a1810',
       shaft: cueItem.shaft ?? '#e9c98f',
       accent: cueItem.accent ?? '#c48a4a',
-      ferrule: eqd.ferrule === 'brass-ferrule' ? '#d9b36a' : '#f4efe4',
-      tip: eqd.chalk === 'brass-chalk' ? '#d9a441' : '#3f78c8',
+      // V10: the equipped ferrule and chalk items carry their colors (no per-item special case)
+      ferrule: ferruleColor(eqd.cue, eqd.ferrule),
+      tip: tipColor(eqd.cue, eqd.chalk),
       pattern: item(eqd.cue ?? 'cue-house')?.pattern,
       accent2: cueItem.accent2,
     };
@@ -1075,8 +1146,7 @@ export class MatchController {
       if (this.drag?.kind === 'power' && !this.drag.cancel) pull = 6 + 70 * this.dragPower();
     } else if (this.phase === 'stroke' && this.stroke) {
       showCue = true;
-      const k = this.stroke.t / this.stroke.dur;
-      pull = this.stroke.pull * (1 - k) - 4 * k;
+      pull = this.strokePull(this.stroke);
     }
     const playerAim = this.phase === 'aim' && (!this.core || this.isHuman(this.core.rules.turn));
     let guide: DrawState['guide'] = null;
@@ -1117,7 +1187,7 @@ export class MatchController {
       balls: this.balls,
       px: this.ix,
       py: this.iy,
-      cue: showCue ? { show: true, ang: this.ang, pull, alpha: 1, look } : null,
+      cue: showCue ? { show: true, ang: this.ang, pull, alpha: 1, look, stroke: this.phase === 'stroke' } : null,
       guide,
       ownBalls: own,
       callPocket: showCall ? (callKind === '8' ? this.pocket8 : this.bankPocket) : -1,
@@ -1857,7 +1927,10 @@ export class MatchController {
       const side = Math.abs(e.clientX - d.x0);
       if (!d.cancel && side <= 70 && p >= 0.03) {
         this.power = p;
+        // stroke forward from the pull the player sees (never a jump back on release)
+        this.releasePull = this.scene.shownPull > 0 ? this.scene.shownPull : 6 + 70 * p;
         this.shoot(p);
+        this.releasePull = -1;
       } else if (p > 0.005) this.toast('Pull cancelled. Pull down and release to shoot.', 'good');
     }
     this.updatePower();
@@ -2083,16 +2156,22 @@ export class MatchController {
       tb.classList.toggle('them', !mine);
     }
     // toggles
-    this.root.querySelector('[data-act="safety"]')?.classList.toggle('on', this.safety);
-    this.root.querySelector('[data-act="bank"]')?.classList.toggle('on', this.bankOn);
+    // V10 HUD: toggles expose their state (aria-pressed), written only when it changes
+    for (const [act, on] of [['safety', this.safety], ['bank', this.bankOn]] as const) {
+      const tg = this.root.querySelector(`[data-act="${act}"]`);
+      if (tg && tg.getAttribute('aria-pressed') !== String(on)) {
+        tg.classList.toggle('on', on);
+        tg.setAttribute('aria-pressed', String(on));
+      }
+    }
     const gb = this.root.querySelector('[data-act="guide"]');
     if (gb) {
+      // the label names the control and its state ("Guide: Full"), so it never reads like an action
       const label = `Guide: ${cap(this.guideMode())}`;
       const sp = gb.querySelector('span');
       if (sp) {
-        // icon chip: the eye says "guide", the text says which one
-        if (sp.textContent !== cap(this.guideMode())) sp.textContent = cap(this.guideMode());
-        gb.setAttribute('aria-label', label);
+        if (sp.textContent !== label) sp.textContent = label;
+        if (gb.getAttribute('aria-label') !== label) gb.setAttribute('aria-label', label);
       } else if (gb.textContent !== label) gb.textContent = label;
     }
     this.els.ff.classList.toggle('show', this.phase === 'roll' || this.phase === 'ai' || this.phase === 'pace');
@@ -2138,7 +2217,9 @@ export class MatchController {
     this.els.strip.classList.toggle('hot', p > 0.8);
     this.els.strip.classList.toggle('cancel', !!d?.cancel && pull);
     this.els.strip.setAttribute('aria-valuenow', String(Math.round(p * 100)));
-    this.els.pval.textContent = d && pull ? (d.cancel ? 'Cancel' : `${Math.round(p * 100)}%`) : pull ? 'Pull' : `${Math.round(this.power * 100)}%`;
+    // one power label: the strip says "Power"; the value only shows while pulling (no extra "Pull" word)
+    const pv = d && pull ? (d.cancel ? 'Cancel' : `${Math.round(p * 100)}%`) : pull ? '' : `${Math.round(this.power * 100)}%`;
+    if (this.els.pval.textContent !== pv) this.els.pval.textContent = pv;
   }
 
   private updateSpinHud(): void {
