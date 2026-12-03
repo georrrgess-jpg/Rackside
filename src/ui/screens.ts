@@ -9,7 +9,7 @@ function ballChip(n: number, done = false): string {
   return `<span class="ballchip${done ? ' done' : ''}" style="--bc:${c};background:${bgc}" role="img" aria-label="Target ball ${n}${done ? ', cleared' : ''}"><b>${n}</b></span>`;
 }
 const TRACK_ICON: Record<string, string> = { banks: 'bank', 'clean-run': 'run', safety: 'shield', escape: 'escape', combo: 'combo', closeout: 'eight' };
-import { goalView, isVenueOpen, nextVenue, currentTarget, suggestedGoal, levelInfo, venueLedger, trackValue, trackTier, TIER_NAMES, recommendation, openVenues } from '../game/economy';
+import { goalView, isVenueOpen, nextVenue, currentTarget, suggestedGoal, levelInfo, venueLedger, trackValue, trackTier, TIER_NAMES, recommendation, openVenues, masteryInfo, masteryStars } from '../game/economy';
 import type { SaveData, ResultSummary } from '../game/save';
 import { art, bg, toBlobUrl } from '../art';
 import { icon } from './icons';
@@ -66,7 +66,7 @@ export function screenHeader(o: HeaderOpts): string {
 
 function wallet(s: SaveData): string {
   const lv = levelInfo(s.xp);
-  return `<div class="wallet"><span class="pill lv tnum" aria-label="Level ${lv.level}">Lv ${lv.level}</span><button class="pill tnum coin-btn" data-act="nav:shop" aria-label="${s.coins} coins. Open the Pro Shop"><i class="coin"></i>${s.coins.toLocaleString()}<span class="coin-plus" aria-hidden="true">${icon('bag')}</span></button><span class="pill tnum" aria-label="${s.xp} XP"><i class="xp">XP</i>${s.xp.toLocaleString()}</span></div>`;
+  return `<div class="wallet"><span class="pill lv tnum" aria-label="Level ${lv.level}${lv.next === null && masteryStars(s.xp) ? `, ${masteryStars(s.xp)} Club Mastery stars` : ''}">Lv ${lv.level}${lv.next === null && masteryStars(s.xp) ? ` · ★${masteryStars(s.xp)}` : ''}</span><button class="pill tnum coin-btn" data-act="nav:shop" aria-label="${s.coins} coins. Open the Pro Shop"><i class="coin"></i>${s.coins.toLocaleString()}<span class="coin-plus" aria-hidden="true">${icon('bag')}</span></button><span class="pill tnum" aria-label="${s.xp} XP"><i class="xp">XP</i>${s.xp.toLocaleString()}</span></div>`;
 }
 
 function bar(value: number, need: number): string {
@@ -431,8 +431,15 @@ export function academyScreen(s: SaveData): string {
     const open = ls.filter((l) => isVenueOpen(s, l.venue));
     const locked = ls.filter((l) => !isVenueOpen(s, l.venue)).sort((x, y) => venue(x.venue).xp - venue(y.venue).xp);
     later.push(...locked.slice(1));
-    const shown = [...open, ...locked.slice(0, 1)];
-    return `<h2 class="section-h">${name} <small class="tnum">${ls.filter((l) => s.lessons[l.id]?.cleared).length}/${ls.length}</small></h2><div class="drill-list stagger">${shown.map(drillCard).join('')}</div>`;
+    // up to four unfinished drills stay in view; cleared drills and the rest fold into one row per skill
+    const todo = open.filter((l) => !s.lessons[l.id]?.cleared);
+    const done = open.filter((l) => s.lessons[l.id]?.cleared);
+    const shown = [...todo.slice(0, 4), ...locked.slice(0, 1)];
+    const folded = [...todo.slice(4), ...done];
+    const fold = folded.length
+      ? `<details class="more-locked"><summary class="row-btn collapsed"><span class="rb-ico" aria-hidden="true">${icon(todo.length > 4 ? 'play' : 'check')}</span><span><b class="tnum">${folded.length} more ${folded.length === 1 ? 'drill' : 'drills'} in ${name}</b><small class="tnum">${done.length} cleared${todo.length > 4 ? ` · ${todo.length - 4} still to play` : ''}</small></span>${icon('right')}</summary><div class="more-body drill-list">${folded.map(drillCard).join('')}</div></details>`
+      : '';
+    return `<h2 class="section-h">${name} <small class="tnum">${done.length}/${ls.length}</small></h2><div class="drill-list stagger">${shown.map(drillCard).join('')}</div>${fold}`;
   }).join('');
   later.sort((x, y) => venue(x.venue).xp - venue(y.venue).xp);
   const firstLater = later[0] ? venue(later[0].venue) : null;
@@ -721,7 +728,13 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: 
 function levelStrip(r: ResultSummary): string {
   if (!r.xp) return '';
   const lv = levelInfo(r.xpAfter);
-  if (lv.next === null) return `<div class="lv-strip"><span class="lv-badge sm tnum">${lv.level}</span><span class="lv-text"><b>Max level</b><small class="tnum">${r.xpAfter.toLocaleString()} XP</small></span></div>`;
+  if (lv.next === null) {
+    // V10: past the last level, XP fills Club Mastery stars instead
+    const m = masteryInfo(r.xpAfter);
+    const into = Math.max(0, Math.min(100, (m.into / m.need) * 100));
+    const from = masteryStars(r.xpBefore) < m.stars ? 0 : Math.max(0, Math.min(100, ((m.into - (r.xpAfter - r.xpBefore)) / m.need) * 100));
+    return `<div class="lv-strip mastery"><span class="lv-badge sm tnum">${lv.level}</span><span class="lv-text"><b class="tnum">${icon('star')}Club Mastery${m.stars ? ` · ${m.stars} ${m.stars === 1 ? 'star' : 'stars'}` : ''}</b><small class="tnum">${(m.need - m.into).toLocaleString()} XP to the next star</small><span class="bar"><i data-from="${from.toFixed(1)}" data-fill="${into.toFixed(1)}" style="width:${into.toFixed(1)}%"></i></span></span></div>`;
+  }
   const span = Math.max(1, lv.next - lv.start);
   const up = (r.levelAfter ?? lv.level) > (r.levelBefore ?? lv.level);
   const from = up ? 0 : Math.max(0, Math.min(100, ((r.xpBefore - lv.start) / span) * 100));

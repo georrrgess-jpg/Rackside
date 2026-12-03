@@ -1453,7 +1453,7 @@ export function drawBallPreview(
     p.resize(S);
     e = { p, poses: new Array(16).fill('') };
     previewPainters.set(key, e);
-    if (previewPainters.size > 24) previewPainters.delete(previewPainters.keys().next().value as string);
+    if (previewPainters.size > 16) previewPainters.delete(previewPainters.keys().next().value as string);
   }
   const nn = Math.max(0, Math.min(15, n | 0));
   const rx = typeof rot === 'object' ? rot.x ?? 0 : 0;

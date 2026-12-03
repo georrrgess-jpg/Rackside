@@ -736,9 +736,8 @@ export class Scene {
       // Only after a stroke (never when the cue is simply hidden); never in reduced motion.
       const a = this.cueAnim;
       const lc = this.lastCue;
-      let pow = -1;
-      if (this.strikePow >= 0) pow = this.strikePow;
-      else if ((a.stroke || lc.drop > 0.5) && lc.pull < 14) pow = Math.max(0, Math.min(1, (a.peak - 20) / 70));
+      // (V10: only a contact reported by cueStrike follows through; the cue is never guessed to have struck)
+      const pow = this.strikePow;
       if (pow >= 0 && !st.reducedMotion) {
         const f = this.follow;
         if (f) {
@@ -750,7 +749,7 @@ export class Scene {
           f.alpha = lc.alpha;
           f.pow = pow;
         } else this.follow = { ang: lc.ang, look: lc.look, x: lc.x, y: lc.y, t: 0, alpha: lc.alpha, pow };
-        if (this.strikePow >= 0) this.startStrikeFx(lc.ang, lc.x, lc.y, lc.look, pow);
+        this.startStrikeFx(lc.ang, lc.x, lc.y, lc.look, pow);
       } else this.prevShown = NaN;
       this.strikePow = -1;
       this.lastCue = null;

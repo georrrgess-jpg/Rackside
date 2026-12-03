@@ -75,7 +75,13 @@ function rail(title: string, sub: string, list: Item[], s: SaveData): string {
 }
 function grid(title: string, sub: string, list: Item[], s: SaveData): string {
   if (!list.length) return '';
-  return `<section class="sp-sec"><h2 class="section-h">${title}${sub ? ` <small>${sub}</small>` : ''}</h2><div class="sp-grid">${list.map((it) => card(s, it)).join('')}</div></section>`;
+  // V10: long grids show 12 and fold the rest, so new stock never turns a tab into a wall
+  const head = list.slice(0, 12);
+  const rest = list.slice(12);
+  const more = rest.length
+    ? `<details class="more-locked sp-more"><summary class="row-btn collapsed"><span class="rb-ico" aria-hidden="true">${icon('bag')}</span><span><b class="tnum">Show ${rest.length} more</b><small>${esc(title)}</small></span>${icon('right')}</summary><div class="sp-grid">${rest.map((it) => card(s, it)).join('')}</div></details>`
+    : '';
+  return `<section class="sp-sec"><h2 class="section-h">${title}${sub ? ` <small>${sub}</small>` : ''}</h2><div class="sp-grid">${head.map((it) => card(s, it)).join('')}</div>${more}</section>`;
 }
 
 const byPrice = (a: Item, b: Item) => a.price - b.price || a.name.localeCompare(b.name);
@@ -99,8 +105,8 @@ function featured(s: SaveData): string {
   return `${rail('Ready to buy', can.length ? `<span class="tnum">${can.length}</span> you can afford` : '', deals.length >= 2 ? [...deals, ...can.filter((x) => !deals.includes(x))].slice(0, 10) : can.slice(0, 10), s)}
     ${can.length ? '' : `<div class="card sp-empty"><b>Nothing you can afford yet</b><span class="muted small">Win a rack to earn coins. The cheapest item here is ${coins(saving[0]?.price ?? 0)}.</span><button class="btn btn-primary btn-sm" data-act="quick">${icon('play')}Play a rack</button></div>`}
     ${rail('Saving up', 'closest first', saving, s)}
-    ${newest ? rail(`New at ${esc(newest.name)}`, '', fresh, s) : ''}
-    ${nv ? rail(`Coming with ${esc(nv.name)}`, `opens at <span class="tnum">${nv.xp.toLocaleString()}</span> XP`, soon, s) : ''}`;
+    ${newest ? rail(`New at ${esc(newest.name)}`, '', fresh.slice(0, 10), s) : ''}
+    ${nv ? rail(`Coming with ${esc(nv.name)}`, `opens at <span class="tnum">${nv.xp.toLocaleString()}</span> XP`, soon.slice(0, 10), s) : ''}`;
 }
 
 function category(s: SaveData, cat: Cat): string {
@@ -117,7 +123,7 @@ function category(s: SaveData, cat: Cat): string {
   return `${grid('For sale', now.length ? `<span class="tnum">${now.filter((it) => s.coins >= it.price).length}</span> you can afford` : '', now, s)}
     ${now.length ? '' : `<p class="muted small sp-none">${later.length ? 'Everything open to you here is bought. More stock arrives as new venues open.' : 'You own every item here that is for sale.'}</p>`}
     ${grid('Yours', '', mine, s)}
-    ${grid('Opens later', 'reach the venue to buy', later, s)}
+    ${grid('Opens later', later.length > 8 ? `next <span class="tnum">8</span> of <span class="tnum">${later.length}</span> · reach the venue to buy` : 'reach the venue to buy', later.slice(0, 8), s)}
     ${earnNote}`;
 }
 

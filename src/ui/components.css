@@ -556,6 +556,12 @@ details.more-locked > .more-body {
   gap: 10px;
   margin-top: 10px;
 }
+details.more-locked > .sp-grid {
+  margin-top: 10px;
+}
+.sp-sec > details.sp-more {
+  margin-top: 10px;
+}
 
 /* locked cards: full-contrast text with a lock chip; only the art is dimmed */
 .screen .drill.locked,
@@ -719,6 +725,13 @@ details.more-locked > .more-body {
 .lvl-sheet .lvl-next,
 .lvl-sheet .lvl-note {
   margin: 0;
+}
+.lv-strip.mastery .lv-text b svg {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  color: var(--amber);
 }
 @keyframes lvl-pop {
   0% { transform: scale(0.5); opacity: 0; }

@@ -12,8 +12,8 @@
  *   replace the fallbacks without touching the rest of the file.
  */
 import { registerScreen, registerAction, registerSlot, registerHook, ACTIONS, type PluginHost } from '../ui/plugins';
-import { ITEMS, VENUES, GOALS, TRACKS, DEFAULT_EQUIPPED, item, venue, goal, tipColor, ferruleColor, type Item } from '../game/data';
-import { buy, equip, pin, canPin, isVenueOpen, saveLoadout, applyLoadout, restoreDefaultLook, venueLedger, tourBests, tourTotal, trackValue, clone } from '../game/economy';
+import { ITEMS, VENUES, GOALS, TRACKS, LEVELS, DEFAULT_EQUIPPED, item, venue, goal, tipColor, ferruleColor, type Item } from '../game/data';
+import { buy, equip, pin, canPin, isVenueOpen, saveLoadout, applyLoadout, restoreDefaultLook, venueLedger, tourBests, tourTotal, trackValue, clone, levelInfo } from '../game/economy';
 import { LOADOUT_SLOTS, type SaveData, type LoadoutSlot, type LiveMatch } from '../game/save';
 import { tableLook } from '../render/look';
 import { Scene, type CueLook } from '../render/scene';
@@ -114,6 +114,14 @@ export function progressText(s: SaveData, it: Item): string {
         return `Best streak so far: ${s.daily.streak} / ${e.id} days`;
       case 'night':
         return `${s.nights[e.id]?.paid ?? 0} / 3 star tiers paid`;
+      case 'level': {
+        // V10 level rewards: granted on reaching the level
+        const need = Number(e.id);
+        const lv = levelInfo(s.xp).level;
+        if (lv >= need) return `Level ${need} reached`;
+        const at = LEVELS[need - 1];
+        return at !== undefined ? `Reach level ${need} · ${Math.max(0, at - s.xp).toLocaleString()} XP to go` : `Reach level ${need}`;
+      }
     }
   } catch {
     /* unreadable progress: show the condition alone */

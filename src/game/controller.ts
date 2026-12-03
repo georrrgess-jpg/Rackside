@@ -258,6 +258,9 @@ export class MatchController {
   private els: Record<string, HTMLElement> = {};
   private paused = false;
   private frameTimes: number[] = [];
+  /** V10 auto quality: DPR ceiling (3, or 2 once rolling frames at DPR 3 were measured too slow) */
+  private dprCap = 3;
+  private dprProbe = { n: 0, slow: 0, relayout: false };
   private longFrames = 0;
   private statsT = 0;
   rackOverAt = 0;
@@ -508,7 +511,7 @@ export class MatchController {
     const slot = this.els.slot.getBoundingClientRect();
     const q = this.settings().quality;
     // V10: balls, cue and guides render at the device's full DPR (up to 3) in auto and high; the table is a frozen image
-    const dprMax = q === 'low' ? 1.25 : 3;
+    const dprMax = q === 'low' ? 1.25 : q === 'high' ? 3 : this.dprCap;
     const dpr = Math.min(window.devicePixelRatio || 1, dprMax);
     this.scene.layout(r.width, r.height, { x: slot.left - r.left, y: slot.top - r.top, w: slot.width, h: slot.height }, portrait, dpr);
     // any held aim or power gesture is cancelled by a layout change; nothing fires
@@ -1744,6 +1747,11 @@ export class MatchController {
       this.ai.skip = true;
       return;
     }
+    // tap during the rival's practice stroke: go straight to the real one
+    if (this.phase === 'stroke' && this.stroke?.ai) {
+      if (this.stroke.t < this.stroke.prac) this.stroke.t = this.stroke.prac;
+      return;
+    }
     if (this.phase === 'pace' && this.pace) {
       this.pace.t = Math.max(this.pace.t, this.pace.dur - 0.05);
       return;
@@ -2319,6 +2327,25 @@ export class MatchController {
     if (this.frameTimes.length > 240) this.frameTimes.shift();
     if (this.workTimes.length > 240) this.workTimes.shift();
     if (work > 50) this.longFrames++;
+    // auto quality: above DPR 2, watch the rolling frames; if too many miss the frame, step down to 2 at the next aim
+    const pr = this.dprProbe;
+    if (this.scene && this.scene.dpr > 2 && this.dprCap > 2) {
+      if (this.phase === 'roll') {
+        pr.n++;
+        if (interval > 0.022) pr.slow++;
+        if (pr.n >= 90) {
+          if (pr.slow > pr.n * 0.15 && this.settings().quality === 'auto') {
+            this.dprCap = 2;
+            pr.relayout = true;
+          }
+          pr.n = pr.slow = 0;
+        }
+      }
+    }
+    if (pr.relayout && this.phase === 'aim') {
+      pr.relayout = false;
+      this.layout();
+    }
   }
 
   frameStats(): { median: number; p95: number; long: number; n: number; workMedian: number; workP95: number } {
