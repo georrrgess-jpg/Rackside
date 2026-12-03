@@ -1,7 +1,9 @@
 /* Collection Studio (Club) */
 .st-entry {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 22px;
+  /* flex, not grid: WebKit can stretch a grid <button> to fill the screen column */
+  display: flex;
+  flex: 0 0 auto;
+  height: auto;
   gap: 12px;
   align-items: center;
   text-align: left;
@@ -20,7 +22,17 @@
   font-size: 14px;
   color: var(--lav);
 }
+.st-entry > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.st-entry > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
 .st-entry-ico {
+  flex: none;
   width: 40px;
   height: 40px;
   border-radius: 12px;

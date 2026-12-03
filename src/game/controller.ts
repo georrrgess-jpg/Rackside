@@ -17,7 +17,6 @@ import { sfx } from '../audio/engine';
 import { art } from '../art';
 import { tableLook } from '../render/look';
 import { rackEquipped } from '../features/studio';
-import { PotPredictor } from '../render/potcheck';
 import { icon } from '../ui/icons';
 import { esc } from '../ui/screens';
 
@@ -224,10 +223,6 @@ export class MatchController {
   nightShots = 0;
   private reviewPre: Ball[] | null = null;
   private praisePre: Ball[] | null = null;
-  /** simulation-checked 'this pots' signal for the Full guide */
-  private potOracle = new PotPredictor();
-  private aimKeySeen = '';
-  private aimKeyAt = 0;
   private clutch = false;
   /** current time scale while balls roll (slow motion near pockets on big shots) */
   private slow = 1;
@@ -522,7 +517,6 @@ export class MatchController {
   }
 
   private beginTurn(): void {
-    this.potOracle.reset();
     this.sim = null;
     this.stroke = null;
     this.pace = null;
@@ -1096,16 +1090,8 @@ export class MatchController {
         legal = tgt < 0 || g.hit.ball === tgt;
       }
       const mode = this.guideMode();
-      // Full guide: if the object ball is heading into a pocket, say so (green line + glowing pocket)
-      // skip predictor work while the aim is still sweeping (its result would be thrown away next frame)
-      const aimKey = `${this.ang.toFixed(5)}|${this.power.toFixed(3)}|${this.spinA.toFixed(2)}|${this.spinB.toFixed(2)}`;
-      const nowT = performance.now();
-      if (aimKey !== this.aimKeySeen) {
-        this.aimKeySeen = aimKey;
-        this.aimKeyAt = nowT;
-      }
-      const settled = !this.drag || nowT - this.aimKeyAt > 70;
-      const pot = legal && mode === 'full' && g.hit.kind === 'ball' && settled ? this.potOracle.get(this.balls, { ang: this.ang, pow: this.power, a: this.spinA, b: this.spinB }) : -1;
+      // no pocket highlight: the object-ball line alone shows where the ball goes (V9)
+      const pot = -1;
       guide = { g, mode, legal, pot };
       if (this.core && !this.core.rules.open) {
         const grp = this.core.rules.groups[this.core.rules.turn];

@@ -939,14 +939,8 @@ export class Scene {
     ctx.setLineDash([]);
     if (hit.kind === 'ball') {
       const ob = st.balls[hit.ball];
-      if (!legal) {
-        ctx.beginPath();
-        ctx.arc(ob.x, ob.y, R + 5, 0, Math.PI * 2);
-        ctx.moveTo(ob.x - R, ob.y + R);
-        ctx.lineTo(ob.x + R, ob.y - R);
-        this.haloStroke('rgba(255,96,96,0.98)', 3, 1.4, 0.5);
-        return;
-      }
+      // not your ball (groups are set, or a drill names another target): nothing is drawn on it
+      if (!legal) return;
       // ghost ball: crisp ring with a soft fill (fainter in Pro, which stops here)
       ctx.fillStyle = `rgba(255,248,232,${mode === 'pro' ? 0.06 : 0.12 + 0.05 * pulse})`;
       ctx.beginPath();
@@ -956,22 +950,21 @@ export class Scene {
       ctx.arc(hit.x, hit.y, R, 0, Math.PI * 2);
       this.haloStroke(`rgba(110,240,226,${mode === 'pro' ? 0.65 : 0.9 + 0.1 * pulse})`, 2, 1.1, 0.5);
       if (mode === 'pro') return;
-      // object ball heading: a solid line that fades out; a soft tint when it is lined up on a pocket
-      const pot = st.guide!.pot ?? -1;
-      const L = Math.min(objLen, Math.max(20, g.oLen + R));
+      // object ball heading: one steady line, bright for most of its length, easing out at the end.
+      // Its length follows where the ball would really travel, kept long enough to read and never past the guide's reach.
+      const L = Math.max(R * 3.2, Math.min(objLen, g.oLen + R));
       const x0 = ob.x + g.ox * (R + 1);
       const y0 = ob.y + g.oy * (R + 1);
       const x1 = ob.x + g.ox * L;
       const y1 = ob.y + g.oy * L;
-      const col = pot >= 0 ? '176,255,196' : '255,250,238';
       const halo = ctx.createLinearGradient(x0, y0, x1, y1);
-      halo.addColorStop(0, 'rgba(8,6,14,0.6)');
-      halo.addColorStop(0.75, 'rgba(8,6,14,0.35)');
+      halo.addColorStop(0, 'rgba(8,6,14,0.55)');
+      halo.addColorStop(0.8, 'rgba(8,6,14,0.4)');
       halo.addColorStop(1, 'rgba(8,6,14,0)');
       const grad = ctx.createLinearGradient(x0, y0, x1, y1);
-      grad.addColorStop(0, `rgba(${col},1)`);
-      grad.addColorStop(0.75, `rgba(${col},0.85)`);
-      grad.addColorStop(1, `rgba(${col},0)`);
+      grad.addColorStop(0, 'rgba(255,250,238,0.98)');
+      grad.addColorStop(0.8, 'rgba(255,250,238,0.9)');
+      grad.addColorStop(1, 'rgba(255,250,238,0)');
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.lineTo(x1, y1);
@@ -981,14 +974,6 @@ export class Scene {
       ctx.strokeStyle = grad;
       ctx.lineWidth = 2.6 * px;
       ctx.stroke();
-      if (pot >= 0) {
-        // subtle: a soft rim of light on the pocket lip, no neon ring
-        const P = POCKETS[pot];
-        const rr = (P.corner ? 22 : 20) + 2;
-        ctx.beginPath();
-        ctx.arc(P.x, P.y, rr, 0, Math.PI * 2);
-        this.haloStroke(`rgba(170,255,190,${0.55 + 0.2 * pulse})`, 2, 1, 0.35);
-      }
       // cue ball after contact: only for a real cut (on a near-full hit the tangent line points at nothing),
       // and as long as the cut sends it (the tangent speed grows with the cut angle)
       const adx = (hit.x - c.x) / ad;

@@ -178,3 +178,12 @@ Same source and rights as above: original images generated for Rackside with Hig
 | venue_gilded.webp | 560×420 | 34,204 | 5ffcfdb6-6f5a-4158-b438-7efe97e85c8c |
 | venue_maple.webp | 560×420 | 31,912 | c9dc3d92-b16a-463f-b073-2fab0b5a854c |
 | venue_motel.webp | 560×420 | 28,618 | dfdc6c9d-703a-403b-81d6-6f67ae734687 |
+
+## V9 title sequence
+
+| File | Size | Model | Job | Subject |
+| --- | --- | --- | --- | --- |
+| title_street.webp | 720×1286 | gpt_image_2_6 (high, home_room style reference) | c33a37de-ed7b-4e05-a1dd-ad9af2576399 | The corner pool hall across a rainy street at night (portrait) |
+| title_street_wide.webp | 1280×716 | gpt_image_2_6 (high, home_room style reference) | 7b634cd6-7f89-4c3b-90d8-d6b83a585f86 | The same street, wide |
+| title_lamp.webp | 720×1286 | gpt_image_2_6 (high, home_room style reference) | 4d10271c-1f05-485d-ae86-8e0c014f5a4c | Pendant lamp over an empty table, chalk and cue (portrait) |
+| title_lamp_wide.webp | 1280×716 | gpt_image_2_6 (high, home_room style reference) | 8417af11-0616-415d-b0b8-b36f07dad60c | The same lounge table, wide |
