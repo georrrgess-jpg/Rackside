@@ -161,8 +161,8 @@ const CHECK = () => {
       const cy = Math.min(r.bottom - 2, innerHeight - 1);
       const top = document.elementFromPoint(r.left + r.width / 2, cy);
       const bar = top && overlay(top);
-      // only a bar below the control's top hides it at the end (content scrolling up under a sticky header is expected)
-      if (bar && !el.contains(top) && bar.getBoundingClientRect().top > r.top && r.bottom > bar.getBoundingClientRect().top + 4) issues.push({ kind: 'covered-at-end', el: path(el), text: label(el) });
+      // only a bottom bar can hide content at the end of the scroll (content scrolling up under a sticky header is expected)
+      if (bar && !el.contains(top) && bar.getBoundingClientRect().top > innerHeight / 2 && r.bottom > bar.getBoundingClientRect().top + 4) issues.push({ kind: 'covered-at-end', el: path(el), text: label(el) });
     }
   }
   return issues;
