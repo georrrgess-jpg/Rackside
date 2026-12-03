@@ -73,6 +73,8 @@ def measure(path, stereo):
         'air6k+': round(100 * band_share(m, 6000, 20000), 2),
         'above300': round(100 * band_share(m, 300, 20000), 1),
         'sub80': round(100 * band_share(m, 20, 80), 1),
+        # V9: presence-band energy (2-5 kHz) relative to the warm low-mids (200-800 Hz), in dB
+        'harshRel': round(10 * np.log10(band_share(m, 2000, 5000) / (band_share(m, 200, 800) + 1e-20) + 1e-20), 1),
     }
     if stereo:
         L, R = x[:, 0], x[:, 1]

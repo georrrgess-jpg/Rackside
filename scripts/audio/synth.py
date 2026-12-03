@@ -210,3 +210,203 @@ def vibes(midi, dur, vel, rng=None, motor=5.2):
     env = _release(np.ones(n), dur, 0.35)
     x = x * env
     return _onepole_lp(x, 6500) * (0.3 + 0.7 * vel)
+
+
+# ================================================================ V9 "late night" palette
+# Softer voices for the calmer V9 score. The V7 voices above are kept unchanged because the
+# table effects are built from them.
+
+def _lp2(x, fc):
+    return _lowpass(x, min(fc, SR * 0.45), 2)
+
+
+def felt_ep(midi, dur, vel, tone=0.6, detune=0.0):
+    """Felt-damped electric piano: two-operator FM with a low, quickly settling index (round,
+    bell-free), a faint tine kept under 1.6 kHz, a soft felt thump and a gentle two-pole low pass
+    that opens only a little with velocity. No asymmetric bark: the tone stays mellow when played hard."""
+    f = mtof(midi) * 2 ** (detune / 1200)
+    tail = 1.8
+    n = int((dur + tail) * SR)
+    t = _t(n)
+    tau = 2.4 * (261.6 / f) ** 0.4
+    env = (1 - np.exp(-t / 0.006)) * np.exp(-t / tau)
+    env = _release(env, dur, 0.32)
+    idx = (0.25 + 0.85 * vel * tone) * np.exp(-t / 0.22) + 0.10 + 0.06 * tone
+    mod = idx * np.sin(2 * np.pi * f * t)
+    car = np.sin(2 * np.pi * f * t + mod)
+    car2 = np.sin(2 * np.pi * f * 1.0011 * t + 0.5 * mod)
+    tf = f * 7.0
+    while tf > 1600:
+        tf /= 2
+    tine = (0.012 + 0.025 * vel) * tone * np.sin(2 * np.pi * tf * t) * np.exp(-t / 0.05)
+    felt = 0.05 * vel * np.sin(2 * np.pi * min(420.0, f * 1.5) * t) * np.exp(-t / 0.018)
+    x = (0.7 * car + 0.3 * car2) * env + (tine + felt) * (1 - np.exp(-t / 0.002))
+    x = np.tanh(1.1 * x) / np.tanh(1.1)  # symmetric and light: warmth, not bark
+    x = _lp2(x, 1500 + 1500 * vel * tone + 0.6 * f)
+    # a breath of tremolo, like a Suitcase amp turned almost off
+    x *= 1 - 0.06 * (0.5 + 0.5 * np.sin(2 * np.pi * 4.2 * t + midi))
+    return x * (0.38 + 0.62 * vel)
+
+
+def round_bass(midi, dur, vel, rng=None):
+    """Warm, round finger bass: fundamental with a soft 2nd and 3rd harmonic (so the line still
+    reads on phone speakers around 100-300 Hz), a gentle thumb attack and no growl band."""
+    f = mtof(midi)
+    tail = 0.35
+    n = int((dur + tail) * SR)
+    t = _t(n)
+    env = (1 - np.exp(-t / 0.008)) * np.exp(-t / 1.6)
+    env = _release(env, dur, 0.09)
+    x = (np.sin(2 * np.pi * f * t) + 0.32 * np.sin(4 * np.pi * f * t) * np.exp(-t / 0.9)
+         + 0.12 * np.sin(6 * np.pi * f * t) * np.exp(-t / 0.4) + 0.04 * np.sin(8 * np.pi * f * t) * np.exp(-t / 0.2))
+    thumb = 0.10 * vel * np.sin(2 * np.pi * f * 2 * t) * np.exp(-t / 0.03)
+    x = np.tanh(1.1 * (x + thumb) * env)
+    x = _lp2(x, 520 + 260 * vel)
+    return x * (0.5 + 0.5 * vel)
+
+
+def soft_kick(vel, rng):
+    """Muted, dusty kick: a short pitch-dropping sine with a felt-beater knock, no click."""
+    n = int(0.42 * SR)
+    t = _t(n)
+    f = 48 + 42 * np.exp(-t / 0.03)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    x = np.sin(ph) * np.exp(-t / 0.17)
+    knock = np.sin(2 * np.pi * 118 * t) * np.exp(-t / 0.035) * 0.35
+    thud = _lp2(rng.standard_normal(n), 600) * np.exp(-t / 0.006) * 0.12
+    return np.tanh(1.2 * (x + knock + thud)) * (0.3 + 0.7 * vel)
+
+
+def rim(vel, rng):
+    """Cross-stick: a few woody modes under 2 kHz with a short low-passed tick."""
+    n = int(0.16 * SR)
+    t = _t(n)
+    x = (np.sin(2 * np.pi * 510 * t) * np.exp(-t / 0.028) * 0.8 + np.sin(2 * np.pi * 1180 * t) * np.exp(-t / 0.016) * 0.45
+         + np.sin(2 * np.pi * 1730 * t) * np.exp(-t / 0.009) * 0.25)
+    tick = _lp2(_highpass(rng.standard_normal(n), 400), 2600) * np.exp(-t / 0.004) * 0.35
+    return _lp2(x + tick, 3000) * (0.2 + 0.8 * vel) * 0.45
+
+
+def soft_snare(vel, rng):
+    """Brushed, dampened snare for the head-nod cues: low-passed noise and a 185 Hz body."""
+    n = int(0.3 * SR)
+    t = _t(n)
+    noise = _lp2(_bandpass(rng.standard_normal(n), 250, 3200), 3000) * (1 - np.exp(-t / 0.004)) * np.exp(-t / 0.09)
+    body = np.sin(2 * np.pi * 185 * t) * np.exp(-t / 0.05) * 0.5
+    return (noise * 0.7 + body) * (0.2 + 0.8 * vel) * 0.42
+
+
+def soft_hat(vel, rng, open_=False):
+    """Very quiet closed hat: band-limited noise kept mostly above the 2-5 kHz band and short."""
+    n = int((0.25 if open_ else 0.08) * SR)
+    t = _t(n)
+    x = _lp2(_highpass(rng.standard_normal(n), 5200, 2), 10000) * (1 - np.exp(-t / 0.0015)) * np.exp(-t / (0.09 if open_ else 0.022))
+    return x * (0.2 + 0.8 * vel) * 0.16
+
+
+def soft_brush(vel, rng, length=0.45):
+    """Slow brush sweep, darker than the V7 swish: noise between 400 Hz and 2.8 kHz with a swell."""
+    n = int((length + 0.3) * SR)
+    t = _t(n)
+    lo = 380 + 200 * rng.random()
+    hi = 2400 + 600 * rng.random()
+    noise = _lp2(_bandpass(rng.standard_normal(n), lo, hi), 3200)
+    env = (1 - np.exp(-t / 0.07)) * np.exp(-t / (length * 0.5))
+    env *= 0.85 + 0.15 * np.sin(2 * np.pi * (5 + 3 * rng.random()) * t)
+    return noise * env * (0.25 + 0.75 * vel) * 0.3
+
+
+def shaker_soft(vel, rng):
+    n = int(0.1 * SR)
+    t = _t(n)
+    x = _lp2(_bandpass(rng.standard_normal(n), 4500, 9000), 8000) * (1 - np.exp(-t / 0.01)) * np.exp(-t / 0.028)
+    return x * (0.2 + 0.8 * vel) * 0.1
+
+
+def conga_soft(midi, vel, rng):
+    f = mtof(midi)
+    n = int(0.45 * SR)
+    t = _t(n)
+    fb = f * (1 + 0.08 * np.exp(-t / 0.03))
+    ph = 2 * np.pi * np.cumsum(fb) / SR
+    x = np.sin(ph) * np.exp(-t / 0.2) + 0.25 * np.sin(ph * 1.5) * np.exp(-t / 0.05)
+    hit = _lp2(rng.standard_normal(n), 1800) * np.exp(-t / 0.004) * 0.15
+    return (x + hit) * (0.3 + 0.7 * vel) * 0.4
+
+
+def guitar_soft(midi, dur, vel, rng):
+    """Clean jazz guitar, thumb-picked: Karplus-Strong with a dark initial burst and a gentle low pass."""
+    f = mtof(midi)
+    total = int((dur + 1.4) * SR)
+    N = max(2, int(round(SR / f)))
+    f_act = SR / N
+    init = _onepole_lp(rng.standard_normal(N), 700 + 1200 * vel)
+    init -= init.mean()
+    y = np.zeros(total + N + 1)
+    y[1:N + 1] = init
+    k = N + 1
+    while k < len(y):
+        end = min(k + N, len(y))
+        y[k:end] = 0.9968 * 0.5 * (y[k - N:end - N] + y[k - N - 1:end - N - 1])
+        k = end
+    y = y[1:]
+    r = f / f_act
+    y = np.interp(np.arange(int(len(y) / r)) * r, np.arange(len(y)), y)[:total]
+    t = _t(len(y))
+    env = _release(np.ones(len(y)), dur, 0.15) * (1 - np.exp(-t / 0.003))
+    y = _lp2(y * env, 2400)
+    y += 0.18 * _bandpass(y, 150, 380, 1)
+    return y * (0.35 + 0.65 * vel) * 0.9
+
+
+def vibes_soft(midi, dur, vel, rng=None, motor=3.4):
+    """Vibraphone with soft yarn mallets: the 4x bar partial lowered and the 10x one removed, a slower motor."""
+    f = mtof(midi)
+    n = int((dur + 2.2) * SR)
+    t = _t(n)
+    p1 = np.sin(2 * np.pi * f * t) * np.exp(-t / 2.8)
+    p2 = 0.09 * np.sin(2 * np.pi * f * 3.98 * t) * np.exp(-t / 0.4)
+    trem = 1 - 0.2 * (0.5 + 0.5 * np.sin(2 * np.pi * motor * t))
+    x = (p1 * trem + p2) * (1 - np.exp(-t / 0.004))
+    x = x * _release(np.ones(n), dur, 0.5)
+    return _lp2(x, 3200) * (0.3 + 0.7 * vel)
+
+
+def warm_pad(midi, dur, vel, rng=None):
+    """Soft analogue-style pad: two detuned band-limited saws (additive, harmonics below 2.2 kHz
+    weighted 1/n^1.4), slow attack and release, for long held colour under the keys."""
+    f = mtof(midi)
+    n = int((dur + 1.6) * SR)
+    t = _t(n)
+    x = np.zeros(n)
+    for det in (-5.0, 5.0):
+        fd = f * 2 ** (det / 1200)
+        h = 1
+        while h * fd < 2200 and h <= 24:
+            x += np.sin(2 * np.pi * h * fd * t + h * 0.7 + det) / h ** 1.4
+            h += 1
+    env = (1 - np.exp(-t / 0.7))
+    env = _release(env, dur, 0.9)
+    x = _lp2(x * env, 1400)
+    return x * (0.3 + 0.7 * vel) * 0.35
+
+
+def tape_air(L, seed, level_db=-52.0):
+    """A loop-length stereo bed of soft tape hiss and room tone, shaped in the frequency domain
+    so it is exactly periodic over the loop (no seam). Pink-ish, 150 Hz to 6 kHz, no crackle."""
+    rng = np.random.default_rng(seed)
+    f = np.fft.rfftfreq(L, 1 / SR)
+    shape = 1 / np.sqrt(np.maximum(f, 20) / 1000)
+    shape *= 1 / (1 + (150 / np.maximum(f, 1)) ** 4) / (1 + (f / 6000) ** 4)
+    out = np.zeros((L, 2))
+    common = rng.standard_normal(len(f)) + 1j * rng.standard_normal(len(f))
+    for ch in range(2):
+        own = rng.standard_normal(len(f)) + 1j * rng.standard_normal(len(f))
+        spec = (0.6 * common + 0.4 * own) * shape
+        out[:, ch] = np.fft.irfft(spec, n=L)
+    # slow, loop-periodic breathing of the bed (about a 9 s cycle)
+    k = max(1, round(L / SR / 9))
+    ph = 2 * np.pi * k * np.arange(L) / L
+    out *= (1 + 0.15 * np.sin(ph))[:, None]
+    rms = np.sqrt(np.mean(out ** 2))
+    return out / rms * 10 ** (level_db / 20)

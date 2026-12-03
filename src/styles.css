@@ -3076,10 +3076,16 @@ textarea {
   overflow: visible;
   text-overflow: clip;
 }
-/* enlarged text: tabs scroll sideways instead of squeezing */
+/* enlarged text: tabs scroll sideways instead of squeezing (padding keeps the active tab's shadow from being clipped) */
 .tabs {
   overflow-x: auto;
   scrollbar-width: none;
+  padding-bottom: 6px;
+  margin-bottom: -6px;
+}
+/* screen columns never squash or stretch their sections (WebKit) */
+.column > * {
+  flex-shrink: 0;
 }
 .tab {
   white-space: nowrap;
