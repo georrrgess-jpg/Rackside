@@ -319,3 +319,21 @@
   background: rgba(157, 140, 196, 0.2);
   color: var(--lav);
 }
+/* the story card follows Up next on Home: Up next carries the shared next step, so the card's own copy of it hides here */
+.screen.home .up-next ~ .st-home .st-go {
+  display: none;
+}
+.up-next .un-face.un-ico {
+  display: grid;
+  place-items: center;
+  color: var(--cream);
+  background: linear-gradient(160deg, #e0802c, #8a3f12);
+}
+.up-next .un-face.un-ico svg {
+  width: 32px;
+  height: 32px;
+}
+.screen.home .up-next .un-title {
+  font-size: 24px;
+  line-height: 1.02;
+}

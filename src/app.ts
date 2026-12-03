@@ -722,6 +722,15 @@ export class App implements Host {
       case 'quick-new':
         this.withLiveCheck(() => this.startMatch({ mode: 'quick', rivalId: this.quickRival() }));
         return;
+      case 'play-rival': {
+        // Home's Up next: start the named Career rival in one tap (falls back to Career when the venue is shut)
+        const r = rival(b);
+        if (!isVenueOpen(s, r.venue)) return this.action(`career-rival:${b}`);
+        this.data.lastRival = r.id;
+        this.resetCareerSel(r.venue, r.id);
+        this.withLiveCheck(() => this.startMatch({ mode: 'career', rivalId: r.id, venueId: r.venue }));
+        return;
+      }
       case 'career-play': {
         const rid = this.careerSel.rival;
         if (!isVenueOpen(s, rival(rid).venue)) return;

@@ -1,20 +1,35 @@
 /**
- * Start-up title sequence.
+ * Start-up title: a short cinematic intro, about 7.5 s to the title card. Any tap skips to the card.
  *
- * A short cinematic (about 3 s, any tap skips): the room is dark, a pendant lamp flickers on over the
- * table, the cue strikes, the rack breaks with a burst of sparks, two balls drop, and the RACKSIDE
- * wordmark assembles with a metallic sheen. It settles on a title card with a big Play button and
- * gentle idle motion (dust in the lamp light, lamp flicker, a bobbing 8-ball).
+ * Storyboard
+ *   0.0–2.9  Street. Fade up from black on the corner pool hall across a rainy street at night. A slow
+ *            filmic push toward the lit window with the table inside; rain in two depths, ripples in the
+ *            puddles, a passing car's headlight sweeping the wet street, window light breathing.
+ *   2.4–3.5  Through the window. The push accelerates into the window, the frame softens (a pre-blurred
+ *            copy cross-fades in) under a warm light bloom, and opens inside, still soft, on the dark room.
+ *   3.4–4.0  The brass lamp flickers on over the table: the room lights up, dust drifts in the cone.
+ *   4.0–6.0  A real rack on the felt, drawn with the game's own ball painter in the table's perspective.
+ *            The cue draws back and strikes; the break is the real physics engine (seeded, precomputed at
+ *            start) projected through a homography fitted to the felt in the art, with a beat of slow
+ *            motion at impact. A ball drops in the near corner with a pulse of light.
+ *   6.0–7.4  Title. Letterbox bars retract, the camera eases back, the RACKSIDE wordmark resolves out of
+ *            a blur with a metallic light sweep, the tagline and the Play button follow.
+ *   idle     The camera drifts, the lamp breathes and dust floats, all on the compositor (no JS loop).
  *
- * Built from DOM, SVG and CSS transitions, with one small canvas for sparks and dust. Nothing
- * heavy is decoded and it runs above the already-rendered menu, so the app is interactive under it.
- * The Play tap is the user gesture that unlocks audio, so the menu theme starts as Home appears.
- * Reduced motion shows the finished title instantly with no particles.
+ * Technique: two image "shots" (portrait or wide art, chosen by aspect ratio) moved by one camera (a
+ * cover-fit transform per frame, focal points in image pixels). Table, ripples and rain are small
+ * canvases; table and ripple canvases live inside their shot so the compositor scales them with the
+ * camera and they only redraw when something on them moves. One rAF loop, stopped once the break
+ * settles; it never runs while the card idles. Reduced motion shows the finished card with an unbroken
+ * rack and no movement. The Play tap is the user gesture that unlocks audio (no sound before it).
  */
 import { softFocus } from './fx';
 import './title.css';
 import { art } from '../art';
 import { icon } from './icons';
+import { BallPainter } from '../render/balls';
+import { rack, newSim, step, applyStrike, strikeVec } from '../core/physics';
+import { PHY, POCKETS } from '../core/table';
 
 export interface TitleOpts {
   reduced: boolean;
@@ -25,320 +40,1102 @@ export interface TitleOpts {
   onPlay: () => void;
 }
 
-const COLORS: Record<number, string> = {
-  1: '#ffcc1a',
-  2: '#2e63e6',
-  3: '#f0382e',
-  4: '#8a3bd1',
-  5: '#ff7a1f',
-  6: '#17a65a',
-  7: '#a3311f',
-  8: '#141218',
-  9: '#ffcc1a',
-  10: '#2e63e6',
-  11: '#f0382e',
-  12: '#8a3bd1',
-  13: '#ff7a1f',
-  14: '#17a65a',
-  15: '#a3311f',
-};
-
-// table scene in SVG units (viewBox 0 0 420 240); felt is 26..394 x 26..214
-const BR = 9.6;
-const APEX = { x: 282, y: 120 };
-const POCKETS: [number, number][] = [
-  [26, 26],
-  [210, 22],
-  [394, 26],
-  [26, 214],
-  [210, 218],
-  [394, 214],
-];
-
-/** deterministic little PRNG so the break looks the same every launch */
-function prng(seed: number) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
+type Pt = [number, number];
+/** a camera framing: image point (fx, fy) placed at screen fraction (ax, ay), zoom over cover-fit */
+interface Frame {
+  z: number;
+  fx: number;
+  fy: number;
+  ax: number;
+  ay: number;
 }
-
-interface BallSpot {
-  n: number;
+interface Rect {
   x: number;
   y: number;
+  w: number;
+  h: number;
+}
+interface ArtSet {
+  key: 'tall' | 'wide';
+  street: string;
+  lamp: string;
+  w: number;
+  h: number;
+  /** felt corners for table (0,0) (W,0) (W,H) (0,H), cushion noses, image px */
+  quad: Pt[];
+  /** lamp bulb (centre of the shade's rim) and the rim's half width */
+  bulb: Pt;
+  rim: number;
+  /** where the lamp light falls on the felt (shadows point away from it) */
+  pool: Pt;
+  /** canvas region for the table, cue and balls */
+  table: Rect;
+  /** lit windows on the street, and the wet street below y */
+  windows: Rect[];
+  wet: number;
+  streetA: Frame;
+  streetB: Frame;
+  streetC: Frame;
+  lampA: Frame;
+  lampB: Frame;
+  /** final framing for the title card */
+  end: Frame;
+}
+
+const SETS: Record<'tall' | 'wide', ArtSet> = {
+  tall: {
+    key: 'tall',
+    street: 'title_street',
+    lamp: 'title_lamp',
+    w: 720,
+    h: 1286,
+    quad: [
+      [126, 495],
+      [684, 517],
+      [392, 815],
+      [-247, 725],
+    ],
+    bulb: [400, 252],
+    rim: 128,
+    pool: [420, 610],
+    table: { x: 0, y: 440, w: 720, h: 470 },
+    windows: [
+      { x: 488, y: 606, w: 232, h: 290 },
+      { x: 148, y: 640, w: 142, h: 220 },
+      { x: 330, y: 640, w: 110, h: 290 },
+    ],
+    wet: 950,
+    streetA: { z: 1.04, fx: 360, fy: 640, ax: 0.5, ay: 0.5 },
+    streetB: { z: 1.72, fx: 590, fy: 760, ax: 0.5, ay: 0.52 },
+    streetC: { z: 3.5, fx: 612, fy: 812, ax: 0.5, ay: 0.5 },
+    lampA: { z: 1.1, fx: 420, fy: 600, ax: 0.5, ay: 0.5 },
+    lampB: { z: 1.2, fx: 400, fy: 640, ax: 0.5, ay: 0.54 },
+    end: { z: 1, fx: 400, fy: 643, ax: 0.5, ay: 0.5 },
+  },
+  wide: {
+    key: 'wide',
+    street: 'title_street_wide',
+    lamp: 'title_lamp_wide',
+    w: 1280,
+    h: 716,
+    quad: [
+      [522, 336],
+      [1076, 350],
+      [933, 458],
+      [207, 380],
+    ],
+    bulb: [648, 166],
+    rim: 112,
+    pool: [650, 372],
+    table: { x: 0, y: 290, w: 1280, h: 200 },
+    windows: [
+      { x: 398, y: 358, w: 484, h: 200 },
+      { x: 200, y: 388, w: 96, h: 182 },
+      { x: 1008, y: 380, w: 92, h: 160 },
+    ],
+    wet: 585,
+    streetA: { z: 1.03, fx: 640, fy: 400, ax: 0.5, ay: 0.5 },
+    streetB: { z: 1.7, fx: 760, fy: 470, ax: 0.5, ay: 0.5 },
+    streetC: { z: 3.7, fx: 785, fy: 508, ax: 0.5, ay: 0.5 },
+    lampA: { z: 1.12, fx: 660, fy: 350, ax: 0.5, ay: 0.5 },
+    lampB: { z: 1.24, fx: 690, fy: 380, ax: 0.5, ay: 0.56 },
+    end: { z: 1.18, fx: 622, fy: 360, ax: 0.36, ay: 0.6 },
+  },
+};
+
+// ---------------------------------------------------------------- timeline (seconds from the first frame)
+const T = {
+  dive: 2.35, // the push starts to accelerate into the window
+  cut: 2.95, // street → interior, under the bloom
+  lampOn: 3.45, // the lamp flickers on
+  draw: 4.05, // cue draws back
+  hit: 4.9, // cue tip meets the cue ball: the break starts
+  reveal: 6.0, // title begins
+  done: 7.4, // title card is up
+};
+
+// ---------------------------------------------------------------- small maths
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+const smooth = (k: number) => k * k * (3 - 2 * k);
+const easeIO = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const easeOut = (k: number) => 1 - Math.pow(1 - k, 3);
+const span = (t: number, a: number, b: number) => clamp((t - a) / (b - a), 0, 1);
+/** piecewise-linear track through [t, v] keys */
+function track(t: number, keys: [number, number][]): number {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) return lerp(keys[i - 1][1], keys[i][1], (t - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]));
+  }
+  return keys[keys.length - 1][1];
+}
+function mixFrame(a: Frame, b: Frame, k: number): Frame {
+  return { z: Math.exp(lerp(Math.log(a.z), Math.log(b.z), k)), fx: lerp(a.fx, b.fx, k), fy: lerp(a.fy, b.fy, k), ax: lerp(a.ax, b.ax, k), ay: lerp(a.ay, b.ay, k) };
+}
+
+interface Cam {
+  s: number;
   tx: number;
   ty: number;
-  rot: number;
-  sink: boolean;
 }
+/** cover-fit an iw×ih image into the viewport with a framing, never showing past its edges */
+function camOf(W: number, H: number, iw: number, ih: number, f: Frame): Cam {
+  const s = Math.max(W / iw, H / ih) * f.z;
+  const tx = clamp(f.ax * W - f.fx * s, W - iw * s, 0);
+  const ty = clamp(f.ay * H - f.fy * s, H - ih * s, 0);
+  return { s, tx, ty };
+}
+const camCss = (c: Cam) => `translate3d(${c.tx.toFixed(2)}px,${c.ty.toFixed(2)}px,0) scale(${c.s.toFixed(5)})`;
 
-function rackSpots(): BallSpot[] {
-  const order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15];
-  const rnd = prng(8);
-  const out: BallSpot[] = [];
-  let k = 0;
-  for (let row = 0; row < 5; row++) {
-    for (let j = 0; j <= row; j++) {
-      const n = order[k++];
-      const x = APEX.x + row * BR * 1.75;
-      const y = APEX.y + (j - row / 2) * BR * 2.02;
-      // scatter outward from the rack; balls that would leave the felt bounce back off the cushion
-      const ang = Math.atan2(y - APEX.y, x - (APEX.x - 40)) + (rnd() - 0.5) * 2.6;
-      const dist = 50 + rnd() * 150;
-      let tx = x + Math.cos(ang) * dist;
-      let ty = y + Math.sin(ang) * dist;
-      const lo = 26 + BR + 2;
-      const hiX = 394 - BR - 2;
-      const hiY = 214 - BR - 2;
-      for (let k = 0; k < 3; k++) {
-        if (tx > hiX) tx = hiX - (tx - hiX) * 0.7;
-        if (tx < lo) tx = lo + (lo - tx) * 0.7;
-        if (ty > hiY) ty = hiY - (ty - hiY) * 0.7;
-        if (ty < lo) ty = lo + (lo - ty) * 0.7;
-      }
-      out.push({ n, x, y, tx, ty, rot: (rnd() - 0.5) * 720, sink: false });
-      // keep balls from settling on top of each other
-      for (const o of out.slice(0, -1)) {
-        const dd = Math.hypot(o.tx - tx, o.ty - ty);
-        if (dd < BR * 2.2) {
-          const last = out[out.length - 1];
-          last.tx = Math.max(lo, Math.min(hiX, last.tx - BR * 2.4));
-          last.ty = Math.max(lo, Math.min(hiY, last.ty + (last.ty > 120 ? -BR * 1.5 : BR * 1.5)));
-        }
-      }
+/** homography taking table coordinates to image pixels, from the four felt corners */
+function homography(dst: Pt[]): number[] {
+  const src: Pt[] = [
+    [0, 0],
+    [PHY.W, 0],
+    [PHY.W, PHY.H],
+    [0, PHY.H],
+  ];
+  const A: number[][] = [];
+  const b: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i];
+    const [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]);
+    b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]);
+    b.push(v);
+  }
+  for (let c = 0; c < 8; c++) {
+    let p = c;
+    for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]];
+    [b[c], b[p]] = [b[p], b[c]];
+    for (let r = 0; r < 8; r++) {
+      if (r === c) continue;
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k];
+      b[r] -= f * b[c];
     }
   }
-  // two balls find a pocket: a gratifying first impression
-  const a = out.find((b) => b.n === 11)!;
-  [a.tx, a.ty, a.sink] = [394, 214, true];
-  const b = out.find((b) => b.n === 2)!;
-  [b.tx, b.ty, b.sink] = [394, 26, true];
-  return out;
+  return [...b.map((v, i) => v / A[i][i]), 1];
+}
+function proj(h: number[], x: number, y: number): Pt {
+  const w = h[6] * x + h[7] * y + 1;
+  return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
+}
+/** image pixels per table unit around a table point */
+function scaleAt(h: number[], x: number, y: number): number {
+  const p = proj(h, x, y);
+  const a = proj(h, x + 1, y);
+  const c = proj(h, x, y + 1);
+  return Math.sqrt(Math.abs((a[0] - p[0]) * (c[1] - p[1]) - (a[1] - p[1]) * (c[0] - p[0])));
 }
 
-function ballSvg(n: number): string {
-  const c = COLORS[n];
-  const stripe = n >= 9;
-  const body = stripe
-    ? `<circle r="${BR}" fill="#fbf6ea"/><rect x="${-BR}" y="${-BR * 0.52}" width="${BR * 2}" height="${BR * 1.04}" fill="${c}" clip-path="url(#tb-clip)"/>`
-    : `<circle r="${BR}" fill="${c}"/>`;
-  return `${body}<circle r="${BR * 0.42}" fill="#fffaf0"/><text y="${BR * 0.17}" font-size="${BR * 0.58}" text-anchor="middle" font-weight="800" fill="#1a1420" font-family="DM Sans, system-ui, sans-serif">${n}</text><circle r="${BR}" fill="url(#tb-shade)"/><ellipse cx="${-BR * 0.33}" cy="${-BR * 0.42}" rx="${BR * 0.36}" ry="${BR * 0.22}" fill="#fff" opacity="0.75" transform="rotate(-24 ${-BR * 0.33} ${-BR * 0.42})"/>`;
+// ---------------------------------------------------------------- the break, recorded from the real engine
+interface BreakRec {
+  /** x, y per ball per step (index = ball number) */
+  pos: Float32Array;
+  on: Uint8Array;
+  steps: number;
+  dir: Pt;
+  pots: { n: number; pocket: number; time: number }[];
+}
+const SEED = 139;
+function recordBreak(): BreakRec {
+  const B = rack(SEED);
+  B[0].y -= 3;
+  const ang = Math.atan2(PHY.H / 2 - 2 - B[0].y, PHY.W * 0.75 - B[0].x);
+  applyStrike(B, strikeVec({ ang, pow: 0.9, a: 0, b: -0.1 }));
+  const sim = newSim(B);
+  const pos: number[] = [];
+  const on: number[] = [];
+  const keep = () => {
+    for (let n = 0; n < 16; n++) {
+      pos.push(B[n].x, B[n].y);
+      on.push(B[n].on ? 1 : 0);
+    }
+  };
+  keep();
+  let guard = 0;
+  while (step(sim) && guard++ < 1500) keep();
+  keep();
+  const pots = sim.events.filter((e) => e.t === 'pk').map((e) => ({ n: e.a, pocket: (e as { p: number }).p, time: e.time }));
+  return { pos: Float32Array.from(pos), on: Uint8Array.from(on), steps: on.length / 16, dir: [Math.cos(ang), Math.sin(ang)], pots };
 }
 
-function tableSvg(spots: BallSpot[]): string {
-  const pockets = POCKETS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="url(#tb-hole)"/>`).join('');
-  const diamonds = [0.25, 0.5, 0.75]
-    .flatMap((f) => [
-      `<circle cx="${26 + 368 * f}" cy="13" r="1.6" fill="#f3dfb6"/>`,
-      `<circle cx="${26 + 368 * f}" cy="227" r="1.6" fill="#f3dfb6"/>`,
-    ])
-    .concat([0.5].flatMap((f) => [`<circle cx="13" cy="${26 + 188 * f}" r="1.6" fill="#f3dfb6"/>`, `<circle cx="407" cy="${26 + 188 * f}" r="1.6" fill="#f3dfb6"/>`]))
-    .join('');
-  const balls = spots
-    .map(
-      (b) =>
-        `<g class="tb-ball${b.sink ? ' sink' : ''}" style="--x:${b.x.toFixed(1)}px;--y:${b.y.toFixed(1)}px;--tx:${b.tx.toFixed(1)}px;--ty:${b.ty.toFixed(1)}px;--rot:${b.rot.toFixed(0)}deg;--d:${(Math.hypot(b.tx - b.x, b.ty - b.y) / 160).toFixed(2)}"><g class="tb-spin">${ballSvg(b.n)}</g></g>`,
-    )
-    .join('');
-  return `<svg class="tb-svg" viewBox="0 0 420 240" aria-hidden="true">
-    <defs>
-      <clipPath id="tb-clip"><circle r="${BR}"/></clipPath>
-      <radialGradient id="tb-shade" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity="0.18"/><stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.55"/></radialGradient>
-      <radialGradient id="tb-hole"><stop offset="0.55" stop-color="#050308"/><stop offset="1" stop-color="#2a1f33"/></radialGradient>
-      <radialGradient id="tb-felt" cx="50%" cy="48%" r="70%"><stop offset="0" stop-color="#1fa596"/><stop offset="0.6" stop-color="#138074"/><stop offset="1" stop-color="#0a4f48"/></radialGradient>
-      <linearGradient id="tb-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a4a3c"/><stop offset="0.5" stop-color="#5c2c2e"/><stop offset="1" stop-color="#3a1a1e"/></linearGradient>
-      <linearGradient id="tb-cue" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a140c"/><stop offset="0.35" stop-color="#5b2f1c"/><stop offset="0.36" stop-color="#d9b36a"/><stop offset="0.4" stop-color="#d9b36a"/><stop offset="0.41" stop-color="#e9cf98"/><stop offset="0.97" stop-color="#f4e2bc"/><stop offset="0.975" stop-color="#fff"/><stop offset="1" stop-color="#3f78c8"/></linearGradient>
-    </defs>
-    <rect x="1" y="1" width="418" height="238" rx="16" fill="url(#tb-wood)"/>
-    <rect x="5" y="5" width="410" height="230" rx="13" fill="none" stroke="rgba(255,214,160,0.22)" stroke-width="1.5"/>
-    ${diamonds}
-    <rect x="20" y="20" width="380" height="200" rx="5" fill="#0c5a52"/>
-    <rect x="26" y="26" width="368" height="188" rx="3" fill="url(#tb-felt)"/>
-    <line x1="118" y1="30" x2="118" y2="210" stroke="rgba(255,255,255,0.13)" stroke-width="0.8" stroke-dasharray="3 3"/>
-    ${pockets}
-    <g class="tb-balls">${balls}</g>
-    <g class="tb-cueball" style="--x:96px;--y:120px"><circle r="${BR}" fill="#fbf6ea"/><circle r="${BR}" fill="url(#tb-shade)"/><ellipse cx="${-BR * 0.33}" cy="${-BR * 0.42}" rx="${BR * 0.36}" ry="${BR * 0.22}" fill="#fff" opacity="0.85"/></g>
-    <g class="tb-cue"><rect x="-236" y="117.6" width="226" height="4.8" rx="2.4" fill="url(#tb-cue)"/></g>
-    <circle class="tb-flash" cx="${APEX.x - 4}" cy="${APEX.y}" r="26" fill="url(#tb-flashg)"/>
-    <defs><radialGradient id="tb-flashg"><stop offset="0" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.4" stop-color="#ffe9a8" stop-opacity="0.6"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient></defs>
-  </svg>`;
+/** sim time advanced by real time: real speed, then a beat of slow motion as the cue ball meets the rack */
+function simRate(st: number): number {
+  if (st < 0.115) return 1;
+  if (st < 0.26) return 0.36;
+  return lerp(0.36, 1, smooth(clamp((st - 0.26) / 0.5, 0, 1)));
 }
 
+// ---------------------------------------------------------------- the title
 export class Title {
   private el: HTMLElement;
   private opts: TitleOpts;
-  private timers: number[] = [];
+  private reduced: boolean;
+  private set: ArtSet;
+  private hom: number[];
+  private imgs: Partial<Record<string, HTMLImageElement>> = {};
   private raf = 0;
-  private parts: { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; spark: boolean }[] = [];
-  private cv: HTMLCanvasElement;
-  private ctx: CanvasRenderingContext2D | null;
+  private timers: number[] = [];
+  private anims: Animation[] = [];
+  private idle: Animation[] = [];
   private done = false;
   private leaving = false;
+  private settled = false;
+  private t = 0;
   private last = 0;
+  private W = 0;
+  private H = 0;
+  private dpr = 1;
+  // parts
+  private street: HTMLElement;
+  private lamp: HTMLElement;
+  private streetSoft: HTMLCanvasElement;
+  private lampSoft: HTMLCanvasElement;
+  private dark: HTMLElement;
+  private glow: HTMLElement;
+  private bloom: HTMLElement;
+  private black: HTMLElement;
+  private rainCv: HTMLCanvasElement;
+  private rippleCv: HTMLCanvasElement;
+  private tableCv: HTMLCanvasElement;
+  private sweep: HTMLElement;
+  private pulse: HTMLElement;
+  // table state
+  private brk: BreakRec | null = null;
+  private painter: BallPainter | null = null;
+  private simT = 0;
+  private potsShown = 0;
+  private prevPos = new Float32Array(32);
+  private tableK = 1;
+  private tableDirty = true;
+  private cueGap = 34;
+  private cueAlpha = 1;
+  // weather
+  private drops: { x: number; y: number; l: number; v: number; z: number }[] = [];
+  private ripples: { x: number; y: number; t: number; m: number }[] = [];
 
   constructor(host: HTMLElement, opts: TitleOpts) {
     this.opts = opts;
+    this.reduced = opts.reduced || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.set = this.pickSet();
+    this.hom = homography(this.set.quad);
     const el = document.createElement('div');
-    el.className = `title-screen${opts.reduced ? ' static' : ''}`;
+    el.className = `title-screen ${this.set.key}${this.reduced ? ' static' : ''}`;
     el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', 'Rackside');
-    const letters = 'RACKSIDE'.split('').map((ch, i) => `<span style="--i:${i}">${ch}</span>`).join('');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Rackside: Pool, after dark');
+    const letters = 'RACKSIDE'
+      .split('')
+      .map((ch, i) => `<span style="--i:${i}">${ch}</span>`)
+      .join('');
     const sub = opts.isNew ? 'New here? Velvet will show you the ropes.' : `Welcome back${opts.name ? `, ${escapeHtml(opts.name)}` : ''} · Level ${opts.level}`;
     el.innerHTML = `
-      <div class="ts-room" style="background-image:url('${art('home_room')}')"></div>
-      <div class="ts-vignette"></div>
-      <div class="ts-lamp"><i class="ts-cord"></i><i class="ts-shade"></i><i class="ts-bulb"></i></div>
-      <div class="ts-cone"></div>
-      <canvas class="ts-fx" aria-hidden="true"></canvas>
+      <div class="ts-shot ts-street" aria-hidden="true">
+        <canvas class="ts-soft"></canvas>
+        <i class="ts-win"></i><i class="ts-win"></i><i class="ts-win"></i>
+        <div class="ts-wet"><i class="ts-sweep"></i></div>
+        <canvas class="ts-ripples"></canvas>
+      </div>
+      <div class="ts-shot ts-lamp" aria-hidden="true">
+        <canvas class="ts-soft"></canvas>
+        <canvas class="ts-table"></canvas>
+        <i class="ts-pulse"></i>
+        <i class="ts-dark"></i>
+        <i class="ts-cone"></i>
+        <i class="ts-glow"></i>
+        <div class="ts-dust"></div>
+      </div>
+      <canvas class="ts-rain" aria-hidden="true"></canvas>
+      <i class="ts-bloom" aria-hidden="true"></i>
+      <i class="ts-vignette" aria-hidden="true"></i>
+      <i class="ts-scrim" aria-hidden="true"></i>
+      <i class="ts-grain" aria-hidden="true"></i>
+      <i class="ts-bar top" aria-hidden="true"></i><i class="ts-bar bot" aria-hidden="true"></i>
       <div class="ts-stage">
         <div class="ts-brand">
-          <div class="ts-ball8" aria-hidden="true"><div class="ts-ball8-in"><b>8</b></div></div>
-          <h1 class="ts-word" aria-label="Rackside">${letters}</h1>
-          <p class="ts-tag">Pool, after dark</p>
+          <h1 class="ts-word" aria-label="Rackside"><span class="ts-letters" aria-hidden="true">${letters}</span><span class="ts-shine" aria-hidden="true">RACKSIDE</span></h1>
+          <p class="ts-tag"><i></i><span>Pool, after dark</span><i></i></p>
         </div>
-        <div class="ts-table">${tableSvg(rackSpots())}</div>
         <div class="ts-cta">
-          <button class="ts-play" type="button"><span>Play</span>${icon('play')}</button>
+          <button class="ts-play" type="button" aria-label="Play"><span>Play</span>${icon('play')}</button>
           <p class="ts-sub">${sub}</p>
         </div>
       </div>
-      <p class="ts-skip">Tap to skip</p>`;
+      <p class="ts-skip" aria-hidden="true">Tap to skip</p>
+      <div class="ts-black" aria-hidden="true"><b>RACKSIDE</b></div>`;
     host.appendChild(el);
     this.el = el;
-    this.cv = el.querySelector('.ts-fx') as HTMLCanvasElement;
-    this.ctx = this.cv.getContext('2d');
-    el.addEventListener('click', (e) => {
-      const play = (e.target as HTMLElement).closest('.ts-play');
-      if (play || this.done) this.play();
-      else this.skip();
-    });
-    el.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        if (this.done) this.play();
-        else this.skip();
-      }
-    });
-    if (opts.reduced) {
-      this.finish();
-      return;
-    }
-    // timeline (ms)
-    const at = (ms: number, f: () => void) => this.timers.push(window.setTimeout(f, ms));
-    requestAnimationFrame(() => el.classList.add('s1')); // lamp flickers on, room fades up
-    at(650, () => el.classList.add('s2')); // table rises in
-    at(1250, () => el.classList.add('s3')); // cue draws back and strikes
-    at(1620, () => {
-      el.classList.add('s4'); // break
-      this.burst();
-    });
-    at(2050, () => el.classList.add('s5')); // wordmark assembles
-    at(2900, () => this.finish());
-    this.resize();
+    const q = <E extends Element>(s: string) => el.querySelector(s) as E;
+    this.street = q('.ts-street');
+    this.lamp = q('.ts-lamp');
+    this.streetSoft = q('.ts-street .ts-soft');
+    this.lampSoft = q('.ts-lamp .ts-soft');
+    this.dark = q('.ts-dark');
+    this.glow = q('.ts-glow');
+    this.bloom = q('.ts-bloom');
+    this.black = q('.ts-black');
+    this.rainCv = q('.ts-rain');
+    this.rippleCv = q('.ts-ripples');
+    this.tableCv = q('.ts-table');
+    this.sweep = q('.ts-sweep');
+    this.pulse = q('.ts-pulse');
+    this.placeParts();
+
+    el.addEventListener('click', this.onClick);
+    document.addEventListener('keydown', this.onKey, true);
     window.addEventListener('resize', this.onResize);
+
+    // decode the art before the first frame; the sequence starts on a black frame that fades up
+    const want = this.reduced ? [this.set.lamp] : [this.set.street, this.set.lamp];
+    const ready = Promise.all(want.map((n) => this.load(n)));
+    const timeout = new Promise((r) => this.timers.push(window.setTimeout(r, 4000)));
+    void Promise.race([ready, timeout]).then(() => {
+      if (!this.el.isConnected || this.leaving) return;
+      this.mountImages();
+      if (this.reduced || this.done) this.finish(true);
+      else this.start();
+    });
+  }
+
+  // ------------------------------------------------------------ setup
+  private pickSet(): ArtSet {
+    return window.innerWidth / Math.max(1, window.innerHeight) >= 1 ? SETS.wide : SETS.tall;
+  }
+
+  private load(name: string): Promise<HTMLImageElement | null> {
+    const src = art(name);
+    if (!src) return Promise.resolve(null);
+    const cached = this.imgs[name];
+    if (cached) return Promise.resolve(cached);
+    const im = new Image();
+    im.decoding = 'async';
+    im.alt = '';
+    im.className = 'ts-img';
+    im.src = src;
+    this.imgs[name] = im;
+    return im.decode().then(
+      () => im,
+      () => im,
+    );
+  }
+
+  /** put this set's images into the shots (behind their overlays) and build the soft copies */
+  private mountImages(): void {
+    const s = this.set;
+    for (const [shot, name, soft] of [
+      [this.street, s.street, this.streetSoft],
+      [this.lamp, s.lamp, this.lampSoft],
+    ] as const) {
+      shot.querySelector('.ts-img')?.remove();
+      const im = this.imgs[name];
+      if (!im) continue;
+      im.width = s.w;
+      im.height = s.h;
+      shot.prepend(im);
+      softCopy(soft, im, s.w, s.h);
+    }
+  }
+
+  /** size the shots and position the parts that live in image space */
+  private placeParts(): void {
+    const s = this.set;
+    const px = (r: Rect) => `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+    for (const shot of [this.street, this.lamp]) shot.style.cssText = `width:${s.w}px;height:${s.h}px`;
+    this.el.querySelectorAll<HTMLElement>('.ts-win').forEach((w, i) => {
+      const r = s.windows[i];
+      w.style.cssText = r ? `${px(r)};--d:${(i * 0.37).toFixed(2)}s` : 'display:none';
+    });
+    (this.el.querySelector('.ts-wet') as HTMLElement).style.cssText = px({ x: 0, y: s.wet, w: s.w, h: s.h - s.wet });
+    this.rippleCv.style.cssText = px({ x: 0, y: s.wet, w: s.w, h: s.h - s.wet });
+    this.tableCv.style.cssText = px(s.table);
+    const [bx, by] = s.bulb;
+    this.glow.style.cssText = `left:${bx - s.rim * 2.2}px;top:${by - s.rim * 1.3}px;width:${s.rim * 4.4}px;height:${s.rim * 2.6}px`;
+    const cone = this.el.querySelector('.ts-cone') as HTMLElement;
+    const coneH = s.pool[1] - by + s.rim * 0.4;
+    cone.style.cssText = `left:${bx - s.rim * 2.6}px;top:${by}px;width:${s.rim * 5.2}px;height:${coneH}px`;
+    const dust = this.el.querySelector('.ts-dust') as HTMLElement;
+    dust.style.cssText = `left:${bx - s.rim * 1.6}px;top:${by + 10}px;width:${s.rim * 3.2}px;height:${coneH}px`;
+    const ph = proj(this.hom, POCKETS[5].x, POCKETS[5].y);
+    this.pulse.style.cssText = `left:${ph[0] - 90}px;top:${ph[1] - 60}px`;
+    this.measure();
+  }
+
+  private measure(): void {
+    this.W = window.innerWidth;
+    this.H = window.innerHeight;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    const s = this.set;
+    const base = Math.max(this.W / s.w, this.H / s.h);
+    // table canvas: crisp at the closest lamp framing
+    const tk = Math.min(4, base * Math.max(s.lampB.z, s.end.z, 1.25) * this.dpr);
+    this.tableK = tk;
+    sizeCanvas(this.tableCv, s.table.w * tk, s.table.h * tk);
+    const rk = Math.min(2.5, base * 1.8 * this.dpr);
+    sizeCanvas(this.rippleCv, s.w * rk, (s.h - s.wet) * rk);
+    const dk = Math.min(1.5, this.dpr);
+    sizeCanvas(this.rainCv, this.W * dk, this.H * dk);
+    // one painter sprite size: the nearest ball on the felt
+    let rMax = 0;
+    for (const [x, y] of [
+      [0, PHY.H],
+      [PHY.W, PHY.H],
+      [PHY.W, 0],
+      [0, 0],
+    ]) rMax = Math.max(rMax, PHY.R * scaleAt(this.hom, x, y));
+    if (!this.painter) {
+      this.painter = new BallPainter();
+      this.painter.maxSize = 128;
+      this.painter.setFelt('#167a70');
+      this.painter.budgetMs = 3;
+    }
+    this.painter.resize(Math.ceil(2 * rMax * tk));
+    this.tableDirty = true;
+  }
+
+  // ------------------------------------------------------------ the sequence
+  private start(): void {
+    this.brk = recordBreak();
+    this.restPose();
+    this.el.classList.add('run');
+    this.seedWeather();
+    // compositor-only motion that needs no per-frame JS
+    this.anims.push(
+      this.sweep.animate(
+        [
+          { transform: 'translateX(-40%) skewX(-24deg)', opacity: 0 },
+          { opacity: 0.9, offset: 0.25 },
+          { opacity: 0.9, offset: 0.7 },
+          { transform: 'translateX(260%) skewX(-24deg)', opacity: 0 },
+        ],
+        { duration: 1700, delay: 650, easing: 'cubic-bezier(.45,.05,.55,.95)', fill: 'both' },
+      ),
+    );
+    this.dustOn(T.lampOn + 0.4);
     this.last = performance.now();
+    this.t = 0;
+    this.frame(0);
     this.raf = requestAnimationFrame(this.tick);
   }
 
-  private onResize = () => this.resize();
-  private resize(): void {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const r = this.el.getBoundingClientRect();
-    this.cv.width = Math.max(1, Math.round(r.width * dpr));
-    this.cv.height = Math.max(1, Math.round(r.height * dpr));
-    this.ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  /** spark burst at the rack apex, in screen space */
-  private burst(): void {
-    const svg = this.el.querySelector('.tb-svg') as SVGSVGElement | null;
-    if (!svg) return;
-    const r = svg.getBoundingClientRect();
-    const host = this.el.getBoundingClientRect();
-    const x = r.left - host.left + (APEX.x / 420) * r.width;
-    const y = r.top - host.top + (APEX.y / 240) * r.height;
-    for (let i = 0; i < 46; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 80 + Math.random() * 320;
-      this.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7 - 40, life: 0, max: 0.45 + Math.random() * 0.5, r: 1 + Math.random() * 1.8, spark: true });
-    }
-  }
-
-  private tick = (t: number): void => {
+  private tick = (now: number): void => {
     if (!this.el.isConnected) return;
-    const dt = Math.min(0.05, (t - this.last) / 1000);
-    this.last = t;
-    const ctx = this.ctx;
-    const w = this.cv.width / Math.min(2, window.devicePixelRatio || 1);
-    const h = this.cv.height / Math.min(2, window.devicePixelRatio || 1);
-    // dust motes drifting through the lamp light
-    if (this.el.classList.contains('s1') && this.parts.filter((p) => !p.spark).length < 34 && Math.random() < 0.5) {
-      this.parts.push({ x: w * (0.3 + Math.random() * 0.4), y: h * (0.05 + Math.random() * 0.6), vx: (Math.random() - 0.5) * 8, vy: 4 + Math.random() * 8, life: 0, max: 4 + Math.random() * 4, r: 0.6 + Math.random() * 1.2, spark: false });
-    }
-    if (ctx) {
-      ctx.clearRect(0, 0, w, h);
-      for (const p of this.parts) {
-        p.life += dt;
-        if (p.spark) {
-          p.vy += 420 * dt;
-          p.vx *= 1 - 2.2 * dt;
-        }
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        const k = p.life / p.max;
-        const a = p.spark ? Math.max(0, 1 - k) : Math.sin(Math.min(1, k) * Math.PI) * 0.55;
-        ctx.globalAlpha = a;
-        ctx.fillStyle = p.spark ? (Math.random() < 0.3 ? '#fff6d8' : '#ffd36a') : '#fff2d8';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      this.parts = this.parts.filter((p) => p.life < p.max);
+    // a capped step: a stalled or hidden tab pauses the film rather than skipping it
+    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    this.t += dt;
+    this.frame(dt);
+    if (this.done && this.settled) {
+      this.raf = 0;
+      return;
     }
     this.raf = requestAnimationFrame(this.tick);
   };
 
+  /** advance everything to this.t */
+  private frame(dt: number): void {
+    const t = this.t;
+    const s = this.set;
+    if (!this.done) {
+      // street → interior camera
+      const inStreet = t < T.cut;
+      this.street.style.visibility = inStreet ? 'visible' : 'hidden';
+      this.lamp.style.visibility = inStreet ? 'hidden' : 'visible';
+      if (inStreet) {
+        const k = easeIO(span(t, 0, 2.8));
+        let f = mixFrame(s.streetA, s.streetB, k);
+        const d = span(t, T.dive, T.cut);
+        if (d > 0) f = mixFrame(f, s.streetC, d * d * d);
+        this.street.style.transform = camCss(camOf(this.W, this.H, s.w, s.h, f));
+        this.streetSoft.style.opacity = String(smooth(span(t, T.dive + 0.15, T.cut - 0.05)));
+      } else {
+        this.street.style.transform = '';
+        this.lamp.style.transform = camCss(camOf(this.W, this.H, s.w, s.h, this.lampFrame(t)));
+        this.lampSoft.style.opacity = String(1 - smooth(span(t, T.cut + 0.05, T.cut + 0.75)));
+      }
+      this.black.style.opacity = String(1 - easeOut(span(t, 0.05, 1.2)));
+      this.bloom.style.opacity = String(track(t, [
+        [T.dive + 0.15, 0],
+        [T.cut - 0.08, 0.95],
+        [T.cut + 0.1, 0.95],
+        [T.cut + 0.6, 0],
+      ]));
+      const dark = this.darkAt(t);
+      this.dark.style.opacity = String(dark);
+      this.glow.style.opacity = String(clamp(1 - dark / 0.82, 0, 1));
+      (this.el.querySelector('.ts-cone') as HTMLElement).style.opacity = String(clamp(1 - dark / 0.82, 0, 1) * 0.9);
+      if (t >= T.reveal) this.el.classList.add('reveal');
+      if (t >= T.done) this.finish(false);
+    }
+    if (t < T.cut + 0.1) this.weather(dt, t);
+    else if (this.drops.length) {
+      this.drops = [];
+      this.ripples = [];
+      clearCanvas(this.rainCv);
+      clearCanvas(this.rippleCv);
+    }
+    if (t >= T.cut - 0.05) this.tableTick(dt, t);
+  }
+
+  private lampFrame(t: number): Frame {
+    const s = this.set;
+    const k = easeOut(span(t, T.cut, T.reveal + 0.2));
+    const f = mixFrame(s.lampA, s.lampB, k);
+    return mixFrame(f, s.end, easeIO(span(t, T.reveal - 0.2, T.done + 0.1)));
+  }
+
+  /** the room before, during and after the lamp flickers on */
+  private darkAt(t: number): number {
+    const a = T.lampOn;
+    return track(t, [
+      [a, 0.8],
+      [a + 0.05, 0.3],
+      [a + 0.1, 0.74],
+      [a + 0.2, 0.74],
+      [a + 0.24, 0.22],
+      [a + 0.3, 0.6],
+      [a + 0.36, 0.14],
+      [a + 0.55, 0],
+    ]);
+  }
+
+  // ------------------------------------------------------------ rain and ripples
+  private seedWeather(): void {
+    const n = Math.round(clamp((this.W * this.H) / 3600, 60, 160));
+    for (let i = 0; i < n; i++) this.drops.push(this.drop(true));
+  }
+
+  private drop(anywhere: boolean): { x: number; y: number; l: number; v: number; z: number } {
+    const z = Math.random() < 0.28 ? 1 : 0; // near layer: longer, faster, brighter
+    return { x: Math.random() * (this.W + 80) - 40, y: anywhere ? Math.random() * this.H : -40 - Math.random() * 80, l: z ? 26 + Math.random() * 18 : 10 + Math.random() * 10, v: z ? 1500 + Math.random() * 500 : 800 + Math.random() * 300, z };
+  }
+
+  private weather(dt: number, t: number): void {
+    const cv = this.rainCv;
+    const g = cv.getContext('2d');
+    if (!g) return;
+    const k = cv.width / Math.max(1, this.W);
+    g.setTransform(k, 0, 0, k, 0, 0);
+    g.clearRect(0, 0, this.W, this.H);
+    const fade = 1 - span(t, T.dive + 0.2, T.cut);
+    const wind = 0.16;
+    for (const z of [0, 1]) {
+      g.beginPath();
+      for (const d of this.drops) {
+        if (d.z !== z) continue;
+        d.y += d.v * dt;
+        d.x += d.v * dt * wind;
+        if (d.y - d.l > this.H) Object.assign(d, this.drop(false));
+        g.moveTo(d.x, d.y);
+        g.lineTo(d.x - d.l * wind, d.y - d.l);
+      }
+      g.lineWidth = z ? 1.6 : 1;
+      g.strokeStyle = z ? `rgba(226,214,255,${(0.34 * fade).toFixed(3)})` : `rgba(196,182,240,${(0.26 * fade).toFixed(3)})`;
+      g.stroke();
+    }
+    // puddle ripples in image space (they ride the camera)
+    const rc = this.rippleCv;
+    const rg = rc.getContext('2d');
+    if (!rg) return;
+    const s = this.set;
+    const rk = rc.width / s.w;
+    rg.setTransform(rk, 0, 0, rk, 0, 0);
+    rg.clearRect(0, 0, s.w, s.h - s.wet);
+    const want = s.key === 'tall' ? 14 : 18;
+    while (this.ripples.length < want) {
+      const y = Math.pow(Math.random(), 0.8) * (s.h - s.wet);
+      this.ripples.push({ x: Math.random() * s.w, y, t: -Math.random() * 0.8, m: 0.6 + Math.random() * 0.8 });
+    }
+    rg.lineWidth = 1.1;
+    for (const r of this.ripples) {
+      r.t += dt;
+      if (r.t <= 0) continue;
+      const k2 = r.t / 0.9;
+      const depth = 0.5 + (r.y / (s.h - s.wet)) * 0.9; // nearer ripples are larger
+      const rx = (4 + 18 * k2) * r.m * depth;
+      rg.strokeStyle = `rgba(255,214,160,${((1 - k2) * 0.42 * fade).toFixed(3)})`;
+      rg.beginPath();
+      rg.ellipse(r.x, r.y, rx, rx * 0.28, 0, 0, Math.PI * 2);
+      rg.stroke();
+      if (k2 > 0.35) {
+        rg.strokeStyle = `rgba(200,180,255,${((1 - k2) * 0.25 * fade).toFixed(3)})`;
+        rg.beginPath();
+        rg.ellipse(r.x, r.y, rx * 0.55, rx * 0.16, 0, 0, Math.PI * 2);
+        rg.stroke();
+      }
+    }
+    this.ripples = this.ripples.filter((r) => r.t < 0.9);
+  }
+
+  // ------------------------------------------------------------ table: cue, break, pocket
+  /** natural resting turns so numbers face different ways, as a real rack does */
+  private restPose(): void {
+    const p = this.painter;
+    if (!p) return;
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let n = 0; n < 16; n++) p.pose(n, -0.55 + (rnd() - 0.5) * 0.5, (rnd() - 0.5) * 0.7, (rnd() - 0.5) * 1.2);
+  }
+
+  private tableTick(dt: number, t: number): void {
+    const brk = this.brk;
+    if (!brk) return;
+    // cue: rests near the ball, draws back, strikes, follows through and withdraws
+    const prevGap = this.cueGap;
+    const prevA = this.cueAlpha;
+    if (t < T.draw) this.cueGap = 34;
+    else if (t < T.hit - 0.16) this.cueGap = lerp(34, 128, easeIO(span(t, T.draw, T.hit - 0.4)));
+    else if (t < T.hit) {
+      const k = span(t, T.hit - 0.16, T.hit);
+      this.cueGap = lerp(128, 0, k * k);
+    } else this.cueGap = lerp(0, -46, easeOut(span(t, T.hit, T.hit + 0.18))) + 260 * easeIO(span(t, T.hit + 0.35, T.hit + 1.1));
+    this.cueAlpha = 1 - span(t, T.hit + 0.5, T.hit + 1.05);
+    if (this.cueGap !== prevGap || this.cueAlpha !== prevA) this.tableDirty = true;
+    // break clock
+    if (t >= T.hit && !this.settled) {
+      let left = dt;
+      while (left > 0) {
+        const h = Math.min(left, 1 / 240);
+        this.simT += h * simRate(this.simT);
+        left -= h;
+      }
+      const maxT = (brk.steps - 1) * PHY.DT;
+      if (this.simT >= maxT + 0.25) {
+        this.simT = maxT + 0.25;
+        this.settled = true;
+      }
+      this.tableDirty = true;
+      while (this.potsShown < brk.pots.length && brk.pots[this.potsShown].time <= this.simT) this.potFlash(brk.pots[this.potsShown++].pocket);
+    }
+    if (this.tableDirty) this.drawTable();
+  }
+
+  private potFlash(pocket: number): void {
+    const ph = proj(this.hom, POCKETS[pocket].x, POCKETS[pocket].y);
+    this.pulse.style.left = `${ph[0] - 90}px`;
+    this.pulse.style.top = `${ph[1] - 60}px`;
+    if (this.reduced) return;
+    this.anims.push(
+      this.pulse.animate(
+        [
+          { opacity: 0, transform: 'scale(0.4)' },
+          { opacity: 1, transform: 'scale(1)', offset: 0.18 },
+          { opacity: 0, transform: 'scale(1.5)' },
+        ],
+        { duration: 900, easing: 'ease-out' },
+      ),
+    );
+  }
+
+  /** ball n at sim time st: table position and whether it is still on the cloth */
+  private ballAt(n: number, st: number): { x: number; y: number; on: boolean } {
+    const b = this.brk!;
+    const f = clamp(st / PHY.DT, 0, b.steps - 1);
+    const i = Math.floor(f);
+    const j = Math.min(b.steps - 1, i + 1);
+    const k = f - i;
+    const on = b.on[i * 16 + n] === 1;
+    return { x: lerp(b.pos[(i * 16 + n) * 2], b.pos[(j * 16 + n) * 2], k), y: lerp(b.pos[(i * 16 + n) * 2 + 1], b.pos[(j * 16 + n) * 2 + 1], k), on };
+  }
+
+  private drawTable(): void {
+    this.tableDirty = false;
+    const cv = this.tableCv;
+    const g = cv.getContext('2d');
+    const brk = this.brk;
+    const p = this.painter;
+    if (!g || !brk || !p) return;
+    const s = this.set;
+    const k = this.tableK;
+    g.setTransform(k, 0, 0, k, -s.table.x * k, -s.table.y * k);
+    g.clearRect(s.table.x, s.table.y, s.table.w, s.table.h);
+    const st = this.simT;
+    const H = this.hom;
+    const LIFT = s.key === 'tall' ? 0.62 : 0.55;
+    if (this.cueAlpha > 0 && !this.reduced) this.drawCue(g, LIFT);
+    // balls: positions, rolling, sinking
+    type Draw = { n: number; px: number; py: number; r: number; a: number; sink: number };
+    const list: Draw[] = [];
+    for (let n = 0; n < 16; n++) {
+      const b = this.ballAt(n, st);
+      const pot = brk.pots.find((q) => q.n === n);
+      let x = b.x;
+      let y = b.y;
+      let sink = 0;
+      if (!b.on) {
+        if (!pot) continue;
+        const k2 = (st - pot.time) / 0.2;
+        if (k2 >= 1) continue;
+        const pk = POCKETS[pot.pocket];
+        sink = clamp(k2, 0, 1);
+        x = lerp(x, pk.x, sink);
+        y = lerp(y, pk.y, sink);
+      }
+      const [px, py] = proj(H, x, y);
+      const r = PHY.R * scaleAt(H, x, y);
+      // roll the sprite by the distance travelled, in its on-screen direction
+      const ox = this.prevPos[n * 2];
+      const oy = this.prevPos[n * 2 + 1];
+      const dist = Math.hypot(x - ox, y - oy);
+      if (dist > 0.05 && dist < 200 && st > 0) {
+        const [qx, qy] = proj(H, ox, oy);
+        const sx = px - qx;
+        const sy = py - qy;
+        const sl = Math.hypot(sx, sy) || 1;
+        p.roll(n, (sx / sl) * dist, (sy / sl) * dist, 0, 1, PHY.R);
+      }
+      this.prevPos[n * 2] = x;
+      this.prevPos[n * 2 + 1] = y;
+      list.push({ n, px, py, r, a: 1 - sink, sink });
+    }
+    p.update((n) => list.some((d) => d.n === n));
+    list.sort((a, b) => a.py - b.py);
+    // contact shadows first (pointing away from the lamp), then the balls
+    const [lx, ly] = s.pool;
+    for (const d of list) {
+      const ddx = d.px - lx;
+      const ddy = d.py - ly;
+      const dl = Math.hypot(ddx, ddy) || 1;
+      const off = Math.min(0.5, dl / 600) * d.r;
+      g.globalAlpha = 0.85 * d.a;
+      g.drawImage(shadowSprite(), d.px + (ddx / dl) * off - d.r * 1.25, d.py + (ddy / dl) * off * 0.45 - d.r * 0.55, d.r * 2.5, d.r * 1.1);
+    }
+    for (const d of list) {
+      const rr = d.r * (1 - d.sink * 0.35);
+      const cy = d.py - rr * LIFT + d.sink * d.r * 0.4;
+      g.globalAlpha = d.a;
+      g.drawImage(p.sprite(d.n), d.px - rr, cy - rr, rr * 2, rr * 2);
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** the cue as a tapered, lit stick in the table's perspective, raised a few degrees at the butt */
+  private drawCue(g: CanvasRenderingContext2D, LIFT: number): void {
+    const brk = this.brk!;
+    const H = this.hom;
+    const c = this.ballAt(0, 0);
+    const [dx, dy] = brk.dir;
+    const L = 1450;
+    const at = (sAlong: number, side: number): Pt => {
+      const d = PHY.R + this.cueGap + sAlong;
+      const x = c.x - dx * d;
+      const y = c.y - dy * d;
+      const half = 2.7 + (sAlong / L) * 3.8;
+      const k = scaleAt(H, x, y);
+      const [px, py] = proj(H, x - dy * half * side, y + dx * half * side);
+      const lift = (PHY.R * 0.92 + sAlong * 0.1) * k * LIFT;
+      return [px, py - lift];
+    };
+    const shadowAt = (sAlong: number, side: number): Pt => {
+      const d = PHY.R + this.cueGap + sAlong;
+      const half = 3 + (sAlong / L) * 6;
+      return proj(H, c.x - dx * d - dy * half * side, c.y - dy * d + dx * half * side);
+    };
+    g.globalAlpha = this.cueAlpha;
+    // soft shadow on the cloth
+    g.fillStyle = 'rgba(4,10,12,0.28)';
+    g.beginPath();
+    const s0 = shadowAt(0, 1);
+    g.moveTo(s0[0], s0[1]);
+    for (const [sa, sd] of [
+      [L * 0.3, 1],
+      [L * 0.3, -1],
+      [0, -1],
+    ] as const) {
+      const q = shadowAt(sa, sd);
+      g.lineTo(q[0], q[1]);
+    }
+    g.fill();
+    const a = at(0, 1);
+    const b = at(L, 1);
+    const cc = at(L, -1);
+    const d = at(0, -1);
+    const tip = at(0, 0);
+    const butt = at(L, 0);
+    const grad = g.createLinearGradient(tip[0], tip[1], butt[0], butt[1]);
+    grad.addColorStop(0, '#3d78c4');
+    grad.addColorStop(0.006, '#3d78c4');
+    grad.addColorStop(0.007, '#f6efdc');
+    grad.addColorStop(0.02, '#efe4c8');
+    grad.addColorStop(0.021, '#ecd39c');
+    grad.addColorStop(0.42, '#d8ad66');
+    grad.addColorStop(0.5, '#c99a52');
+    grad.addColorStop(0.501, '#e9c770');
+    grad.addColorStop(0.51, '#b8862e');
+    grad.addColorStop(0.511, '#4a2414');
+    grad.addColorStop(0.7, '#2c140c');
+    grad.addColorStop(0.71, '#d8b25c');
+    grad.addColorStop(0.715, '#1a0f0b');
+    grad.addColorStop(1, '#24120c');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(a[0], a[1]);
+    g.lineTo(b[0], b[1]);
+    g.lineTo(cc[0], cc[1]);
+    g.lineTo(d[0], d[1]);
+    g.closePath();
+    g.fill();
+    // lamp highlight running along the top of the shaft, and a dark underside
+    const hl = (side: number, w: number, col: string) => {
+      const p0 = at(0, side);
+      const p1 = at(L, side);
+      const q0 = at(0, side * (1 - w));
+      const q1 = at(L, side * (1 - w));
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(p0[0], p0[1]);
+      g.lineTo(p1[0], p1[1]);
+      g.lineTo(q1[0], q1[1]);
+      g.lineTo(q0[0], q0[1]);
+      g.closePath();
+      g.fill();
+    };
+    const up = a[1] < d[1] ? 1 : -1;
+    hl(up, 0.55, 'rgba(255,240,205,0.35)');
+    hl(-up, 0.45, 'rgba(20,8,4,0.35)');
+    g.globalAlpha = 1;
+  }
+
+  // ------------------------------------------------------------ dust and idle motion
+  private dustOn(delay: number): void {
+    if (this.reduced) return;
+    const host = this.el.querySelector('.ts-dust') as HTMLElement;
+    if (host.childElementCount) return;
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 16; i++) {
+      const m = document.createElement('i');
+      const x = 15 + rnd() * 70;
+      const y = 8 + rnd() * 80;
+      const sz = 2 + rnd() * 3;
+      m.style.cssText = `left:${x}%;top:${y}%;width:${sz}px;height:${sz}px`;
+      host.appendChild(m);
+      const dur = 6000 + rnd() * 6000;
+      this.idle.push(
+        m.animate(
+          [
+            { transform: 'translate(0,0)', opacity: 0 },
+            { opacity: 0.9, offset: 0.3 },
+            { opacity: 0.7, offset: 0.7 },
+            { transform: `translate(${(rnd() - 0.5) * 50}px,${18 + rnd() * 40}px)`, opacity: 0 },
+          ],
+          { duration: dur, delay: delay * 1000 + rnd() * 2500, iterations: Infinity, easing: 'ease-in-out' },
+        ),
+      );
+    }
+  }
+
+  /** slow camera drift and lamp breathing on the finished card, compositor only */
+  private startIdle(): void {
+    const dust = this.el.querySelector('.ts-dust');
+    this.idle = this.idle.filter((a) => {
+      const keep = !!dust && dust.contains(animTarget(a));
+      if (!keep) a.cancel();
+      return keep;
+    });
+    if (this.reduced) return;
+    const s = this.set;
+    const c0 = camOf(this.W, this.H, s.w, s.h, s.end);
+    const c1 = camOf(this.W, this.H, s.w, s.h, { ...s.end, z: s.end.z * 1.035, fx: s.end.fx + 10, fy: s.end.fy - 6 });
+    this.idle.push(this.lamp.animate([{ transform: camCss(c0) }, { transform: camCss(c1) }], { duration: 15000, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' }));
+    this.idle.push(this.glow.animate([{ opacity: 1 }, { opacity: 0.82 }, { opacity: 1 }, { opacity: 0.93 }, { opacity: 1 }], { duration: 5200, iterations: Infinity, easing: 'ease-in-out' }));
+    const cone = this.el.querySelector('.ts-cone') as HTMLElement;
+    this.idle.push(cone.animate([{ opacity: 0.9 }, { opacity: 0.7 }, { opacity: 0.9 }], { duration: 5200, iterations: Infinity, easing: 'ease-in-out' }));
+    this.dustOn(0);
+  }
+
+  // ------------------------------------------------------------ input
+  private onClick = (e: Event): void => {
+    const play = (e.target as HTMLElement).closest('.ts-play');
+    if (play || this.done) this.play();
+    else this.skip();
+  };
+
+  private onKey = (e: KeyboardEvent): void => {
+    if (this.leaving || !this.el.isConnected) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.play();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.skip();
+    }
+  };
+
+  private onResize = (): void => {
+    if (this.leaving) return;
+    const next = this.pickSet();
+    if (next !== this.set) {
+      this.set = next;
+      this.hom = homography(next.quad);
+      this.el.classList.remove('tall', 'wide');
+      this.el.classList.add(next.key);
+      this.prevPos.fill(0);
+      const names = [next.street, next.lamp];
+      this.skip();
+      this.placeParts();
+      void Promise.all(names.map((n) => this.load(n))).then(() => {
+        if (this.set !== next || !this.el.isConnected) return;
+        this.mountImages();
+        this.finish(true);
+      });
+      return;
+    }
+    this.measure();
+    if (this.done) this.finish(true);
+  };
+
+  // ------------------------------------------------------------ end states
   /** jump straight to the finished title card */
   skip(): void {
     if (this.done) return;
     this.el.classList.add('skip');
-    this.finish();
+    this.finish(true);
   }
 
-  private finish(): void {
-    if (this.done) return;
+  /** the title card; `jump` lands the film's end state at once (skip, reduced motion, resize) */
+  private finish(jump: boolean): void {
+    const first = !this.done;
     this.done = true;
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
-    this.el.classList.add('s1', 's2', 's3', 's4', 's5', 'done');
-    softFocus(this.el.querySelector('.ts-play') as HTMLElement | null);
+    if (jump) {
+      for (const a of this.anims.splice(0)) a.cancel();
+      if (!this.brk) this.brk = recordBreak();
+      const brk = this.brk;
+      this.street.style.visibility = 'hidden';
+      this.lamp.style.visibility = 'visible';
+      this.lampSoft.style.opacity = '0';
+      this.streetSoft.style.opacity = '0';
+      this.dark.style.opacity = '0';
+      this.glow.style.opacity = '1';
+      (this.el.querySelector('.ts-cone') as HTMLElement).style.opacity = '0.9';
+      this.bloom.style.opacity = '0';
+      this.black.style.opacity = '0';
+      this.black.style.visibility = 'hidden';
+      this.drops = [];
+      this.ripples = [];
+      clearCanvas(this.rainCv);
+      // reduced motion keeps the unbroken rack; a skip lands on the settled break
+      this.simT = this.reduced ? 0 : (brk.steps - 1) * PHY.DT + 0.25;
+      this.potsShown = brk.pots.length;
+      this.cueAlpha = 0;
+      this.settled = true;
+      if (this.reduced || this.prevPos.every((v) => v === 0)) this.restPose();
+      for (let n = 0; n < 16; n++) {
+        const b = this.ballAt(n, this.simT);
+        this.prevPos[n * 2] = b.x;
+        this.prevPos[n * 2 + 1] = b.y;
+      }
+      this.lamp.style.transform = camCss(camOf(this.W, this.H, this.set.w, this.set.h, this.set.end));
+      this.painter?.markAll();
+      this.drawTable();
+      // paint any sprite the frame budget skipped, then redraw once
+      this.tableDirty = true;
+      requestAnimationFrame(() => this.el.isConnected && this.drawTable());
+      if (this.raf) cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    }
+    this.el.classList.add('reveal', 'done');
+    this.startIdle();
+    if (first) softFocus(this.el.querySelector('.ts-play') as HTMLElement | null);
   }
 
   /** the Play gesture: unlock audio (via onPlay), then dissolve into the menu */
   play(): void {
     if (this.leaving) return;
+    if (!this.done) this.finish(true);
     this.leaving = true;
-    this.finish();
     this.opts.onPlay();
     this.el.classList.add('out');
-    const end = () => this.destroy();
-    if (this.opts.reduced) end();
-    else window.setTimeout(end, 520);
+    if (this.reduced) this.destroy();
+    else this.timers.push(window.setTimeout(() => this.destroy(), 560));
   }
 
   destroy(): void {
-    cancelAnimationFrame(this.raf);
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
     for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+    for (const a of [...this.anims, ...this.idle]) a.cancel();
+    this.anims = [];
+    this.idle = [];
     window.removeEventListener('resize', this.onResize);
+    document.removeEventListener('keydown', this.onKey, true);
+    this.el.removeEventListener('click', this.onClick);
     this.el.remove();
+    this.painter = null;
+    this.brk = null;
+    this.imgs = {};
   }
 
   get visible(): boolean {
     return this.el.isConnected && !this.leaving;
   }
+}
+
+// ---------------------------------------------------------------- helpers
+function sizeCanvas(cv: HTMLCanvasElement, w: number, h: number): void {
+  const W = Math.max(1, Math.min(4096, Math.round(w)));
+  const H = Math.max(1, Math.min(4096, Math.round(h)));
+  if (cv.width !== W) cv.width = W;
+  if (cv.height !== H) cv.height = H;
+}
+
+function clearCanvas(cv: HTMLCanvasElement): void {
+  const g = cv.getContext('2d');
+  if (!g) return;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+}
+
+/** a soft, blurred copy of an image: drawn small, shown at full size, so it costs one tiny bitmap */
+function softCopy(cv: HTMLCanvasElement, im: HTMLImageElement, w: number, h: number): void {
+  const sw = Math.max(8, Math.round(w / 10));
+  const sh = Math.max(8, Math.round(h / 10));
+  cv.width = sw;
+  cv.height = sh;
+  cv.style.width = `${w}px`;
+  cv.style.height = `${h}px`;
+  const g = cv.getContext('2d');
+  if (!g) return;
+  try {
+    // two-step downscale smooths the result where canvas filters are unavailable
+    const mid = document.createElement('canvas');
+    mid.width = sw * 3;
+    mid.height = sh * 3;
+    mid.getContext('2d')?.drawImage(im, 0, 0, mid.width, mid.height);
+    if ('filter' in g) g.filter = 'blur(1.2px)';
+    g.drawImage(mid, 0, 0, sw, sh);
+    if ('filter' in g) g.filter = 'none';
+  } catch {
+    /* an undecoded image just leaves the soft copy empty */
+  }
+}
+
+let SHADOW: HTMLCanvasElement | null = null;
+function shadowSprite(): HTMLCanvasElement {
+  if (SHADOW) return SHADOW;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(2,8,8,0.75)');
+  gr.addColorStop(0.45, 'rgba(2,8,8,0.45)');
+  gr.addColorStop(1, 'rgba(2,8,8,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 64, 64);
+  SHADOW = c;
+  return c;
+}
+
+function animTarget(a: Animation): Element | null {
+  return (a.effect as KeyframeEffect | null)?.target ?? null;
 }
 
 function escapeHtml(s: string): string {

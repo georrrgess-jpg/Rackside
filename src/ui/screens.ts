@@ -19,6 +19,7 @@ import { BALL_COLORS } from '../render/balls';
 import { DAILY, chestReady, chestCoins, questText, questAct } from '../game/daily';
 import { bakeTable } from '../render/table';
 import './flow.css';
+import { nextObjective } from '../game/story';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -119,32 +120,81 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
   const fresh = s.stats.racks === 0 && s.xp === 0 && !Object.values(s.lessons).some((l) => l.cleared);
   const rec = recommendation(s);
   const cupRun = s.cupRun && !live ? s.cupRun : null;
-  // V9 Flow: one "Up next" card says exactly what the main button does, with at most two quieter options under it
-  let upNext: string;
-  const portrait = (id: string) => `<span class="un-face" style="background-image:url('${art(rival(id).portrait)}')" aria-hidden="true"></span>`;
-  const upCard = (face: string, kicker: string, title: string, detail: string, btn: string, extra: string[]) =>
-    `<section class="card up-next" aria-label="Up next">${face}<div class="un-text"><span class="kicker">${kicker}</span><b class="un-title">${title}</b><small>${detail}</small></div>${btn}${extra.length ? `<div class="un-more">${extra.join('')}</div>` : ''}</section>`;
-  if (live) {
-    const r = rival(live.rivalId);
-    const liveTour = live.mode === 'tour' && live.tour ? getTour(live.tour.tourId) : undefined;
-    const where = live.mode === 'cup' ? esc(cup(live.cupId ?? '')?.name ?? 'Cup') : liveTour ? `${esc(liveTour.name)} · stop ${live.tour!.stop + 1}` : esc(venue(live.venueId).name);
-    upNext = upCard(portrait(r.id), 'Rack in progress', `vs ${esc(r.name)}`, `${where} · pick up where you left off`, `<button class="btn btn-primary" data-act="resume">Resume rack ${icon('play')}</button>`, [
-      `<button class="btn btn-ghost btn-sm" data-act="quick-new">${icon('play')}New quick rack</button>`,
-    ]);
-  } else if (fresh) {
-    upNext = upCard(portrait('mia'), 'Your first rack', 'Play Mia', 'A friendly game of 8-ball. Free to play, and every finished rack pays coins and XP.', `<button class="btn btn-primary" data-act="quick">Start rack ${icon('play')}</button>`, [
-      `<button class="btn btn-ghost btn-sm" data-act="lesson:straight-in">${icon('cap')}New to pool? 30-second lesson</button>`,
-    ]);
-  } else {
-    const rid = rec && rec.act.startsWith('career-rival') ? rec.act.split(':')[1] : isVenueOpen(s, rival(s.lastRival).venue) ? s.lastRival : 'mia';
-    const rv = rival(rid);
-    const beat = (s.rivalWins[rid] ?? 0) > 0;
-    upNext = upCard(portrait(rid), 'Up next · Career', `vs ${esc(rv.name)}`, `${esc(venue(rv.venue).name)} · ${beat ? 'Beaten before · a rematch still pays coins and XP' : `${esc(rv.traits?.[0] ?? rv.tag)} · not beaten yet`}`, `<button class="btn btn-primary" data-act="continue">Play ${esc(rv.name)} ${icon('play')}</button>`, [
-      ...(cupRun ? [`<button class="btn btn-ghost btn-sm" data-act="cup-start:${cupRun.cupId}">${icon('trophy')}Resume cup <span class="tnum">${cupRun.wins}–${cupRun.losses}</span></button>`] : []),
-      `<button class="btn btn-ghost btn-sm" data-act="nav:career">${icon('trophy')}Choose rival</button>`,
-      `<button class="btn btn-ghost btn-sm" data-act="quick">${icon('play')}Quick rack</button>`,
-    ]);
+  // V9 Flow: one "Up next" card holds the screen's only primary button. It follows the Story objective
+  // (nextObjective), the same source the story card and journal use, so Home never shows two different next steps.
+  const obj = nextObjective(s);
+  const [oa, ob = ''] = obj.act.split(':');
+  const face = (url: string) => `<span class="un-face" style="background-image:url('${url}')" aria-hidden="true"></span>`;
+  const faceIcon = (ic: string) => `<span class="un-face un-ico" aria-hidden="true">${icon(ic)}</span>`;
+  let kicker = 'Up next';
+  let pic = faceIcon('play');
+  let act = obj.act;
+  let label = 'Go';
+  let detail = obj.detail;
+  switch (oa) {
+    case 'resume': {
+      kicker = 'Rack in progress';
+      label = 'Resume rack';
+      if (live) {
+        pic = face(art(rival(live.rivalId).portrait));
+        const liveTour = live.mode === 'tour' && live.tour ? getTour(live.tour.tourId) : undefined;
+        detail = `${live.mode === 'cup' ? cup(live.cupId ?? '')?.name ?? 'Cup' : liveTour ? `${liveTour.name} · stop ${live.tour!.stop + 1}` : venue(live.venueId).name} · saved where you left it`;
+      }
+      break;
+    }
+    case 'career-rival': {
+      const r = rival(ob);
+      pic = face(art(r.portrait));
+      kicker = fresh ? 'Your first rack' : `Up next · ${venue(r.venue).name}`;
+      // one tap starts the rack (Career shows the same rival preselected)
+      act = isVenueOpen(s, r.venue) ? `play-rival:${r.id}` : obj.act;
+      label = `Play ${r.name}`;
+      if (fresh) detail = `${obj.detail}. Every finished rack pays coins and XP.`;
+      break;
+    }
+    case 'cup':
+      pic = faceIcon('trophy');
+      kicker = 'Up next · Cup';
+      label = cupRun && cupRun.cupId === ob ? 'Continue cup' : 'See the cup';
+      break;
+    case 'st-play':
+      pic = face(art('coach_velvet'));
+      kicker = 'Up next · Story';
+      label = 'Watch the scene';
+      break;
+    case 'quick':
+    case 'continue':
+      label = 'Start rack';
+      break;
+    case 'lesson':
+      pic = faceIcon('cap');
+      label = 'Start drill';
+      break;
+    case 'tutorial-replay':
+      pic = face(art('coach_velvet'));
+      label = 'Start the lesson';
+      break;
+    case 'visit':
+      pic = `<span class="un-face" style="background:${bg(venue(ob).art)};background-size:cover" aria-hidden="true"></span>`;
+      label = `Visit ${venue(ob).name}`;
+      break;
+    case 'tr-open':
+      pic = faceIcon('star');
+      kicker = 'Up next · District Tour';
+      label = 'Open the Tour';
+      break;
+    case 'nav':
+      label = ob === 'career' ? 'Open Career' : ob === 'ranked' ? 'Open Ranked' : 'Go';
+      break;
   }
+  const extra: string[] = [];
+  if (live) extra.push(`<button class="btn btn-ghost btn-sm" data-act="quick-new">${icon('play')}New quick rack</button>`);
+  else if (fresh) extra.push(`<button class="btn btn-ghost btn-sm" data-act="lesson:straight-in">${icon('cap')}New to pool? 30-second lesson</button>`);
+  else {
+    if (oa !== 'nav' || ob !== 'career') extra.push(`<button class="btn btn-ghost btn-sm" data-act="nav:career">${icon('trophy')}Choose rival</button>`);
+    if (oa !== 'quick') extra.push(`<button class="btn btn-ghost btn-sm" data-act="quick">${icon('play')}Quick rack</button>`);
+  }
+  const upNext = `<section class="card up-next" aria-label="Up next">${pic}<div class="un-text"><span class="kicker">${esc(kicker)}</span><b class="un-title">${esc(obj.label)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</div><button class="btn btn-primary" data-act="${esc(act)}">${esc(label)} ${icon('play')}</button>${extra.length ? `<div class="un-more">${extra.join('')}</div>` : ''}</section>`;
   // one objective (next venue) beside one achievable goal
   const nv = lv.nextVenue;
   const objective = nv
