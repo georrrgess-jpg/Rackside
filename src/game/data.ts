@@ -437,14 +437,37 @@ export interface Item {
   colors?: Record<string, string>;
   /** cue inlay pattern, ball-set finish or felt weave, drawn in code */
   pattern?: string;
-  /** cue material family (maple, ash, birch, cedar, teak, walnut, ebony, lacquer, metal, stone, glass) */
+  /** cue material family (maple, ash, birch, cedar, teak, walnut, ebony, lacquer, metal, stone, glass; V10: burl, zebra, koa, carbon) */
   mat?: string;
-  /** cue grip (nylon, linen, leather, woven, rope, velvet) */
+  /** cue grip (nylon, linen, leather, woven, rope, velvet; V10: wrapless = butt material runs through, stacked = leather rings) */
   grip?: string;
+
+  // ---- V10 cue generator params (audit-content 3.4). All optional: absent = the V9 render. ----
+  /** cue shaft: 'maple' (default, cream), 'carbon' (#18181c with a 45° weave and an accent band at the joint), 'stained' (uses colors.shaft as given, dark allowed) */
+  shaft?: 'maple' | 'carbon' | 'stained';
+  /** spliced points from the joint collar back into the forearm: 0 (default), 4 or 6. Fill = colors.accent, veneer = colors.accent2 */
+  points?: 0 | 4 | 6;
+  /** joint collar fill: 'steel' (default, the metal gradient), 'brass', 'ivory', 'black' */
+  joint?: 'steel' | 'brass' | 'ivory' | 'black';
+  /** butt sleeve: 'plain' (default), 'checker' (accent/butt checker), 'stack' (stacked leather rings) */
+  sleeve?: 'plain' | 'checker' | 'stack';
+
+  // ---- V10 ball set params (audit-content 3.6). `pattern` is the finish; colors.spot = cue-ball mark colour (default #d62834). ----
+  /** cue-ball marking: 'measle' (default), 'dot' (one red spot on each pole), 'ring' (thin equator ring in colors.spot) */
+  cueBall?: 'measle' | 'dot' | 'ring';
+  /** number font: 'sans' (default, DM Sans 900) or 'condensed' (Barlow Condensed 800). Never decorative or serif. */
+  numerals?: 'sans' | 'condensed';
+
+  // ---- V10 trim params (audit-content 3.6). Felt weave stays in `pattern` (V10 adds 'baize', 'tweed', 'speed'). ----
+  /** rail sight shape: 'diamond' (default), 'dot', 'bar', 'star' */
+  sight?: 'diamond' | 'dot' | 'bar' | 'star';
+  /** corner/pocket cap shape: 'round' (default), 'square', 'none' */
+  cap?: 'round' | 'square' | 'none';
+
   /** art file for room props */
   art?: string;
-  /** earned (not bought): rival win, technique track gold, or venue ledger */
-  earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills' | 'streak' | 'rank' | 'milestone' | 'tour'; id: string; text: string };
+  /** earned (not bought): rival win, technique track gold, venue ledger, or (V10) a level reward (id = level number) */
+  earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills' | 'streak' | 'rank' | 'milestone' | 'tour' | 'level'; id: string; text: string };
 }
 
 const LEGACY_ITEMS: Item[] = [
