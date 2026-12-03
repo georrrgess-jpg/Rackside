@@ -218,3 +218,21 @@ Same source and rights as above: original images generated for Rackside with Hig
 | rival_rio.webp | 224×224 | 7,478 | nano_banana_2 | d1fc986e-d3fd-4994-9482-7cce1f42b828 | Rival portrait: Rio |
 | rival_sterling.webp | 224×224 | 7,066 | nano_banana_2 | 72e05f59-f71c-424a-a372-fb4997abe379 | Rival portrait: Sterling |
 | rival_ezra.webp | 224×224 | 7,372 | nano_banana_2 | 0e005e01-f09a-407b-b657-662f982898db | Rival portrait: Ezra |
+| rival_margot_intro.webp | 360×480 | 20,266 | nano_banana_2 (ref: rival_margot job) | 1e5aa890-99b3-4e49-8075-820c31d81c38 | Story intro, half-body with cue in venue palette: Margot |
+| rival_margot_good.webp | 224×224 | 6,380 | nano_banana_2 (ref: rival_margot job) | 27cfdd36-7dd8-4a3f-8c0a-08ba26238b3a | Story reaction: pleased: Margot |
+| rival_margot_bad.webp | 224×224 | 6,768 | nano_banana_2 (ref: rival_margot job) | 1f5868c5-db5f-4455-ad23-9b070a61d909 | Story reaction: rueful: Margot |
+| rival_kai_intro.webp | 360×480 | 22,234 | nano_banana_2 (ref: rival_kai job) | b10649bc-513e-44f9-bb5e-473c3775ff03 | Story intro, half-body with cue in venue palette: Kai |
+| rival_kai_good.webp | 224×224 | 5,942 | nano_banana_2 (ref: rival_kai job) | 3a4eba75-d55e-47af-8390-2492e7a8503b | Story reaction: pleased: Kai |
+| rival_kai_bad.webp | 224×224 | 6,114 | nano_banana_2 (ref: rival_kai job) | 7564434a-57ba-4740-ad7d-06a3477e9bdc | Story reaction: rueful: Kai |
+| rival_pax_intro.webp | 360×480 | 23,988 | nano_banana_2 (ref: rival_pax job) | 9db9be4d-f947-4888-b88f-4ca3f2f10522 | Story intro, half-body with cue in venue palette: Pax |
+| rival_pax_good.webp | 224×224 | 9,968 | nano_banana_2 (ref: rival_pax job) | 411ce705-74ee-45e4-9bcc-8abae6f6b699 | Story reaction: pleased: Pax |
+| rival_pax_bad.webp | 224×224 | 8,956 | nano_banana_2 (ref: rival_pax job) | 6a75b498-eaf3-4b6a-8d29-0625396332f1 | Story reaction: rueful: Pax |
+| rival_selene_intro.webp | 360×480 | 24,042 | nano_banana_2 (ref: rival_selene job) | e3704164-1824-4f59-bbc3-bc0b5cfe97dd | Story intro, half-body with cue in venue palette: Selene |
+| rival_selene_good.webp | 224×224 | 6,058 | nano_banana_2 (ref: rival_selene job) | f2788920-d695-4e27-af0e-b2ad288436af | Story reaction: pleased: Selene |
+| rival_selene_bad.webp | 224×224 | 7,352 | nano_banana_2 (ref: rival_selene job) | b45b9d5b-9f27-4c58-9821-105eae6ea708 | Story reaction: rueful: Selene |
+| rival_gus_intro.webp | 360×480 | 22,022 | nano_banana_2 (ref: rival_gus job) | 9437d9fa-3046-4db8-95c3-9ad65d3aea1e | Story intro, half-body with cue in venue palette: Gus |
+| rival_gus_good.webp | 224×224 | 6,176 | nano_banana_2 (ref: rival_gus job) | b2d1cf8f-2872-4acf-b5f0-2c4b5d725825 | Story reaction: pleased: Gus |
+| rival_gus_bad.webp | 224×224 | 6,520 | nano_banana_2 (ref: rival_gus job) | 7520b7e1-3011-4348-8481-f68e9806560d | Story reaction: rueful: Gus |
+| rival_ezra_intro.webp | 360×480 | 12,186 | nano_banana_2 (ref: rival_ezra job) | 02c8552a-96ad-4ccb-8572-e2a74fd0e089 | Story intro, half-body with cue in venue palette: Ezra |
+| rival_ezra_good.webp | 224×224 | 7,166 | nano_banana_2 (ref: rival_ezra job) | 3a3e9446-4a25-4473-8e6e-e0fd060c0f0e | Story reaction: pleased: Ezra |
+| rival_ezra_bad.webp | 224×224 | 5,668 | nano_banana_2 (ref: rival_ezra job) | c3c4bf3d-74ab-485f-88f0-d8631826eeff | Story reaction: rueful: Ezra |
