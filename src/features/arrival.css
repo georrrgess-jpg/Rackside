@@ -94,3 +94,4 @@
 .wt-count { font-size: 13px; font-weight: 700; color: var(--lav); }
 .wt-arrive-acts { display: flex; gap: 8px; }
 .wt-arrive-acts .btn { flex: 1 1 0; }
+.wt-arrive-body > .btn { white-space: normal; line-height: 1.05; text-align: center; height: auto; padding-top: 10px; padding-bottom: 10px; }

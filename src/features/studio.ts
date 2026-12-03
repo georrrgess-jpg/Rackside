@@ -605,6 +605,9 @@ function loadouts(s: SaveData): string {
 function studioScreen(app: PluginHost): string {
   const s = app.data;
   const list = filterItems(s, ui.f);
+  // V10: the first 30 rows render up front; the rest fold so a growing catalogue stays quick to open
+  const head = list.slice(0, 30);
+  const rest = list.slice(30);
   const f = ui.f;
   // chip filters (no native dropdowns): category and owned; search stays for big collections
   const chip = (k: keyof Filters, v: string, l: string) => `<button class="chip-btn${f[k] === v ? ' on' : ''}" data-act="st-f:${k}:${v}" aria-pressed="${f[k] === v}">${esc(l)}</button>`;
@@ -621,7 +624,8 @@ function studioScreen(app: PluginHost): string {
     ${loadouts(s)}
     <h2 class="section-h" id="st-list-h">Collection <small class="tnum">${s.owned.filter((id) => item(id)).length}/${ITEMS.length} owned</small></h2>
     ${filtersHtml}
-    <ul class="st-list" aria-labelledby="st-list-h">${list.map((it) => row(s, it)).join('') || '<li class="st-empty">Nothing matches. Try clearing a filter.</li>'}</ul>
+    <ul class="st-list" aria-labelledby="st-list-h">${head.map((it) => row(s, it)).join('') || '<li class="st-empty">Nothing matches. Try clearing a filter.</li>'}</ul>
+    ${rest.length ? `<details class="more-locked st-more"${rest.some((it) => it.id === ui.sel) ? ' open' : ''}><summary class="row-btn collapsed"><span class="rb-ico" aria-hidden="true">${icon('brush')}</span><span><b class="tnum">Show ${rest.length} more</b><small>Or narrow the list with a filter or search</small></span>${icon('right')}</summary><ul class="st-list">${rest.map((it) => row(s, it)).join('')}</ul></details>` : ''}
   </div>${bottomNav('club')}</div>`;
 }
 

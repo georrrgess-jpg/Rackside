@@ -570,7 +570,7 @@ function locker(s: SaveData, ui: ClubUi): string {
   const look = (['balls', 'felt', 'trim'] as const).map((sl) => item(s.equipped[sl] ?? '')?.name).filter(Boolean) as string[];
   const preview = `<section class="card lk-preview" aria-label="Your equipped look">
       <div class="lk-cue">${cueSvg(eqCue)}</div>
-      <div class="lk-look"><span class="kicker">Equipped</span><b>${esc(eqCue.name)}</b><small>${look.map(esc).join(' · ')}</small></div>
+      <div class="lk-look"><span class="kicker">Equipped</span><b>${esc(eqCue.name)}</b><small title="${esc(look.join(' · '))}">${look.map(esc).join(' · ')}</small></div>
       <button class="btn btn-secondary btn-sm" data-act="nav:studio">${icon('brush')}Preview and compare</button>
     </section>`;
   // loadouts: one tap applies a saved look; "Save look" fills the first empty slot
@@ -655,7 +655,7 @@ function seg(name: string, value: string, opts: [string, string][]): string {
 /** a boolean setting as a switch (right = on); `invert` for settings stored as their opposite (Sound = !muted) */
 function toggle(name: string, label: string, on: boolean, invert = false): string {
   const next = invert ? String(on) : String(!on);
-  return `<div class="set-row"><label id="sw-${name}">${label}</label><button class="switch" role="switch" aria-checked="${on}" aria-labelledby="sw-${name}" data-act="set:${name}:${next}"></button></div>`;
+  return `<div class="set-row"><label id="sw-${name}">${label}</label><button class="switch" role="switch" aria-checked="${on}" aria-labelledby="sw-${name}" aria-label="${esc(label)}" data-act="set:${name}:${next}"></button></div>`;
 }
 
 function slider(key: string, label: string, v: number): string {

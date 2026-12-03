@@ -552,6 +552,12 @@ details.more-locked > .sp-grid {
 .sp-sec > details.sp-more {
   margin-top: 10px;
 }
+details.st-more {
+  margin-top: 8px;
+}
+details.st-more > .st-list {
+  margin-top: 8px;
+}
 
 /* locked cards: full-contrast text with a lock chip; only the art is dimmed */
 .screen .drill.locked,

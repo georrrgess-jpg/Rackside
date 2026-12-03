@@ -379,11 +379,8 @@
 }
 .mode-tile .mt-txt small {
   font-size: 13px;
-  line-height: 1.25;
+  line-height: 1.2;
   color: var(--lav);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .mode-tile .mt-state {
   grid-column: 1 / -1;
@@ -400,9 +397,7 @@
   font-weight: 700;
   letter-spacing: 0.02em;
   color: #e6ddf7;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 .mode-tile .mt-state svg {
   width: 12px;
