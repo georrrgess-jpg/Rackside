@@ -337,3 +337,24 @@
   font-size: 24px;
   line-height: 1.02;
 }
+/* Collection Studio and the Story scene both use .st-stage: story.css positions every .st-stage (absolute,
+ * inset 0 on short landscape), which lifted Studio's table preview over the whole screen. Studio keeps its own flow. */
+.screen.studio .st-stage {
+  position: static;
+  inset: auto;
+  z-index: auto;
+}
+/* Ranked's Home line keeps its full text in the mode list instead of an unlabelled ellipsis */
+.screen .mode-list .rk-home-txt small,
+.screen .mode-list .tr-home-txt small,
+.screen .mode-list .vs-home-txt small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+/* Career's venue chips scroll sideways: fade the right edge so the row reads as "more this way" */
+.screen .chip-row[aria-label='Open venues'] {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+  padding-right: 28px;
+}

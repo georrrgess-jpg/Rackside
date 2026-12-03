@@ -97,8 +97,15 @@ const CHECK = () => {
       if (ell && (el.title || el.getAttribute('aria-label') || el.closest('[title]'))) continue;
       issues.push({ kind: ell ? 'ellipsis-no-full-label' : 'clipped-x', el: path(el), text: label(el) });
     } else if (hidesY && el.scrollHeight > el.clientHeight + 2 && cs.webkitLineClamp === 'none') issues.push({ kind: 'clipped-y', el: path(el), text: label(el) });
-    // text running off the viewport edge
-    if (r.right > innerWidth + 1 || r.left < -1) issues.push({ kind: 'offscreen-x', el: path(el), text: label(el) });
+    // text running off the viewport edge (content of a horizontal scroller is reachable by scrolling it)
+    const inScroller = (() => {
+      for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+        const c = getComputedStyle(e);
+        if (['auto', 'scroll'].includes(c.overflowX) && e.scrollWidth > e.clientWidth + 1) return true;
+      }
+      return false;
+    })();
+    if (!inScroller && (r.right > innerWidth + 1 || r.left < -1)) issues.push({ kind: 'offscreen-x', el: path(el), text: label(el) });
   }
   // controls: overlaps and tap size
   const overlay = (el) => {
@@ -110,7 +117,10 @@ const CHECK = () => {
     }
     return null;
   };
-  const ctrls = [...document.querySelectorAll('button, a[href], [role="button"], input, select, textarea, [data-act]')].filter((el) => !skip(el) && vis(el));
+  // an open modal sheet is the only thing the player can use: controls behind it are not checked
+  const modals = [...document.querySelectorAll('[aria-modal="true"]')].filter((m) => vis(m));
+  const modal = modals[modals.length - 1];
+  const ctrls = [...document.querySelectorAll('button, a[href], [role="button"], input, select, textarea, [data-act]')].filter((el) => !skip(el) && vis(el) && (!modal || modal.contains(el)));
   const boxes = ctrls.map((el) => ({ el, r: el.getBoundingClientRect() }));
   for (let i = 0; i < boxes.length; i++) {
     const a = boxes[i];
@@ -144,6 +154,10 @@ const CHECK = () => {
     for (const { el, r } of boxes) {
       if (overlay(el)) continue;
       if (r.bottom < 0 || r.top > innerHeight) continue;
+      // clipped by its own scrolling container (a tall sheet): reachable by scrolling that, not hidden by a bar
+      let clip = null;
+      for (let e = el.parentElement; e && e !== document.body && !clip; e = e.parentElement) if (['auto', 'scroll'].includes(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1) clip = e;
+      if (clip && r.bottom > clip.getBoundingClientRect().bottom + 1) continue;
       const cy = Math.min(r.bottom - 2, innerHeight - 1);
       const top = document.elementFromPoint(r.left + r.width / 2, cy);
       const bar = top && overlay(top);
