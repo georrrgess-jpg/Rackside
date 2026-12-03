@@ -108,8 +108,8 @@ const SETS: Record<'tall' | 'wide', ArtSet> = {
     streetA: { z: 1.04, fx: 360, fy: 640, ax: 0.5, ay: 0.5 },
     streetB: { z: 1.72, fx: 590, fy: 760, ax: 0.5, ay: 0.52 },
     streetC: { z: 3.5, fx: 612, fy: 812, ax: 0.5, ay: 0.5 },
-    lampA: { z: 1.1, fx: 420, fy: 600, ax: 0.5, ay: 0.5 },
-    lampB: { z: 1.2, fx: 400, fy: 640, ax: 0.5, ay: 0.54 },
+    lampA: { z: 1.14, fx: 330, fy: 610, ax: 0.5, ay: 0.5 },
+    lampB: { z: 1.16, fx: 315, fy: 650, ax: 0.5, ay: 0.56 },
     end: { z: 1, fx: 400, fy: 643, ax: 0.5, ay: 0.5 },
   },
   wide: {
@@ -127,7 +127,7 @@ const SETS: Record<'tall' | 'wide', ArtSet> = {
     bulb: [648, 166],
     rim: 112,
     pool: [650, 372],
-    table: { x: 0, y: 290, w: 1280, h: 200 },
+    table: { x: 140, y: 300, w: 1000, h: 180 },
     windows: [
       { x: 398, y: 358, w: 484, h: 200 },
       { x: 200, y: 388, w: 96, h: 182 },
@@ -137,9 +137,9 @@ const SETS: Record<'tall' | 'wide', ArtSet> = {
     streetA: { z: 1.03, fx: 640, fy: 400, ax: 0.5, ay: 0.5 },
     streetB: { z: 1.7, fx: 760, fy: 470, ax: 0.5, ay: 0.5 },
     streetC: { z: 3.7, fx: 785, fy: 508, ax: 0.5, ay: 0.5 },
-    lampA: { z: 1.12, fx: 660, fy: 350, ax: 0.5, ay: 0.5 },
-    lampB: { z: 1.24, fx: 690, fy: 380, ax: 0.5, ay: 0.56 },
-    end: { z: 1.18, fx: 622, fy: 360, ax: 0.36, ay: 0.6 },
+    lampA: { z: 1.04, fx: 650, fy: 270, ax: 0.5, ay: 0.5 },
+    lampB: { z: 1.95, fx: 712, fy: 384, ax: 0.5, ay: 0.58 },
+    end: { z: 1.18, fx: 640, fy: 360, ax: 0.66, ay: 0.6 },
   },
 };
 
@@ -240,10 +240,14 @@ interface BreakRec {
   dir: Pt;
   pots: { n: number; pocket: number; time: number }[];
 }
-const SEED = 139;
+const SEED = 385;
+/** balls drawn a touch larger than true scale to match the art's generous table proportions */
+const BALL_LOOK = 1.1;
 function recordBreak(): BreakRec {
   const B = rack(SEED);
-  B[0].y -= 3;
+  // the cue ball sits a little up-table of the head string so the strike plays in frame
+  B[0].x = 380;
+  B[0].y += 6;
   const ang = Math.atan2(PHY.H / 2 - 2 - B[0].y, PHY.W * 0.75 - B[0].x);
   applyStrike(B, strikeVec({ ang, pow: 0.9, a: 0, b: -0.1 }));
   const sim = newSim(B);
@@ -471,12 +475,14 @@ export class Title {
     const s = this.set;
     const base = Math.max(this.W / s.w, this.H / s.h);
     // table canvas: crisp at the closest lamp framing
-    const tk = Math.min(4, base * Math.max(s.lampB.z, s.end.z, 1.25) * this.dpr);
+    // capped by a pixel budget: the canvas is redrawn and re-uploaded every frame while balls roll
+    const budget = this.W >= 1000 ? 1.8e6 : 0.9e6;
+    const tk = Math.min(4, base * Math.max(s.lampB.z, s.end.z, 1.25) * this.dpr, Math.sqrt(budget / (s.table.w * s.table.h)));
     this.tableK = tk;
     sizeCanvas(this.tableCv, s.table.w * tk, s.table.h * tk);
-    const rk = Math.min(2.5, base * 1.8 * this.dpr);
+    const rk = Math.min(1.5, base * 1.8 * this.dpr);
     sizeCanvas(this.rippleCv, s.w * rk, (s.h - s.wet) * rk);
-    const dk = Math.min(1.5, this.dpr);
+    const dk = 1; // rain is motion-blurred; 1x keeps its texture upload small
     sizeCanvas(this.rainCv, this.W * dk, this.H * dk);
     // one painter sprite size: the nearest ball on the felt
     let rMax = 0;
@@ -485,7 +491,7 @@ export class Title {
       [PHY.W, PHY.H],
       [PHY.W, 0],
       [0, 0],
-    ]) rMax = Math.max(rMax, PHY.R * scaleAt(this.hom, x, y));
+    ]) rMax = Math.max(rMax, PHY.R * BALL_LOOK * scaleAt(this.hom, x, y));
     if (!this.painter) {
       this.painter = new BallPainter();
       this.painter.maxSize = 128;
@@ -515,6 +521,10 @@ export class Title {
       ),
     );
     this.dustOn(T.lampOn + 0.4);
+    // paint the ball sprites now, while the street plays, rather than at the cut
+    this.painter?.markAll();
+    for (let n = 0; n < 16; n++) this.painter?.fresh(n);
+    this.drawTable();
     this.last = performance.now();
     this.t = 0;
     this.frame(0);
@@ -542,8 +552,9 @@ export class Title {
     if (!this.done) {
       // street → interior camera
       const inStreet = t < T.cut;
+      // the interior goes live under the street just before the cut so it is rasterized ahead of time
       this.street.style.visibility = inStreet ? 'visible' : 'hidden';
-      this.lamp.style.visibility = inStreet ? 'hidden' : 'visible';
+      this.lamp.style.visibility = t >= T.dive - 0.3 ? 'visible' : 'hidden';
       if (inStreet) {
         const k = easeIO(span(t, 0, 2.8));
         let f = mixFrame(s.streetA, s.streetB, k);
@@ -551,6 +562,7 @@ export class Title {
         if (d > 0) f = mixFrame(f, s.streetC, d * d * d);
         this.street.style.transform = camCss(camOf(this.W, this.H, s.w, s.h, f));
         this.streetSoft.style.opacity = String(smooth(span(t, T.dive + 0.15, T.cut - 0.05)));
+        if (t >= T.dive - 0.3) this.lamp.style.transform = camCss(camOf(this.W, this.H, s.w, s.h, this.lampFrame(T.cut)));
       } else {
         this.street.style.transform = '';
         this.lamp.style.transform = camCss(camOf(this.W, this.H, s.w, s.h, this.lampFrame(t)));
@@ -559,8 +571,8 @@ export class Title {
       this.black.style.opacity = String(1 - easeOut(span(t, 0.05, 1.2)));
       this.bloom.style.opacity = String(track(t, [
         [T.dive + 0.15, 0],
-        [T.cut - 0.08, 0.95],
-        [T.cut + 0.1, 0.95],
+        [T.cut - 0.08, 0.9],
+        [T.cut + 0.1, 0.9],
         [T.cut + 0.6, 0],
       ]));
       const dark = this.darkAt(t);
@@ -633,7 +645,7 @@ export class Title {
         g.lineTo(d.x - d.l * wind, d.y - d.l);
       }
       g.lineWidth = z ? 1.6 : 1;
-      g.strokeStyle = z ? `rgba(226,214,255,${(0.34 * fade).toFixed(3)})` : `rgba(196,182,240,${(0.26 * fade).toFixed(3)})`;
+      g.strokeStyle = z ? `rgba(230,220,255,${(0.5 * fade).toFixed(3)})` : `rgba(200,188,245,${(0.36 * fade).toFixed(3)})`;
       g.stroke();
     }
     // puddle ripples in image space (they ride the camera)
@@ -644,24 +656,24 @@ export class Title {
     const rk = rc.width / s.w;
     rg.setTransform(rk, 0, 0, rk, 0, 0);
     rg.clearRect(0, 0, s.w, s.h - s.wet);
-    const want = s.key === 'tall' ? 14 : 18;
+    const want = s.key === 'tall' ? 22 : 28;
     while (this.ripples.length < want) {
       const y = Math.pow(Math.random(), 0.8) * (s.h - s.wet);
       this.ripples.push({ x: Math.random() * s.w, y, t: -Math.random() * 0.8, m: 0.6 + Math.random() * 0.8 });
     }
-    rg.lineWidth = 1.1;
+    rg.lineWidth = 1.5;
     for (const r of this.ripples) {
       r.t += dt;
       if (r.t <= 0) continue;
       const k2 = r.t / 0.9;
       const depth = 0.5 + (r.y / (s.h - s.wet)) * 0.9; // nearer ripples are larger
       const rx = (4 + 18 * k2) * r.m * depth;
-      rg.strokeStyle = `rgba(255,214,160,${((1 - k2) * 0.42 * fade).toFixed(3)})`;
+      rg.strokeStyle = `rgba(255,222,176,${((1 - k2) * 0.62 * fade).toFixed(3)})`;
       rg.beginPath();
       rg.ellipse(r.x, r.y, rx, rx * 0.28, 0, 0, Math.PI * 2);
       rg.stroke();
       if (k2 > 0.35) {
-        rg.strokeStyle = `rgba(200,180,255,${((1 - k2) * 0.25 * fade).toFixed(3)})`;
+        rg.strokeStyle = `rgba(210,190,255,${((1 - k2) * 0.4 * fade).toFixed(3)})`;
         rg.beginPath();
         rg.ellipse(r.x, r.y, rx * 0.55, rx * 0.16, 0, 0, Math.PI * 2);
         rg.stroke();
@@ -684,13 +696,14 @@ export class Title {
     const brk = this.brk;
     if (!brk) return;
     // cue: rests near the ball, draws back, strikes, follows through and withdraws
+    const CUE_BACK = this.set.key === 'tall' ? 62 : 96;
     const prevGap = this.cueGap;
     const prevA = this.cueAlpha;
-    if (t < T.draw) this.cueGap = 34;
-    else if (t < T.hit - 0.16) this.cueGap = lerp(34, 128, easeIO(span(t, T.draw, T.hit - 0.4)));
+    if (t < T.draw) this.cueGap = 22;
+    else if (t < T.hit - 0.16) this.cueGap = lerp(22, CUE_BACK, easeIO(span(t, T.draw, T.hit - 0.4)));
     else if (t < T.hit) {
       const k = span(t, T.hit - 0.16, T.hit);
-      this.cueGap = lerp(128, 0, k * k);
+      this.cueGap = lerp(CUE_BACK, 0, k * k);
     } else this.cueGap = lerp(0, -46, easeOut(span(t, T.hit, T.hit + 0.18))) + 260 * easeIO(span(t, T.hit + 0.35, T.hit + 1.1));
     this.cueAlpha = 1 - span(t, T.hit + 0.5, T.hit + 1.05);
     if (this.cueGap !== prevGap || this.cueAlpha !== prevA) this.tableDirty = true;
@@ -775,7 +788,7 @@ export class Title {
         y = lerp(y, pk.y, sink);
       }
       const [px, py] = proj(H, x, y);
-      const r = PHY.R * scaleAt(H, x, y);
+      const r = PHY.R * BALL_LOOK * scaleAt(H, x, y);
       // roll the sprite by the distance travelled, in its on-screen direction
       const ox = this.prevPos[n * 2];
       const oy = this.prevPos[n * 2 + 1];
@@ -818,20 +831,20 @@ export class Title {
     const H = this.hom;
     const c = this.ballAt(0, 0);
     const [dx, dy] = brk.dir;
-    const L = 1450;
+    const L = 620; // a 58-inch cue in table units
     const at = (sAlong: number, side: number): Pt => {
       const d = PHY.R + this.cueGap + sAlong;
       const x = c.x - dx * d;
       const y = c.y - dy * d;
-      const half = 2.7 + (sAlong / L) * 3.8;
+      const half = 3.4 + (sAlong / L) * 4.6;
       const k = scaleAt(H, x, y);
       const [px, py] = proj(H, x - dy * half * side, y + dx * half * side);
-      const lift = (PHY.R * 0.92 + sAlong * 0.1) * k * LIFT;
+      const lift = (PHY.R * 0.92 + sAlong * 0.12) * k * LIFT;
       return [px, py - lift];
     };
     const shadowAt = (sAlong: number, side: number): Pt => {
       const d = PHY.R + this.cueGap + sAlong;
-      const half = 3 + (sAlong / L) * 6;
+      const half = 4 + (sAlong / L) * 7;
       return proj(H, c.x - dx * d - dy * half * side, c.y - dy * d + dx * half * side);
     };
     g.globalAlpha = this.cueAlpha;
@@ -841,8 +854,8 @@ export class Title {
     const s0 = shadowAt(0, 1);
     g.moveTo(s0[0], s0[1]);
     for (const [sa, sd] of [
-      [L * 0.3, 1],
-      [L * 0.3, -1],
+      [L * 0.6, 1],
+      [L * 0.6, -1],
       [0, -1],
     ] as const) {
       const q = shadowAt(sa, sd);
@@ -857,19 +870,22 @@ export class Title {
     const butt = at(L, 0);
     const grad = g.createLinearGradient(tip[0], tip[1], butt[0], butt[1]);
     grad.addColorStop(0, '#3d78c4');
-    grad.addColorStop(0.006, '#3d78c4');
-    grad.addColorStop(0.007, '#f6efdc');
-    grad.addColorStop(0.02, '#efe4c8');
-    grad.addColorStop(0.021, '#ecd39c');
-    grad.addColorStop(0.42, '#d8ad66');
-    grad.addColorStop(0.5, '#c99a52');
-    grad.addColorStop(0.501, '#e9c770');
-    grad.addColorStop(0.51, '#b8862e');
-    grad.addColorStop(0.511, '#4a2414');
-    grad.addColorStop(0.7, '#2c140c');
-    grad.addColorStop(0.71, '#d8b25c');
-    grad.addColorStop(0.715, '#1a0f0b');
-    grad.addColorStop(1, '#24120c');
+    grad.addColorStop(0.012, '#3d78c4');
+    grad.addColorStop(0.013, '#f6efdc');
+    grad.addColorStop(0.04, '#efe4c8');
+    grad.addColorStop(0.041, '#ecd39c');
+    grad.addColorStop(0.4, '#d8ad66');
+    grad.addColorStop(0.49, '#c99a52');
+    grad.addColorStop(0.491, '#f0d07a');
+    grad.addColorStop(0.505, '#b8862e');
+    grad.addColorStop(0.506, '#5a2a16');
+    grad.addColorStop(0.7, '#3a1a0e');
+    grad.addColorStop(0.705, '#e2bd66');
+    grad.addColorStop(0.712, '#1c100b');
+    grad.addColorStop(0.92, '#24140e');
+    grad.addColorStop(0.925, '#d8b25c');
+    grad.addColorStop(0.93, '#3a1c10');
+    grad.addColorStop(1, '#2a140c');
     g.fillStyle = grad;
     g.beginPath();
     g.moveTo(a[0], a[1]);
@@ -979,6 +995,8 @@ export class Title {
       const names = [next.street, next.lamp];
       this.skip();
       this.placeParts();
+      // keep the old art hidden until the new orientation's art is decoded
+      this.lamp.style.visibility = 'hidden';
       void Promise.all(names.map((n) => this.load(n))).then(() => {
         if (this.set !== next || !this.el.isConnected) return;
         this.mountImages();

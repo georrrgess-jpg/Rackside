@@ -31,7 +31,11 @@
   pointer-events: none;
   contain: layout style;
 }
+.ts-street {
+  z-index: 1;
+}
 .ts-lamp {
+  z-index: 0;
   visibility: hidden;
 }
 .ts-img,
@@ -166,7 +170,7 @@
     linear-gradient(180deg, rgba(7, 4, 13, 0) 62%, rgba(7, 4, 13, 0.7) 80%, rgba(7, 4, 13, 0.9) 100%);
 }
 .title-screen.wide .ts-scrim {
-  background: linear-gradient(270deg, rgba(8, 4, 16, 0.9) 0%, rgba(8, 4, 16, 0.74) 30%, rgba(8, 4, 16, 0.3) 48%, rgba(8, 4, 16, 0) 62%);
+  background: linear-gradient(90deg, rgba(8, 4, 16, 0.9) 0%, rgba(8, 4, 16, 0.74) 30%, rgba(8, 4, 16, 0.3) 48%, rgba(8, 4, 16, 0) 62%);
 }
 .title-screen.reveal .ts-scrim {
   opacity: 1;
@@ -278,6 +282,10 @@
   white-space: nowrap;
   font-kerning: none;
 }
+.ts-letters {
+  display: inline-block;
+  filter: drop-shadow(0 3px 0 #3a1d08) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.7));
+}
 .ts-letters span {
   display: inline-block;
   background: linear-gradient(180deg, #fffaf0 0%, #ffe9b0 36%, #e3a243 60%, #fff0c8 76%, #c48530 100%);
@@ -285,17 +293,14 @@
   background-clip: text;
   color: transparent;
   opacity: 0;
-  transform: translateY(0.18em) scale(1.12);
-  filter: blur(10px) drop-shadow(0 3px 0 rgba(58, 29, 8, 0)) drop-shadow(0 12px 22px rgba(0, 0, 0, 0));
+  transform: translateY(0.3em) scale(1.16, 1.06);
   transition:
-    opacity 0.8s ease-out calc(var(--i) * 70ms),
-    transform 1.3s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 70ms),
-    filter 1s ease-out calc(var(--i) * 70ms);
+    opacity 0.7s ease-out calc(var(--i) * 70ms),
+    transform 1.3s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 70ms);
 }
 .title-screen.reveal .ts-letters span {
   opacity: 1;
   transform: none;
-  filter: blur(0) drop-shadow(0 3px 0 rgba(58, 29, 8, 1)) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.7));
 }
 .ts-shine {
   position: absolute;
@@ -468,12 +473,12 @@
   transition: opacity 0.3s;
 }
 
-/* ---------- wide art: brand and Play in a column on the right, the table on the left */
+/* ---------- wide art: brand and Play in a column on the left (over the dark window side), the table on the right */
 .title-screen.wide .ts-stage {
   justify-content: center;
   align-items: center;
   gap: 5vh;
-  padding: calc(var(--sat) + 16px) calc(var(--sar) + 24px) calc(var(--sab) + 16px) calc(var(--sal) + 54vw);
+  padding: calc(var(--sat) + 16px) calc(var(--sar) + 54vw) calc(var(--sab) + 16px) calc(var(--sal) + 24px);
 }
 .title-screen.wide .ts-cta {
   margin-top: 0;
@@ -486,6 +491,19 @@
 }
 .title-screen.wide .ts-play {
   min-width: min(36vw, 320px);
+}
+@media (min-width: 1000px) and (min-height: 640px) {
+  .title-screen.wide .ts-word {
+    font-size: clamp(64px, min(10vw, 17vh), 150px);
+  }
+  .title-screen.wide .ts-play {
+    min-height: 76px;
+    min-width: 340px;
+    font-size: 40px;
+  }
+  .title-screen.wide .ts-sub {
+    font-size: 16px;
+  }
 }
 @media (max-height: 460px) {
   .title-screen.wide .ts-stage {
