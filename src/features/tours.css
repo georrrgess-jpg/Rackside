@@ -38,7 +38,7 @@
 .tr-best small { font-size: 12px; color: var(--lav); }
 .tr-rw { display: flex; align-items: center; gap: 8px; }
 .tr-cue { display: block; width: 96px; height: 18px; flex: none; }
-.tr-cue svg { width: 100%; height: 100%; }
+.tr-cue svg, .tr-cue .cue-art { width: 100%; height: 100%; object-fit: contain; }
 .tr-own { color: var(--turq); font-weight: 700; display: inline-flex; align-items: center; gap: 3px; }
 .tr-own svg, .tr-state svg, .tr-earned svg { width: 16px; height: 16px; }
 

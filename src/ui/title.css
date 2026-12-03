@@ -284,7 +284,7 @@
 }
 .ts-letters {
   display: inline-block;
-  filter: drop-shadow(0 3px 0 #3a1d08) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.7));
+  filter: drop-shadow(0 3px 0 #3a1d08) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.6));
 }
 .ts-letters span {
   display: inline-block;
@@ -551,4 +551,27 @@
 }
 .title-screen.static.out {
   transition: none;
+}
+
+/* ---------- the pre-rendered film (phones): one video layer replaces the live shots and overlays */
+.ts-film {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #07040d;
+  pointer-events: none;
+  transform-origin: 50% 45%;
+}
+.title-screen.film .ts-shot,
+.title-screen.film .ts-rain,
+.title-screen.film .ts-bloom,
+.title-screen.film .ts-vignette,
+.title-screen.film .ts-scrim,
+.title-screen.film .ts-grain,
+.title-screen.film .ts-bar {
+  display: none;
 }

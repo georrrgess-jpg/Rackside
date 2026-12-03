@@ -95,3 +95,31 @@ In `docs/update-v9/screenshots/`:
 - **Glass:** the highlight does not follow tilt or the pointer, and the bar tint does not adapt to what is behind it.
 - **Still inconsistent:** Ranked, Tours, Break Lab and Versus have no bottom bar, unlike Academy and Nights. Ranked hides its rules behind a header icon.
 - **Studio class names:** Story and Studio share the class `.st-stage`. The Studio side is protected in `flow.css`; the cleaner fix is to scope Story's rule to `.st-scene`.
+
+## V9.1: smoothness pass (after phone feedback)
+
+The intro was reported laggy on a real phone, although emulation had measured it at 60 fps. Emulated Chromium does not reproduce a phone GPU compositing many full-screen layers (rain, ripples, light layers with blend modes, a moving table canvas). The fixes remove that work rather than tune it.
+
+- **The intro is now a video on phones.** `scripts/record-title.mjs` renders the same sequence frame by frame on a paused clock and encodes H.264 at 60 fps: 780×1688 portrait and 1478×682 landscape, about 1 MB each (`src/assets/film/`). The text and Play button stay live over it, and the video holds on its last frame for the title card.
+  - **Desktop and tablets:** screens far from the video's shape still use the live renderer.
+  - **Fallback:** if a phone refuses to autoplay (for example in Low Power Mode) or the video fails, the title card is drawn instead within 3 s.
+  - **Skip:** jumps to the video's last frame.
+- **Images in the single-file build** were inlined as base64 text in every screen's HTML. Career, Club and Club Nights carried 1.2–1.6 MB of markup per visit. Each image is now converted once to a short blob link.
+- **Cue artwork in Club** was 112 inline SVG drawings (1.5 MB of markup). Each cue is now an image, pre-drawn as a bitmap in idle time after Play, and never during a match or the intro.
+- **Table-trim and Workshop previews** use blob links too.
+- **Glass bar:** SVG edge refraction is now desktop-only, since it is not GPU-accelerated on phones. On phones the small header buttons no longer blur what is behind them.
+- **Looping animations:**
+  - The primary-button sheen moved from animating `left` (layout and paint every frame on every primary button) to `transform`.
+  - The Now Playing equaliser moved from `height` to `scaleY`.
+  - The title wordmark's large blurred drop-shadow is smaller.
+- **Earlier in V9:** removed the stacked sheet blur that had doubled Career's frame cost.
+
+Screen change time at 4× CPU throttle, single-file build (first visit / repeat visit):
+
+| Screen | Before | After |
+| --- | --- | --- |
+| Club | 856 / 740 ms | 229 / 104 ms |
+| Career | 341 / 106 ms | 272 / 67 ms |
+| Club Nights | 428 ms | 101 ms |
+
+Frame timing (`docs/update-v9/perf-ab-v9.1.jsonl`) stays level with V8 for aiming, the break, Career and Club, and Club scrolling has fewer slow frames than V8. Still emulation only: the real check is the phone that showed the lag.

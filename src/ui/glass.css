@@ -350,3 +350,17 @@ nav.bottom-nav.lg-mini {
     backdrop-filter: none;
   }
 }
+
+/* phones: the small header buttons sit over the screen's own dark top, so a backdrop blur there bought
+ * little and cost a filter pass per scrolled frame; a slightly denser tint keeps the same look */
+@media (pointer: coarse) {
+  .screen .top-bar .icon-btn,
+  .screen .icon-btn.sound-btn,
+  .screen .home-band .icon-btn {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 55%),
+      rgba(36, 25, 62, 0.82);
+  }
+}

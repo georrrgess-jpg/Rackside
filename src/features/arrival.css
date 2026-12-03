@@ -45,7 +45,7 @@
 /* swatches */
 .wt-sw { display: inline-block; width: 26px; height: 26px; border-radius: 7px; flex: none; background: rgba(255, 255, 255, 0.08); }
 .wt-sw.cue { width: 60px; height: 14px; border-radius: 0; background: none; align-self: center; }
-.wt-sw.cue svg { width: 100%; height: 100%; display: block; }
+.wt-sw.cue svg, .wt-sw.cue .cue-art { width: 100%; height: 100%; display: block; object-fit: contain; }
 .wt-sw.balls { display: inline-flex; gap: 1px; align-items: center; background: none; width: auto; }
 .wt-sw.balls i { width: 10px; height: 10px; border-radius: 50%; display: block; }
 .wt-sh .wt-sw.cue { width: 36px; }

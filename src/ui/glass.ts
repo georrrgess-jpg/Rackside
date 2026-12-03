@@ -246,7 +246,10 @@ function onScroll(): void {
 // ---------------------------------------------------------------- SVG refraction (Chromium only)
 const refracts = (): boolean => {
   const ua = navigator.userAgent;
-  return /Chrome\/\d+/.test(ua) && !/iPhone|iPad|iPod/.test(ua) && (window.CSS?.supports?.('backdrop-filter', 'blur(1px)') ?? false);
+  // desktop only: SVG filters inside backdrop-filter are not GPU-accelerated on phones, and re-running them
+  // under a scrolling page cost frames on Android; phones get the same blur-and-rim glass as Safari
+  const fine = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+  return fine && /Chrome\/\d+/.test(ua) && !/iPhone|iPad|iPod|Android/.test(ua) && (window.CSS?.supports?.('backdrop-filter', 'blur(1px)') ?? false);
 };
 let svgRoot: SVGSVGElement | null = null;
 const mapCache = new Map<string, string>();

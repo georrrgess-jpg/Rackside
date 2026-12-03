@@ -23,11 +23,38 @@ function markup(it: Item, uid: string): { body: string; h: number } {
  * Butt at the left, tip at the right; the cue is drawn a little thicker than life so inlays read at thumbnail size.
  */
 export function cueSvg(it: Item, cls = 'cue-art'): string {
+  const url = cueImageUrl(it);
+  if (url) return `<img class="${cls}" src="${url}" width="400" height="40" alt="" aria-hidden="true" decoding="async" draggable="false">`;
   const uid = `q${it.id.replace(/[^a-z0-9]/gi, '')}`;
+  return `<svg class="${cls}" viewBox="0 0 400 40" aria-hidden="true" preserveAspectRatio="xMidYMid meet">${frame(it, uid)}</svg>`;
+}
+
+/** the cue body centred in the 400 x 40 frame the locker layout expects */
+function frame(it: Item, uid: string): string {
   const { body, h } = markup(it, uid);
-  // keep the 400 x 40 frame the locker layout expects
-  const dy = (40 - h) / 2;
-  return `<svg class="${cls}" viewBox="0 0 400 40" aria-hidden="true" preserveAspectRatio="xMidYMid meet"><g transform="translate(0 ${dy})">${body}</g></svg>`;
+  return `<g transform="translate(0 ${(40 - h) / 2})">${body}</g>`;
+}
+
+/**
+ * Each cue's artwork as a cached image URL. Inline, every card carried ~14 KB of SVG, so the Club's 112
+ * cues were 1.5 MB of markup re-parsed and re-laid-out on every visit; as an image it is built once,
+ * rasterised once by the browser, and each card holds a short URL.
+ */
+const CUE_IMG = new Map<string, string>();
+function cueImageUrl(it: Item): string {
+  let u = CUE_IMG.get(it.id);
+  if (u !== undefined) return u;
+  u = '';
+  try {
+    if (typeof Blob !== 'undefined' && typeof URL?.createObjectURL === 'function') {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="80" viewBox="0 0 400 40" preserveAspectRatio="xMidYMid meet">${frame(it, `qi${it.id.replace(/[^a-z0-9]/gi, '')}`)}</svg>`;
+      u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    }
+  } catch {
+    u = '';
+  }
+  CUE_IMG.set(it.id, u);
+  return u;
 }
 
 export type CueRegion = 'grip' | 'inlay' | 'tip';
@@ -79,3 +106,47 @@ export function drawCueInspect(ctx: CanvasRenderingContext2D, it: Item, x: numbe
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sized);
   });
 }
+
+/**
+ * Build every cue's artwork in idle time, a few at a time, so the first Club visit does not stall on
+ * generating 112 SVGs at once. Safe to call more than once.
+ */
+export function prewarmCueArt(items: readonly Item[]): void {
+  const todo = items.filter((it) => it.slot === 'cue' && !BITMAP.has(it.id));
+  if (!todo.length) return;
+  const idle: (cb: () => void) => void =
+    typeof requestIdleCallback === 'function' ? (cb) => requestIdleCallback(cb, { timeout: 1500 }) : (cb) => setTimeout(cb, 60);
+  // SVG images rasterise on the main thread wherever they are shown; a bitmap copy decodes off-thread
+  const step = (): void => {
+    // never during a match or the title: those frames belong to the table
+    if (document.querySelector('.match, .title-screen')) {
+      setTimeout(() => idle(step), 2000);
+      return;
+    }
+    const it = todo.shift();
+    if (!it) return;
+    void toBitmap(it).finally(() => todo.length && idle(step));
+  };
+  idle(step);
+}
+
+/** swap one cue's SVG image for a PNG/WebP drawn from it (2x the 400 x 40 frame) */
+async function toBitmap(it: Item): Promise<void> {
+  const svgUrl = cueImageUrl(it);
+  if (!svgUrl || BITMAP.has(it.id) || typeof document === 'undefined') return;
+  BITMAP.add(it.id);
+  try {
+    const im = new Image();
+    im.src = svgUrl;
+    await im.decode();
+    const c = document.createElement('canvas');
+    c.width = 800;
+    c.height = 80;
+    c.getContext('2d')?.drawImage(im, 0, 0, 800, 80);
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.92));
+    if (blob) CUE_IMG.set(it.id, URL.createObjectURL(blob));
+  } catch {
+    /* keep the SVG */
+  }
+}
+const BITMAP = new Set<string>();

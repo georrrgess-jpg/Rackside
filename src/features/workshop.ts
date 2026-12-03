@@ -3,6 +3,7 @@
  * and play friends' tables offline. Self-registers with ui/plugins; touches no economy, Career,
  * Ranked or Daily state. Saved tables live in save.ext.workshop.
  */
+import { toBlobUrl } from '../art';
 import './workshop/workshop.css';
 import { registerScreen, registerAction, registerSlot, type PluginHost } from '../ui/plugins';
 import { icon } from '../ui/icons';
@@ -168,7 +169,7 @@ function thumb(app: PluginHost, t: Draft): string {
   for (const [n, x, y] of t.balls) drawBall(g, n, x, y);
   let url = '';
   try {
-    url = c.toDataURL('image/png');
+    url = toBlobUrl(c.toDataURL('image/png'));
   } catch {
     url = '';
   }

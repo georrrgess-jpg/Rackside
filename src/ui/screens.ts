@@ -11,7 +11,7 @@ function ballChip(n: number, done = false): string {
 const TRACK_ICON: Record<string, string> = { banks: 'bank', 'clean-run': 'run', safety: 'shield', escape: 'escape', combo: 'combo', closeout: 'eight' };
 import { goalView, isVenueOpen, nextVenue, currentTarget, suggestedGoal, levelInfo, venueLedger, trackValue, trackTier, TIER_NAMES, recommendation, openVenues } from '../game/economy';
 import type { SaveData, ResultSummary } from '../game/save';
-import { art, bg } from '../art';
+import { art, bg, toBlobUrl } from '../art';
 import { icon } from './icons';
 import { cueSvg } from './cue';
 import { slot } from './plugins';
@@ -404,7 +404,8 @@ function trimPreview(it: Item): string {
     try {
       const c = it.colors!;
       const cv = bakeTable(0.5, { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia } });
-      u = cv.toDataURL('image/png');
+      // a blob: URL keeps the multi-hundred-KB PNG out of every Club render's HTML string
+      u = toBlobUrl(cv.toDataURL('image/png'));
     } catch {
       u = '';
     }

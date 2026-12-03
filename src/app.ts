@@ -12,6 +12,7 @@ import { Coach, welcomeScreen } from './ui/onboarding';
 import { SCREENS, ACTIONS, emit, type PluginHost } from './ui/plugins';
 import type { CoachEvent, SandboxResult } from './game/controller';
 import { tableLook } from './render/look';
+import { prewarmCueArt } from './ui/cue';
 import { rackEquipped } from './features/studio';
 import { recommendation } from './game/economy';
 import { ensureDaily, claimQuest, openChest } from './game/daily';
@@ -83,6 +84,8 @@ export class App implements Host {
           if (this.data.settings.voice) setTimeout(() => audio.voice('daily'), 600);
         }
         this.title = null;
+        // build the Club's cue artwork in idle time once the menu is up (never during the intro)
+        setTimeout(() => prewarmCueArt(ITEMS), 1500);
       },
     });
     if (r.status === 'recovered-backup' || r.status === 'reset-corrupt' || r.status === 'repaired') {

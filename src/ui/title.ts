@@ -31,6 +31,15 @@ import { BallPainter } from '../render/balls';
 import { rack, newSim, step, applyStrike, strikeVec } from '../core/physics';
 import { PHY, POCKETS } from '../core/table';
 
+/** pre-rendered films of this same sequence (scripts/record-title.mjs), played on phones instead of the
+ *  live renderer: one hardware-decoded layer instead of rain, ripple, table and light layers per frame */
+const FILMS = import.meta.glob('../assets/film/*.mp4', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const film = (key: 'tall' | 'wide'): string => FILMS[`../assets/film/title_${key}.mp4`] ?? '';
+/** the film's aspect (width / height) per art set; a screen far from it gets the live renderer instead */
+const FILM_ASPECT = { tall: 390 / 844, wide: 844 / 390 };
+/** the recorder drives the live renderer on a fake clock */
+const RECORDING = typeof location !== 'undefined' && location.hash === '#record-title';
+
 export interface TitleOpts {
   reduced: boolean;
   name: string;
@@ -288,6 +297,10 @@ export class Title {
   private idle: Animation[] = [];
   private done = false;
   private leaving = false;
+  /** the pre-rendered film while it is in use, and its object URL (revoked on teardown) */
+  private film: HTMLVideoElement | null = null;
+  private filmUrl = '';
+  private filmRaf = 0;
   private settled = false;
   private t = 0;
   private last = 0;
@@ -394,13 +407,16 @@ export class Title {
     window.addEventListener('resize', this.onResize);
 
     // decode the art before the first frame; the sequence starts on a black frame that fades up
-    const want = this.reduced ? [this.set.lamp] : [this.set.street, this.set.lamp];
+    const useFilm = !this.reduced && this.filmFits();
+    // the film needs only the lamp art (for the card if the film cannot play)
+    const want = this.reduced || useFilm ? [this.set.lamp] : [this.set.street, this.set.lamp];
     const ready = Promise.all(want.map((n) => this.load(n)));
     const timeout = new Promise((r) => this.timers.push(window.setTimeout(r, 4000)));
     void Promise.race([ready, timeout]).then(() => {
       if (!this.el.isConnected || this.leaving) return;
       this.mountImages();
       if (this.reduced || this.done) this.finish(true);
+      else if (useFilm) this.startFilm();
       else this.start();
     });
   }
@@ -525,15 +541,99 @@ export class Title {
     this.painter?.markAll();
     for (let n = 0; n < 16; n++) this.painter?.fresh(n);
     this.drawTable();
-    this.last = performance.now();
+    this.last = RECORDING ? Date.now() : performance.now();
     this.t = 0;
     this.frame(0);
     this.raf = requestAnimationFrame(this.tick);
   }
 
+  // ------------------------------------------------------------ the film (phones)
+  /** a phone-shaped screen close to the film's aspect, and a film for this art set */
+  private filmFits(): boolean {
+    if (RECORDING || !film(this.set.key)) return false;
+    const a = window.innerWidth / Math.max(1, window.innerHeight);
+    const r = a / FILM_ASPECT[this.set.key];
+    return r > 0.8 && r < 1.3;
+  }
+
+  private startFilm(): void {
+    const src = film(this.set.key);
+    const v = document.createElement('video');
+    v.className = 'ts-film';
+    v.muted = true;
+    v.defaultMuted = true;
+    v.playsInline = true;
+    v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', '');
+    v.setAttribute('aria-hidden', 'true');
+    v.preload = 'auto';
+    v.disablePictureInPicture = true;
+    this.film = v;
+    this.el.classList.add('film');
+    this.el.insertBefore(v, this.el.querySelector('.ts-stage'));
+    // if it has not started rolling in time (low-power mode blocks autoplay, a decode error), show the card
+    this.timers.push(window.setTimeout(() => !this.el.classList.contains('run') && this.dropFilm(), 3000));
+    v.addEventListener('error', () => this.dropFilm(), { once: true });
+    v.addEventListener(
+      'playing',
+      () => {
+        if (this.film !== v || this.done) return;
+        this.el.classList.add('run');
+        this.black.style.visibility = 'hidden';
+        const watch = (): void => {
+          this.filmRaf = 0;
+          if (this.film !== v || this.done) return;
+          const t = v.currentTime;
+          if (t >= T.reveal) this.el.classList.add('reveal');
+          if (t >= T.done || v.ended) {
+            this.finish(false);
+            return;
+          }
+          this.filmRaf = requestAnimationFrame(watch);
+        };
+        this.filmRaf = requestAnimationFrame(watch);
+      },
+      { once: true },
+    );
+    // a data: URL (the single-file build) plays more reliably everywhere as a blob
+    const go = (url: string): void => {
+      if (this.film !== v) return;
+      v.src = url;
+      void v.play().catch(() => this.dropFilm());
+    };
+    if (src.startsWith('data:'))
+      void fetch(src)
+        .then((r) => r.blob())
+        .then((b) => {
+          this.filmUrl = URL.createObjectURL(b);
+          go(this.filmUrl);
+        })
+        .catch(() => this.dropFilm());
+    else go(src);
+  }
+
+  /** stop using the film: the card is drawn live from the lamp art instead */
+  private dropFilm(): void {
+    const v = this.film;
+    if (!v) return;
+    this.film = null;
+    if (this.filmRaf) cancelAnimationFrame(this.filmRaf);
+    this.filmRaf = 0;
+    v.pause();
+    v.remove();
+    this.el.classList.remove('film');
+    if (this.filmUrl) URL.revokeObjectURL(this.filmUrl);
+    this.filmUrl = '';
+    if (!this.leaving && this.el.isConnected) {
+      this.done = false;
+      this.finish(true);
+    }
+  }
+
   private tick = (now: number): void => {
     if (!this.el.isConnected) return;
     // a capped step: a stalled or hidden tab pauses the film rather than skipping it
+    if (RECORDING) now = Date.now(); // the recorder fakes Date, not the rAF timestamp
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     this.t += dt;
@@ -953,6 +1053,11 @@ export class Title {
       return keep;
     });
     if (this.reduced) return;
+    if (this.film) {
+      // a slow drift on the held last frame: one composited layer
+      this.idle.push(this.film.animate([{ transform: 'none' }, { transform: 'scale(1.035) translate(-0.6%, -0.5%)' }], { duration: 15000, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' }));
+      return;
+    }
     const s = this.set;
     const c0 = camOf(this.W, this.H, s.w, s.h, s.end);
     const c1 = camOf(this.W, this.H, s.w, s.h, { ...s.end, z: s.end.z * 1.035, fx: s.end.fx + 10, fy: s.end.fy - 6 });
@@ -993,6 +1098,14 @@ export class Title {
       this.el.classList.add(next.key);
       this.prevPos.fill(0);
       const names = [next.street, next.lamp];
+      if (this.film) {
+        // the other orientation's card is drawn live (no second film to seek)
+        const v = this.film;
+        this.film = null;
+        v.remove();
+        this.el.classList.remove('film');
+        this.done = false;
+      }
       this.skip();
       this.placeParts();
       // keep the old art hidden until the new orientation's art is decoded
@@ -1022,6 +1135,29 @@ export class Title {
     this.done = true;
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
+    if (this.film && jump && this.film.readyState < 2) {
+      // skipped before the film had a frame to show: draw the card live instead
+      this.film.pause();
+      this.film.remove();
+      this.film = null;
+      this.el.classList.remove('film');
+    }
+    if (this.film) {
+      const v = this.film;
+      if (this.filmRaf) cancelAnimationFrame(this.filmRaf);
+      this.filmRaf = 0;
+      if (jump) {
+        // land on the film's last frame
+        v.pause();
+        if (Number.isFinite(v.duration)) v.currentTime = Math.max(0, v.duration - 0.02);
+        this.el.classList.add('run');
+        this.black.style.visibility = 'hidden';
+      }
+      this.el.classList.add('reveal', 'done');
+      this.startIdle();
+      if (first) softFocus(this.el.querySelector('.ts-play') as HTMLElement | null);
+      return;
+    }
     if (jump) {
       for (const a of this.anims.splice(0)) a.cancel();
       if (!this.brk) this.brk = recordBreak();
@@ -1076,6 +1212,16 @@ export class Title {
   }
 
   destroy(): void {
+    if (this.film) {
+      this.film.pause();
+      this.film.removeAttribute('src');
+      this.film.load();
+      this.film = null;
+    }
+    if (this.filmRaf) cancelAnimationFrame(this.filmRaf);
+    this.filmRaf = 0;
+    if (this.filmUrl) URL.revokeObjectURL(this.filmUrl);
+    this.filmUrl = '';
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     for (const t of this.timers) clearTimeout(t);
