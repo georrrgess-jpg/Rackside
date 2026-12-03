@@ -553,7 +553,16 @@ function slider(key: string, label: string, v: number): string {
   return `<div class="set-row slider-row"><label for="vol-${key}">${label}</label><input id="vol-${key}" type="range" min="0" max="1" step="0.05" value="${v}" data-set="${key}" aria-valuetext="${pct} percent"><output class="tnum" for="vol-${key}">${pct}%</output></div>`;
 }
 
-export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: string; target: string; exportText: string | null; msg: string; audio: string }): string {
+/** where progress is kept: the player's saved game on the artifact, this device, or nowhere */
+function progressNote(local: boolean, cloud?: string): string {
+  if (cloud === 'synced') return 'Saved to your game: it follows you to any device';
+  if (cloud === 'saving') return 'Saving to your game…';
+  if (cloud === 'connecting') return local ? 'Saved on this device · connecting…' : 'Connecting…';
+  if (cloud === 'error') return local ? 'Saved on this device · will retry the online save' : 'Online save will retry · progress lasts this session for now';
+  return local ? 'Saved on this device' : 'Storage blocked here: progress lasts this session';
+}
+
+export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: string; commit: string; target: string; exportText: string | null; msg: string; audio: string }): string {
   const st = s.settings;
   return `<div class="screen"><div class="column">
     ${topBar('Settings', 'back')}
@@ -586,7 +595,7 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; commit: 
     </div>
     <h2 class="section-h">Save</h2>
     <div class="card">
-      <div class="set-row"><label>Progress</label><span class="muted small">${info.storageOk ? 'Saved on this device' : 'Storage blocked here: progress lasts this session'}</span></div>
+      <div class="set-row"><label>Progress</label><span class="muted small">${progressNote(info.storageOk, info.cloud)}</span></div>
       <div class="set-row"><button class="btn btn-ghost sm" data-act="export">Export save</button><button class="btn btn-ghost sm" data-act="import">Import save</button></div>
       ${info.exportText !== null ? `<textarea id="savebox" aria-label="Save code">${esc(info.exportText)}</textarea><p class="muted small">Copy this code to move progress between the hosted game and the mobile file, or paste a code and press Import.</p>` : ''}
       ${info.msg ? `<p class="muted small warn">${esc(info.msg)}</p>` : ''}

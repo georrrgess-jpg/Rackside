@@ -13,6 +13,8 @@ import { SCREENS, ACTIONS, emit, type PluginHost } from './ui/plugins';
 import type { CoachEvent, SandboxResult } from './game/controller';
 import { tableLook } from './render/look';
 import { prewarmCueArt } from './ui/cue';
+import { CloudSave, type CloudState } from './game/cloud';
+import { repair } from './game/save';
 import { rackEquipped } from './features/studio';
 import { recommendation } from './game/economy';
 import { ensureDaily, claimQuest, openChest } from './game/daily';
@@ -23,10 +25,16 @@ declare const __BUILD_TARGET__: string;
 
 type Screen = 'home' | 'career' | 'academy' | 'club' | 'settings' | 'results' | 'match' | 'nights' | 'welcome' | (string & {});
 
+/** local timestamp of the last save on this device, compared with the cloud copy's */
+const SAVED_AT_KEY = 'rackside.savedAt';
+
 export class App implements Host {
   store: Store;
   data: SaveData;
   loadStatus: string;
+  /** the save kept in the player's private record on the published artifact (artifact build only) */
+  cloud: CloudSave;
+  cloudState: CloudState = 'off';
   root: HTMLElement;
   screen: Screen = 'home';
   ctl: MatchController | null = null;
@@ -57,6 +65,20 @@ export class App implements Host {
     const r = load(this.store);
     this.data = r.save;
     this.loadStatus = r.status;
+    this.lastJson = JSON.stringify(this.data);
+    // the save's age as it was on disk: start-up bookkeeping (daily quests and the like) must not make an
+    // older device's save look newer than the one in the cloud
+    const bootAt = Number(this.store.read(SAVED_AT_KEY)) || 0;
+    this.cloud = new CloudSave({
+      json: () => JSON.stringify(this.data),
+      isFresh: () => this.loadStatus === 'new' && this.data.xp === 0 && Object.keys(this.data.rivalWins).length === 0,
+      localAt: () => bootAt,
+      adopt: (json, at) => this.adoptCloud(json, at),
+      onState: (st) => {
+        this.cloudState = st;
+        if (this.screen === 'settings') this.render();
+      },
+    });
     if (r.status !== 'ok' && r.status !== 'new') this.persist();
     this.resetCareerSel();
     this.coachMgr = new Coach(this);
@@ -88,6 +110,8 @@ export class App implements Host {
         setTimeout(() => prewarmCueArt(ITEMS), 1500);
       },
     });
+    // runs during the intro, so a save from another device is in place before the menu is seen
+    void this.cloud.start();
     if (r.status === 'recovered-backup' || r.status === 'reset-corrupt' || r.status === 'repaired') {
       this.toast(r.status === 'reset-corrupt' ? 'Your save could not be read, so a fresh one was started.' : r.status === 'repaired' ? 'Your save was updated for this version.' : 'Your save was restored from the last good backup.');
     }
@@ -106,6 +130,39 @@ export class App implements Host {
   }
   persist(): void {
     persist(this.store, this.data);
+    // only a real change counts as newer than the cloud copy (pagehide and visibility re-save unchanged data)
+    const json = JSON.stringify(this.data);
+    if (json === this.lastJson) return;
+    this.lastJson = json;
+    this.store.write(SAVED_AT_KEY, String(Date.now()));
+    this.cloud?.mark();
+  }
+  private lastJson = '';
+
+  /** a newer save arrived from the cloud (another device, or browser storage was cleared) */
+  private adoptCloud(json: string, at: number): boolean {
+    let next: SaveData;
+    try {
+      next = repair(JSON.parse(json)).save;
+    } catch {
+      return false;
+    }
+    const fresh = this.loadStatus === 'new' && this.data.xp === 0;
+    // a rack already under way on this device keeps its own progress (it is sent up instead)
+    if (this.ctl && !fresh) return false;
+    if (this.ctl) this.endMatch();
+    this.data = next;
+    this.loadStatus = 'ok';
+    persist(this.store, this.data);
+    this.lastJson = JSON.stringify(this.data);
+    this.store.write(SAVED_AT_KEY, String(at));
+    this.resetCareerSel();
+    this.applyAudio();
+    audio.setVoice(this.data.settings.voice);
+    if (this.data.onboarding.welcomed && (this.screen === 'welcome' || this.screen === 'match')) this.screen = 'home';
+    this.render();
+    if (!this.title) this.toast('Progress restored from your saved game.');
+    return true;
   }
   commit(next: SaveData): void {
     this.data = next;
@@ -344,7 +401,7 @@ export class App implements Host {
             if (returning) this.pendingGreet = true;
           }
         }
-        html = homeScreen(s, this.store.available);
+        html = homeScreen(s, this.store.available || this.cloudState === 'synced' || this.cloudState === 'saving');
         break;
       case 'career':
         html = careerScreen(s, this.careerSel);
@@ -356,10 +413,10 @@ export class App implements Host {
         html = clubScreen(s, this.clubUi);
         break;
       case 'settings':
-        html = settingsScreen(s, { storageOk: this.store.available, commit: __BUILD_COMMIT__, target: __BUILD_TARGET__, exportText: this.settingsUi.exportText, msg: this.settingsUi.msg, audio: this.audioStatus() });
+        html = settingsScreen(s, { storageOk: this.store.available, cloud: this.cloudState, commit: __BUILD_COMMIT__, target: __BUILD_TARGET__, exportText: this.settingsUi.exportText, msg: this.settingsUi.msg, audio: this.audioStatus() });
         break;
       case 'results':
-        html = s.lastResult ? resultsScreen(s, s.lastResult, !!this.lastShot) : homeScreen(s, this.store.available);
+        html = s.lastResult ? resultsScreen(s, s.lastResult, !!this.lastShot) : homeScreen(s, this.store.available || this.cloudState === 'synced' || this.cloudState === 'saving');
         break;
       case 'nights':
         html = nightsScreen(s);
@@ -369,7 +426,7 @@ export class App implements Host {
         break;
       default: {
         const plug = SCREENS[this.screen];
-        html = plug ? plug.render(this as unknown as PluginHost) : homeScreen(s, this.store.available);
+        html = plug ? plug.render(this as unknown as PluginHost) : homeScreen(s, this.store.available || this.cloudState === 'synced' || this.cloudState === 'saving');
       }
     }
     const scroll = this.root.querySelector('.screen:not(.leaving)')?.scrollTop ?? 0;
@@ -1019,10 +1076,16 @@ export class App implements Host {
         this.ctl.suspend(hidden);
         this.lastT = performance.now();
       }
-      if (hidden) this.persist();
+      if (hidden) {
+        this.persist();
+        void this.cloud.flush();
+      }
     });
     window.addEventListener('blur', () => this.ctl?.cancelGestures());
-    window.addEventListener('pagehide', () => this.persist());
+    window.addEventListener('pagehide', () => {
+      this.persist();
+      void this.cloud.flush();
+    });
   }
 }
 
