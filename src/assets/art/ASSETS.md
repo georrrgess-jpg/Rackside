@@ -187,3 +187,34 @@ Same source and rights as above: original images generated for Rackside with Hig
 | title_street_wide.webp | 1280×716 | gpt_image_2_6 (high, home_room style reference) | 7b634cd6-7f89-4c3b-90d8-d6b83a585f86 | The same street, wide |
 | title_lamp.webp | 720×1286 | gpt_image_2_6 (high, home_room style reference) | 4d10271c-1f05-485d-ae86-8e0c014f5a4c | Pendant lamp over an empty table, chalk and cue (portrait) |
 | title_lamp_wide.webp | 1280×716 | gpt_image_2_6 (high, home_room style reference) | 8417af11-0616-415d-b0b8-b36f07dad60c | The same lounge table, wide |
+
+## V10 additions (generated 2026-12-03)
+
+Same source and rights as above: original images generated for Rackside with Higgsfield on the project owner's account, center-cropped, resized and compressed to WebP. Venue cards use gpt_image_2_6 (high) with `venue_gilded` (job 5ffcfdb6-6f5a-4158-b438-7efe97e85c8c) as the style reference; rival portraits use nano_banana_2 with `rival_mia` (job c840bda3-50c6-4455-96b2-367bc7b6c202) as the style reference. No real people, text or logos.
+
+| File | Size (px) | Bytes | Model | Job ID | Content |
+| --- | --- | ---: | --- | --- | --- |
+| venue_library.webp | 560×420 | 39,836 | gpt_image_2_6 (high) | 703043d6-2b36-489f-8e2b-761b8614a20d | Venue card: Lantern Library |
+| venue_rink.webp | 560×420 | 44,792 | gpt_image_2_6 (high) | d3de4edb-b357-4c19-8330-d203f2e3698e | Venue card: Rinkside Lounge |
+| venue_clocktower.webp | 560×420 | 40,118 | gpt_image_2_6 (high) | 8a7fe10e-aacf-4107-9543-a7b5147e1ff7 | Venue card: Clocktower Loft |
+| venue_observatory.webp | 560×420 | 41,182 | gpt_image_2_6 (high) | 3b3fc646-8158-4256-8ff4-9fdc667ee352 | Venue card: Starlight Observatory |
+| venue_lighthouse.webp | 560×420 | 40,600 | gpt_image_2_6 (high) | f8eea9d0-78b8-44cc-9e68-2d895cf3de7d | Venue card: Lighthouse Keep |
+| venue_arena.webp | 560×420 | 39,612 | gpt_image_2_6 (high) | 1d2b99e8-61eb-4ac9-82e7-8c9fd607aa30 | Venue card: The Grand Arena |
+| rival_wren.webp | 224×224 | 6,680 | nano_banana_2 | b15b036b-7126-45fa-9026-65ce88013661 | Rival portrait: Wren |
+| rival_theo.webp | 224×224 | 6,746 | nano_banana_2 | e4ef04f9-3566-4ee0-9f8a-feb09cf4d642 | Rival portrait: Theo |
+| rival_margot.webp | 224×224 | 6,894 | nano_banana_2 | 49759498-d1f3-4dc1-8a80-bd75d88ff694 | Rival portrait: Margot |
+| rival_bo.webp | 224×224 | 7,480 | nano_banana_2 | 82a91a51-40e3-43d5-83ac-0ee601ba4f0c | Rival portrait: Bo |
+| rival_freya.webp | 224×224 | 7,084 | nano_banana_2 | 8bed581b-eee5-4dca-bd55-9d5502cd28e7 | Rival portrait: Freya |
+| rival_kai.webp | 224×224 | 7,216 | nano_banana_2 | c3fb93fe-10e7-4dd4-b393-6f5b785f71ea | Rival portrait: Kai |
+| rival_otto.webp | 224×224 | 7,976 | nano_banana_2 | 25b4c281-a009-4051-803b-3c0b5809476f | Rival portrait: Otto |
+| rival_lena.webp | 224×224 | 7,274 | nano_banana_2 | 8ec82794-4d15-4b2b-8dbe-41a0c61fbed6 | Rival portrait: Lena |
+| rival_pax.webp | 224×224 | 7,994 | nano_banana_2 | 4f9d0170-0dc2-4f92-b760-33c389b86e17 | Rival portrait: Pax |
+| rival_ada.webp | 224×224 | 6,684 | nano_banana_2 | 06bb9a2e-3b4f-4e0c-8de3-fa6e9671c5e6 | Rival portrait: Ada |
+| rival_idris.webp | 224×224 | 7,654 | nano_banana_2 | fde65477-cd97-4213-80df-c2b54288b1be | Rival portrait: Idris |
+| rival_selene.webp | 224×224 | 8,000 | nano_banana_2 | 18e284a2-96a5-4802-bed5-26c034922b33 | Rival portrait: Selene |
+| rival_finn.webp | 224×224 | 7,430 | nano_banana_2 | 9f48336d-5770-4cc0-a19a-d9bb030401be | Rival portrait: Finn |
+| rival_maren.webp | 224×224 | 7,782 | nano_banana_2 | 36445d95-ffc1-4f20-a28a-df854b0b6b84 | Rival portrait: Maren |
+| rival_gus.webp | 224×224 | 6,650 | nano_banana_2 | 1c3745b6-21c9-4f7a-975e-8ab796619d2d | Rival portrait: Gus |
+| rival_rio.webp | 224×224 | 7,478 | nano_banana_2 | d1fc986e-d3fd-4994-9482-7cce1f42b828 | Rival portrait: Rio |
+| rival_sterling.webp | 224×224 | 7,066 | nano_banana_2 | 72e05f59-f71c-424a-a372-fb4997abe379 | Rival portrait: Sterling |
+| rival_ezra.webp | 224×224 | 7,372 | nano_banana_2 | 0e005e01-f09a-407b-b657-662f982898db | Rival portrait: Ezra |
