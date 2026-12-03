@@ -1,0 +1,109 @@
+# Rackside V10: "Pro Finish", update report
+
+V10 is a quality update across the whole game. It started with three audits (`docs/update-v10/audit-visual.md`, `audit-ui.md`, `audit-content.md`), which ranked what fell short of professional standards. Each finding then went to a workstream (`docs/V10_RUNBOOK.md`). All checks ran in Chromium with device emulation; **no physical phone was used.**
+
+## Release notes
+
+### Balls (rebuilt)
+- **Correct stripes.** Each stripe ball has a coloured band with two number discs on it and white caps at the poles. Before, the number sat on the white cap and was pushed to the edge of the ball. At rest, every ball shows its number facing you.
+- **Numbers printed on the sphere.** They roll and foreshorten with the ball instead of sliding and snapping upright. Discs are real-ball size, the type is clean, and they stay sharp on DPR 3 screens.
+- **Premium material:**
+  - a soft key light and a crisp softbox reflection;
+  - true white highlights, where whites used to clip to grey;
+  - a clear-coat rim light in place of the dark sticker outline, and felt-coloured bounce;
+  - soft contact shadows, and occlusion where balls touch.
+- **Full sharpness.** Balls are drawn at the device's full resolution, up to 3×. Auto quality steps down to 2× if a phone can't keep up.
+- **Every moving ball repaints every frame**, so rolling no longer steps. Lighting is baked once; each frame only paints the rotating colour layer, with no allocations.
+- **Pots.** The ball slides under the far lip of the pocket and drops, with a slight jaw rattle. This replaces the shrinking sticker with a teal ring.
+- **Contacts.** A brief flash at the touch point replaces the crosshair sparks. The cue-ball paint smear is gone, and fast balls get a faint motion streak.
+- **Ball sets.** All 32 sets read as distinct, with new finishes, numeral styles, cue-ball markings and spot colours. Shop and Studio swatches use the same renderer.
+
+### Hitting animation
+- **Stroke.** An eased backswing (220–320 ms) and a short hold, then a forward stroke that accelerates into the ball. An overshooting follow-through ends with a settle.
+- **Pull strip.** Releasing it no longer jerks the cue back.
+- **Rivals** take a practice stroke first. Tap to skip it; the Quick pace setting skips it too.
+- **Impact.** A tip flash and a chalk puff in your equipped chalk's colour, plus a small camera kick on hard breaks (off with reduced motion).
+- **Cue shadow.** Soft and tapered, growing away from the tip.
+- **Rail hits** send a light ripple along the cushion.
+- **Physics, timing and sound sync are unchanged.**
+
+### Table
+- **Pockets** have angled jaw facings, a lit leather liner and a throat that is darkest on the far side.
+- **Cushions** have a lit crest, a bright nose line and an undercut shadow.
+- **Rails** are 24% wider.
+- **Cloth** has a finer, calmer texture with a gentle nap and edge falloff.
+- **Fix.** Two cushion shadows had never drawn in V9 (a zero-length gradient); they now do.
+
+### Interface
+- **One button system:** three sizes (44/52/60 px), all pills, with primary, secondary and ghost variants and a real pressed state. There is at most one gold button per screen; Workshop had 7 and Career 6. Taps targets under 44 px went from 30 to 2, and those two have 44 px hit areas.
+- **Shared header** on every screen, with a fixed rule for the right-hand slot.
+- **Home rebuilt** in a fixed order: Up next (always a Play button), a compact Today strip, a mode grid, then Progress. A returning player reaches a rack in 2 taps after the title, and Home is 32% shorter.
+- **Club is now a Locker** of what you own, by slot, with equip, saved looks and Preview and compare. **The Pro Shop is the only place to buy.** Studio drops its dropdowns and buying walls.
+- **Long lists fold.** Academy shows open drills plus the next unlock (6239 → 2840 px). Nights, the Locker and Studio fold too, and Career's new-venue arrivals are a one-at-a-time pager.
+- **Match HUD:**
+  - the coach tip docks at the top instead of covering the table;
+  - the toggle reads "Guide: Full";
+  - Safety and Bank announce on/off to screen readers;
+  - power is labelled once;
+  - long names shrink before they truncate.
+- **Settings** use switches and consistent segment order.
+- **Results** copy is fixed for conceded racks.
+- **Desktop** has a two-column layout.
+- **CSS:** four `:root` blocks are merged into one token set, 51 dead selectors are removed, and shared components live in `src/ui/components.css`.
+
+### Content
+| | V9 | V10 |
+| --- | ---: | ---: |
+| Levels | 17 | **30**, then Club Mastery stars every 1,000 XP |
+| Venues | 22 | **28** |
+| Rivals | 61 | **79** |
+| Cues | 112 | **149** (every look unique) |
+| Ball sets | 17 | **32** |
+| Cloths | 25 | **37** |
+| Table trims | 23 | **30** |
+| Chalk / ferrules (now real equippable slots) | 1 / 1 | **9 / 5** |
+| Card frames | 2 | **8** |
+| Drills | 48 | **60** |
+| Tours | 4 | **7** |
+| Story chapters | 10 | **11** ("Encore") |
+
+- **New venues:** Lantern Library, Rinkside Lounge, Clocktower Loft, Starlight Observatory, Lighthouse Keep and The Grand Arena. Each has three rivals with distinct play styles, a cup, drills and shop stock.
+- **Level rewards:** every level from 18 to 30 pays 200 coins, and some also give a frame, chalk, emblem, ferrule, trim or the level-30 cue. They appear on a new level-up sheet after the rack. Past 30, each Club Mastery star pays 100 coins.
+- **Saves:** a V9 save is paid its owed level rewards on its first rack.
+- **New cue design options:** carbon and stained shafts, 4- and 6-point splices, joints, sleeves, new grips and woods. Older cues whose names promised a material now use it.
+- **New art (Higgsfield):** 6 venue scenes, 18 rival portraits, and 18 story expressions. All are original and logged in `src/assets/art/ASSETS.md`; they used 63 credits.
+
+## Verification
+
+- `npx tsc --noEmit`: clean. `npx vitest run`: **27 files, 480 tests** (V9: 411). New suites are `progression10` and `drills10`; every new drill has a solver witness.
+- **End to end (390×844, DPR 2):** played full racks against Wren at Lantern Library, in both the hosted build and the offline single-file build. They reached Results, crossed three levels and showed the reward sheet, with 0 page errors.
+- **Cloud save:** the two-device check passed (adopt, push and newer-wins).
+- **Frame timing:** 4× CPU throttle, 390×844 DPR 2, V9 and V10 run alternately, 2 rounds × 2 runs.
+
+| Scenario | V9 p95 | V10 p95 | V9 frames > 20 ms | V10 frames > 20 ms |
+| --- | --- | --- | --- | --- |
+| Aiming | 16.7–16.8 ms | 16.8 ms | 0% | 1.1–1.4% |
+| Break and roll | 16.8 ms | 16.8 ms | 1.5–3.6% | 2.5–4.5% |
+| Career scroll | 33.3–33.4 ms | 33.3–33.4 ms | 15–16% | 10–16% |
+| Club browsing | 16.8 ms | 16.8 ms | 1.8–2.5% | 1.9–4.1% |
+
+V10 is level with V9 even though every moving ball now repaints every frame (V9 repainted about 4). The extra aiming frames come from the cue's idle breathing. Screen changes got faster: Club repeat visits went from 136–204 to 46–72 ms, and Nights from 128 to 51 ms.
+
+- **Layout sweep:** see below.
+- **Single-file build:** `release/rackside-mobile.html` is **15.87 MB**, under the 16 MB limit with little room left. The next update should recompress older art or the title films before adding more images.
+
+## Evidence
+
+`docs/update-v10/screenshots/`:
+- **Balls:** `balls-compare-rack-d3.jpg`, `balls-compare-closeup-d3.jpg`, `balls-compare-drop-d3.jpg`, plus before/after for each state.
+- **Stroke:** `cue-before|after-break|soft|ai.jpg` filmstrips, and `cue-table-*.jpg` pocket and cushion close-ups.
+- **Interface:** `interface-home|club|studio|settings|academy|shop|career|hud|desktop|levelup|taps-to-play.jpg`.
+- **Content:** `content-*.jpg`.
+
+## Known limits
+
+- Emulation only. The DPR 3 step-down was tuned on software rendering; real phone GPUs should do better but have not been measured.
+- **Rival shots** now start about 0.8 s later because of the practice stroke. The Quick pace setting or a tap skips it.
+- **Interface items not done:** a left navigation rail on desktop, Versus as a sheet, power percentage shown in the handle, a larger spin control, and the full split of the CSS into separate files.
+- **On a 320–390 px scoreboard**, a very long player name still ends in an ellipsis after shrinking.
+- **Live saves** are still written on the strike frame. Deferring the write would save mid-roll positions.
