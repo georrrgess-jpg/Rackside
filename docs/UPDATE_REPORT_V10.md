@@ -12,7 +12,7 @@ V10 is a quality update across the whole game. It started with three audits (`do
   - true white highlights, where whites used to clip to grey;
   - a clear-coat rim light in place of the dark sticker outline, and felt-coloured bounce;
   - soft contact shadows, and occlusion where balls touch.
-- **Full sharpness.** Balls are drawn at the device's full resolution, up to 3×. Auto quality steps down to 2× if a phone can't keep up.
+- **Sharp at every size.** Auto quality draws the match at up to 2× (see the aim fix below); the High setting uses the device's full resolution, up to 3×.
 - **Every moving ball repaints every frame**, so rolling no longer steps. Lighting is baked once; each frame only paints the rotating colour layer, with no allocations.
 - **Pots.** The ball slides under the far lip of the pocket and drops, with a slight jaw rattle. This replaces the shrinking sticker with a teal ring.
 - **Contacts.** A brief flash at the touch point replaces the crosshair sparks. The cue-ball paint smear is gone, and fast balls get a faint motion streak.
@@ -92,6 +92,22 @@ V10 is level with V9 even though every moving ball now repaints every frame (V9 
 - **Layout sweep:** 378 states (14 screens × 9 sizes × 3 saves, including the Shop) give **0 findings** on the final build.
 - **Single-file build:** `release/rackside-mobile.html` is **15.87 MB**, under the 16 MB limit with little room left. The next update should recompress older art or the title films before adding more images.
 
+## Follow-up: smooth aiming
+
+Dragging the cue from ball to ball stuttered on 3× phones, because the whole match canvas was redrawn at full 3× resolution on every aim move.
+- **Auto quality** now draws the match at up to 2×. The **High** setting still uses the full 3×.
+- **The cue turns at an even rate.** Drag speed is smoothed over about 60 ms, so precision aiming no longer jumps between fine and fast from one touch event to the next.
+- **The HUD is rewritten only when the called pocket changes**, not on every aim move.
+
+Aim drag at 4× CPU throttle on a 390×844 3× screen, old and new builds run alternately:
+
+| | Before | After |
+| --- | --- | --- |
+| Frame p95 | 33.4–50.0 ms | **16.8 ms** |
+| Frames over 20 ms | 20–24% | **about 2%** |
+
+I also tried keeping the balls at 3× and moving the cue and guide to their own lighter layer. The extra layer cost more than it saved, so it was not kept. Tests pass (480), and a full played rack reached Results with 0 errors.
+
 ## Evidence
 
 `docs/update-v10/screenshots/`:
@@ -102,7 +118,7 @@ V10 is level with V9 even though every moving ball now repaints every frame (V9 
 
 ## Known limits
 
-- Emulation only. The DPR 3 step-down was tuned on software rendering; real phone GPUs should do better but have not been measured.
+- Emulation only; real phone GPUs have not been measured.
 - **Rival shots** now start about 0.8 s later because of the practice stroke. The Quick pace setting or a tap skips it.
 - **Interface items not done:** a left navigation rail on desktop, Versus as a sheet, power percentage shown in the handle, a larger spin control, and the full split of the CSS into separate files.
 - **On a 320–390 px scoreboard**, a very long player name still ends in an ellipsis after shrinking.

@@ -222,7 +222,7 @@ export class MatchController {
   private ai: { gen: Generator<void, Decision>; token: number; t: number; min: number; decision: Decision | null; skip: boolean } | null = null;
   private aiMove: { t: number; dur: number; from: number; to: number; place: { x: number; y: number } | null; decision: Decision } | null = null;
   private aiToken = 0;
-  private drag: { kind: 'aim' | 'cue' | 'power' | 'spin' | 'wheel'; id: number; x0: number; y0: number; last: number; cancel?: boolean; fine?: boolean; t0?: number; moved?: number; lx?: number; ly?: number; lt?: number } | null = null;
+  private drag: { kind: 'aim' | 'cue' | 'power' | 'spin' | 'wheel'; id: number; x0: number; y0: number; last: number; cancel?: boolean; fine?: boolean; t0?: number; moved?: number; lx?: number; ly?: number; lt?: number; spd?: number } | null = null;
   private fineTimer = 0;
   private fineDelay = 0;
   private fineDir = 0;
@@ -258,9 +258,6 @@ export class MatchController {
   private els: Record<string, HTMLElement> = {};
   private paused = false;
   private frameTimes: number[] = [];
-  /** V10 auto quality: DPR ceiling (3, or 2 once rolling frames at DPR 3 were measured too slow) */
-  private dprCap = 3;
-  private dprProbe = { n: 0, slow: 0, relayout: false };
   private longFrames = 0;
   private statsT = 0;
   rackOverAt = 0;
@@ -510,8 +507,9 @@ export class MatchController {
     }
     const slot = this.els.slot.getBoundingClientRect();
     const q = this.settings().quality;
-    // V10: balls, cue and guides render at the device's full DPR (up to 3) in auto and high; the table is a frozen image
-    const dprMax = q === 'low' ? 1.25 : q === 'high' ? 3 : this.dprCap;
+    // Auto renders at up to 2x: on 3x phones a full-resolution canvas redrawn on every aim move is what made
+    // dragging the cue stutter (2.25x the pixels for little visible gain). High keeps the device's full 3x.
+    const dprMax = q === 'low' ? 1.25 : q === 'high' ? 3 : 2;
     const dpr = Math.min(window.devicePixelRatio || 1, dprMax);
     this.scene.layout(r.width, r.height, { x: slot.left - r.left, y: slot.top - r.top, w: slot.width, h: slot.height }, portrait, dpr);
     // any held aim or power gesture is cancelled by a layout change; nothing fires
@@ -1812,7 +1810,11 @@ export class MatchController {
       const lever = Math.hypot(p.x - c.x, p.y - c.y) * this.scene.view.s;
       if (lever < 36) d *= lever / 36;
       // slow, deliberate drags are finer (precision mode), quick swipes turn the cue 1:1
-      const speed = px / Math.max(1, now - (d0.lt ?? now));
+      // speed is smoothed (about 60 ms) so the gain does not jump between pointer events: the cue turns at an even rate
+      const dt = Math.max(1, now - (d0.lt ?? now));
+      const raw = px / dt;
+      const k = Math.min(1, dt / 60);
+      const speed = (d0.spd = d0.spd === undefined ? raw : d0.spd + (raw - d0.spd) * k);
       const gain = fine ? 0.15 : speed < 0.12 ? 0.35 : speed < 0.35 ? 0.35 + ((speed - 0.12) / 0.23) * 0.65 : 1;
       if ((d0.moved ?? 0) > 4 && d !== 0) this.setAim(this.ang + d * gain);
       d0.last = a;
@@ -1893,8 +1895,11 @@ export class MatchController {
       this.host.coach?.({ t: 'aimed' });
     }
     this.guideCache = null;
+    const p8 = this.pocket8;
+    const pb = this.bankPocket;
     this.updateCall();
-    this.updateCallHud();
+    // the HUD only shows the called pocket: leave it alone unless that changed
+    if (this.pocket8 !== p8 || this.bankPocket !== pb) this.updateCallHud();
   }
 
   nudge(d: number): void {
@@ -2327,25 +2332,6 @@ export class MatchController {
     if (this.frameTimes.length > 240) this.frameTimes.shift();
     if (this.workTimes.length > 240) this.workTimes.shift();
     if (work > 50) this.longFrames++;
-    // auto quality: above DPR 2, watch the rolling frames; if too many miss the frame, step down to 2 at the next aim
-    const pr = this.dprProbe;
-    if (this.scene && this.scene.dpr > 2 && this.dprCap > 2) {
-      if (this.phase === 'roll') {
-        pr.n++;
-        if (interval > 0.022) pr.slow++;
-        if (pr.n >= 90) {
-          if (pr.slow > pr.n * 0.15 && this.settings().quality === 'auto') {
-            this.dprCap = 2;
-            pr.relayout = true;
-          }
-          pr.n = pr.slow = 0;
-        }
-      }
-    }
-    if (pr.relayout && this.phase === 'aim') {
-      pr.relayout = false;
-      this.layout();
-    }
   }
 
   frameStats(): { median: number; p95: number; long: number; n: number; workMedian: number; workP95: number } {
