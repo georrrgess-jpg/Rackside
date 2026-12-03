@@ -108,6 +108,9 @@ Aim drag at 4× CPU throttle on a 390×844 3× screen, old and new builds run al
 
 I also tried keeping the balls at 3× and moving the cue and guide to their own lighter layer. The extra layer cost more than it saved, so it was not kept. Tests pass (480), and a full played rack reached Results with 0 errors.
 
+### Follow-up: table cut off at the bottom
+The table was sized once from the space available when the match opened. If that space changed afterwards without a window resize (a wrapped status line, browser toolbars sliding in or out), the bottom pockets slid under the controls. The match now re-fits the table whenever its space changes. In a test that shrank the space after load, the old build overlapped the controls by 11 px and the new one stays clear.
+
 ## Evidence
 
 `docs/update-v10/screenshots/`:

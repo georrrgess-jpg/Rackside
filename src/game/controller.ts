@@ -506,6 +506,7 @@ export class MatchController {
       else if (portrait && st.parentElement !== this.root) this.root.insertBefore(st, slotEl);
     }
     const slot = this.els.slot.getBoundingClientRect();
+    this.watchSlot(slot);
     const q = this.settings().quality;
     // Auto renders at up to 2x: on 3x phones a full-resolution canvas redrawn on every aim move is what made
     // dragging the cue stutter (2.25x the pixels for little visible gain). High keeps the device's full 3x.
@@ -2325,6 +2326,39 @@ export class MatchController {
     }
   }
 
+  /**
+   * Re-fit the table whenever its slot changes size without a window resize (a wrapped status line,
+   * browser toolbars sliding in or out): otherwise the table keeps the old size and its bottom pockets
+   * slide under the controls.
+   */
+  private slotWatch: { el: Element; ro: ResizeObserver; w: number; h: number; raf: number } | null = null;
+  private watchSlot(r: DOMRect): void {
+    const el = this.els.slot;
+    let sw = this.slotWatch;
+    if (sw && sw.el !== el) {
+      sw.ro.disconnect();
+      cancelAnimationFrame(sw.raf);
+      sw = this.slotWatch = null;
+    }
+    if (typeof ResizeObserver === 'undefined') return;
+    if (!sw) {
+      const ro = new ResizeObserver(() => {
+        const w0 = this.slotWatch;
+        if (!w0 || w0.raf) return;
+        w0.raf = requestAnimationFrame(() => {
+          w0.raf = 0;
+          if (!this.slotWatch || this.slotWatch !== w0) return;
+          const b = w0.el.getBoundingClientRect();
+          if (Math.abs(b.width - w0.w) > 0.5 || Math.abs(b.height - w0.h) > 0.5) this.layout();
+        });
+      });
+      ro.observe(el);
+      sw = this.slotWatch = { el, ro, w: r.width, h: r.height, raf: 0 };
+    }
+    sw.w = r.width;
+    sw.h = r.height;
+  }
+
   private workTimes: number[] = [];
   private trackFrame(work: number, interval: number): void {
     this.frameTimes.push(interval * 1000);
@@ -2382,6 +2416,8 @@ export class MatchController {
     this.ai = null;
     if (this.mode === 'practice' && this.practiceShots) this.host.recordPractice(this.practiceShots, this.practicePots);
     clearTimeout(this.toastTimer);
+    this.slotWatch?.ro.disconnect();
+    this.slotWatch = null;
   }
 }
 
