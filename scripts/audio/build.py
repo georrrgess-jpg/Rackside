@@ -252,7 +252,7 @@ def notes(music, mextra, fx, fxextra):
     w('')
     w('## Spectral balance')
     w('')
-    w('Octave-band energy of each master body, in dB relative to its total energy. The slope from 500 Hz to 4 kHz is now a smooth 30 dB or more on every cue, the 2 and 4 kHz octaves sit well below V7, and the 8 kHz octave is mostly hat and tape air. The table cues carry the deeper 3.2 kHz dip so ball, cushion and pocket sounds sit in a clear band.')
+    w('Octave-band energy of each master body, in dB relative to its total energy. Above 500 Hz the balance now falls steadily (about 26 to 33 dB from the 500 Hz to the 4 kHz octave; V7 fell 21 to 30 dB from a 1.1 kHz presence peak), the 2 and 4 kHz octaves sit 3 to 8 dB below V7, and the 8 kHz octave is mostly hat and tape air. The table cues carry the deeper 3.2 kHz dip so ball, cushion and pocket sounds sit in a clear band.')
     w('')
     w('| Cue | ' + ' | '.join(f'{b if b < 1000 else str(b // 1000) + "k"}' for b in dsp.BANDS) + ' | 1-5 kHz |')
     w('| --- |' + ' ---: |' * (len(dsp.BANDS) + 1))
@@ -306,8 +306,10 @@ def v9_section(w, music):
     w('')
     w('| Cue | BPM | LUFS | True peak (dBTP) | Presence/body (dB) | 2-6 kHz % | Above 300 Hz % | Below 80 Hz % | Crest (dB) | L/R corr | MP3 KB |')
     w('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
+    rows = {}
     for m in music:
         a = analyze.measure(os.path.join(OUT, m['file']), True)
+        rows[m['file']] = a
         b = base.get(m['file'])
 
         def pair(k, fmt='{:.1f}'):
@@ -316,9 +318,17 @@ def v9_section(w, music):
         w(f"| {m['title']} | {OLD_BPM.get(m['id'], '-')} → {m['bpm']} | {pair('lufs')} | {pair('tp')} | {pair('harshRel')} | {pair('harsh2_6k', '{:.2f}')} | {pair('above300')} | {pair('sub80')} | {pair('crest95')} | {pair('corr', '{:.3f}')} | {kb} |")
     tb = sum(r['bytes'] for r in base.values())
     ta = sum(os.path.getsize(os.path.join(OUT, m['file'])) for m in music)
-    w(f"| **Total** | | | | | | | | | | **{tb / 1024:.0f} → {ta / 1024:.0f}** |")
+    w(f"| **Total** | | | | | | | | | | **{tb / 1024:.0f} → {ta / 1024:.0f}** ({100 * (ta - tb) / tb:+.0f}%) |")
     w('')
-    w('Every cue is 3 dB quieter, peaks at least 4 dB further below full scale, and has 4 to 11 dB less presence-band energy against the same body. The share of energy above 300 Hz (what a phone speaker can reproduce) stays in the V7 range, so the music still reads on small speakers; it is just warmer and further back. The stereo image is a little narrower (higher L/R correlation) and fully mono-safe.')
+    dl = [rows[k]['lufs'] - base[k]['lufs'] for k in rows if k in base]
+    dt = [rows[k]['tp'] - base[k]['tp'] for k in rows if k in base]
+    dh = [base[k]['harshRel'] - rows[k]['harshRel'] for k in rows if k in base]
+    a3 = [rows[k]['above300'] for k in rows]
+    def rng_(v):
+        lo, hi = min(v), max(v)
+        return f'{lo:.1f}' if abs(hi - lo) < 0.05 else f'{lo:.1f} to {hi:.1f}'
+    cr = [rows[k]['corr'] for k in rows]
+    w(f'Every cue is {rng_([-d for d in dl])} dB quieter, peaks {rng_([-d for d in dt])} dB further below full scale, and has {rng_(dh)} dB less presence-band energy against the same body. Between {min(a3):.0f} and {max(a3):.0f} percent of the energy stays above 300 Hz (what a phone speaker can reproduce; V7: 24 to 54), so the music still reads on small speakers, just warmer and further back: the round bass carries its line in the 2nd and 3rd harmonics rather than a growl band. Crest factors are about the same (the dynamics come from the arrangements, not from limiting). The width stage is gentler (1.06x, V7 1.18x); most of the remaining width is the room and the panned keys, with L/R correlation {min(cr):.2f} to {max(cr):.2f} and a mono low end.')
     w('')
 
 

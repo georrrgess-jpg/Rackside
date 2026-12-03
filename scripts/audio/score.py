@@ -453,7 +453,7 @@ def side_a_at_sunset():
             v = sorted(chords[0].v)
             for beat, d in ([(0.5, 0.9), (2.5, 1.2)] if b % 2 == 0 else [(1.5, 0.9), (3, 0.8)]):
                 for k, m in enumerate(v[1:3]):
-                    tr.lead(bar0 + b, beat + 0.03 * k, m, d, vel * (1 if k else 0.85), 0.11, 'guitar')
+                    tr.lead(bar0 + b, beat + 0.03 * k, m, d, vel * (1 if k else 0.85), 0.09, 'guitar')
 
     def congas(bar0, bars, vel):
         for b in range(bars):
@@ -478,7 +478,7 @@ def side_a_at_sunset():
     tr.dyn = 0.86
     comp(tr, 16, C, 'float', 0.4, 0.19, tone=0.45)
     pads(tr, 16, C, 0.5, 0.09)
-    melody(tr, 16, quote + quote_var, 'guitar', 0.28)
+    melody(tr, 16, quote + quote_var, 'guitar', 0.25)
     bassline(tr, 16, C, 'two', 0.62, next_root=45)
     congas(16, 8, 0.45)
     drums(tr, 20, 4, 'swish', 0.42)

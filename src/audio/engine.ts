@@ -286,9 +286,10 @@ export class AudioEngine {
     if (!t) return null;
     const buf = await this.fetchBuf(t.file);
     if (!buf) return null;
-    // find the marker impulse in the first 0.3 s (encoders add a little leading padding)
+    // find the marker impulse in the first 0.2 s (encoders add at most ~50 ms of leading padding);
+    // the window must end before loop audio starts 0.25 s after the marker, or a loud first beat wins
     const d = buf.getChannelData(0);
-    const lim = Math.min(d.length, Math.floor(buf.sampleRate * 0.3));
+    const lim = Math.min(d.length, Math.floor(buf.sampleRate * 0.2));
     let mi = 0;
     let mv = 0;
     for (let i = 0; i < lim; i++) {

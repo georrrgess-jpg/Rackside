@@ -131,14 +131,14 @@ Targets: integrated loudness about -19 LUFS (V7: -16), true peak at or below -2 
 
 | Cue | Loop (s) | MP3 (KB) | LUFS (decoded) | True peak (decoded) | LUFS (master) | Max limiting (dB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| After the Break | 93.33 | 854 | -19.0 | -6.2 | -18.6 | 0.0 |
-| Chalk Lines | 82.29 | 756 | -19.0 | -5.6 | -18.5 | 0.0 |
-| Side A at Sunset | 88.42 | 804 | -19.0 | -7.0 | -18.6 | 0.0 |
-| Last Table Lit | 84.71 | 772 | -18.9 | -6.3 | -18.5 | 0.0 |
-| Find the Angle | 87.27 | 797 | -19.0 | -5.5 | -18.6 | 0.0 |
-| On the Hill | 96.00 | 883 | -19.0 | -5.6 | -18.6 | 0.0 |
-| Ranked Night | 86.15 | 793 | -19.0 | -5.7 | -18.6 | 0.0 |
-| **Total** | 618.2 | **5659** | | | | |
+| After the Break | 93.33 | 854 | -19.0 | -6.1 | -18.6 | 0.0 |
+| Chalk Lines | 82.29 | 757 | -19.0 | -5.3 | -18.5 | 0.0 |
+| Side A at Sunset | 88.42 | 805 | -19.0 | -5.5 | -18.6 | 0.0 |
+| Last Table Lit | 84.71 | 772 | -19.0 | -5.8 | -18.5 | 0.0 |
+| Find the Angle | 87.27 | 798 | -19.0 | -4.9 | -18.6 | 0.0 |
+| On the Hill | 96.00 | 884 | -19.0 | -5.0 | -18.5 | 0.0 |
+| Ranked Night | 86.15 | 794 | -19.0 | -5.5 | -18.6 | 0.0 |
+| **Total** | 618.2 | **5664** | | | | |
 
 ## V9 pass: measurements before and after
 
@@ -146,16 +146,16 @@ Measured on the decoded MP3 files with `scripts/audio/analyze.py` (whole file: m
 
 | Cue | BPM | LUFS | True peak (dBTP) | Presence/body (dB) | 2-6 kHz % | Above 300 Hz % | Below 80 Hz % | Crest (dB) | L/R corr | MP3 KB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| After the Break | 82 → 72 | -16.0 → -19.0 | -3.6 → -6.2 | -19.8 → -29.3 | 0.54 → 0.06 | 53.7 → 33.8 | 7.6 → 15.7 | 9.9 → 9.8 | 0.890 → 0.911 | 835 → 854 |
-| Chalk Lines | 78 → 70 | -16.0 → -19.0 | -1.9 → -5.6 | -25.5 → -30.4 | 0.13 → 0.04 | 28.9 → 27.0 | 13.1 → 17.9 | 10.1 → 9.6 | 0.926 → 0.937 | 764 → 756 |
-| Side A at Sunset | 86 → 76 | -16.0 → -19.0 | -1.8 → -7.0 | -21.5 → -25.2 | 0.29 → 0.07 | 27.9 → 13.0 | 8.7 → 12.7 | 10.4 → 9.5 | 0.935 → 0.952 | 799 → 804 |
-| Last Table Lit | 76 → 68 | -16.0 → -18.9 | -2.6 → -6.3 | -25.7 → -31.1 | 0.14 → 0.03 | 36.0 → 29.6 | 8.2 → 8.7 | 9.9 → 9.7 | 0.905 → 0.921 | 792 → 772 |
-| Find the Angle | 74 → 66 | -16.0 → -19.0 | -2.1 → -5.5 | -24.2 → -29.1 | 0.18 → 0.04 | 29.3 → 19.5 | 9.5 → 14.7 | 9.6 → 9.8 | 0.907 → 0.932 | 691 → 797 |
-| On the Hill | 92 → 80 | -16.0 → -19.0 | -2.8 → -5.6 | -23.0 → -28.6 | 0.18 → 0.05 | 24.4 → 21.5 | 7.2 → 10.8 | 10.4 → 9.7 | 0.937 → 0.918 | 859 → 883 |
-| Ranked Night | 92 → 78 | -16.0 → -19.0 | -1.9 → -5.7 | -23.1 → -29.4 | 0.20 → 0.04 | 26.6 → 21.3 | 11.1 → 16.3 | 10.2 → 9.7 | 0.911 → 0.948 | 815 → 793 |
-| **Total** | | | | | | | | | | **5555 → 5659** |
+| After the Break | 82 → 72 | -16.0 → -19.0 | -3.6 → -6.1 | -19.8 → -29.5 | 0.54 → 0.06 | 53.7 → 39.6 | 7.6 → 11.8 | 9.9 → 10.0 | 0.890 → 0.896 | 835 → 854 |
+| Chalk Lines | 78 → 70 | -16.0 → -19.0 | -1.9 → -5.3 | -25.5 → -30.7 | 0.13 → 0.04 | 28.9 → 32.9 | 13.1 → 14.2 | 10.1 → 10.0 | 0.926 → 0.924 | 764 → 757 |
+| Side A at Sunset | 86 → 76 | -16.0 → -19.0 | -1.8 → -5.5 | -21.5 → -27.2 | 0.29 → 0.08 | 27.9 → 18.5 | 8.7 → 9.5 | 10.4 → 10.1 | 0.935 → 0.928 | 799 → 805 |
+| Last Table Lit | 76 → 68 | -16.0 → -19.0 | -2.6 → -5.8 | -25.7 → -31.5 | 0.14 → 0.04 | 36.0 → 35.4 | 8.2 → 6.7 | 9.9 → 10.0 | 0.905 → 0.906 | 792 → 772 |
+| Find the Angle | 74 → 66 | -16.0 → -19.0 | -2.1 → -4.9 | -24.2 → -29.5 | 0.18 → 0.05 | 29.3 → 23.9 | 9.5 → 11.4 | 9.6 → 10.0 | 0.907 → 0.917 | 691 → 798 |
+| On the Hill | 92 → 80 | -16.0 → -19.0 | -2.8 → -5.0 | -23.0 → -29.0 | 0.18 → 0.06 | 24.4 → 26.4 | 7.2 → 8.7 | 10.4 → 10.0 | 0.937 → 0.901 | 859 → 884 |
+| Ranked Night | 92 → 78 | -16.0 → -19.0 | -1.9 → -5.5 | -23.1 → -29.7 | 0.20 → 0.05 | 26.6 → 25.7 | 11.1 → 12.7 | 10.2 → 10.0 | 0.911 → 0.938 | 815 → 794 |
+| **Total** | | | | | | | | | | **5555 → 5664** (+2%) |
 
-Every cue is 3 dB quieter, peaks at least 4 dB further below full scale, and has 4 to 11 dB less presence-band energy against the same body. The share of energy above 300 Hz (what a phone speaker can reproduce) stays in the V7 range, so the music still reads on small speakers; it is just warmer and further back. The stereo image is a little narrower (higher L/R correlation) and fully mono-safe.
+Every cue is 3.0 dB quieter, peaks 2.2 to 3.7 dB further below full scale, and has 5.2 to 9.7 dB less presence-band energy against the same body. Between 18 and 40 percent of the energy stays above 300 Hz (what a phone speaker can reproduce; V7: 24 to 54), so the music still reads on small speakers, just warmer and further back: the round bass carries its line in the 2nd and 3rd harmonics rather than a growl band. Crest factors are about the same (the dynamics come from the arrangements, not from limiting). The width stage is gentler (1.06x, V7 1.18x); most of the remaining width is the room and the panned keys, with L/R correlation 0.90 to 0.94 and a mono low end.
 
 ## Seam check
 
@@ -165,27 +165,27 @@ MP3 cannot code a jump from digital silence into music perfectly, so the first f
 
 | Cue | Seam before bar 1 (ms) | Marker | Lag | Correlation | Median step | Raw wrap step | Seam error (unpatched) | Patched wrap step | Patched join step | Result |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| After the Break | 136 | 0 | 0 | 0.9975 | 0.0036 | 0.0086 | 0.0099 | 0.0012 | 0.0011 | pass |
-| Chalk Lines | 79 | 0 | 0 | 0.9993 | 0.0029 | 0.0130 | 0.0118 | 0.0020 | 0.0045 | pass |
-| Side A at Sunset | 42 | 0 | 0 | 0.9991 | 0.0027 | 0.0412 | 0.0364 | 0.0048 | 0.0027 | pass |
-| Last Table Lit | 144 | 0 | 0 | 0.9981 | 0.0030 | 0.0039 | 0.0062 | 0.0023 | 0.0040 | pass |
-| Find the Angle | 136 | 0 | 0 | 0.9990 | 0.0030 | 0.0099 | 0.0044 | 0.0055 | 0.0030 | pass |
-| On the Hill | 61 | 0 | 0 | 0.9993 | 0.0028 | 0.0166 | 0.0181 | 0.0015 | 0.0040 | pass |
-| Ranked Night | 111 | 0 | 0 | 0.9991 | 0.0027 | 0.0121 | 0.0155 | 0.0034 | 0.0040 | pass |
+| After the Break | 136 | 0 | 0 | 0.9973 | 0.0038 | 0.0137 | 0.0143 | 0.0012 | 0.0039 | pass |
+| Chalk Lines | 79 | 0 | 0 | 0.9991 | 0.0031 | 0.0081 | 0.0075 | 0.0017 | 0.0054 | pass |
+| Side A at Sunset | 31 | 0 | 0 | 0.9987 | 0.0029 | 0.0426 | 0.0409 | 0.0035 | 0.0024 | pass |
+| Last Table Lit | 144 | 0 | 0 | 0.9982 | 0.0032 | 0.0038 | 0.0047 | 0.0026 | 0.0027 | pass |
+| Find the Angle | 136 | 0 | 0 | 0.9983 | 0.0032 | 0.0088 | 0.0028 | 0.0060 | 0.0013 | pass |
+| On the Hill | 61 | 0 | 0 | 0.9991 | 0.0031 | 0.0197 | 0.0207 | 0.0011 | 0.0029 | pass |
+| Ranked Night | 111 | 0 | 0 | 0.9991 | 0.0029 | 0.0072 | 0.0102 | 0.0030 | 0.0091 | pass |
 
 ## Spectral balance
 
-Octave-band energy of each master body, in dB relative to its total energy. The slope from 500 Hz to 4 kHz is now a smooth 30 dB or more on every cue, the 2 and 4 kHz octaves sit well below V7, and the 8 kHz octave is mostly hat and tape air. The table cues carry the deeper 3.2 kHz dip so ball, cushion and pocket sounds sit in a clear band.
+Octave-band energy of each master body, in dB relative to its total energy. Above 500 Hz the balance now falls steadily (about 26 to 33 dB from the 500 Hz to the 4 kHz octave; V7 fell 21 to 30 dB from a 1.1 kHz presence peak), the 2 and 4 kHz octaves sit 3 to 8 dB below V7, and the 8 kHz octave is mostly hat and tape air. The table cues carry the deeper 3.2 kHz dip so ball, cushion and pocket sounds sit in a clear band.
 
 | Cue | 63 | 125 | 250 | 500 | 1k | 2k | 4k | 8k | 16k | 1-5 kHz |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| After the Break | -7.0 | -5.4 | -6.4 | -5.9 | -17.3 | -27.2 | -39.4 | -45.4 | -58.0 | -19.5 |
-| Chalk Lines | -5.3 | -5.2 | -6.4 | -7.8 | -19.6 | -31.3 | -39.8 | -42.4 | -54.3 | -25.2 |
-| Side A at Sunset | -6.6 | -3.1 | -6.9 | -11.6 | -18.2 | -24.6 | -37.9 | -47.5 | -72.7 | -19.3 |
-| Last Table Lit | -8.2 | -4.2 | -6.2 | -6.9 | -16.3 | -30.3 | -40.5 | -47.0 | -60.5 | -26.4 |
-| Find the Angle | -6.7 | -4.3 | -5.9 | -8.7 | -17.5 | -29.2 | -40.0 | -50.3 | -73.3 | -20.8 |
-| On the Hill | -8.8 | -3.1 | -6.1 | -9.2 | -17.6 | -29.5 | -38.8 | -41.5 | -53.2 | -21.9 |
-| Ranked Night | -6.5 | -4.2 | -5.6 | -9.8 | -17.2 | -29.4 | -39.2 | -42.4 | -54.3 | -21.2 |
+| After the Break | -8.2 | -6.2 | -5.5 | -5.2 | -16.7 | -26.6 | -39.1 | -44.9 | -57.3 | -18.9 |
+| Chalk Lines | -6.4 | -5.9 | -5.3 | -7.0 | -18.8 | -30.6 | -39.5 | -41.6 | -53.4 | -24.4 |
+| Side A at Sunset | -7.8 | -4.4 | -4.5 | -10.2 | -17.9 | -24.4 | -38.0 | -47.2 | -72.5 | -19.2 |
+| Last Table Lit | -9.3 | -5.2 | -5.2 | -6.1 | -15.5 | -29.6 | -40.4 | -46.6 | -59.7 | -25.7 |
+| Find the Angle | -7.7 | -5.1 | -4.7 | -7.8 | -16.6 | -28.4 | -39.7 | -50.5 | -73.2 | -20.0 |
+| On the Hill | -9.7 | -4.0 | -4.9 | -8.3 | -16.7 | -28.6 | -38.2 | -40.7 | -52.2 | -21.0 |
+| Ranked Night | -7.6 | -4.8 | -4.6 | -9.0 | -16.4 | -28.7 | -38.9 | -41.7 | -53.5 | -20.4 |
 
 ## Effects
 
@@ -218,9 +218,9 @@ V9: the table and interface sounds are unchanged. The four musical stingers (win
 | clock | 1297 | 0.08 | -15.0 | -15.0 | -31.2 | -15.5 | 0.00 |
 | invalid | 1924 | 0.16 | -15.0 | -15.0 | -28.0 | -15.4 | 0.07 |
 | win | 19688 | 2.40 | -7.5 | -7.5 | -19.2 | -8.0 | 0.07 |
-| loss | 16553 | 2.00 | -10.0 | -10.0 | -20.9 | -10.5 | 0.07 |
+| loss | 16553 | 2.00 | -10.0 | -10.0 | -21.1 | -10.4 | 0.07 |
 | unlock | 13418 | 1.60 | -9.0 | -9.0 | -23.2 | -9.4 | 0.05 |
-| cup-title | 27838 | 3.40 | -6.5 | -6.5 | -17.2 | -6.9 | 0.00 |
+| cup-title | 27838 | 3.40 | -6.5 | -6.5 | -17.4 | -7.0 | 0.00 |
 | **Total** | **128812** | | | | | | |
 
 ## Gain staging and runtime
@@ -239,11 +239,11 @@ MP3 (libmp3lame) is used because `decodeAudioData` handles it in every target br
 
 | | V6 rules and files | Current |
 | --- | ---: | ---: |
-| Worst peak with music (dBFS) | -2.2 | -4.5 |
+| Worst peak with music (dBFS) | -2.2 | -4.6 |
 | Worst effects-only peak (dBFS) | -1.8 | -4.7 |
 | Mean effects RMS, first 450 ms (dBFS) | -21.8 | -24.2 |
 
-**Velvet intelligibility**: the VO files are unchanged. With the runtime gains (music bus at the default level, ducked to 0.4 while she speaks) her speech band (300-3400 Hz) sits this far above each cue: after-the-break 24 dB, chalk-lines 24 dB, find-the-angle 26 dB, last-table-lit 24 dB, on-the-hill 26 dB, ranked-night 26 dB, side-a-at-sunset 27 dB. Broadcast practice asks for at least 10 dB of dialogue-over-music; every cue clears it.
+**Velvet intelligibility**: the VO files are unchanged. With the runtime gains (music bus at the default level, ducked to 0.4 while she speaks) her speech band (300-3400 Hz) sits this far above each cue: after-the-break 23 dB, chalk-lines 24 dB, find-the-angle 25 dB, last-table-lit 24 dB, on-the-hill 25 dB, ranked-night 25 dB, side-a-at-sunset 26 dB. Broadcast practice asks for at least 10 dB of dialogue-over-music; every cue clears it.
 
 **History.** The V7 pass (measured against V6) made the score readable on phone speakers (energy above 300 Hz roughly doubled), tamed piercing ball clacks (modes above 5 kHz removed, a body below 2 kHz added), gave cushions and pockets audible mid-range, and thinned full-power breaks by about 3 dB through the engine trigger rules (pitch steps of 1.2 percent, ball gain min(1, 0.38 + 0.8 x speed^0.8) with soft/medium/hard thresholds at 0.16 and 0.52, each extra ball contact inside 40 ms playing quieter by 1 / (1 + 0.3 per recent contact), a 4-voice ball cap and 14 voices total). Those effect files and trigger rules are unchanged in V9.
 
