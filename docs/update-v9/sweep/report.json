@@ -1,0 +1,2459 @@
+[
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "fresh",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "mid",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p320x568",
+  "fixture": "veteran",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "fresh",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "mid",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x664",
+  "fixture": "veteran",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "fresh",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "mid",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p390x844",
+  "fixture": "veteran",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "fresh",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "mid",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "p430x932",
+  "fixture": "veteran",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "fresh",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "mid",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l568x320",
+  "fixture": "veteran",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "fresh",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "mid",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "l844x390",
+  "fixture": "veteran",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "fresh",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "mid",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "d1280x800",
+  "fixture": "veteran",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "fresh",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "mid",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z150-1280",
+  "fixture": "veteran",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "fresh",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "mid",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "home",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "career",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "academy",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "club",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "settings",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "nights",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "ranked",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "workshop",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "studio",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "tours",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "breaklab",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "versus",
+  "issues": [],
+  "errors": []
+ },
+ {
+  "viewport": "z200-1280",
+  "fixture": "veteran",
+  "screen": "story",
+  "issues": [],
+  "errors": []
+ }
+]
