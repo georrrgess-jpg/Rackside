@@ -89,7 +89,7 @@ V10 is a quality update across the whole game. It started with three audits (`do
 
 V10 is level with V9 even though every moving ball now repaints every frame (V9 repainted about 4). The extra aiming frames come from the cue's idle breathing. Screen changes got faster: Club repeat visits went from 136–204 to 46–72 ms, and Nights from 128 to 51 ms.
 
-- **Layout sweep:** see below.
+- **Layout sweep:** 378 states (14 screens × 9 sizes × 3 saves, including the Shop) give **0 findings** on the final build.
 - **Single-file build:** `release/rackside-mobile.html` is **15.87 MB**, under the 16 MB limit with little room left. The next update should recompress older art or the title films before adding more images.
 
 ## Evidence
