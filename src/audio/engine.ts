@@ -332,7 +332,8 @@ export class AudioEngine {
     const tok = ++this.token;
     if (!this.ctx) return;
     if (this.playing && this.playing.id === id) return;
-    this.fadeOut(id === null ? 0.6 : 0.9);
+    // V9: slow, overlapping crossfades between screens (old track out over 2.2 s, new one in over 2.6 s)
+    this.fadeOut(id === null ? 1.2 : 2.2);
     if (!id || this.levels.muted || this.levels.music <= 0) {
       this.onChange?.();
       return;
@@ -352,7 +353,7 @@ export class AudioEngine {
       const at = c.currentTime + 0.05;
       src.start(at, e.loopStart);
       g.gain.setValueAtTime(0, at);
-      g.gain.linearRampToValueAtTime(1, at + 1.4);
+      g.gain.linearRampToValueAtTime(1, at + 2.6);
       this.playing = { id, src, gain: g };
       this.onChange?.();
     });

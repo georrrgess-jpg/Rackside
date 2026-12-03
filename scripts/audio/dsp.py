@@ -88,7 +88,7 @@ def biquad_peak(fc, gain_db, q):
     return np.array([[b0 / a0, b1 / a0, b2 / a0, 1.0, a1 / a0, a2 / a0]])
 
 
-def make_ir(seed, rt60=1.15, length=1.7, predelay=0.014):
+def make_ir(seed, rt60=1.15, length=1.7, predelay=0.014, lp=4200, hi_lp=1500):
     """Stereo room IR: early reflections plus darkening exponentially decaying noise."""
     rng = np.random.default_rng(seed)
     n = int(length * SR)
@@ -97,8 +97,8 @@ def make_ir(seed, rt60=1.15, length=1.7, predelay=0.014):
     ir = np.zeros((n, 2))
     for ch in range(2):
         noise = rng.standard_normal(n)
-        lo = sosfilt(butter(1, 4200, 'low', fs=SR, output='sos'), noise)
-        hi_decay = sosfilt(butter(1, 1500, 'low', fs=SR, output='sos'), noise)
+        lo = sosfilt(butter(1, lp, 'low', fs=SR, output='sos'), noise)
+        hi_decay = sosfilt(butter(1, hi_lp, 'low', fs=SR, output='sos'), noise)
         # high frequencies die faster than lows
         tail = (0.55 * lo * np.exp(-t / tau) + 0.45 * hi_decay * np.exp(-t / (tau * 1.35)))
         tail *= (1 - np.exp(-t / 0.02))
@@ -150,6 +150,10 @@ def compress(x, thresh_db=-20, ratio=2.0, attack=0.025, release=0.22, makeup_db=
         g = 10 ** (gain_db / 20)
         return s * g[:, None]
     return circ(run, x)
+
+
+def lowpass(x, fc, order=2):
+    return sos_circ(butter(order, fc, 'low', fs=SR, output='sos'), x)
 
 
 def true_peak_db(x):

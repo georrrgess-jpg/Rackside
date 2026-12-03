@@ -1,0 +1,448 @@
+/**
+ * Liquid Glass for the bottom nav (and the shared glass material in glass.css).
+ *
+ * The nav is re-rendered with every screen (innerHTML replace), so the lens state lives here,
+ * in module scope: a spring that carries the lens from wherever it was to the new active tab.
+ * A MutationObserver on #app picks up each new nav before it is painted, so there is no flash.
+ *
+ * Cost: one rAF loop that runs only while the lens or the press swell is moving, and writes
+ * transform only. Layout is read once per new nav (and on resize), never per frame.
+ */
+import './glass.css';
+
+type Axis = 'x' | 'y';
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const K = 400; // spring stiffness
+const ZETA = 0.62; // damping ratio: a small, quick overshoot
+const C = 2 * Math.sqrt(K) * ZETA;
+const PK = 700; // press swell spring
+const PC = 2 * Math.sqrt(PK) * 0.5;
+
+// lens state, kept across renders (nav-local px, top-left of the lens)
+const st = {
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  tx: 0,
+  ty: 0,
+  p: 0, // press swell 0..1
+  vp: 0,
+  tp: 0,
+  ready: false,
+  axis: 'x' as Axis,
+  geo: '', // nav geometry signature; a change means snap instead of slide
+};
+
+let nav: HTMLElement | null = null;
+let lens: HTMLElement | null = null;
+let btns: HTMLElement[] = [];
+let boxes: Box[] = [];
+let raf = 0;
+let last = 0;
+let hot = -1;
+let moving = false;
+let ro: ResizeObserver | null = null;
+let screenEl: HTMLElement | null = null;
+let lastScroll = 0;
+let mini = false;
+
+// press / scrub
+let press: { id: number; sx: number; sy: number; drag: boolean } | null = null;
+
+const reduced = (): boolean =>
+  document.documentElement.classList.contains('reduced') || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+
+function measure(): void {
+  if (!nav) return;
+  btns = [...nav.querySelectorAll<HTMLElement>('.nav-btn')];
+  boxes = btns.map((b) => ({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }));
+  const a = boxes.length > 1 && Math.abs(boxes[1].y - boxes[0].y) > Math.abs(boxes[1].x - boxes[0].x) ? 'y' : 'x';
+  const geo = `${a}:${boxes.map((b) => `${b.x},${b.y},${b.w},${b.h}`).join(';')}`;
+  if (geo !== st.geo) st.ready = false;
+  st.geo = geo;
+  st.axis = a;
+  if (lens && boxes[0]) {
+    lens.style.width = `${boxes[0].w}px`;
+    lens.style.height = `${boxes[0].h}px`;
+  }
+  syncMaps();
+}
+
+const activeIndex = (): number => Math.max(0, btns.findIndex((b) => b.classList.contains('on')));
+
+function setTarget(i: number): void {
+  const b = boxes[i];
+  if (!b) return;
+  st.tx = b.x;
+  st.ty = b.y;
+}
+
+/** nav-local lens position for a finger, clamped between the first and last tab */
+function follow(cx: number, cy: number): void {
+  if (!nav || !boxes.length) return;
+  const r = nav.getBoundingClientRect();
+  const f = boxes[0];
+  const l = boxes[boxes.length - 1];
+  if (st.axis === 'x') st.tx = Math.max(f.x, Math.min(l.x, cx - r.left - f.w / 2));
+  else st.ty = Math.max(f.y, Math.min(l.y, cy - r.top - f.h / 2));
+}
+
+function nearest(): number {
+  let best = 0;
+  let d = Infinity;
+  boxes.forEach((b, i) => {
+    const dd = Math.abs(st.axis === 'x' ? b.x - st.tx : b.y - st.ty);
+    if (dd < d) {
+      d = dd;
+      best = i;
+    }
+  });
+  return best;
+}
+
+function paint(): void {
+  if (!lens) return;
+  const v = st.axis === 'x' ? st.vx : st.vy;
+  const stretch = reduced() ? 0 : Math.min(0.16, Math.abs(v) / 3600);
+  const swell = 1 + 0.1 * st.p;
+  const along = swell * (1 + stretch);
+  const across = swell * (1 - stretch * 0.42);
+  const sx = st.axis === 'x' ? along : across;
+  const sy = st.axis === 'x' ? across : along;
+  lens.style.transform = `translate3d(${st.x.toFixed(2)}px,${st.y.toFixed(2)}px,0) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
+  // the tab under the lens centre takes the accent colour
+  const b0 = boxes[0];
+  if (b0) {
+    const c = st.axis === 'x' ? st.x + b0.w / 2 : st.y + b0.h / 2;
+    let h = -1;
+    boxes.forEach((b, i) => {
+      const lo = st.axis === 'x' ? b.x : b.y;
+      const sz = st.axis === 'x' ? b.w : b.h;
+      if (c >= lo - 3 && c <= lo + sz + 3) h = i;
+    });
+    if (h !== hot) {
+      btns.forEach((b, i) => b.classList.toggle('lg-hot', i === h));
+      hot = h;
+    }
+  }
+  const mv = Math.abs(v) > 40 || st.p > 0.04;
+  if (mv !== moving) {
+    moving = mv;
+    nav?.classList.toggle('lg-moving', mv);
+  }
+}
+
+function tick(t: number): void {
+  raf = 0;
+  const dt = Math.min(1 / 30, Math.max(0.001, (t - last) / 1000 || 1 / 60));
+  last = t;
+  // semi-implicit Euler, two half steps for stability at low frame rates
+  for (let k = 0; k < 2; k++) {
+    const h = dt / 2;
+    st.vx += (K * (st.tx - st.x) - C * st.vx) * h;
+    st.vy += (K * (st.ty - st.y) - C * st.vy) * h;
+    st.x += st.vx * h;
+    st.y += st.vy * h;
+    st.vp += (PK * (st.tp - st.p) - PC * st.vp) * h;
+    st.p += st.vp * h;
+  }
+  const still =
+    Math.abs(st.tx - st.x) < 0.2 && Math.abs(st.ty - st.y) < 0.2 && Math.abs(st.vx) < 4 && Math.abs(st.vy) < 4 && Math.abs(st.tp - st.p) < 0.005 && Math.abs(st.vp) < 0.05;
+  if (still) {
+    st.x = st.tx;
+    st.y = st.ty;
+    st.vx = st.vy = 0;
+    st.p = st.tp;
+    st.vp = 0;
+  }
+  paint();
+  if (!still) raf = requestAnimationFrame(tick);
+}
+
+function kick(): void {
+  if (reduced()) {
+    st.x = st.tx;
+    st.y = st.ty;
+    st.vx = st.vy = 0;
+    st.p = st.tp;
+    st.vp = 0;
+    paint();
+    return;
+  }
+  if (!raf) {
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+}
+
+// ---------------------------------------------------------------- press, scrub, release
+function onDown(e: PointerEvent): void {
+  if (!nav || e.button > 0 || press) return;
+  const b = (e.target as Element).closest('.nav-btn') as HTMLElement | null;
+  if (!b) return;
+  press = { id: e.pointerId, sx: e.clientX, sy: e.clientY, drag: false };
+  const i = btns.indexOf(b);
+  if (i >= 0) setTarget(i);
+  st.tp = 1;
+  nav.classList.add('lg-press');
+  kick();
+}
+
+function onMove(e: PointerEvent): void {
+  if (!press || e.pointerId !== press.id || !nav) return;
+  if (!press.drag) {
+    const d = st.axis === 'x' ? Math.abs(e.clientX - press.sx) : Math.abs(e.clientY - press.sy);
+    if (d < 8) return;
+    press.drag = true;
+    try {
+      nav.setPointerCapture(e.pointerId);
+    } catch {
+      /* capture is a nicety */
+    }
+  }
+  follow(e.clientX, e.clientY);
+  kick();
+}
+
+function onUp(e: PointerEvent): void {
+  if (!press || e.pointerId !== press.id) return;
+  const wasDrag = press.drag;
+  press = null;
+  nav?.classList.remove('lg-press');
+  st.tp = 0;
+  if (wasDrag && e.type === 'pointerup') {
+    const i = nearest();
+    setTarget(i);
+    kick();
+    // a drag ends on a different element than it started, so no native click: select here
+    if (!btns[i]?.classList.contains('on')) btns[i]?.click();
+    return;
+  }
+  if (e.type === 'pointercancel') setTarget(activeIndex());
+  kick();
+}
+
+// ---------------------------------------------------------------- iOS 26: condense while scrolling down
+function onScroll(): void {
+  if (!screenEl || !nav) return;
+  const y = screenEl.scrollTop;
+  const d = y - lastScroll;
+  if (Math.abs(d) < 6) return;
+  lastScroll = y;
+  const want = y > 48 && d > 0 && !reduced();
+  if (want !== mini) {
+    mini = want;
+    nav.classList.toggle('lg-mini', mini);
+  }
+}
+
+// ---------------------------------------------------------------- SVG refraction (Chromium only)
+const refracts = (): boolean => {
+  const ua = navigator.userAgent;
+  return /Chrome\/\d+/.test(ua) && !/iPhone|iPad|iPod/.test(ua) && (window.CSS?.supports?.('backdrop-filter', 'blur(1px)') ?? false);
+};
+let svgRoot: SVGSVGElement | null = null;
+const mapCache = new Map<string, string>();
+
+/** displacement map for a rounded rect: pixels within `band` of the edge sample inward (a lens rim) */
+function rimMap(w: number, h: number, r: number, band: number): string {
+  const key = `${w}x${h}r${r}b${band}`;
+  const hit = mapCache.get(key);
+  if (hit) return hit;
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  const cx = cv.getContext('2d');
+  if (!cx) return '';
+  const img = cx.createImageData(w, h);
+  const hw = w / 2;
+  const hh = h / 2;
+  for (let py = 0; py < h; py++) {
+    for (let px = 0; px < w; px++) {
+      const x = px + 0.5 - hw;
+      const y = py + 0.5 - hh;
+      const qx = Math.abs(x) - (hw - r);
+      const qy = Math.abs(y) - (hh - r);
+      let nx = 0;
+      let ny = 0;
+      let dist: number;
+      if (qx > 0 && qy > 0) {
+        const l = Math.hypot(qx, qy) || 1;
+        nx = (qx / l) * Math.sign(x);
+        ny = (qy / l) * Math.sign(y);
+        dist = r - l;
+      } else if (qx > qy) {
+        nx = Math.sign(x);
+        dist = hw - Math.abs(x);
+      } else {
+        ny = Math.sign(y);
+        dist = hh - Math.abs(y);
+      }
+      const m = dist < band ? Math.pow(1 - Math.max(0, dist) / band, 2) : 0;
+      const o = (py * w + px) * 4;
+      img.data[o] = Math.round(255 * (0.5 - 0.5 * nx * m));
+      img.data[o + 1] = Math.round(255 * (0.5 - 0.5 * ny * m));
+      img.data[o + 2] = 128;
+      img.data[o + 3] = 255;
+    }
+  }
+  cx.putImageData(img, 0, 0);
+  const url = cv.toDataURL('image/png');
+  mapCache.set(key, url);
+  return url;
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+function filterDef(id: string, scale: number): SVGFilterElement {
+  const f = document.createElementNS(NS, 'filter');
+  f.setAttribute('id', id);
+  f.setAttribute('filterUnits', 'userSpaceOnUse');
+  f.setAttribute('primitiveUnits', 'userSpaceOnUse');
+  f.setAttribute('color-interpolation-filters', 'sRGB');
+  f.setAttribute('x', '0');
+  f.setAttribute('y', '0');
+  const im = document.createElementNS(NS, 'feImage');
+  im.setAttribute('result', 'map');
+  im.setAttribute('preserveAspectRatio', 'none');
+  im.setAttribute('x', '0');
+  im.setAttribute('y', '0');
+  const dm = document.createElementNS(NS, 'feDisplacementMap');
+  dm.setAttribute('in', 'SourceGraphic');
+  dm.setAttribute('in2', 'map');
+  dm.setAttribute('scale', String(scale));
+  dm.setAttribute('xChannelSelector', 'R');
+  dm.setAttribute('yChannelSelector', 'G');
+  f.append(im, dm);
+  return f;
+}
+
+function ensureSvg(): void {
+  if (svgRoot || !refracts()) return;
+  svgRoot = document.createElementNS(NS, 'svg');
+  svgRoot.setAttribute('aria-hidden', 'true');
+  svgRoot.setAttribute('width', '0');
+  svgRoot.setAttribute('height', '0');
+  svgRoot.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+  svgRoot.append(filterDef('lg-f-bar', 22), filterDef('lg-f-lens', 14), filterDef('lg-f-lens-move', 34));
+  document.body.appendChild(svgRoot);
+  document.documentElement.classList.add('lg-refract');
+}
+
+function sizeFilter(id: string, w: number, h: number, r: number, band: number): void {
+  const f = svgRoot?.querySelector<SVGFilterElement>(`#${id}`);
+  if (!f || w < 2 || h < 2) return;
+  const key = `${w}x${h}`;
+  if (f.dataset.size === key) return;
+  f.dataset.size = key;
+  f.setAttribute('width', String(w));
+  f.setAttribute('height', String(h));
+  const im = f.querySelector('feImage')!;
+  im.setAttribute('width', String(w));
+  im.setAttribute('height', String(h));
+  im.setAttribute('href', rimMap(w, h, Math.min(r, w / 2, h / 2), band));
+}
+
+function syncMaps(): void {
+  if (!svgRoot || !nav || !boxes[0]) return;
+  const w = Math.round(nav.offsetWidth);
+  const h = Math.round(nav.offsetHeight);
+  const nr = parseFloat(getComputedStyle(nav).borderTopLeftRadius) || h / 2;
+  sizeFilter('lg-f-bar', w, h, nr, Math.min(16, h / 3));
+  const lw = Math.round(boxes[0].w);
+  const lh = Math.round(boxes[0].h);
+  const lr = lens ? parseFloat(getComputedStyle(lens).borderTopLeftRadius) || lh / 2 : lh / 2;
+  sizeFilter('lg-f-lens', lw, lh, lr, Math.min(12, lh / 3));
+  sizeFilter('lg-f-lens-move', lw, lh, lr, Math.min(20, lh / 2));
+}
+
+// ---------------------------------------------------------------- binding each rendered nav
+function bind(n: HTMLElement): void {
+  if (n.dataset.lg) return;
+  n.dataset.lg = '1';
+  nav = n;
+  lens = n.querySelector<HTMLElement>('.lg-lens');
+  if (!lens) {
+    n.insertAdjacentHTML('afterbegin', '<span class="lg-bar" aria-hidden="true"></span><span class="lg-lens" aria-hidden="true"></span>');
+    lens = n.querySelector<HTMLElement>('.lg-lens');
+  }
+  hot = -1;
+  moving = false;
+  n.classList.add('lg-live');
+  n.classList.toggle('lg-mini', mini);
+  measure();
+  const i = activeIndex();
+  setTarget(i);
+  if (!st.ready) {
+    st.x = st.tx;
+    st.y = st.ty;
+    st.vx = st.vy = 0;
+    st.ready = true;
+  }
+  // a release mid-press (the click that rendered this nav) lets the swell settle
+  if (!press) st.tp = 0;
+  paint();
+  kick();
+  n.addEventListener('pointerdown', onDown);
+  n.addEventListener('pointermove', onMove);
+  n.addEventListener('pointerup', onUp);
+  n.addEventListener('pointercancel', onUp);
+  ro?.disconnect();
+  if (typeof ResizeObserver !== 'undefined') {
+    ro = new ResizeObserver(() => {
+      if (nav !== n) return;
+      measure();
+      setTarget(activeIndex());
+      if (!st.ready) {
+        st.x = st.tx;
+        st.y = st.ty;
+        st.ready = true;
+      }
+      kick();
+    });
+    ro.observe(n);
+  }
+  const sc = n.closest('.screen') as HTMLElement | null;
+  if (sc !== screenEl) {
+    screenEl?.removeEventListener('scroll', onScroll);
+    screenEl = sc;
+    lastScroll = sc?.scrollTop ?? 0;
+    sc?.addEventListener('scroll', onScroll, { passive: true });
+    if (sc && sc.scrollTop < 48 && mini) {
+      mini = false;
+      n.classList.remove('lg-mini');
+    }
+  }
+}
+
+function scan(root: HTMLElement): void {
+  const n = root.querySelector<HTMLElement>('.screen:not(.leaving) .bottom-nav:not([data-lg])');
+  if (n) bind(n);
+  else if (nav && !nav.isConnected) {
+    nav = null;
+    lens = null;
+    press = null;
+  }
+}
+
+export function installGlass(root: HTMLElement): void {
+  if (typeof MutationObserver === 'undefined') return;
+  ensureSvg();
+  new MutationObserver(() => scan(root)).observe(root, { childList: true });
+  scan(root);
+}
+
+if (typeof document !== 'undefined') {
+  const go = () => {
+    const root = document.getElementById('app');
+    if (root) installGlass(root);
+  };
+  if (document.getElementById('app')) go();
+  else document.addEventListener('DOMContentLoaded', go, { once: true });
+}

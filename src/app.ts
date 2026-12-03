@@ -6,6 +6,7 @@ import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, re
 import { openReview, ReviewShot } from './ui/review';
 import { enterScreen, animateResults, screenDir, closeSheetAnimated, tabFade, softFocus, watchKeyboardFocus, revealSelectedChip } from './ui/fx';
 import { Title } from './ui/title';
+import './ui/glass';
 import { levelOf } from './game/economy';
 import { Coach, welcomeScreen } from './ui/onboarding';
 import { SCREENS, ACTIONS, emit, type PluginHost } from './ui/plugins';
@@ -314,6 +315,8 @@ export class App implements Host {
 
   // ---------------------------------------------------------------- navigation
   go(screen: Screen): void {
+    // Settings opens from many screens: its Back returns to the one the gear was tapped on
+    if (screen === 'settings' && this.screen !== 'settings' && this.screen !== 'match' && this.screen !== 'welcome') this.settingsFrom = this.screen;
     this.screen = screen;
     if (screen !== 'settings') this.settingsUi = { exportText: null, msg: '' };
     this.render();
@@ -413,6 +416,7 @@ export class App implements Host {
 
   /** per-screen scroll memory: restored on back, tab return and after a match */
   private scrollMem: Record<string, number> = {};
+  private settingsFrom: Screen = 'home';
   private backStack: string[] = [];
   private rememberScroll(): void {
     const cur = this.root.dataset.screen;
@@ -648,6 +652,9 @@ export class App implements Host {
       }
       case 'night-leave':
         this.leaveMatch();
+        return;
+      case 'back':
+        this.go(this.screen === 'settings' ? this.settingsFrom : this.backStack[this.backStack.length - 1] ?? 'home');
         return;
       case 'nav':
         if (this.ctl) this.endMatch();

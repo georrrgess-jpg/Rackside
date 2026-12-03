@@ -183,6 +183,26 @@ for (const vp of quick ? VIEWPORTS.filter((v) => ['p320x568', 'p390x844', 'l844x
       await page.click('.ts-play').catch(() => {});
       await page.waitForTimeout(900);
     }
+    // the app saves its in-memory state on unload, which overwrote the fixture written above: apply it live too
+    await page.evaluate(
+      ({ src }) => {
+        const api = window.__rackside;
+        api.app.data = eval(src)(api.save(), api.items ?? []);
+        api.app.persist();
+        api.app.go('home');
+      },
+      { src: `(${make.toString()})` },
+    );
+    // story scenes play over menus on arrival; skip them so the menu underneath is what gets checked
+    const skipScenes = async () => {
+      for (let k = 0; k < 6; k++) {
+        await page.waitForTimeout(250);
+        const b = await page.$('.st-skip');
+        if (!b) break;
+        await b.click({ force: true }).catch(() => {});
+      }
+    };
+    await skipScenes();
     for (const sc of SCREENS) {
       const ok = await page.evaluate((sc) => {
         const a = window.__rackside.app;
@@ -197,6 +217,7 @@ for (const vp of quick ? VIEWPORTS.filter((v) => ['p320x568', 'p390x844', 'l844x
       }, sc);
       if (!ok) continue;
       await page.waitForTimeout(350);
+      await skipScenes();
       // scroll through the screen so lazily laid-out content and the end of lists are covered
       const pages = await page.evaluate(() => {
         const sc = document.querySelector('.screen.active .scroll, .screen .scroll, main, .screen') || document.scrollingElement;

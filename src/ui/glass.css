@@ -1,0 +1,351 @@
+/* ============================================================== Liquid Glass
+ * One material, three strengths: the bottom nav bar (full), its sliding lens (raised droplet),
+ * and a quieter version for top-bar icon buttons, the floating CTA and sheets.
+ *
+ * Layering (so WebKit never breaks):
+ *   every engine      tint + backdrop blur/saturate + specular rim + inner edge shadow + drop shadow
+ *   Chromium (.lg-refract on <html>, set by glass.ts) adds an SVG feDisplacementMap rim refraction
+ *   prefers-reduced-transparency: solid, high-contrast surfaces, no backdrop work at all
+ * The nav itself carries no backdrop-filter/opacity/filter: those would make it a backdrop root and
+ * the lens could then only see the bar, not the page behind it.
+ */
+:root {
+  --lg-tint: rgba(34, 24, 58, 0.5);
+  --lg-tint-2: rgba(255, 255, 255, 0.07);
+  --lg-blur: blur(14px) saturate(1.8) brightness(0.92);
+  --lg-rim-hi: rgba(255, 255, 255, 0.62);
+  --lg-rim-lo: rgba(255, 255, 255, 0.1);
+  --lg-ink: #f4efff;
+  --lg-accent: #ffc45f;
+}
+
+/* ---------------------------------------------------------------- the bar */
+nav.bottom-nav.lg-live {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-radius: 999px;
+  padding: 6px;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transform-origin: 50% 100%;
+  transition: transform 0.42s cubic-bezier(0.25, 1.35, 0.45, 1);
+}
+.lg-bar {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 46%, rgba(0, 0, 0, 0.06)),
+    var(--lg-tint);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.35),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
+    inset 0 0 14px rgba(255, 255, 255, 0.05),
+    inset 0 -10px 18px -10px rgba(10, 4, 24, 0.35),
+    0 10px 28px rgba(6, 2, 16, 0.45),
+    0 2px 6px rgba(6, 2, 16, 0.25);
+}
+/* specular rim: a 1px gradient border, brightest top-left, a fainter kick bottom-right */
+.lg-bar::before,
+.lg-lens::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, var(--lg-rim-hi), rgba(255, 255, 255, 0.16) 28%, var(--lg-rim-lo) 52%, rgba(255, 255, 255, 0.08) 70%, rgba(255, 255, 255, 0.34));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+/* soft sheen across the top half, like light pooling in a droplet */
+.lg-bar::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 1px;
+  height: min(45%, 26px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- the lens */
+.lg-lens {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: calc((100% - 24px) / 3);
+  height: calc(100% - 12px);
+  border-radius: 999px;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  background:
+    radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.05));
+  -webkit-backdrop-filter: saturate(1.6) brightness(1.12);
+  backdrop-filter: saturate(1.6) brightness(1.12);
+  box-shadow:
+    inset 1px 1.5px 1px rgba(255, 255, 255, 0.28),
+    inset -1px -1.5px 1px rgba(255, 255, 255, 0.08),
+    inset 0 0 12px rgba(255, 255, 255, 0.08),
+    0 4px 14px rgba(6, 2, 16, 0.32),
+    0 1px 2px rgba(6, 2, 16, 0.25);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+/* before glass.ts has measured: the CSS guess from the active index */
+.bottom-nav:not(.lg-live) .lg-lens {
+  transform: translateX(calc(6px + var(--i, 0) * 100% + var(--i, 0) * 6px)) translateY(6px);
+}
+.lg-moving .lg-lens,
+.lg-press .lg-lens {
+  background:
+    radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.07));
+  -webkit-backdrop-filter: saturate(1.9) brightness(1.22);
+  backdrop-filter: saturate(1.9) brightness(1.22);
+  box-shadow:
+    inset 1px 1.5px 1px rgba(255, 255, 255, 0.42),
+    inset -1px -1.5px 1px rgba(255, 255, 255, 0.14),
+    inset 0 0 16px rgba(255, 255, 255, 0.14),
+    0 8px 22px rgba(6, 2, 16, 0.38),
+    0 0 0 0.5px rgba(255, 255, 255, 0.2);
+}
+
+/* Chromium: real lens refraction at the rims, layered on the same blur */
+.lg-refract .lg-bar {
+  -webkit-backdrop-filter: blur(12px) saturate(1.8) brightness(0.92) url(#lg-f-bar);
+  backdrop-filter: blur(12px) saturate(1.8) brightness(0.92) url(#lg-f-bar);
+}
+.lg-refract .lg-lens {
+  -webkit-backdrop-filter: url(#lg-f-lens) saturate(1.6) brightness(1.12);
+  backdrop-filter: url(#lg-f-lens) saturate(1.6) brightness(1.12);
+}
+.lg-refract .lg-moving .lg-lens,
+.lg-refract .lg-press .lg-lens {
+  -webkit-backdrop-filter: url(#lg-f-lens-move) saturate(1.9) brightness(1.22);
+  backdrop-filter: url(#lg-f-lens-move) saturate(1.9) brightness(1.22);
+}
+
+/* while the lens travels, the bar drops its own displacement pass: the lens refracts what it
+ * crosses, and two stacked SVG filters re-rendering every frame cost ~20% of frames at 4x throttle */
+.lg-refract .lg-moving .lg-bar {
+  -webkit-backdrop-filter: blur(12px) saturate(1.8) brightness(0.92);
+  backdrop-filter: blur(12px) saturate(1.8) brightness(0.92);
+}
+
+/* ---------------------------------------------------------------- tabs on the glass */
+nav.bottom-nav .nav-btn,
+nav.bottom-nav .nav-btn.on {
+  position: relative;
+  z-index: 2;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  border-radius: 999px;
+  color: var(--lg-ink);
+  text-shadow: 0 1px 2px rgba(10, 4, 24, 0.55);
+  transition: color 0.18s ease, transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+nav.bottom-nav .nav-btn::after,
+nav.bottom-nav .nav-btn.on::after {
+  content: none;
+  display: none;
+}
+nav.bottom-nav .nav-btn svg {
+  filter: drop-shadow(0 1px 1.5px rgba(10, 4, 24, 0.5));
+}
+nav.bottom-nav .nav-btn svg path,
+nav.bottom-nav .nav-btn svg rect,
+nav.bottom-nav .nav-btn.on svg path,
+nav.bottom-nav .nav-btn.on svg rect {
+  fill: currentColor;
+}
+nav.bottom-nav:not(.lg-live) .nav-btn.on,
+nav.bottom-nav.lg-live .nav-btn.lg-hot {
+  color: var(--lg-accent);
+}
+nav.bottom-nav .nav-btn:active {
+  transform: none;
+}
+nav.bottom-nav.lg-press .nav-btn.lg-hot {
+  transform: scale(1.06);
+}
+nav.bottom-nav .nav-btn:focus-visible {
+  outline: 2px solid var(--lg-accent);
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  nav.bottom-nav .nav-btn:not(.lg-hot):hover {
+    color: #fff;
+  }
+}
+
+/* iOS 26: the bar condenses while you scroll down, comes back when you scroll up (portrait only;
+ * 0.9 x 52 px keeps every tab above the 44 px target) */
+nav.bottom-nav.lg-mini {
+  transform: translateX(-50%) scale(0.9);
+}
+
+/* the scroll-edge scrim behind the bar: lighter, so the glass has something to refract */
+.screen.has-nav::after {
+  background: linear-gradient(180deg, rgba(18, 12, 31, 0) 0%, rgba(18, 12, 31, 0.32) 50%, rgba(18, 12, 31, 0.62) 100%);
+}
+
+/* short landscape: the bar is a vertical rail; the lens slides vertically, no condensing */
+@media (orientation: landscape) and (max-height: 500px) {
+  nav.bottom-nav.lg-live {
+    border-radius: 28px;
+    padding: 5px;
+    transform: translateY(-50%);
+  }
+  nav.bottom-nav.lg-mini {
+    transform: translateY(-50%);
+  }
+  nav.bottom-nav .nav-btn,
+  nav.bottom-nav .nav-btn.on,
+  .lg-lens {
+    border-radius: 22px;
+  }
+  .bottom-nav:not(.lg-live) .lg-lens {
+    transform: translate(5px, calc(5px + var(--i, 0) * 62px));
+  }
+}
+
+/* ---------------------------------------------------------------- quieter glass elsewhere */
+/* round top-bar icon buttons (settings, back, sound) */
+.screen .top-bar .icon-btn,
+.screen .icon-btn.sound-btn,
+.screen .home-band .icon-btn {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 55%),
+    rgba(36, 25, 62, 0.66);
+  border: 0;
+  border-radius: 999px;
+  -webkit-backdrop-filter: blur(10px) saturate(1.7);
+  backdrop-filter: blur(10px) saturate(1.7);
+  box-shadow:
+    inset 1px 1.5px 0.5px rgba(255, 255, 255, 0.4),
+    inset -1px -1.5px 1px rgba(255, 255, 255, 0.1),
+    inset 0 0 10px rgba(255, 255, 255, 0.06),
+    0 6px 16px rgba(6, 2, 16, 0.35);
+  transition: transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1), box-shadow 0.15s ease;
+}
+.screen .top-bar .icon-btn:active,
+.screen .icon-btn.sound-btn:active,
+.screen .home-band .icon-btn:active {
+  transform: scale(1.08);
+  box-shadow:
+    inset 1px 1.5px 0.5px rgba(255, 255, 255, 0.55),
+    inset -1px -1.5px 1px rgba(255, 255, 255, 0.16),
+    inset 0 0 14px rgba(255, 255, 255, 0.14),
+    0 8px 20px rgba(6, 2, 16, 0.4);
+}
+
+/* the floating CTA: a glass rim on the button, no extra box */
+.sticky-cta .btn-primary {
+  box-shadow:
+    inset 1px 1.5px 0.5px rgba(255, 255, 255, 0.55),
+    inset -1px -1.5px 1px rgba(255, 255, 255, 0.18),
+    0 3px 0 #a8551a,
+    0 10px 26px rgba(6, 2, 16, 0.45);
+}
+
+/* sheets: a translucent glass card over the dimmed screen */
+.sheet-wrap .sheet.card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 30%),
+    linear-gradient(180deg, rgba(58, 42, 92, 0.9) 0%, rgba(38, 27, 64, 0.92) 60%, rgba(32, 22, 54, 0.94) 100%);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 1px 1.5px 0.5px rgba(255, 255, 255, 0.22),
+    inset 0 0 20px rgba(255, 255, 255, 0.04),
+    0 24px 60px rgba(6, 2, 16, 0.6);
+}
+
+/* ---------------------------------------------------------------- reduced motion: instant states */
+.reduced nav.bottom-nav.lg-live,
+.reduced nav.bottom-nav .nav-btn,
+.reduced .lg-lens,
+.reduced .screen .top-bar .icon-btn {
+  transition: none;
+}
+.reduced nav.bottom-nav.lg-press .nav-btn.lg-hot,
+.reduced .screen .top-bar .icon-btn:active {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  nav.bottom-nav.lg-live,
+  nav.bottom-nav .nav-btn,
+  .lg-lens {
+    transition: none;
+  }
+  nav.bottom-nav.lg-press .nav-btn.lg-hot {
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- reduced transparency: solid, high contrast */
+@media (prefers-reduced-transparency: reduce) {
+  .lg-bar,
+  .lg-refract .lg-bar,
+  .lg-refract .lg-moving .lg-bar {
+    background: #1d1433;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 0 0 1.5px #8f7fc0, 0 8px 22px rgba(6, 2, 16, 0.5);
+  }
+  .lg-bar::before,
+  .lg-bar::after,
+  .lg-lens::before {
+    display: none;
+  }
+  .lg-lens,
+  .lg-moving .lg-lens,
+  .lg-press .lg-lens,
+  .lg-refract .lg-lens,
+  .lg-refract .lg-moving .lg-lens {
+    background: #3b2a63;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 0 0 1px #a89ad6;
+  }
+  nav.bottom-nav .nav-btn,
+  nav.bottom-nav .nav-btn svg {
+    text-shadow: none;
+    filter: none;
+  }
+  nav.bottom-nav.lg-live .nav-btn {
+    color: #fff;
+  }
+  .screen.has-nav::after {
+    background: linear-gradient(180deg, rgba(18, 12, 31, 0) 0%, #120c1f 55%);
+  }
+  .screen .top-bar .icon-btn,
+  .screen .icon-btn.sound-btn,
+  .screen .home-band .icon-btn {
+    background: #2c2049;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 0 0 1.5px #8f7fc0;
+  }
+  .sheet-wrap .sheet.card {
+    background: #2a1e46;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

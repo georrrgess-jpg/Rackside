@@ -9,3 +9,4 @@ import './studio';
 import './rivalfiles';
 import './breaklab';
 import './versus';
+import './story';

@@ -189,47 +189,48 @@ def _mix(parts, total):
 
 
 def win():
-    """The title motif (C5 A4 Bb4 D5 C5) on EP over Fmaj9, vibes doubling the last note."""
-    beat = 0.2
-    parts = [(0, synth.epiano(m, 1.6, 0.5, 0.8) * 0.5) for m in (53, 57, 60, 64)]
+    """The title motif (C5 A4 Bb4 D5 C5) on felt EP over Fmaj9, soft vibes doubling the last note.
+    V9: rebuilt on the calmer score voices (felt EP, yarn-mallet vibes) so it matches the music."""
+    beat = 0.22
+    parts = [(k * 0.012, synth.felt_ep(m, 1.8, 0.45, 0.5) * 0.5) for k, m in enumerate((53, 57, 60, 64))]
     for i, (m, d) in enumerate([(72, 0.5), (69, 0.5), (70, 1), (74, 1.5), (72, 3)]):
         on = sum([0.5, 0.5, 1, 1.5][:i]) * beat
-        parts.append((on, synth.epiano(m, d * beat, 0.75, 1.0)))
-    parts.append((4 * beat - 0.004, synth.vibes(84, 0.6, 0.55) * 0.5))
+        parts.append((on, synth.felt_ep(m, d * beat, 0.62, 0.6)))
+    parts.append((4 * beat - 0.004, synth.vibes_soft(84, 0.7, 0.5) * 0.5))
     return _fade_out(_mix(parts, 2.4), 120)
 
 
 def loss():
-    """A gentle descending close: Dm9 down to Bbmaj7, EP only."""
+    """A gentle descending close: Dm9 down to Bbmaj7, felt EP and round bass."""
     parts = []
     for i, ch in enumerate([(62, 65, 69, 72), (58, 62, 65, 69)]):
         for k, m in enumerate(ch):
-            parts.append((i * 0.42 + k * 0.012, synth.epiano(m, 0.38 if i == 0 else 1.0, 0.45, 0.6) * 0.5))
-    parts.append((0.0, synth.bass(38, 0.4, 0.5) * 0.7))
-    parts.append((0.42, synth.bass(34, 1.0, 0.5) * 0.7))
+            parts.append((i * 0.45 + k * 0.014, synth.felt_ep(m, 0.4 if i == 0 else 1.0, 0.42, 0.45) * 0.5))
+    parts.append((0.0, synth.round_bass(38, 0.42, 0.5) * 0.7))
+    parts.append((0.45, synth.round_bass(34, 1.0, 0.5) * 0.7))
     return _fade_out(_mix(parts, 2.0), 150)
 
 
 def unlock():
-    """Rising vibraphone arpeggio with a soft EP bed."""
-    parts = [(i * 0.075, synth.vibes(m, 0.5, 0.6) * 0.8) for i, m in enumerate((69, 72, 76, 79, 84))]
-    parts += [(0.3, synth.epiano(m, 0.8, 0.4, 0.6) * 0.35) for m in (60, 64, 67, 71)]
+    """Rising soft-vibraphone arpeggio with a felt EP bed."""
+    parts = [(i * 0.08, synth.vibes_soft(m, 0.5, 0.55) * 0.8) for i, m in enumerate((69, 72, 76, 79, 84))]
+    parts += [(0.3, synth.felt_ep(m, 0.8, 0.4, 0.45) * 0.35) for m in (60, 64, 67, 71)]
     return _fade_out(_mix(parts, 1.6), 150)
 
 
 def cup_title():
-    """Cup win: brushed swell, Fmaj9 on EP, the motif in full, vibes resolve an octave up."""
+    """Cup win: a soft brush swell, Fmaj9 on felt EP, the motif in full, vibes resolve an octave up."""
     rng = np.random.default_rng(RNG_SEED + 9)
-    beat = 0.22
-    parts = [(0, synth.brush_swish(0.8, rng, 0.5) * 0.6), (0, synth.kick(0.6, rng) * 0.5)]
-    parts += [(0, synth.bass(41, 2.6, 0.7) * 0.7)]
-    parts += [(k * 0.01, synth.epiano(m, 2.6, 0.55, 0.8) * 0.45) for k, m in enumerate((57, 60, 64, 67))]
+    beat = 0.24
+    parts = [(0, synth.soft_brush(0.8, rng, 0.8) * 0.9), (0, synth.soft_kick(0.6, rng) * 0.5)]
+    parts += [(0, synth.round_bass(41, 2.6, 0.7) * 0.7)]
+    parts += [(k * 0.012, synth.felt_ep(m, 2.6, 0.5, 0.5) * 0.45) for k, m in enumerate((57, 60, 64, 67))]
     on = 0.0
     for m, d in [(72, 0.5), (69, 0.5), (70, 1), (74, 1.5), (77, 4)]:
-        parts.append((on, synth.epiano(m, d * beat, 0.8, 1.0)))
+        parts.append((on, synth.felt_ep(m, d * beat, 0.66, 0.6)))
         on += d * beat
     for i, m in enumerate((77, 81, 84, 88)):
-        parts.append((3.5 * beat + i * 0.08, synth.vibes(m, 1.2, 0.55) * 0.45))
+        parts.append((3.5 * beat + i * 0.09, synth.vibes_soft(m, 1.2, 0.5) * 0.45))
     return _fade_out(_mix(parts, 3.4), 200)
 
 
@@ -259,10 +260,10 @@ def build_all():
         ('foul', foul, -11),
         ('clock', clock, -15),
         ('invalid', invalid, -15),
-        ('win', win, -6),
-        ('loss', loss, -9),
-        ('unlock', unlock, -8),
-        ('cup-title', cup_title, -5),
+        ('win', win, -7.5),
+        ('loss', loss, -10),
+        ('unlock', unlock, -9),
+        ('cup-title', cup_title, -6.5),
     ]
     out = []
     for fid, fn, peak in fx:

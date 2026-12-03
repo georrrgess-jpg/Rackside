@@ -231,7 +231,7 @@ def felt_ep(midi, dur, vel, tone=0.6, detune=0.0):
     tau = 2.4 * (261.6 / f) ** 0.4
     env = (1 - np.exp(-t / 0.006)) * np.exp(-t / tau)
     env = _release(env, dur, 0.32)
-    idx = (0.25 + 0.85 * vel * tone) * np.exp(-t / 0.22) + 0.10 + 0.06 * tone
+    idx = (0.6 + 1.1 * vel * tone) * np.exp(-t / 0.28) + 0.42 + 0.16 * tone
     mod = idx * np.sin(2 * np.pi * f * t)
     car = np.sin(2 * np.pi * f * t + mod)
     car2 = np.sin(2 * np.pi * f * 1.0011 * t + 0.5 * mod)
@@ -242,7 +242,7 @@ def felt_ep(midi, dur, vel, tone=0.6, detune=0.0):
     felt = 0.05 * vel * np.sin(2 * np.pi * min(420.0, f * 1.5) * t) * np.exp(-t / 0.018)
     x = (0.7 * car + 0.3 * car2) * env + (tine + felt) * (1 - np.exp(-t / 0.002))
     x = np.tanh(1.1 * x) / np.tanh(1.1)  # symmetric and light: warmth, not bark
-    x = _lp2(x, 1500 + 1500 * vel * tone + 0.6 * f)
+    x = _lp2(x, 1900 + 2200 * vel * tone + 0.8 * f)
     # a breath of tremolo, like a Suitcase amp turned almost off
     x *= 1 - 0.06 * (0.5 + 0.5 * np.sin(2 * np.pi * 4.2 * t + midi))
     return x * (0.38 + 0.62 * vel)
@@ -257,11 +257,11 @@ def round_bass(midi, dur, vel, rng=None):
     t = _t(n)
     env = (1 - np.exp(-t / 0.008)) * np.exp(-t / 1.6)
     env = _release(env, dur, 0.09)
-    x = (np.sin(2 * np.pi * f * t) + 0.32 * np.sin(4 * np.pi * f * t) * np.exp(-t / 0.9)
-         + 0.12 * np.sin(6 * np.pi * f * t) * np.exp(-t / 0.4) + 0.04 * np.sin(8 * np.pi * f * t) * np.exp(-t / 0.2))
+    x = (0.85 * np.sin(2 * np.pi * f * t) + 0.46 * np.sin(4 * np.pi * f * t) * np.exp(-t / 1.0)
+         + 0.17 * np.sin(6 * np.pi * f * t) * np.exp(-t / 0.45) + 0.05 * np.sin(8 * np.pi * f * t) * np.exp(-t / 0.2))
     thumb = 0.10 * vel * np.sin(2 * np.pi * f * 2 * t) * np.exp(-t / 0.03)
     x = np.tanh(1.1 * (x + thumb) * env)
-    x = _lp2(x, 520 + 260 * vel)
+    x = _lp2(x, 600 + 300 * vel)
     return x * (0.5 + 0.5 * vel)
 
 
@@ -271,8 +271,8 @@ def soft_kick(vel, rng):
     t = _t(n)
     f = 48 + 42 * np.exp(-t / 0.03)
     ph = 2 * np.pi * np.cumsum(f) / SR
-    x = np.sin(ph) * np.exp(-t / 0.17)
-    knock = np.sin(2 * np.pi * 118 * t) * np.exp(-t / 0.035) * 0.35
+    x = 0.8 * np.sin(ph) * np.exp(-t / 0.15)
+    knock = np.sin(2 * np.pi * 118 * t) * np.exp(-t / 0.035) * 0.4
     thud = _lp2(rng.standard_normal(n), 600) * np.exp(-t / 0.006) * 0.12
     return np.tanh(1.2 * (x + knock + thud)) * (0.3 + 0.7 * vel)
 
@@ -281,10 +281,10 @@ def rim(vel, rng):
     """Cross-stick: a few woody modes under 2 kHz with a short low-passed tick."""
     n = int(0.16 * SR)
     t = _t(n)
-    x = (np.sin(2 * np.pi * 510 * t) * np.exp(-t / 0.028) * 0.8 + np.sin(2 * np.pi * 1180 * t) * np.exp(-t / 0.016) * 0.45
-         + np.sin(2 * np.pi * 1730 * t) * np.exp(-t / 0.009) * 0.25)
-    tick = _lp2(_highpass(rng.standard_normal(n), 400), 2600) * np.exp(-t / 0.004) * 0.35
-    return _lp2(x + tick, 3000) * (0.2 + 0.8 * vel) * 0.45
+    x = (np.sin(2 * np.pi * 510 * t) * np.exp(-t / 0.028) * 0.8 + np.sin(2 * np.pi * 1180 * t) * np.exp(-t / 0.014) * 0.32
+         + np.sin(2 * np.pi * 1730 * t) * np.exp(-t / 0.007) * 0.1)
+    tick = _lp2(_highpass(rng.standard_normal(n), 400), 2200) * np.exp(-t / 0.004) * 0.3
+    return _lp2(x + tick, 2400) * (0.2 + 0.8 * vel) * 0.45
 
 
 def soft_snare(vel, rng):
