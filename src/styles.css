@@ -2676,7 +2676,7 @@ textarea {
 }
 .slider-row input[type='range'] {
   width: 100%;
-  min-height: 32px;
+  min-height: 44px;
 }
 .slider-row output {
   text-align: right;

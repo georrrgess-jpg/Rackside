@@ -7,7 +7,7 @@
 .vs-lead { margin: 0; font-size: 15px; line-height: 1.45; }
 .vs-names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .vs-names label { display: grid; gap: 4px; font-size: 14px; color: var(--lav); }
-.vs-names input { font: 600 16px var(--ui); color: var(--cream); background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.vs-names input { font: 600 16px var(--ui); color: var(--cream); background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; min-height: 44px; }
 .vs-names input:focus-visible { outline: 2px solid var(--turq); outline-offset: 1px; }
 .vs-field { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
 .vs-field legend { font: 700 15px/1.2 var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--lav); padding: 0; margin-bottom: 6px; }

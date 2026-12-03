@@ -157,6 +157,17 @@
   width: 16px;
   height: 16px;
 }
+/* 32px badge and wallet pill keep a 44px hit area */
+.up-next .un-badge,
+.screen .wallet .coin-btn {
+  position: relative;
+}
+.up-next .un-badge::after,
+.screen .wallet .coin-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
 .up-next .un-badge.quiet {
   border-color: var(--edge);
   background: rgba(23, 17, 39, 0.45);
