@@ -491,6 +491,7 @@ export class MatchController {
 
   layout(): void {
     if (!this.root) return;
+    this.stripLenCache = 0;
     const r = this.root.getBoundingClientRect();
     const portrait = r.height >= r.width;
     const hand = this.settings().hand;
@@ -1935,6 +1936,7 @@ export class MatchController {
     sfx.unlock();
     if (this.phase !== 'aim' || !this.playerTurn() || this.paused || this.drag) return;
     this.els.strip.setPointerCapture(e.pointerId);
+    this.stripLenCache = 0;
     this.drag = { kind: 'power', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: e.clientY };
     if (this.settings().input === 'shoot') this.setPowerFromY(e.clientY);
     this.updatePower();
@@ -1972,9 +1974,12 @@ export class MatchController {
     this.updatePower();
   }
 
+  /** strip length in CSS px, measured once per layout / gesture (a rect read every frame forced a layout after each HUD write) */
+  private stripLenCache = 0;
   private stripLen(): number {
+    if (this.stripLenCache > 0) return this.stripLenCache;
     const r = this.els.strip.getBoundingClientRect();
-    return Math.max(60, r.height - 22);
+    return (this.stripLenCache = Math.max(60, r.height - 22));
   }
   private pullPower(clientY: number, from?: { y0: number }): number {
     const d = from ?? this.drag;

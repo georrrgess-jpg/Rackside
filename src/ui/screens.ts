@@ -14,6 +14,7 @@ import type { SaveData, ResultSummary } from '../game/save';
 import { art, bg, toBlobUrl } from '../art';
 import { icon } from './icons';
 import { cueSvg } from './cue';
+import { menuBusy } from './fx';
 import { slot } from './plugins';
 import { BALL_COLORS } from '../render/balls';
 import { DAILY, chestReady, chestCoins, questText } from '../game/daily';
@@ -483,21 +484,70 @@ export function itemState(s: SaveData, it: Item): St {
 }
 
 const TRIM_PREVIEW = new Map<string, string>();
+const TRIM_PENDING = new Map<string, Item>();
+let trimTimer = 0;
 /** the same baked material the table uses, so preview and play match */
-function trimPreview(it: Item): string {
+function bakeTrimPreview(it: Item): string {
   let u = TRIM_PREVIEW.get(it.id);
-  if (!u) {
-    try {
-      const c = it.colors!;
-      const cv = bakeTable(0.5, { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia, sight: it.sight, cap: it.cap } });
-      // a blob: URL keeps the multi-hundred-KB PNG out of every Club render's HTML string
-      u = toBlobUrl(cv.toDataURL('image/png'));
-    } catch {
-      u = '';
-    }
-    TRIM_PREVIEW.set(it.id, u);
+  if (u !== undefined) return u;
+  try {
+    const c = it.colors!;
+    const cv = bakeTable(0.5, { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia, sight: it.sight, cap: it.cap } });
+    // a blob: URL keeps the multi-hundred-KB PNG out of every Club render's HTML string
+    u = toBlobUrl(cv.toDataURL('image/png'));
+  } catch {
+    u = '';
   }
+  TRIM_PREVIEW.set(it.id, u);
+  return u;
+}
+/**
+ * Baking a trim preview (a table render plus a PNG encode) used to run inside the Club/Shop render, a
+ * 100+ ms stall on the first visit. A screen now draws the card with a plain felt colour and the baked
+ * image is swapped in from idle time, one trim per task; prewarmTrimArt() does the same ahead of time.
+ */
+function pumpTrims(): void {
+  trimTimer = 0;
+  // never during a match or the intro: those frames belong to the table
+  if (typeof document !== 'undefined' && document.querySelector('.match, .title-screen')) {
+    trimTimer = window.setTimeout(pumpTrims, 2000);
+    return;
+  }
+  // an ahead-of-time bake waits out a tab switch; one a visible card is waiting for does not
+  if (menuBusy() && !document.querySelector('.trim-sw[data-trim]')) {
+    trimTimer = window.setTimeout(pumpTrims, 900);
+    return;
+  }
+  const next = TRIM_PENDING.entries().next();
+  if (next.done) return;
+  const [id, it] = next.value;
+  TRIM_PENDING.delete(id);
+  const u = bakeTrimPreview(it);
+  if (u) {
+    document.querySelectorAll<HTMLElement>('.trim-sw[data-trim]').forEach((el) => {
+      if (el.dataset.trim === id) el.style.backgroundImage = `url('${u}')`;
+    });
+  }
+  if (TRIM_PENDING.size) queueTrims();
+}
+function queueTrims(): void {
+  if (trimTimer || typeof window === 'undefined') return;
+  const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  trimTimer = ric ? ric(pumpTrims, { timeout: 400 }) : window.setTimeout(pumpTrims, 40);
+}
+/** bake the Club's trim previews in idle time so a first visit finds them ready */
+export function prewarmTrimArt(items: readonly Item[]): void {
+  for (const it of items) if (it.slot === 'trim' && !TRIM_PREVIEW.has(it.id)) TRIM_PENDING.set(it.id, it);
+  if (TRIM_PENDING.size) queueTrims();
+}
+function trimPreview(it: Item): string {
+  const u = TRIM_PREVIEW.get(it.id);
   // a close-up of one corner: rail material, pocket cap and sights are what trim changes
+  if (u === undefined) {
+    TRIM_PENDING.set(it.id, it);
+    queueTrims();
+    return `<span class="trim-sw full" data-trim="${esc(it.id)}" style="background-color:#137d73" role="img" aria-label="${esc(it.name)} table trim"></span>`;
+  }
   return u ? `<span class="trim-sw full" style="background-image:url('${u}')" role="img" aria-label="${esc(it.name)} table trim"></span>` : `<span class="felt-sw" style="background:#137d73;border-color:${it.colors?.wood}"></span>`;
 }
 

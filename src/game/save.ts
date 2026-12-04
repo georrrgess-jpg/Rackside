@@ -633,18 +633,21 @@ export function load(store: Store): LoadResult {
 }
 
 /** Atomic single-key write. The previous good save becomes the backup. */
-export function persist(store: Store, s: SaveData): boolean {
-  const json = JSON.stringify(s);
+/** the JSON this module last wrote or verified: a read-back equal to it needs no re-parse before it becomes the backup */
+let lastGood = '';
+export function persist(store: Store, s: SaveData, json: string = JSON.stringify(s)): boolean {
   const prev = store.read(SAVE_KEY);
   if (prev && prev !== json) {
     try {
-      JSON.parse(prev);
+      if (prev !== lastGood) JSON.parse(prev);
       store.write(BACKUP_KEY, prev);
     } catch {
       /* do not back up a corrupt save */
     }
   }
-  return store.write(SAVE_KEY, json);
+  const ok = store.write(SAVE_KEY, json);
+  if (ok) lastGood = json;
+  return ok;
 }
 
 export function exportSave(s: SaveData): string {

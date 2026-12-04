@@ -131,3 +131,14 @@ The table was sized once from the space available when the match opened. If that
 - **Interface items not done:** a left navigation rail on desktop, Versus as a sheet, power percentage shown in the handle, a larger spin control, and the full split of the CSS into separate files.
 - **On a 320–390 px scoreboard**, a very long player name still ends in an ellipsis after shrinking.
 - **Live saves** are still written on the strike frame. Deferring the write would save mid-roll positions.
+
+## Follow-up: Shop redesign and lag fixes
+
+**Shop.** Rarity tiers (common/rare/epic/legendary by price) with a per-item accent colour, lit art stage (spotlight, rays, floor glow, sparkles, glint), per-slot icon treatments, a sticky icon tab bar, a spotlight hero card, and a "can afford" filter. Layout sweep: 54 states, 0 findings.
+
+**Lag (measured at 4x CPU throttle, 390x844, emulation only).**
+- Foul messages wrapped to two lines and resized the table, forcing a full table re-bake. The portrait status line is now fixed height. Worst shot-time frames dropped from 200-300 ms to about 33-67 ms.
+- Trim previews, ball-set swatches and the cue prewarm no longer run inside the tab-switch render. First visit: Club 331-409 -> 140-210 ms, Shop 797-862 -> 441-578 ms.
+- Cached strip length and reduced-motion query; one JSON serialisation per save.
+
+Not tested on a real phone or at the 3x High setting.

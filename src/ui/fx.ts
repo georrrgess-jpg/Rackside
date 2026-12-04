@@ -26,13 +26,21 @@ export function screenDir(from: string, to: string): Dir {
   return 'fade';
 }
 
+/** when a menu screen last changed: background art builders (idle prewarm) hold off while the player is navigating */
+let lastNav = -1e9;
+export const menuBusy = (): boolean => performance.now() - lastNav < 900;
+
 /** slide/fade a freshly rendered menu screen in (≈220 ms, CSS-driven); fixed bars stay put */
 export function enterScreen(root: HTMLElement, reduced: boolean, dir: Dir = 'fade'): void {
+  lastNav = performance.now();
   if (reduced) return;
   const sc = root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
   if (!sc) return;
-  sc.classList.remove('enter', 'enter-fwd', 'enter-back', 'enter-left', 'enter-right', 'enter-rise', 'enter-fade');
-  void sc.offsetWidth;
+  // a freshly rendered screen has no animation class to restart: skip the synchronous layout the reflow forced
+  if (sc.classList.contains('enter')) {
+    sc.classList.remove('enter', 'enter-fwd', 'enter-back', 'enter-left', 'enter-right', 'enter-rise', 'enter-fade');
+    void sc.offsetWidth;
+  }
   sc.classList.add('enter', `enter-${dir}`);
   window.setTimeout(() => sc.classList.remove('enter', `enter-${dir}`), 320);
 }
@@ -86,8 +94,10 @@ export function tabFade(root: HTMLElement, reduced: boolean): void {
   if (reduced) return;
   const sc = root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
   if (!sc) return;
-  sc.classList.remove('tabfade');
-  void sc.offsetWidth;
+  if (sc.classList.contains('tabfade')) {
+    sc.classList.remove('tabfade');
+    void sc.offsetWidth;
+  }
   sc.classList.add('tabfade');
   window.setTimeout(() => sc.classList.remove('tabfade'), 260);
 }

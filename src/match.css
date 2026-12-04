@@ -1073,3 +1073,13 @@
     animation: none;
   }
 }
+
+/* The status line keeps one fixed height in portrait. A two-line message ("Mia fouled: ...") used to grow
+ * it by 9px, which shrank the table slot and forced a full table re-bake and ball-sprite rebuild (an
+ * ~100-200 ms hitch at every foul turn change). A taller chip now overflows its box instead of resizing it. */
+.match.v5.portrait > .mt-status {
+  height: 38px;
+  min-height: 38px;
+  box-sizing: border-box;
+  overflow: visible;
+}

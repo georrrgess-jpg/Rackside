@@ -1,5 +1,6 @@
 import type { Item } from '../game/data';
 import { cueMarkup, cueTier, cueBuildOf, CUE_SECTIONS } from '../render/cuemodel';
+import { menuBusy } from './fx';
 
 const DEFAULT_COLORS = { butt: '#5a3420', wrap: '#2a1810', shaft: '#e9c98f', accent: '#c48a4a' };
 const GEOM = { len: 400, tipHalf: 3.6, buttHalf: 11, pad: 3 };
@@ -114,13 +115,24 @@ export function drawCueInspect(ctx: CanvasRenderingContext2D, it: Item, x: numbe
 export function prewarmCueArt(items: readonly Item[]): void {
   const todo = items.filter((it) => it.slot === 'cue' && !BITMAP.has(it.id));
   if (!todo.length) return;
-  const idle: (cb: () => void) => void =
-    typeof requestIdleCallback === 'function' ? (cb) => requestIdleCallback(cb, { timeout: 1500 }) : (cb) => setTimeout(cb, 60);
+  type Idle = { didTimeout: boolean; timeRemaining(): number };
+  const idle: (cb: (d?: Idle) => void) => void =
+    typeof requestIdleCallback === 'function' ? (cb) => requestIdleCallback(cb, { timeout: 4000 }) : (cb) => setTimeout(cb, 60);
   // SVG images rasterise on the main thread wherever they are shown; a bitmap copy decodes off-thread
-  const step = (): void => {
+  const step = (d?: Idle): void => {
     // never during a match or the title: those frames belong to the table
     if (document.querySelector('.match, .title-screen')) {
       setTimeout(() => idle(step), 2000);
+      return;
+    }
+    if (menuBusy()) {
+      setTimeout(() => idle(step), 900);
+      return;
+    }
+    // one cue costs a few ms of main thread: only start it when the browser says the frame has room
+    // (a tab switch or scroll in progress leaves none), and fall back to the deadline after a few retries
+    if (d && !d.didTimeout && d.timeRemaining() < 6) {
+      idle(step);
       return;
     }
     const it = todo.shift();

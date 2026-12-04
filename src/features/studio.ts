@@ -900,25 +900,60 @@ export const __studio = { ui };
 
 // Club decor tiles: paint each ball-set swatch (1, 10, 8) with the real ball renderer after any screen render
 registerHook('screen-render', () => paintBallSwatches(document));
-/** paint every ball-set swatch canvas under `root` (also used by sheets inserted after a render) */
-export function paintBallSwatches(root: ParentNode): void {
-  const cvs = root.querySelectorAll<HTMLCanvasElement>('canvas.ball-sw-cv[data-set]');
-  if (!cvs.length) return;
+/**
+ * Paint every ball-set swatch canvas under `root` (also used by sheets inserted after a render).
+ * Painting builds a sprite sheet per ball set the first time (tens of ms each), so it runs from animation
+ * frames, two canvases at a time, after the screen is already showing, instead of inside the tab switch.
+ */
+const swatchDone = new WeakMap<HTMLCanvasElement, string>();
+const SW_BALLS = [1, 10, 8];
+/** one queued swatch and how many of its balls are already drawn */
+let swatchQueue: { cv: HTMLCanvasElement; k: number }[] = [];
+let swatchRaf = 0;
+/** draw the next ball of a swatch (a new ball set's first ball can take tens of ms to build, so one per frame) */
+function paintSwatchBall(job: { cv: HTMLCanvasElement; k: number }): boolean {
+  const { cv } = job;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  for (const cv of cvs) {
-    const w = 78;
-    const h = 26;
+  const w = 78;
+  const h = 26;
+  const g = cv.getContext('2d');
+  if (!g) return true;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (job.k === 0) {
     if (cv.width !== w * dpr) {
       cv.width = w * dpr;
       cv.height = h * dpr;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    const g = cv.getContext('2d');
-    if (!g) continue;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    const set = item(cv.dataset.set!) ?? null;
-    [1, 10, 8].forEach((n, k) => drawBallPreview(g, set, n, 13 + k * 26, 13, 11.5, undefined, { shadow: false }));
   }
+  drawBallPreview(g, item(cv.dataset.set ?? '') ?? null, SW_BALLS[job.k], 13 + job.k * 26, 13, 11.5, undefined, { shadow: false });
+  job.k++;
+  if (job.k < SW_BALLS.length) return false;
+  swatchDone.set(cv, cv.dataset.set ?? '');
+  return true;
+}
+function pumpSwatches(): void {
+  swatchRaf = 0;
+  while (swatchQueue.length) {
+    const job = swatchQueue[0];
+    if (!job.cv.isConnected || swatchDone.get(job.cv) === (job.cv.dataset.set ?? '')) {
+      swatchQueue.shift();
+      continue;
+    }
+    if (paintSwatchBall(job)) swatchQueue.shift();
+    break;
+  }
+  if (swatchQueue.length) swatchRaf = requestAnimationFrame(pumpSwatches);
+}
+export function paintBallSwatches(root: ParentNode): void {
+  const cvs = root.querySelectorAll<HTMLCanvasElement>('canvas.ball-sw-cv[data-set]');
+  if (!cvs.length) return;
+  for (const cv of cvs) {
+    if (swatchDone.get(cv) === cv.dataset.set || swatchQueue.some((j) => j.cv === cv)) continue;
+    swatchQueue.push({ cv, k: 0 });
+  }
+  if (swatchQueue.length && !swatchRaf) swatchRaf = requestAnimationFrame(pumpSwatches);
 }
 
 /** a still of the player's table with `pv` tried on (the Pro Shop's product sheet uses the Studio stage) */

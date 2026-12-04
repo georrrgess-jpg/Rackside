@@ -2,7 +2,7 @@ import { makeStore, load, persist, Store, SaveData, LiveMatch, newSave, exportSa
 import { settleRack, settleLesson, settleNight, buy, equip, unequip, pin, isVenueOpen, clone } from './game/economy';
 import { rival, venue, VENUES, LESSONS, ITEMS, item, cup as getCup, cupRival, night, encounterById } from './game/data';
 import { MatchController, Host, StartOpts } from './game/controller';
-import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, dailySheet, CareerUi, ClubUi } from './ui/screens';
+import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, dailySheet, CareerUi, ClubUi, prewarmTrimArt } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
 import { enterScreen, animateResults, screenDir, closeSheetAnimated, tabFade, softFocus, watchKeyboardFocus, revealSelectedChip } from './ui/fx';
 import { Title } from './ui/title';
@@ -107,7 +107,10 @@ export class App implements Host {
         }
         this.title = null;
         // build the Club's cue artwork in idle time once the menu is up (never during the intro)
-        setTimeout(() => prewarmCueArt(ITEMS), 1500);
+        setTimeout(() => {
+          prewarmCueArt(ITEMS);
+          prewarmTrimArt(ITEMS);
+        }, 1500);
       },
     });
     // runs during the intro, so a save from another device is in place before the menu is seen
@@ -129,9 +132,10 @@ export class App implements Host {
     return this.data;
   }
   persist(): void {
-    persist(this.store, this.data);
-    // only a real change counts as newer than the cloud copy (pagehide and visibility re-save unchanged data)
+    // one serialisation serves both the store and the change check (this runs on the strike frame)
     const json = JSON.stringify(this.data);
+    persist(this.store, this.data, json);
+    // only a real change counts as newer than the cloud copy (pagehide and visibility re-save unchanged data)
     if (json === this.lastJson) return;
     this.lastJson = json;
     this.store.write(SAVED_AT_KEY, String(Date.now()));
@@ -367,8 +371,10 @@ export class App implements Host {
     const m = this.data.settings.motion;
     if (m === 'reduced') return true;
     if (m === 'full') return false;
-    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    return (this.motionMql ??= window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null)?.matches ?? false;
   }
+  /** one MediaQueryList for the OS reduced-motion flag: the match loop asks several times per frame */
+  private motionMql: MediaQueryList | null = null;
   private applyMotion(): void {
     document.documentElement.classList.toggle('reduced', this.reducedMotion());
   }
