@@ -812,8 +812,9 @@
 }
 
 /* ---------------------------------------------------------------- hold to speed up
- * While the button is held: amber speed lines stream along both sides of the table, the felt
- * edges glow, and the button lights up with chevrons that run. Transform and opacity only. */
+ * While the control is held: layered warp streaks (amber near, cyan far) rush along both sides of the
+ * table, the screen rim glows and breathes, a light bar sweeps the table edge, and the button charges up
+ * with a spinning ring, running chevrons and a 3x badge. Transform and opacity only. */
 .match .ff-fx {
   position: absolute;
   inset: 0;
@@ -821,94 +822,253 @@
   pointer-events: none;
   opacity: 0;
   overflow: hidden;
-  transition: opacity 0.18s ease-out;
-  background: radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(255, 196, 95, 0.2) 100%);
-}
-.match .ff-fx::before,
-.match .ff-fx::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: -50%;
-  width: 22%;
-  background: repeating-linear-gradient(180deg, transparent 0 26px, rgba(255, 226, 160, 0.55) 26px 28px, transparent 28px 62px, rgba(255, 196, 95, 0.35) 62px 63px, transparent 63px 97px);
-  -webkit-mask-image: linear-gradient(90deg, #000, transparent);
-  mask-image: linear-gradient(90deg, #000, transparent);
-  animation: ff-stream 0.42s linear infinite;
-  will-change: transform;
+  transition: opacity 0.22s ease-out;
 }
 .match .ff-fx::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(115% 85% at 50% 50%, transparent 52%, rgba(255, 176, 60, 0.22) 78%, rgba(255, 140, 40, 0.36) 100%);
+  animation: ff-breathe 0.9s ease-in-out infinite alternate;
+}
+.match .ff-fx b {
+  position: absolute;
+  top: 0;
+  bottom: -60%;
+  will-change: transform;
+  -webkit-mask-image: linear-gradient(90deg, #000 5%, transparent);
+  mask-image: linear-gradient(90deg, #000 5%, transparent);
+}
+/* long thin streaks that run along the table: lines (background) cut into dashes (mask), the dashes travel */
+.match .ff-fx b:nth-child(1),
+.match .ff-fx b:nth-child(2) {
+  width: 26%;
+  background: repeating-linear-gradient(90deg, transparent 0 13px, rgba(255, 232, 170, 0.9) 13px 15px, transparent 15px 37px, rgba(255, 190, 80, 0.7) 37px 38px, transparent 38px 58px, rgba(255, 214, 130, 0.85) 58px 61px, transparent 61px 94px);
+  -webkit-mask-image: linear-gradient(90deg, #000 8%, transparent), repeating-linear-gradient(180deg, #000 0 96px, transparent 96px 190px);
+  mask-image: linear-gradient(90deg, #000 8%, transparent), repeating-linear-gradient(180deg, #000 0 96px, transparent 96px 190px);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  animation: ff-stream-a 0.3s linear infinite;
+}
+.match .ff-fx b:nth-child(3),
+.match .ff-fx b:nth-child(4) {
+  width: 18%;
+  background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(120, 236, 255, 0.7) 9px 10px, transparent 10px 31px, rgba(176, 246, 255, 0.5) 31px 32px, transparent 32px 53px);
+  -webkit-mask-image: linear-gradient(90deg, #000 8%, transparent), repeating-linear-gradient(180deg, #000 0 52px, transparent 52px 112px);
+  mask-image: linear-gradient(90deg, #000 8%, transparent), repeating-linear-gradient(180deg, #000 0 52px, transparent 52px 112px);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  animation: ff-stream-b 0.55s linear infinite;
+}
+.match .ff-fx b:nth-child(1),
+.match .ff-fx b:nth-child(3) {
   left: 0;
 }
-.match .ff-fx::after {
+.match .ff-fx b:nth-child(2),
+.match .ff-fx b:nth-child(4) {
   right: 0;
-  transform: scaleX(-1);
-  animation-duration: 0.36s;
+  scale: -1 1;
+  animation-delay: -0.11s;
 }
-@keyframes ff-stream {
+@keyframes ff-stream-a {
+  to {
+    translate: 0 -190px;
+  }
+}
+@keyframes ff-stream-b {
+  to {
+    translate: 0 -112px;
+  }
+}
+@keyframes ff-breathe {
   from {
-    translate: 0 0;
+    opacity: 0.65;
   }
   to {
-    translate: 0 -97px;
+    opacity: 1;
+  }
+}
+/* a soft light bar sweeping down the table, over and over */
+.match .ff-fx u {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 34%;
+  background: linear-gradient(180deg, transparent, rgba(255, 226, 160, 0.06) 40%, rgba(255, 240, 200, 0.12) 75%, transparent);
+  translate: 0 -100%;
+  animation: ff-sweep 0.8s cubic-bezier(0.45, 0, 0.6, 1) infinite;
+  will-change: transform;
+}
+@keyframes ff-sweep {
+  to {
+    translate: 0 460%;
+  }
+}
+.match.landscape .ff-fx b {
+  top: auto;
+  bottom: auto;
+  left: 0;
+  right: -60%;
+  width: auto;
+}
+.match.landscape .ff-fx b:nth-child(1),
+.match.landscape .ff-fx b:nth-child(2) {
+  height: 26%;
+  background: repeating-linear-gradient(180deg, transparent 0 13px, rgba(255, 232, 170, 0.9) 13px 15px, transparent 15px 37px, rgba(255, 190, 80, 0.7) 37px 38px, transparent 38px 58px, rgba(255, 214, 130, 0.85) 58px 61px, transparent 61px 94px);
+  -webkit-mask-image: linear-gradient(180deg, #000 8%, transparent), repeating-linear-gradient(90deg, #000 0 96px, transparent 96px 190px);
+  mask-image: linear-gradient(180deg, #000 8%, transparent), repeating-linear-gradient(90deg, #000 0 96px, transparent 96px 190px);
+  animation-name: ff-stream-ax;
+}
+.match.landscape .ff-fx b:nth-child(3),
+.match.landscape .ff-fx b:nth-child(4) {
+  height: 18%;
+  background: repeating-linear-gradient(180deg, transparent 0 9px, rgba(120, 236, 255, 0.7) 9px 10px, transparent 10px 31px, rgba(176, 246, 255, 0.5) 31px 32px, transparent 32px 53px);
+  -webkit-mask-image: linear-gradient(180deg, #000 8%, transparent), repeating-linear-gradient(90deg, #000 0 52px, transparent 52px 112px);
+  mask-image: linear-gradient(180deg, #000 8%, transparent), repeating-linear-gradient(90deg, #000 0 52px, transparent 52px 112px);
+  animation-name: ff-stream-bx;
+}
+.match.landscape .ff-fx b:nth-child(1),
+.match.landscape .ff-fx b:nth-child(3) {
+  top: 0;
+}
+.match.landscape .ff-fx b:nth-child(2),
+.match.landscape .ff-fx b:nth-child(4) {
+  bottom: 0;
+  scale: 1 -1;
+}
+.match.landscape .ff-fx u {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: auto;
+  width: 28%;
+  height: auto;
+  background: linear-gradient(90deg, transparent, rgba(255, 226, 160, 0.06) 40%, rgba(255, 240, 200, 0.12) 75%, transparent);
+  translate: -100% 0;
+  animation-name: ff-sweep-x;
+}
+@keyframes ff-stream-ax {
+  to {
+    translate: -190px 0;
+  }
+}
+@keyframes ff-stream-bx {
+  to {
+    translate: -112px 0;
+  }
+}
+@keyframes ff-sweep-x {
+  to {
+    translate: 460% 0;
   }
 }
 .match.ff-on .ff-fx {
   opacity: 1;
 }
+
+/* the button charges up */
 .match.v5 .ff {
-  transition: transform 0.12s ease-out, background 0.15s, border-color 0.15s, box-shadow 0.15s;
+  transition: transform 0.16s cubic-bezier(0.3, 1.5, 0.5, 1), background 0.15s, border-color 0.15s, box-shadow 0.15s;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   touch-action: none;
+  overflow: hidden;
+  position: absolute;
 }
-.match.v5 .ff svg path {
-  transition: opacity 0.15s;
+.match.v5 .ff em {
+  display: none;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #2a1a05;
+  color: #ffd27a;
+}
+.match.v5 .ff::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  translate: -120% 0;
+  opacity: 0;
+  pointer-events: none;
 }
 .match.v5.ff-on .ff {
-  background: linear-gradient(180deg, #ffd27a, #f29b2f);
-  border-color: #ffe2a0;
+  background: linear-gradient(180deg, #ffd98a, #f29b2f);
+  border-color: #fff0c8;
   color: #2a1a05;
-  transform: translateX(-50%) scale(1.06);
-  animation: ff-glow 0.7s ease-in-out infinite alternate;
+  transform: translateX(-50%) scale(1.1);
+  animation: ff-glow 0.6s ease-in-out infinite alternate;
+}
+.match.v5.ff-on .ff em {
+  display: inline-block;
+  animation: ff-pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.match.v5.ff-on .ff::after {
+  opacity: 1;
+  animation: ff-shine 0.9s ease-in-out infinite;
 }
 .match.v5.ff-on .ff svg {
   color: #2a1a05;
 }
 .match.v5.ff-on .ff svg .c1 {
-  animation: ff-chev 0.5s ease-in-out infinite;
+  animation: ff-chev 0.46s ease-in-out infinite;
 }
 .match.v5.ff-on .ff svg .c2 {
-  animation: ff-chev 0.5s ease-in-out infinite 0.25s;
+  animation: ff-chev 0.46s ease-in-out infinite 0.23s;
 }
 @keyframes ff-chev {
   0%,
   100% {
-    opacity: 0.35;
+    opacity: 0.3;
+    translate: -2px 0;
   }
   50% {
     opacity: 1;
+    translate: 2px 0;
   }
 }
 @keyframes ff-glow {
   from {
-    box-shadow: 0 0 0 0 rgba(255, 196, 95, 0.55), 0 6px 16px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 0 0 0 rgba(255, 196, 95, 0.6), 0 6px 18px rgba(0, 0, 0, 0.4);
   }
   to {
-    box-shadow: 0 0 0 10px rgba(255, 196, 95, 0), 0 6px 22px rgba(255, 196, 95, 0.45);
+    box-shadow: 0 0 0 12px rgba(255, 196, 95, 0), 0 6px 26px rgba(255, 196, 95, 0.55);
+  }
+}
+@keyframes ff-shine {
+  to {
+    translate: 320% 0;
+  }
+}
+@keyframes ff-pop {
+  from {
+    scale: 0.2;
+    opacity: 0;
   }
 }
 .reduced .match .ff-fx::before,
-.reduced .match .ff-fx::after,
+.reduced .match .ff-fx b,
+.reduced .match .ff-fx u,
 .reduced .match.v5.ff-on .ff,
+.reduced .match.v5.ff-on .ff::after,
+.reduced .match.v5.ff-on .ff em,
 .reduced .match.v5.ff-on .ff svg path {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .match .ff-fx::before,
-  .match .ff-fx::after,
+  .match .ff-fx b,
+  .match .ff-fx u,
   .match.v5.ff-on .ff,
+  .match.v5.ff-on .ff::after,
+  .match.v5.ff-on .ff em,
   .match.v5.ff-on .ff svg path {
     animation: none;
   }

@@ -474,8 +474,8 @@ export class MatchController {
         <div class="toggles">${toggles}</div>
         ${shootBtn}
       </div>
-      <i class="ff-fx" aria-hidden="true"></i>
-      <button class="ff hud" aria-label="Hold to speed up" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="c1" d="M3 6l8 6-8 6z" fill="currentColor"/><path class="c2" d="M12 6l8 6-8 6z" fill="currentColor"/></svg><span>Hold to speed up</span></button>
+      <i class="ff-fx" aria-hidden="true"><b></b><b></b><b></b><b></b><u></u></i>
+      <button class="ff hud" aria-label="Hold to speed up" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="c1" d="M3 6l8 6-8 6z" fill="currentColor"/><path class="c2" d="M12 6l8 6-8 6z" fill="currentColor"/></svg><span>Hold to speed up</span><em aria-hidden="true">3&times;</em></button>
       <div class="toast" role="status" aria-live="polite"></div>
       <div class="stats-overlay" style="display:${s.settings.showStats ? 'block' : 'none'}"></div>
     `.replace('<div class="ctrl hud">', `<div class="ctrl hud ${hand}">`);
@@ -554,7 +554,7 @@ export class MatchController {
     this.pocket8 = -1;
     this.pocket8Manual = false;
     this.aimMoved = false;
-    this.ff = false;
+    this.ff = this.ffHeld;
     for (const b of this.balls) {
       this.prevX[b.n] = b.x;
       this.prevY[b.n] = b.y;
@@ -740,7 +740,7 @@ export class MatchController {
 
   private onRollEnd(): void {
     const sim = this.sim!;
-    this.ff = false;
+    this.ff = this.ffHeld;
     if (this.core) {
       const c = this.core;
       if (sim.timedOut) {
@@ -972,7 +972,7 @@ export class MatchController {
     const rk = this.live!.ranked ? rankedProfile(this.live!.ranked.profileId) : undefined;
     const prof = rk ? rk.ai : rival(this.live!.rivalId).ai;
     const quick = this.settings().rivalPace === 'quick';
-    this.ai = { gen: think(c.balls, c.rules, 1, prof, seed), token, t: 0, min: quick ? 0.12 : 0.45 + (seed % 100) / 400, decision: null, skip: false };
+    this.ai = { gen: think(c.balls, c.rules, 1, prof, seed), token, t: 0, min: quick ? 0.12 : 0.45 + (seed % 100) / 400, decision: null, skip: this.ffHeld };
     this.updateHud();
   }
 
@@ -1499,6 +1499,7 @@ export class MatchController {
     const ffOff = (e?: Event) => {
       if (e && 'pointerId' in e && (e as PointerEvent).pointerId !== ffId) return;
       ffId = -1;
+      this.ffHeld = false;
       this.ff = false;
     };
     ff.addEventListener('pointerdown', (e) => {
@@ -1510,8 +1511,14 @@ export class MatchController {
       } catch {
         /* a pointer that is already gone */
       }
+      this.ffHeld = true;
       this.ff = true;
       if (this.ai) this.ai.skip = true;
+      try {
+        navigator.vibrate?.(8);
+      } catch {
+        /* no haptics */
+      }
     });
     ff.addEventListener('pointerup', ffOff);
     ff.addEventListener('pointercancel', ffOff);
@@ -1999,7 +2006,7 @@ export class MatchController {
     this.cancelPower(msg);
     this.drag = null;
     this.fineDir = 0;
-    this.ff = false;
+    this.ff = this.ffHeld;
   }
 
   private spinFromEvent(e: PointerEvent): void {
@@ -2027,20 +2034,20 @@ export class MatchController {
     if (this.paused || (this.held && this.local)) return false;
     const k = e.key;
     if (!down) {
-      if (k === ' ' || k === 'Enter') this.ff = false;
+      if (k === ' ' || k === 'Enter') this.ff = this.ffHeld = false;
       return false;
     }
     const aim = this.phase === 'aim' && this.playerTurn();
     if (k === ' ' || k === 'Enter') {
       if (e.repeat) {
-        if (!aim) this.ff = true;
+        if (!aim) this.ff = this.ffHeld = true;
         return true;
       }
       if (aim) {
         if (this.aimMoved) this.shoot(this.power);
         else this.toast('Aim first: drag on the table or use the arrow keys.', 'good');
       } else {
-        this.ff = true;
+        this.ff = this.ffHeld = true;
         if (this.ai) this.ai.skip = true;
       }
       return true;
@@ -2203,10 +2210,15 @@ export class MatchController {
         if (gb.getAttribute('aria-label') !== label) gb.setAttribute('aria-label', label);
       } else if (gb.textContent !== label) gb.textContent = label;
     }
-    const ffShow = this.phase === 'roll' || this.phase === 'ai' || this.phase === 'ai-move' || this.phase === 'pace' || (this.phase === 'stroke' && !!this.stroke?.ai);
-    this.els.ff.classList.toggle('show', ffShow);
+    // available through the rival's whole turn and while a shot plays; the player's own aim ends a hold
+    const humanAim = this.phase === 'aim' && (!this.core || this.isHuman(this.core.rules.turn));
+    const live = this.phase === 'roll' || this.phase === 'ai' || this.phase === 'ai-move' || this.phase === 'pace' || this.phase === 'stroke' || (this.phase === 'aim' && !humanAim);
+    if (humanAim || this.phase === 'done' || this.phase === 'lesson-end') this.ffHeld = false;
+    const ffShow = live && !humanAim && (this.phase !== 'stroke' || !!this.stroke?.ai || this.ffHeld);
+    this.els.ff.classList.toggle('show', ffShow || this.ffHeld);
     // a hidden button can no longer be released by the finger: let go for it
-    if (!ffShow) this.ff = false;
+    if (!ffShow && !this.ffHeld) this.ff = false;
+    else if (!this.ffHeld && this.ff && humanAim) this.ff = false;
     const shootBtn = this.root.querySelector('[data-act="shoot"]') as HTMLButtonElement | null;
     if (shootBtn) shootBtn.disabled = !playerAim;
     this.updatePower();
@@ -2377,6 +2389,8 @@ export class MatchController {
     sw.h = r.height;
   }
 
+  /** the speed-up control is held (finger or key): it stays on across every shot until the player's own aim begins */
+  private ffHeld = false;
   /** speed-up effect: the table gets speed lines and the button lights up while fast-forward is held */
   private syncFf(): void {
     const on = this.ff;
@@ -2385,7 +2399,7 @@ export class MatchController {
     r.classList.toggle('ff-on', on);
     this.els.ff?.setAttribute('aria-pressed', on ? 'true' : 'false');
     const sp = this.els.ff?.querySelector('span');
-    if (sp) sp.textContent = on ? 'Speeding up' : 'Hold to speed up';
+    if (sp) sp.textContent = on ? 'Fast forward' : 'Hold to speed up';
   }
 
   private workTimes: number[] = [];
