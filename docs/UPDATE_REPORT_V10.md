@@ -111,6 +111,11 @@ I also tried keeping the balls at 3× and moving the cue and guide to their own 
 ### Follow-up: table cut off at the bottom
 The table was sized once from the space available when the match opened. If that space changed afterwards without a window resize (a wrapped status line, browser toolbars sliding in or out), the bottom pockets slid under the controls. The match now re-fits the table whenever its space changes. In a test that shrank the space after load, the old build overlapped the controls by 11 px and the new one stays clear.
 
+### Follow-up: hold to speed up
+- **Reliable hold.** The button now captures the finger, so sliding off it (or a page scroll) no longer drops the speed-up. It also releases cleanly when the button hides, and long-press menus are blocked.
+- **Covers more.** Holding it now also speeds up a rival's aim turn, not only the rolling balls and the practice stroke.
+- **Animation.** While held, amber speed lines stream along both table edges with a warm glow at the corners. The button lights up amber, pulses, and its chevrons run, and its label changes to "Speeding up". It uses transforms only and is still under Reduced Motion.
+
 ## Evidence
 
 `docs/update-v10/screenshots/`:

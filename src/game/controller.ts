@@ -474,7 +474,8 @@ export class MatchController {
         <div class="toggles">${toggles}</div>
         ${shootBtn}
       </div>
-      <button class="ff hud" aria-label="Hold to speed up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l8 6-8 6zM12 6l8 6-8 6z" fill="currentColor"/></svg><span>Hold to speed up</span></button>
+      <i class="ff-fx" aria-hidden="true"></i>
+      <button class="ff hud" aria-label="Hold to speed up" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="c1" d="M3 6l8 6-8 6z" fill="currentColor"/><path class="c2" d="M12 6l8 6-8 6z" fill="currentColor"/></svg><span>Hold to speed up</span></button>
       <div class="toast" role="status" aria-live="polite"></div>
       <div class="stats-overlay" style="display:${s.settings.showStats ? 'block' : 'none'}"></div>
     `.replace('<div class="ctrl hud">', `<div class="ctrl hud ${hand}">`);
@@ -1065,7 +1066,7 @@ export class MatchController {
         break;
       case 'ai-move': {
         const m = this.aiMove!;
-        m.t += dt;
+        m.t += dt * (this.ff ? 3 : 1);
         const k = Math.min(1, m.t / m.dur);
         const e = k * k * (3 - 2 * k);
         this.ang = m.from + (m.to - m.from) * e;
@@ -1093,6 +1094,7 @@ export class MatchController {
     }
     this.scene.update(dt);
     this.draw();
+    this.syncFf();
     this.trackFrame(performance.now() - t0, dtRaw);
   }
 
@@ -1491,17 +1493,30 @@ export class MatchController {
       b.addEventListener('pointercancel', stop);
       b.addEventListener('pointerleave', stop);
     });
-    // hold to speed up
+    // hold to speed up: the finger is captured, so sliding off the button (or the page scrolling) never drops it
     const ff = this.els.ff;
+    let ffId = -1;
+    const ffOff = (e?: Event) => {
+      if (e && 'pointerId' in e && (e as PointerEvent).pointerId !== ffId) return;
+      ffId = -1;
+      this.ff = false;
+    };
     ff.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      sfx.unlock();
+      ffId = e.pointerId;
+      try {
+        ff.setPointerCapture(e.pointerId);
+      } catch {
+        /* a pointer that is already gone */
+      }
       this.ff = true;
       if (this.ai) this.ai.skip = true;
     });
-    const ffOff = () => (this.ff = false);
     ff.addEventListener('pointerup', ffOff);
     ff.addEventListener('pointercancel', ffOff);
-    ff.addEventListener('pointerleave', ffOff);
+    ff.addEventListener('lostpointercapture', ffOff);
+    ff.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   tickFine(dt: number): void {
@@ -2188,7 +2203,10 @@ export class MatchController {
         if (gb.getAttribute('aria-label') !== label) gb.setAttribute('aria-label', label);
       } else if (gb.textContent !== label) gb.textContent = label;
     }
-    this.els.ff.classList.toggle('show', this.phase === 'roll' || this.phase === 'ai' || this.phase === 'pace');
+    const ffShow = this.phase === 'roll' || this.phase === 'ai' || this.phase === 'ai-move' || this.phase === 'pace' || (this.phase === 'stroke' && !!this.stroke?.ai);
+    this.els.ff.classList.toggle('show', ffShow);
+    // a hidden button can no longer be released by the finger: let go for it
+    if (!ffShow) this.ff = false;
     const shootBtn = this.root.querySelector('[data-act="shoot"]') as HTMLButtonElement | null;
     if (shootBtn) shootBtn.disabled = !playerAim;
     this.updatePower();
@@ -2357,6 +2375,17 @@ export class MatchController {
     }
     sw.w = r.width;
     sw.h = r.height;
+  }
+
+  /** speed-up effect: the table gets speed lines and the button lights up while fast-forward is held */
+  private syncFf(): void {
+    const on = this.ff;
+    const r = this.root;
+    if (r.classList.contains('ff-on') === on) return;
+    r.classList.toggle('ff-on', on);
+    this.els.ff?.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const sp = this.els.ff?.querySelector('span');
+    if (sp) sp.textContent = on ? 'Speeding up' : 'Hold to speed up';
   }
 
   private workTimes: number[] = [];
