@@ -142,3 +142,16 @@ The table was sized once from the space available when the match opened. If that
 - Cached strip length and reduced-motion query; one JSON serialisation per save.
 
 Not tested on a real phone or at the 3x High setting.
+
+## Follow-up: smoothness pass
+
+Measured at 4x CPU throttle, 390x844, DPR 2 (emulation only).
+- Hidden speed-up effects no longer run: their six looping animations ticked every frame for the whole match.
+- Small table resizes (a phone toolbar sliding, a status line) reuse the current table art scaled and
+  re-render it sharply after a second of stillness; the background image freeze waits for the size to settle.
+  Resize freezes: 267-350 ms -> 100-167 ms (the rest is the browser's own page relayout).
+- A same-size layout no longer re-renders the table (removed a ~190 ms stall near the start of a match).
+- Rival thinking yields after every simulated shot within a 4 ms slice: its 20-38 ms frames are gone.
+- Auto graphics steps the render resolution down (2x -> 1.75x -> 1.5x) between shots when a shot renders
+  below ~50 fps, for phones whose GPU cannot keep up at 2x.
+- Shot run: worst frame 150-250 ms -> 33-50 ms; frames over 33 ms 7-17 -> 2-3; p99 16.8 ms.

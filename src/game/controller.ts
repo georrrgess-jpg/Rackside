@@ -180,6 +180,13 @@ interface StrokeAnim {
   hold: number;
 }
 
+/**
+ * Auto quality's resolution ceiling for this session. When shots keep rendering below ~50 fps (a phone
+ * whose GPU cannot fill the canvas at 2x), it steps down a notch between shots, never below 1.5x.
+ */
+let autoDprCap = 2;
+const AUTO_DPR_FLOOR = 1.5;
+
 export class MatchController {
   host: Host;
   mode: Mode;
@@ -512,7 +519,7 @@ export class MatchController {
     const q = this.settings().quality;
     // Auto renders at up to 2x: on 3x phones a full-resolution canvas redrawn on every aim move is what made
     // dragging the cue stutter (2.25x the pixels for little visible gain). High keeps the device's full 3x.
-    const dprMax = q === 'low' ? 1.25 : q === 'high' ? 3 : 2;
+    const dprMax = q === 'low' ? 1.25 : q === 'high' ? 3 : autoDprCap;
     const dpr = Math.min(window.devicePixelRatio || 1, dprMax);
     this.scene.layout(r.width, r.height, { x: slot.left - r.left, y: slot.top - r.top, w: slot.width, h: slot.height }, portrait, dpr);
     // any held aim or power gesture is cancelled by a layout change; nothing fires
@@ -739,9 +746,26 @@ export class MatchController {
     this.updateHud();
   }
 
+  /** frame intervals (ms) while the balls roll, for Auto quality's step-down */
+  private rollIv: number[] = [];
+  private governQuality(): void {
+    const iv = this.rollIv;
+    this.rollIv = [];
+    if (iv.length < 45 || this.settings().quality !== 'auto') return;
+    if (autoDprCap <= AUTO_DPR_FLOOR || (window.devicePixelRatio || 1) <= AUTO_DPR_FLOOR) return;
+    iv.sort((a, b) => a - b);
+    const med = iv[iv.length >> 1];
+    const p75 = iv[Math.floor(iv.length * 0.75)];
+    // most frames late, not one hitch: a 60 Hz frame is 16.7 ms
+    if (med < 19.5 && p75 < 26) return;
+    autoDprCap = Math.max(AUTO_DPR_FLOOR, autoDprCap - 0.25);
+    this.layout();
+  }
+
   private onRollEnd(): void {
     const sim = this.sim!;
     this.ff = this.ffHeld;
+    this.governQuality();
     if (this.core) {
       const c = this.core;
       if (sim.timedOut) {
@@ -982,7 +1006,7 @@ export class MatchController {
     a.t += dt * (this.ff ? 3 : 1);
     if (!a.decision) {
       const t0 = performance.now();
-      while (performance.now() - t0 < 5) {
+      while (performance.now() - t0 < 4) {
         const r = a.gen.next();
         if (r.done) {
           if (a.token === this.aiToken) a.decision = r.value;
@@ -1030,6 +1054,7 @@ export class MatchController {
       }
       case 'roll': {
         const sim = this.sim!;
+        if (dtRaw > 0 && dtRaw < 0.25) this.rollIv.push(dtRaw * 1000);
         const target = this.ff || this.host.reducedMotion() ? 1 : this.slowTarget();
         this.slow += (target - this.slow) * Math.min(1, dt * (target < this.slow ? 14 : 5));
         this.acc += dt * (this.ff ? 3 : this.slow);

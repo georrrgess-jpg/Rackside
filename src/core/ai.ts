@@ -339,7 +339,7 @@ export function* think(input: Ball[], state: RulesState, side: Side, prof: AiPro
         if (j.shooterWins) score += 1;
         else if (j.continueTurn) score += prof.pos * bestChance(B, j.next, side, prof);
         if (!best || score > best.score + 1e-9) best = { s, c: cand, score };
-        if (sims % 2 === 0) yield;
+        yield;
       }
     }
   }
@@ -398,7 +398,7 @@ export function* think(input: Ball[], state: RulesState, side: Side, prof: AiPro
       fallback = s;
       break;
     }
-    if (i % 3 === 2) yield;
+    yield;
   }
   const s = fallback ?? { ang: base, pow: 0.4, a: 0, b: 0 };
   return { strike: noisy(s, prof, rng, false), call: { pocket8: -1, safety: false, bankPocket: -1 }, place, kind: fallback ? 'kick' : 'fallback', intended: s, sims };

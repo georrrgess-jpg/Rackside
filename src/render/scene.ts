@@ -258,9 +258,18 @@ export class Scene {
    * A live canvas is re-uploaded on every frame the page animates (measured: about half the commit
    * cost of an idle aim frame in software compositing); a static background image is not.
    */
+  private freezeT = 0;
   private freezeBg(key: string): void {
     const bg = this.bg!;
     if (typeof bg.toBlob !== 'function' || typeof URL === 'undefined' || !URL.createObjectURL) return;
+    // the read-back for toBlob is a main-thread stall: wait until the size has settled (a toolbar
+    // slide resizes several times in a row) and the live canvas serves meanwhile
+    clearTimeout(this.freezeT);
+    this.freezeT = window.setTimeout(() => {
+      if (key === this.bgKey && this.bg === bg) this.encodeBg(bg, key);
+    }, 600);
+  }
+  private encodeBg(bg: HTMLCanvasElement, key: string): void {
     bg.toBlob((blob) => {
       if (!blob || key !== this.bgKey || this.bg !== bg) return;
       const url = URL.createObjectURL(blob);
@@ -313,13 +322,40 @@ export class Scene {
     this.lastSig = NaN;
   }
 
+  private layerScale = 0;
+  private layerLook = '';
+  /** the table bake is a stretched copy from a slightly different size; re-bake it once play is idle */
+  private layerStale = false;
   private ensureLayer(): void {
     const scale = this.view.s * this.dpr;
     const tr = this.look.trim;
-    const key = `${scale.toFixed(4)}|${this.look.felt}|${this.look.feltDark}|${this.look.brass}|${this.look.weave ?? ''}|${tr ? tr.wood + tr.wood2 + tr.metal + tr.dia + (tr.sight ?? '') + (tr.cap ?? '') : ''}`;
+    const look = `${this.look.felt}|${this.look.feltDark}|${this.look.brass}|${this.look.weave ?? ''}|${tr ? tr.wood + tr.wood2 + tr.metal + tr.dia + (tr.sight ?? '') + (tr.cap ?? '') : ''}`;
+    const key = `${scale.toFixed(4)}|${look}`;
     if (key === this.layerKey && this.layer) return;
+    // a small resize (a phone toolbar sliding, a status line) keeps the old bake, drawn scaled: a full
+    // re-bake costs a visible hitch, and it is done later while nothing moves
+    if (this.layer && look === this.layerLook && Math.abs(scale / this.layerScale - 1) < 0.15) {
+      this.layerKey = key;
+      // same size again (a layout that changed nothing): the bake is already exact
+      this.layerStale = Math.abs(scale / this.layerScale - 1) > 1e-4;
+      return;
+    }
+    this.bakeLayer(scale, look, key);
+  }
+  private bakeLayer(scale: number, look: string, key: string): void {
     this.layer = bakeTable(scale, this.look);
     this.layerKey = key;
+    this.layerScale = scale;
+    this.layerLook = look;
+    this.layerStale = false;
+  }
+  /** Re-bake a stretched table at its true size after ~1 s with nothing changing on screen. */
+  private refreshStaleLayer(): void {
+    if (!this.layerStale || this.idleFrames < 60) return;
+    const scale = this.view.s * this.dpr;
+    this.bakeLayer(scale, this.layerLook, this.layerKey);
+    this.bgKey = '';
+    this.lastSig = NaN;
   }
 
   hideBall(n: number, on: boolean): void {
@@ -570,7 +606,8 @@ export class Scene {
     if (sig === this.lastSig) {
       this.stats.skipped++;
       this.idleFrames++;
-      return;
+      this.refreshStaleLayer();
+      if (sig === this.lastSig) return;
     }
     this.idleFrames = 0;
     this.lastSig = sig;

@@ -966,6 +966,17 @@
 .match.ff-on .ff-fx {
   opacity: 1;
 }
+/* off: once faded, the layer leaves the compositor and its looping streaks stop ticking every frame */
+.match:not(.ff-on) .ff-fx {
+  visibility: hidden;
+  transition: opacity 0.22s ease-out, visibility 0s linear 0.22s;
+}
+.match:not(.ff-on) .ff-fx::before,
+.match:not(.ff-on) .ff-fx b,
+.match:not(.ff-on) .ff-fx u {
+  animation-play-state: paused;
+  will-change: auto;
+}
 
 /* the button charges up */
 .match.v5 .ff {
