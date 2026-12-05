@@ -1,19 +1,18 @@
 /**
  * World Tour discoverability:
- * - Venue arrival cards: the first Career visit after a V8 venue opens shows a skippable card per
- *   venue (art, room palette, the three rivals, cup and shelf). Seen state: s.seen['arrive:<venueId>'].
- *   The card never changes the Career selection unless the player taps Visit.
+ * - Venue arrivals: pendingArrivals() lists open World Tour venues whose arrival has not been seen
+ *   (s.seen['arrive:<venueId>']). The cinematic and the settle card live in unlock.ts.
  * - Career venue card for V8 venues: cup rewards, drills, shelf and venue rewards in one place.
  * - Home: one nearby objective and one reward to aim for, both routable and pinnable. No timers,
  *   no expirations, nothing compulsory. Read-only: nothing here grants items or currency.
  */
-import { registerAction, registerSlot, registerHook, type PluginHost } from '../ui/plugins';
-import type { SaveData } from '../game/save';
+import { registerAction, registerSlot } from '../ui/plugins';
+import type { SaveData, ResultSummary } from '../game/save';
 import { VENUES, LESSONS, ITEMS, CUP_BALLS, V8_ROOM, TOURS, rival, venue, cup, item, goal, type Venue, type Item } from '../game/data';
 import { isVenueOpen, tourOpen, tourBests, tourTotal, venueLedger, currentTarget, canPin, recommendation } from '../game/economy';
 import { V8_VENUE_IDS } from '../game/chapters8';
 import { V10_VENUE_IDS } from '../game/chapters10';
-import { art, bg } from '../art';
+import { bg } from '../art';
 import { icon } from '../ui/icons';
 import { esc, careerVenueId } from '../ui/screens';
 import { cueSvg } from '../ui/cue';
@@ -28,17 +27,47 @@ export function pendingArrivals(s: SaveData): Venue[] {
   return VENUES.filter((v) => V8.has(v.id) && isVenueOpen(s, v.id) && !s.seen[arriveKey(v.id)]).sort((a, b) => b.xp - a.xp);
 }
 
+/** venues a result opened that have not been shown yet (open, unseen), in gate order */
+export function resultUnlocks(s: SaveData, r: ResultSummary | null | undefined): Venue[] {
+  if (!r) return [];
+  const ids = r.venuesOpened?.length ? r.venuesOpened : r.venueOpened ? [r.venueOpened] : [];
+  return ids.filter((id) => isVenueOpen(s, id) && !s.seen[arriveKey(id)]).map((id) => venue(id));
+}
+
+/** record venues as seen (never shown again); false when nothing changed */
+export function markSeen(s: SaveData, ids: string[]): boolean {
+  let changed = false;
+  for (const id of ids) {
+    if (!s.seen[arriveKey(id)]) {
+      s.seen[arriveKey(id)] = true;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/** venues whose unlock sheet already opened in this page session (a wiped sheet must not loop) */
+export const shownThisSession = new Set<string>();
+
+/** true while Results still owes the player a venue unlock sheet (other result sheets wait for it) */
+export function unlockWaiting(s: SaveData, r: ResultSummary | null | undefined): boolean {
+  return s.onboarding.tutorial !== 'pending' && resultUnlocks(s, r).some((v) => !shownThisSession.has(v.id));
+}
+
 /** the venue's shop shelf: coin items that open with it */
 export function shelf(venueId: string): Item[] {
   return ITEMS.filter((i) => i.venue === venueId && i.price > 0);
 }
 
-function roomStyle(id: string): string {
+/** room palette custom properties for a venue; venues without a World Tour room derive one from their accent */
+export function roomStyle(id: string): string {
   const r = V8_ROOM[id];
-  return r ? `--room-bg:${r.bg};--room-ink:${r.ink};--room-accent:${r.accent};--room-glow:${r.glow}` : '';
+  if (r) return `--room-bg:${r.bg};--room-ink:${r.ink};--room-accent:${r.accent};--room-glow:${r.glow}`;
+  const a = venue(id).accent ?? '#49e4d2';
+  return `--room-bg:#1a1230;--room-ink:#fff2d8;--room-accent:${a};--room-glow:color-mix(in srgb,${a} 55%,#fff)`;
 }
 
-function swatch(it: Item): string {
+export function swatch(it: Item): string {
   const c = it.colors ?? {};
   if (it.slot === 'cue') return `<span class="wt-sw cue">${cueSvg(it)}</span>`;
   if (it.slot === 'felt') return `<span class="wt-sw felt" style="background:${c.felt ?? '#137d73'}" aria-hidden="true"></span>`;
@@ -47,90 +76,10 @@ function swatch(it: Item): string {
   return `<span class="wt-sw" aria-hidden="true"></span>`;
 }
 
-function slotName(it: Item): string {
+export function slotName(it: Item): string {
   return it.slot === 'balls' ? 'ball set' : it.slot === 'cue' ? 'cue' : it.slot;
 }
 
-// ---------------------------------------------------------------- arrival cards
-function sameGate(v: Venue): Venue[] {
-  return VENUES.filter((x) => x.xp === v.xp && x.id !== v.id);
-}
-
-function arrivalCard(s: SaveData, v: Venue, i = 0, n = 1): string {
-  const c = v.cup ? cup(v.cup) : undefined;
-  const rivals = v.rivals
-    .map((id) => {
-      const r = rival(id);
-      return `<li><span class="avatar" style="background-image:url('${art(r.portrait)}')" role="img" aria-label="${esc(r.name)}"></span><b>${esc(r.name)}</b><small>${esc(r.tag)}${r.reward ? ' · signature cue' : ''}</small></li>`;
-    })
-    .join('');
-  const sh = shelf(v.id);
-  const gate = sameGate(v);
-  return `<article class="wt-arrive-card" style="${roomStyle(v.id)}" aria-label="${esc(v.name)}${n > 1 ? `, ${i + 1} of ${n}` : ''}"${i ? ' hidden' : ''}>
-    <div class="wt-arrive-art" style="background:${bg(v.art)}"><span class="wt-arrive-name"><span class="kicker">Now open · ${v.xp.toLocaleString()} XP</span><b>${esc(v.name)}</b></span></div>
-    <div class="wt-arrive-body">
-      <p>${esc(v.blurb)}</p>
-      ${gate.length ? `<p class="small wt-gate">Opened alongside ${gate.map((g) => esc(g.name)).join(' and ')}.</p>` : ''}
-      <ul class="wt-rivals" aria-label="Rivals">${rivals}</ul>
-      ${c ? `<p class="wt-line"><i class="trophy" aria-hidden="true"></i><span><b>${esc(c.name)}</b> · ${esc(c.conditions)}</span></p>` : ''}
-      <p class="wt-line wt-shelf"><span><b>Shelf</b> · ${sh.map((i) => `${esc(i.name)} <span class="tnum">${i.price}</span>`).join(' · ')}</span></p>
-      <button class="btn btn-primary" data-act="wt-visit:${v.id}">Visit ${esc(v.name)} ${icon('right')}</button>
-    </div>
-  </article>`;
-}
-
-function arrivalSheet(s: SaveData, list: Venue[], reduced: boolean): string {
-  // V10: one venue at a time with a pager, never a wall of cards
-  const n = list.length;
-  const pager = n > 1 ? `<div class="wt-pager"><span class="wt-dots" aria-hidden="true">${list.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span><span class="tnum wt-count" aria-live="polite">1 of ${n}</span></div>` : '';
-  return `<div class="sheet-wrap wt-arrive-wrap${reduced ? ' still' : ''}" data-sheet="arrival"><div class="card sheet wt-arrive" role="dialog" aria-modal="true" aria-label="${n > 1 ? `${n} new venues open` : `${esc(list[0].name)} is open`}">
-    <h2>${n > 1 ? 'New venues' : 'New venue'}</h2>
-    ${pager}
-    ${list.map((v, i) => arrivalCard(s, v, i, n)).join('')}
-    <div class="wt-arrive-acts">${n > 1 ? `<button class="btn btn-secondary btn-sm" data-act="wt-arrive-next">Next venue ${icon('right')}</button>` : ''}<button class="btn btn-ghost btn-sm" data-act="wt-arrive-skip">${n > 1 ? 'Skip all' : 'Not now'}</button></div>
-  </div></div>`;
-}
-
-/** show the arrival sheet over Career; seen state is recorded as it shows so it never nags */
-export function showArrivals(app: PluginHost): boolean {
-  const s = app.data;
-  const list = pendingArrivals(s);
-  if (!list.length || app.root.querySelector('.sheet-wrap')) return false;
-  for (const v of list) s.seen[arriveKey(v.id)] = true;
-  app.persist();
-  app.root.insertAdjacentHTML('beforeend', arrivalSheet(s, list, app.reducedMotion()));
-  (app.root.querySelector('[data-sheet="arrival"] .btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
-  return true;
-}
-
-registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
-  if (p.screen !== 'career' || p.app.data.onboarding.tutorial === 'pending') return;
-  showArrivals(p.app);
-});
-
-/** pager: show the next arrival card (the last one swaps Next for Done) */
-registerAction('wt-arrive-next', (app) => {
-  const sh = app.root.querySelector('[data-sheet="arrival"]');
-  if (!sh) return;
-  const cards = [...sh.querySelectorAll<HTMLElement>('.wt-arrive-card')];
-  const k = cards.findIndex((c) => !c.hidden);
-  const next = Math.min(cards.length - 1, k + 1);
-  cards.forEach((c, i) => (c.hidden = i !== next));
-  sh.querySelectorAll('.wt-dots i').forEach((d, i) => d.classList.toggle('on', i === next));
-  const count = sh.querySelector('.wt-count');
-  if (count) count.textContent = `${next + 1} of ${cards.length}`;
-  if (next === cards.length - 1) sh.querySelector('[data-act="wt-arrive-next"]')?.remove();
-  sh.querySelector('.sheet')?.scrollTo({ top: 0 });
-});
-registerAction('wt-arrive-skip', (app) => {
-  app.root.querySelector('[data-sheet="arrival"]')?.remove();
-});
-registerAction('wt-visit', (app, [id]) => {
-  app.root.querySelector('[data-sheet="arrival"]')?.remove();
-  if (!isVenueOpen(app.data, id)) return;
-  // a deliberate choice: same route as the Career venue chips (and Results' Visit)
-  (app as unknown as { action(a: string): void }).action(app.screen === 'career' ? `venue:${id}` : `visit:${id}`);
-});
 /** route straight to a shop item: the Shop is the one place to buy (V10) */
 registerAction('wt-shop', (app, [id]) => {
   if (!item(id)) return;

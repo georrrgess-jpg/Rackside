@@ -203,7 +203,7 @@ export const CHAPTERS: Chapter[] = [
       venueBeat('ember-theater', [V('dante', 'The marquee’s lit. Leave me a shot and the curtain comes down.')]),
       cupBeat('cup-crown', 'crown-final', [V('velvet', 'The Crown Cup. Ten years ago, this is where I stopped. You kept going.')]),
       cupBeat('cup-gallery', 'gallery-masters', [V('zuri', 'Gallery Masters. They’ll hang your name next to the good paintings.')]),
-      { id: 'rank-gold', when: { k: 'rank', tier: 'gold' }, lines: [V('velvet', 'Gold on the ladder. Strangers say your name in rooms you’ve never visited.')], venue: 'crown-room', side: true },
+      { id: 'rank-gold', when: { k: 'rank', tier: 'shark' }, lines: [V('velvet', 'Shark on the ladder. Strangers say your name in rooms you’ve never visited.')], venue: 'crown-room', side: true },
     ],
   },
   {
@@ -270,7 +270,7 @@ export const CHAPTERS: Chapter[] = [
           V('velvet', 'Last call, {name}. Nobody leaves.'),
         ],
       },
-      { id: 'rank-master', when: { k: 'rank', tier: 'master' }, lines: [V('esme', 'Master on the ladder. Thursday doubles just got interesting.')], venue: 'gilded-hotel', side: true },
+      { id: 'rank-master', when: { k: 'rank', tier: 'legend' }, lines: [V('esme', 'Legend on the ladder. Thursday doubles just got interesting.')], venue: 'gilded-hotel', side: true },
     ],
   },
   // V10: six rooms past the Gilded and a televised final. Velvet still coaches; Ezra is the city's champion.

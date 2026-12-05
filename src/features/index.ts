@@ -4,6 +4,8 @@ import './turning';
 import './workshop';
 import './cast';
 import './arrival';
+import './unlock';
+import './venues';
 import './tours';
 import './shop';
 import './studio';

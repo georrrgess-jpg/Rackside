@@ -44,14 +44,34 @@ AI strength flattens above level 7: precision beyond 0.1° buys little, because 
 
 Consequences, handled honestly rather than inflated:
 
-- **Gold and Platinum** (900 and 1100) have in-band opponents.
-- **Diamond and Master** (1300 and 1500) are reached by beating the strongest profiles consistently. When no profile lies within 120 of the target, the nearest one is used and the card shows the true odds (for example "Favourable · 71% win chance").
-- At 1300 against Cass, a win gains about 7 and a loss costs about 17, so holding Master needs roughly an 88% win rate against the best rivals. That is hard by design, and the numbers are never fudged.
+- The old Diamond (1300) and Master (1500) tiers sat above every opponent and were reachable only through the fallback below. The new ladder stops at 1200, 45 points above the strongest opponent, so the top rank is reachable by out-rating every rival.
+- When no profile lies within the band of the target, the nearest one is used and the card shows the true odds (for example "Slight edge · 65% win chance").
+- At 1264 against Cass, a win gains about 8 and a loss costs about 13, so holding Legend needs a win rate near 60% against the best rivals. That is hard by design, and the numbers are never fudged.
+
+## Ranks
+
+Five ranks cover the calibrated spread (553 to 1155). Each rank except the top has three divisions (III, II, I) of equal width; Legend shows the raw rating.
+
+| Rank | Rating | Divisions | Opponents inside the band | First-promotion reward |
+|---|---|---|---|---|
+| Chalk | 450 to 649 | III 450, II 517, I 583 | Jay, Leo, Mia | Chalk Emblem |
+| Hustler | 650 to 849 | III 650, II 717, I 783 | Noor, Dani, Mara, Robin, Dex, Ines | Brushed Silver frame |
+| Shark | 850 to 1049 | III 850, II 917, I 983 | Jae, Vale, Kit, June, Jules | Gold Standard cue |
+| Phantom | 1050 to 1199 | III 1050, II 1100, I 1150 | Sena, Rook, Cleo, Dante, Sol, Kira, Sloane, Cass | Midnight Alloy trim + Diamond Inlay cue |
+| Legend | 1200+ | (raw rating) | above every rival | Legend Crest + Club display trophy |
+
+Why these edges: a new player (800) lands inside Hustler, the three softest rivals define Chalk, and Phantom is the plateau where the eight strongest rivals sit (1088 to 1155). Legend starts 45 above the best opponent, so a Legend is rated higher than every rival. Every reward from the six earlier tiers is still earned: Master's Crest and trophy moved to Legend, Platinum and Diamond share Phantom.
+
+**Migration.** Older saves held `bronze, silver, gold, platinum, diamond, master`. On load each id is mapped (bronze to chalk, silver to hustler, gold to shark, platinum and diamond to phantom, master to legend). Rating, peak, history, games and Milestones are untouched. At the next rated rack, any reward belonging to a rank already on the save that is still missing is credited once (for example Diamond Inlay for a player who had Platinum); anything owned is never paid twice. No save version bump is needed because the mapping is idempotent.
+
+## Placement is hidden, then revealed
+
+During the five placement racks the screen never shows the rating, the opponent's rating, win percentages, rating deltas or "before to after". It shows Placement n/5 with win and loss pips, a qualitative difficulty label (Even match, Slight edge and so on) and a mystery rank slot. After the fifth rack the Results screen (and the Ranked screen after a reload) opens a reveal sheet: the emblem animates in, then rank, division, rating and every reward up to that rank. The reveal is shown until it is dismissed, once; the shown-state is `s.ext['rk-reveal']` holding the placing rack's id. Until then Home, Ranked and Results keep the numbers hidden.
 
 ## Matchmaking
 
-- **Target odds:** 58% for a player's first 10 rated racks, 55% to 25 racks, 53% after that.
-- **Band:** profiles within 120 rating points of the rating that gives those odds, weighted toward the target (Gaussian, σ 70).
+- **Target odds:** 50% for the five placement racks (opponents within 95 points of the provisional rating, so each rack measures the same level), 54% for the next ten racks, 52% after that.
+- **Band:** profiles within 120 rating points (95 in placement) of the rating that gives those odds, weighted toward the target (Gaussian, sigma 70).
 - **Variety:** the last three rivals faced are skipped when the band has others.
 - **Fallback:** the nearest profile, showing the real difficulty.
 - **Committed pairing:** before play, the match id, opponent profile, opponent rating, seed, breaker, starting rating, placement flag and rules version are saved. A reload never rerolls it. Leaving before the first shot keeps it and costs nothing.
@@ -67,34 +87,26 @@ Consequences, handled honestly rather than inflated:
 
 ## Rating
 
-- **Elo:** expected = 1/(1+10^((opp−player)/400)). Start 800, floor 450.
-- **K factor:** 48 for the 5 placement racks, then 24. Rounded to whole points.
+- **Elo:** expected = 1/(1+10^((opp-player)/400)). Start 800, floor 450. Rounded to whole points; never below the floor.
+- **Dynamic step (K):** `K = (20 + 70 * exp(-games/8)) * momentum`. The first rack moves up to 90 points, rack 5 about 57, rack 10 about 40, rack 25 about 23, and a settled player 20. Momentum is +20% for each extra result in a win or loss streak (the third in a row gets +20%), capped at +60%, and applies only to a result that continues the streak. A concession counts as a loss. Both inputs come from the save (games played and the last results), so settlement stays deterministic.
+- **Stakes shown:** once the rank is known the opponent card shows what a win and a loss would move the rating.
 - **Rated outcomes:** a confirmed concession is a rated loss. A restart is not rated.
-- **Tiers and first-promotion rewards:**
-
-  | Tier | From | Reward |
-  |---|---|---|
-  | Bronze | 450 | Bronze emblem |
-  | Silver | 700 | Brushed Silver frame |
-  | Gold | 900 | Gold Standard cue |
-  | Platinum | 1100 | Midnight Alloy trim |
-  | Diamond | 1300 | Diamond Inlay cue |
-  | Master | 1500 | Master Crest plus Club trophy |
-
-- **Placement:** tiers are hidden during placement. At the end of placement, every tier up to the placed rank is credited once.
 - **Keeping rewards:** rewards and peak rank are kept when the rating drops. A repeat promotion credits nothing.
 - **Ranked Milestones:** +2 per win, +1 per eligible completed loss, 0 for a concession or an ineligible early-8 loss. Rewards at 5 (Chalkline emblem), 15 (Dusk Circuit frame), 35 (Night Shift cue) and 65 (Copper Crown trim).
 - **Settlement:** happens inside the normal rack settlement under the same result id, so a replayed or duplicated settlement credits nothing twice. Coins and XP pay exactly as in any rack. Ranked wins never count toward Career rival progress or signature cues.
 
+Why dynamic: with a flat 48/24 step, a beginner (true 600) was still 686 after 20 racks and an expert (true 1350) was 1026. Tuned over 120 simulated players of seven true strengths (600 to 1250), the error against true strength (RMS, in points) fell from 198, 134 and 54 at racks 5, 20 and 80 to about 152, 82 and 54, with the same steadiness once settled (spread of 50 to 55 points at 80 racks).
+
 ## Convergence simulation
 
-Simulated players of known true strength play 80 rated racks against the real matchmaker and calibrated ratings, with outcomes sampled from the true odds. Each row averages 200 runs.
+Simulated players of known true strength play 80 rated racks against the real matchmaker and calibrated ratings, with outcomes sampled from the true odds. Each row averages 300 runs. Old = flat K (48 then 24) with the 58% newcomer edge.
 
-| Player | Rating after 20 | Rating after 80 | Win rate | Offered odds | Out of band |
-|---|---|---|---|---|---|
-| Beginner (600) | 687 | 609 | 42.9% | 51.4% | 0% |
-| Intermediate (900) | 857 | 891 | 58.4% | 54.4% | 0% |
-| Expert (1350) | 1025 | 1291 | 82.3% | 59.1% | 7.3% |
-| Improving (650 → 1045) | 742 | 912 | 61.2% | 54.2% | 0% |
+| Player | After 5 (old) | After 20 (old) | After 80 (old) | Win rate | Offered odds | Out of band |
+|---|---|---|---|---|---|---|
+| Beginner (600) | 705 (741) | 638 (686) | 600 (610) | 44.5% | 48.9% | 0% |
+| Intermediate (900) | 844 (827) | 884 (855) | 898 (891) | 53.9% | 52.0% | 0% |
+| Good (1050) | 906 (861) | 999 (929) | 1042 (1032) | 55.6% | 50.0% | 0% |
+| Expert (1350) | 1000 (891) | 1227 (1026) | 1358 (1294) | 78.1% | 67.0% | 50% |
+| Improving (650 to 1045) | 732 (758) | 721 (741) | 923 (914) | 60.2% | 52.2% | 0% |
 
-Beginners and intermediates settle within about 10 points. An expert climbs steadily but slowly once above the strongest opponents. That is the cost of the ceiling above, and a reason to collect real player data before raising K or adding stronger profiles. Regression tests for these cases are in `tests/ranked.test.ts`.
+A misplaced player now reaches their level in roughly half the racks: the expert is Legend by about rack 20 instead of never. An improving player still lags the true level by about 120 points, which is the price of a steady rating for settled players. Regression tests for these cases are in `tests/ranked.test.ts`.

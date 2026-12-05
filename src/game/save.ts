@@ -106,10 +106,13 @@ export interface RankedSummary {
   placementDone: number;
   /** placement finished with this rack */
   placed: boolean;
+  /** rank ids before and after (ids from the five-rank ladder; older results may hold legacy ids) */
   tierBefore: string;
   tierAfter: string;
-  /** tier ids promoted into for the first time (rewards credited) */
+  /** rank ids promoted into for the first time (rewards credited) */
   promoted: string[];
+  /** step size used for this rack (dynamic: games played and recent form) */
+  k?: number;
   peak: number;
   stepsBefore: number;
   stepsAfter: number;
@@ -125,8 +128,10 @@ export interface RankedState {
   /** placement racks completed (0-5) */
   placement: number;
   peak: number;
-  /** tier ids whose first-promotion rewards were credited */
+  /** rank ids whose first-promotion rewards were credited (legacy ids are mapped on load) */
   tiers: string[];
+  /** match id of the rack that finished placement ('' until then, and for ladders placed before the reveal existed) */
+  placedId: string;
   /** Ranked Milestones steps (2 per eligible win, 1 per eligible completed loss) */
   steps: number;
   /** milestone step thresholds already rewarded */
@@ -137,7 +142,7 @@ export interface RankedState {
   recent: string[];
 }
 export function newRanked(): RankedState {
-  return { rating: 800, games: 0, placement: 0, peak: 800, tiers: [], steps: 0, stepRewards: [], history: [], pending: null, lossStreak: 0, recent: [] };
+  return { rating: 800, games: 0, placement: 0, peak: 800, tiers: [], placedId: '', steps: 0, stepRewards: [], history: [], pending: null, lossStreak: 0, recent: [] };
 }
 
 export interface CupRun {
@@ -663,6 +668,19 @@ export function importSave(text: string): SaveData | null {
   }
 }
 
+const LEGACY_RANKS: Record<string, string> = { bronze: 'chalk', silver: 'hustler', gold: 'shark', platinum: 'phantom', diamond: 'phantom', master: 'legend' };
+const RANK_IDS = ['chalk', 'hustler', 'shark', 'phantom', 'legend'];
+function migrateRankIds(v: unknown): string[] {
+  const out: string[] = [];
+  if (!Array.isArray(v)) return out;
+  for (const t of v) {
+    if (typeof t !== 'string') continue;
+    const id = LEGACY_RANKS[t] ?? t;
+    if (RANK_IDS.includes(id) && !out.includes(id)) out.push(id);
+  }
+  return RANK_IDS.filter((x) => out.includes(x));
+}
+
 function repairRanked(v: unknown): RankedState {
   const d = newRanked();
   if (!v || typeof v !== 'object') return d;
@@ -673,7 +691,10 @@ function repairRanked(v: unknown): RankedState {
     games: n(o.games, 0, 0, 1e6),
     placement: n(o.placement, 0, 0, 5),
     peak: n(o.peak, 800, 450, 4000),
-    tiers: Array.isArray(o.tiers) ? (o.tiers as unknown[]).filter((t): t is string => typeof t === 'string' && /^[a-z]{3,10}$/.test(t)).slice(0, 6) : [],
+    // ranks were bronze…master before the five-rank ladder: map each onto the rank that now carries its reward
+    // (idempotent, so no version bump is needed; settlement pays any reward of a listed rank that is still missing)
+    tiers: migrateRankIds(o.tiers),
+    placedId: typeof o.placedId === 'string' ? o.placedId.slice(0, 40) : '',
     steps: n(o.steps, 0, 0, 1e6),
     stepRewards: Array.isArray(o.stepRewards) ? (o.stepRewards as unknown[]).filter((t): t is number => typeof t === 'number' && Number.isFinite(t)).slice(0, 10) : [],
     history: [],

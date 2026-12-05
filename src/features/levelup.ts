@@ -8,6 +8,7 @@ import type { ResultSummary } from '../game/save';
 import { item } from '../game/data';
 import { MAX_LEVEL, masteryInfo } from '../game/economy';
 import { esc, swatch } from '../ui/screens';
+import { unlockWaiting } from './arrival';
 import { icon } from '../ui/icons';
 
 const SHOWN_KEY = 'lvl-shown';
@@ -53,6 +54,8 @@ export function showLevelUp(app: PluginHost): boolean {
   const r = app.data.lastResult;
   if (!r?.levelUp || app.data.ext[SHOWN_KEY] === r.id) return false;
   if (app.root.querySelector('.sheet-wrap')) return false;
+  // a venue unlock sheet comes first; it hands over through 'unlock-closed'
+  if (unlockWaiting(app.data, r)) return false;
   const html = levelUpSheet(r, app.data.xp);
   if (!html) return false;
   app.data.ext[SHOWN_KEY] = r.id;
@@ -65,6 +68,10 @@ export function showLevelUp(app: PluginHost): boolean {
 registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
   if (p.screen !== 'results') return;
   showLevelUp(p.app);
+});
+/** a venue unlock sheet was in front: the level-up it held back plays now */
+registerHook('unlock-closed', (p: { screen: string; app: PluginHost }) => {
+  if (p.screen === 'results') showLevelUp(p.app);
 });
 registerAction('lvl-close', (app) => {
   app.root.querySelector('[data-sheet="levelup"]')?.remove();

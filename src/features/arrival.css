@@ -1,43 +1,8 @@
-/* World Tour: arrival cards, V8 venue card, Home objective + reward */
+/* World Tour: V8 venue card, Home objective + reward */
 
-/* Career hero for World Tour venues: the room palette frames the art (menus only, never the felt) */
-.venue-hero.v8-room { border-color: color-mix(in srgb, var(--room-accent) 70%, transparent); }
-.venue-hero.v8-room::before { background: linear-gradient(180deg, transparent 20%, color-mix(in srgb, var(--room-bg) 94%, transparent) 100%); }
-.venue-hero.v8-room .kicker { color: var(--room-glow); }
-.venue-hero.v8-room .vh-name { color: var(--room-ink); }
-
-/* arrival sheet */
-.wt-arrive { gap: 12px; width: min(100%, 460px); }
-.wt-arrive h2 { font-size: 26px; }
-.wt-arrive-card { border-radius: 16px; overflow: hidden; background: var(--room-bg); color: var(--room-ink); border: 1.5px solid color-mix(in srgb, var(--room-accent) 60%, transparent); flex: none; }
-.wt-arrive-art { position: relative; height: 128px; background-size: cover !important; display: flex; align-items: flex-end; overflow: hidden; }
-.wt-arrive-art::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, var(--room-bg) 100%); }
-/* optional ambient light drift: on the art only, never over a table, and off under reduced motion */
-.wt-arrive-art::after { content: ''; position: absolute; inset: -20% -40%; background: radial-gradient(40% 60% at 30% 30%, color-mix(in srgb, var(--room-glow) 28%, transparent), transparent 70%); animation: wt-drift 9s ease-in-out infinite alternate; pointer-events: none; }
-@keyframes wt-drift { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
-.wt-arrive-wrap .wt-arrive { animation: wt-rise 0.24s ease-out both; }
-@keyframes wt-rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
-.wt-arrive-wrap.still .wt-arrive,
-.wt-arrive-wrap.still .wt-arrive-art::after,
-.reduced .wt-arrive-wrap .wt-arrive,
-.reduced .wt-arrive-art::after { animation: none; }
-.wt-arrive-wrap.still .wt-arrive-art::after,
-.reduced .wt-arrive-art::after { display: none; }
-@media (prefers-reduced-motion: reduce) {
-  .wt-arrive-wrap .wt-arrive, .wt-arrive-art::after { animation: none; }
-}
-.wt-arrive-name { position: relative; z-index: 1; display: grid; gap: 2px; padding: 10px 12px; }
-.wt-arrive-name .kicker { color: var(--room-glow); }
-.wt-arrive-name b { font: italic 800 28px/1 var(--display); text-transform: uppercase; color: var(--room-ink); }
-.wt-arrive-body { padding: 4px 12px 12px; display: grid; gap: 8px; }
-.wt-arrive-body p { margin: 0; font-size: 14.5px; line-height: 1.4; }
+/* World Tour: venue unlock sheet is in unlock.css, the Career picker in venues.css */
 .wt-gate { color: var(--room-glow); }
-.wt-rivals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.wt-rivals li { display: grid; justify-items: center; text-align: center; gap: 2px; min-width: 0; }
-.wt-rivals .avatar { width: 56px; height: 56px; border-radius: 14px; border-color: color-mix(in srgb, var(--room-accent) 70%, transparent); }
-.wt-rivals b { font: italic 800 17px/1 var(--display); text-transform: uppercase; }
-.wt-rivals small { font-size: 12px; line-height: 1.2; opacity: 0.85; }
-.wt-line { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px !important; }
+.wt-line { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; }
 .wt-line .trophy { flex: none; margin-top: 2px; }
 .wt-sh { display: flex; gap: 3px; flex: none; }
 
@@ -84,14 +49,3 @@
 @media (min-width: 700px) {
   .wt-home-row { grid-template-columns: 1fr 1fr; }
 }
-
-/* V10: one arrival card at a time with a pager */
-.wt-arrive-card[hidden] { display: none; }
-.wt-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: -4px; }
-.wt-dots { display: inline-flex; gap: 5px; flex-wrap: wrap; justify-content: center; max-width: 220px; }
-.wt-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(201, 189, 230, 0.35); transition: background-color var(--t-ui) ease, transform var(--t-ui) var(--ease-spring); }
-.wt-dots i.on { background: var(--turq); transform: scale(1.3); }
-.wt-count { font-size: 13px; font-weight: 700; color: var(--lav); }
-.wt-arrive-acts { display: flex; gap: 8px; }
-.wt-arrive-acts .btn { flex: 1 1 0; }
-.wt-arrive-body > .btn { white-space: normal; line-height: 1.05; text-align: center; height: auto; padding-top: 10px; padding-bottom: 10px; }

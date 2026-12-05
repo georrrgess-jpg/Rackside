@@ -8,7 +8,7 @@ import type { TurnShot } from '../game/controller';
 import type { LiveMatch } from '../game/save';
 import { rival, venue } from '../game/data';
 import { profile } from '../game/ranked';
-import { difficultyLabel, expected } from '../game/rating';
+import { pairingCue } from '../game/rating';
 import { art } from '../art';
 import { esc } from '../ui/screens';
 import './cast.css';
@@ -48,9 +48,9 @@ function showIntro(app: PluginHost, live: LiveMatch): void {
   let chip = '';
   if (live.mode === 'ranked' && live.ranked) {
     const p = profile(live.ranked.profileId);
-    const e = expected(app.data.ranked.rating, live.ranked.oppRating);
-    const d = difficultyLabel(e);
-    sub = `Ranked · rated ${live.ranked.oppRating}`;
+    // placement keeps the opponent's rating hidden: a qualitative cue only
+    const d = pairingCue(app.data.ranked.rating, live.ranked.oppRating, app.data.ranked.placement < 5);
+    sub = d.sub;
     chip = `<span class="rk-diff d-${d.cls}">${d.label}</span>${p ? `<small>${esc(p.style)}</small>` : ''}`;
   }
   const el = document.createElement('div');

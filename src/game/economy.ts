@@ -1,4 +1,4 @@
-import { RATING, TIERS, MILESTONES, expected, updateRating, tierOf } from './rating';
+import { RATING, RANKS, MILESTONES, expected, rate, tierOf, type Rank } from './rating';
 import { profile } from './ranked';
 import { ECONOMY, VENUES, GOALS, LESSONS, RIVALS, TRACKS, DECOR_SETS, LEVELS, ITEMS, NIGHTS, NIGHT_TIERS, TOURS, TOUR_PATCH_TIERS, night, goal, item, lesson, cup, rival, venue, tour, BRASS_RAIL_RACKS, DEFAULT_EQUIPPED, Venue, Slot, Track, type Tour, type TourBonus } from './data';
 import type { MatchCore } from '../core/match';
@@ -466,8 +466,20 @@ function tipFor(j: Judgement | null, live: LiveMatch, win: boolean): string {
  * rival wins, signature cues, ledgers, cup state and clearing the live match all happen in one
  * new save object.
  */
+/** credit a rank's first-promotion rewards; anything already owned is left alone (so this also heals older saves) */
+function grantRankRewards(s: SaveData, rank: Rank, earned: string[]): void {
+  for (const it of rank.rewards) {
+    if (it.startsWith('trophy-')) {
+      if (!s.trophies.includes(it)) s.trophies.push(it);
+    } else if (!s.owned.includes(it)) {
+      s.owned.push(it);
+      earned.push(it);
+    }
+  }
+}
+
 /**
- * Ranked: rating, placement, tier rewards and Milestones for a finished ranked rack. Runs inside
+ * Ranked: rating, placement, rank rewards and Milestones for a finished ranked rack. Runs inside
  * settleRack under the same result id, so a replayed or duplicated settlement credits nothing twice.
  * A confirmed concession is a rated loss with no Milestone step; a restart is not rated.
  */
@@ -485,8 +497,11 @@ function settleRanked(s: SaveData, live: LiveMatch, eligible: boolean, now: numb
   const stepsBefore = rk.steps;
   let after = before;
   let exp = expected(before, info.oppRating);
+  let kUsed: number | undefined;
   if (rated) {
-    const u = updateRating(before, info.oppRating, win ? 1 : 0, placement ? RATING.kPlacement : RATING.kEstablished);
+    // dynamic step: decays with games played, small bounded boost on a streak (history = recent form)
+    const u = rate(before, info.oppRating, win, rk.games, rk.history.map((h) => h.r));
+    kUsed = Math.round(u.k * 10) / 10;
     after = u.rating;
     exp = u.expected;
     rk.rating = after;
@@ -498,23 +513,19 @@ function settleRanked(s: SaveData, live: LiveMatch, eligible: boolean, now: numb
     rk.history = [...rk.history, { id: info.matchId, opp: info.profileId, oppRating: info.oppRating, before, after, r: (win ? 'W' : reason === 'conceded' ? 'C' : 'L') as 'W' | 'L' | 'C', at: now }].slice(-20);
   }
   const placed = placement && rk.placement >= RATING.placementRacks;
-  // tier rewards: only once placement is done; first promotion into a tier credits it once
+  // rank rewards: only once placement is done; first promotion into a rank credits it once
   const promoted: string[] = [];
   if (rk.placement >= RATING.placementRacks) {
     rk.peak = placed ? after : Math.max(rk.peak, after);
-    for (const t of TIERS) {
+    // ranks carried over from an older ladder: pay anything of theirs still missing (never twice)
+    for (const t of RANKS) if (rk.tiers.includes(t.id)) grantRankRewards(s, t, earned);
+    for (const t of RANKS) {
       if (after < t.min || rk.tiers.includes(t.id)) continue;
       rk.tiers.push(t.id);
       promoted.push(t.id);
-      for (const it of t.rewards) {
-        if (it.startsWith('trophy-')) {
-          if (!s.trophies.includes(it)) s.trophies.push(it);
-        } else if (!s.owned.includes(it)) {
-          s.owned.push(it);
-          earned.push(it);
-        }
-      }
+      grantRankRewards(s, t, earned);
     }
+    if (placed) rk.placedId = info.matchId;
   }
   // Milestones: eligible racks only (forfeits and aborted racks never count)
   const milestones: string[] = [];
@@ -545,6 +556,7 @@ function settleRanked(s: SaveData, live: LiveMatch, eligible: boolean, now: numb
     tierBefore,
     tierAfter: tierOf(after).id,
     promoted,
+    k: kUsed,
     peak: rk.peak,
     stepsBefore,
     stepsAfter: rk.steps,

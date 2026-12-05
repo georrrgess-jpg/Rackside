@@ -88,19 +88,24 @@ export function profile(id: string): RankedProfile | undefined {
   return PROFILES.find((p) => p.id === id);
 }
 
-/** target odds: newer players get a reasonable edge, established players centre near even */
+/**
+ * Target odds: placement racks sit at an honest 50% (so five racks measure skill instead of
+ * rewarding a newcomer edge); the next ten rated racks keep a small encouraging edge, then 52%.
+ */
 export function targetOdds(games: number): number {
-  return games < 10 ? 0.58 : games < 25 ? 0.55 : 0.53;
+  return games < RATING.placementRacks ? 0.5 : games < 15 ? 0.54 : 0.52;
 }
 
 /**
- * Pick the next opponent: eligible profiles within 120 points of the target rating, weighted toward
+ * Pick the next opponent: eligible profiles within 120 points (95 during placement) of the target rating, weighted toward
  * the target odds, rotating styles away from the last few opponents. If the band is empty, the
  * nearest calibrated profile is used and the real difficulty is shown. Deterministic for a seed.
  */
 export function pickOpponent(rating: number, games: number, recentRivals: string[], seed: number): { profile: RankedProfile; expected: number; label: string; cls: string; outOfBand: boolean } {
   const target = ratingForOdds(rating, targetOdds(games));
-  let band = PROFILES.filter((p) => Math.abs(p.rating - target) <= 120);
+  // placement stays close to the provisional rating, so each rack measures the same level
+  const reach = games < RATING.placementRacks ? 95 : 120;
+  let band = PROFILES.filter((p) => Math.abs(p.rating - target) <= reach);
   const outOfBand = band.length === 0;
   if (outOfBand) {
     const best = PROFILES.reduce((a, b) => (Math.abs(b.rating - target) < Math.abs(a.rating - target) ? b : a));
