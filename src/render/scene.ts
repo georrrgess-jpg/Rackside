@@ -133,6 +133,9 @@ interface Float {
   color: string;
   /** text scale (praise uses 1.4–1.9) */
   size?: number;
+  /** screen-space offset from its table anchor, so simultaneous popups stack instead of overlapping */
+  ox?: number;
+  oy?: number;
 }
 interface Confetti {
   x: number;
@@ -419,8 +422,29 @@ export class Scene {
     }
   }
   addFloat(text: string, x: number, y: number, color = '#ffc45f', size = 1): void {
-    const stack = this.floats.filter((f) => f.t < 0.9).length;
-    this.floats.push({ text, x, y: y - stack * 40 * size, t: 0, color, size });
+    // popups never overlap: a new one shares the column of the ones still showing and stacks above them
+    // in screen space (the portrait table is rotated, so table axes are no guide), or below at the top edge
+    let ox = 0;
+    let oy = 0;
+    const live = this.floats.filter((f) => f.t < 0.9);
+    if (live.length) {
+      const hOf = (sz: number) => (24 + 6 * Math.min(1, this.view.s)) * sz + 10;
+      let top = Infinity;
+      let bot = -Infinity;
+      for (const f of live) {
+        const h = hOf(f.size ?? 1);
+        top = Math.min(top, (f.oy ?? 0) - h / 2);
+        bot = Math.max(bot, (f.oy ?? 0) + h / 2);
+      }
+      const h = hOf(size);
+      const a = live[0];
+      x = a.x;
+      y = a.y;
+      ox = a.ox ?? 0;
+      const base = this.view.toScreen(x, y).y - 18;
+      oy = base + top - h / 2 > 90 ? top - h / 2 : bot + h / 2;
+    }
+    this.floats.push({ text, x, y, t: 0, color, size, ox, oy });
   }
   addShake(k: number): void {
     this.shake = Math.max(this.shake, k);
@@ -825,6 +849,8 @@ export class Scene {
     ctx.textBaseline = 'middle';
     for (const f of this.floats) {
       const p = v.toScreen(f.x, f.y);
+      p.x += f.ox ?? 0;
+      p.y += f.oy ?? 0;
       const k = f.t / FLOAT_T;
       const a = k < 0.1 ? k / 0.1 : k > 0.72 ? (1 - k) / 0.28 : 1;
       // pop in with a little overshoot, drift up, fade
