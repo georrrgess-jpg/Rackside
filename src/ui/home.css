@@ -220,6 +220,7 @@
   color: var(--lav);
 }
 .mode-tile .mt-state {
+  align-self: flex-start;
   justify-self: start;
   display: inline-flex;
   align-items: center;
@@ -388,6 +389,7 @@
 }
 .mode-tile.mt-wide .mt-state {
   grid-area: state;
+  align-self: center;
   margin: 0;
 }
 .mode-tile.mt-wide .mt-prog {
@@ -609,8 +611,8 @@
   position: absolute;
   top: -6px;
   right: -12px;
-  bottom: 56%;
-  width: 56%;
+  bottom: 60%;
+  width: 54%;
   z-index: -1;
   pointer-events: none;
   opacity: 0.3;
