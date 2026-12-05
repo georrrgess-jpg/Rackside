@@ -155,3 +155,10 @@ Measured at 4x CPU throttle, 390x844, DPR 2 (emulation only).
 - Auto graphics steps the render resolution down (2x -> 1.75x -> 1.5x) between shots when a shot renders
   below ~50 fps, for phones whose GPU cannot keep up at 2x.
 - Shot run: worst frame 150-250 ms -> 33-50 ms; frames over 33 ms 7-17 -> 2-3; p99 16.8 ms.
+
+## Follow-up: Home, Ranked and venue unlock update
+
+- **Home:** a new Play hero, a single player strip, Compete and Improve mode groups, and bespoke multi-colour mode icons on lit plates with calm transform/opacity-only animation. Locked tiles say how they open. Break Lab now has a Home tile.
+- **Ranked:** five ranks (Chalk, Hustler, Shark, Phantom, Legend) with three divisions each below Legend; procedural emblems. Dynamic step size (starts large, settles, streak momentum). Placement is hidden (no rating, odds or deltas) and revealed in a rank-reveal sheet after rack five. Old saves migrate and no reward is paid twice. New Ranked layout with a sticky Play button. See docs/RANKED_CALIBRATION.md.
+- **Venues:** a cinematic unlock sequence (doors, lock break, art push-in, name reveal, sparkles) that is skippable, shown once, and settles into a venue card. A snap-scrolling venue picker in Career with rival and cup progress and a teased next venue.
+- Tests: 521 pass (41 ranked, 9 unlock). Emulation only; no real-phone check.
