@@ -1,6 +1,6 @@
 /* Venue unlock sequence + settle card. Transform and opacity only; the base style of every animated
    element is its END state, so `.play` adds the show and removing it (skip, reduced motion) snaps to rest. */
-.sheet-wrap.vu-wrap { padding: 0; display: block; overflow: hidden; background: #08050f; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.sheet-wrap.vu-wrap { padding: 0; display: block; overflow: hidden; overscroll-behavior: none; touch-action: none; background: #08050f; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .vu { position: absolute; inset: 0; overflow: hidden; color: var(--room-ink, #fff2d8); }
 .vu-scene { --k: 1; position: absolute; inset: 0; overflow: hidden; background: var(--room-bg, #1a1230); }
 .vu-scene[hidden] { display: none; }
@@ -51,7 +51,8 @@
 .vu-flash { inset: 0; opacity: 0; background: radial-gradient(50% 40% at 50% 40%, rgba(255, 244, 214, 0.95), color-mix(in srgb, var(--room-glow) 40%, transparent) 55%, transparent 80%); }
 
 /* the settle card */
-.vu-panel { left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; max-height: 68%; overflow-y: auto; display: grid; gap: 10px; padding: 18px calc(var(--sar, 0px) + 16px) calc(var(--sab, 0px) + 16px) calc(var(--sal, 0px) + 16px); border-radius: 26px 26px 0 0; border-top: 2px solid color-mix(in srgb, var(--room-accent) 75%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--room-bg) 90%, #000) 0%, var(--room-bg) 100%); box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.5), 0 -1px 0 color-mix(in srgb, var(--room-glow) 45%, transparent); overscroll-behavior: contain; }
+.vu-panel { left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; max-height: 88%; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; display: grid; gap: 10px; padding: 18px calc(var(--sar, 0px) + 16px) calc(var(--sab, 0px) + 16px) calc(var(--sal, 0px) + 16px); border-radius: 26px 26px 0 0; border-top: 2px solid color-mix(in srgb, var(--room-accent) 75%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--room-bg) 90%, #000) 0%, var(--room-bg) 100%); box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.5), 0 -1px 0 color-mix(in srgb, var(--room-glow) 45%, transparent); overscroll-behavior: contain; }
+.vu-panel::-webkit-scrollbar { display: none; }
 .vu-panel::before { content: ''; position: absolute; left: 50%; top: 7px; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: color-mix(in srgb, var(--room-ink) 35%, transparent); }
 .vu-blurb { margin: 2px 0 0; font-size: 15px; line-height: 1.4; text-align: center; color: color-mix(in srgb, var(--room-ink) 92%, transparent); }
 .vu-rivals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -141,7 +142,7 @@
 
 /* short portrait phones: tighter card so the buttons stay in view */
 @media (max-height: 620px) and (orientation: portrait) {
-  .vu-panel { gap: 7px; padding-top: 14px; max-height: 74%; }
+  .vu-panel { gap: 7px; padding-top: 14px; max-height: 88%; }
   .vu-blurb { font-size: 14px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .vu-rivals .avatar { width: 46px; height: 46px; }
   .vu-rivals small { display: none; }
