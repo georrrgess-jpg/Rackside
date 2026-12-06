@@ -78,7 +78,7 @@ function itemRows(s: SaveData, ids: string[]): string {
     .join('');
 }
 /** items a payout added (the claim's own item when the payout did not list it) */
-const gained = (rw: V11Reward, own?: string): string[] => [...new Set([...rw.items, ...(own && rw.claimed.length ? [own] : [])])];
+const gained = (rw: V11Reward, own?: string, max = 3): string[] => [...new Set([...(own && rw.claimed.length ? [own] : []), ...rw.items])].slice(0, max);
 function rewardChips(rw: V11Reward | undefined): string {
   if (!rw || !rw.claimed.length) return '';
   const lu = rw.levelUp;
@@ -308,7 +308,7 @@ function onLineResult(app: PluginHost, l: LeaveLayout, r: SandboxResult): void {
     app,
     `<div class="ah-strip hud${v.medal ? ` m${v.medal}` : ' miss'}" role="status" aria-live="polite">
       <div class="as-main">${pips(v.medal, true)}<span class="as-msg">${esc(v.message)}${sub}</span><button class="as-x" data-act="ah-dismiss" aria-label="Hide result"><span aria-hidden="true">&times;</span></button></div>
-      ${itemRows(s, gained(rw, res.cardDone ? bc?.item : undefined))}
+      ${itemRows(s, gained(rw, res.cardDone ? bc?.item : undefined, 1))}
       <div class="as-row"><div class="as-chips">${rewardChips(rw)}${res.cardDone ? `<span class="ah-chip best">${esc(bc?.name ?? 'Card')} complete</span>` : ''}${hintBtn}</div><div class="as-btns"><button class="btn ${up ? 'btn-secondary' : 'btn-primary'} btn-sm" data-act="retry">${icon('retry')}Retry</button><button class="btn ${up ? 'btn-primary' : 'btn-secondary'} btn-sm" data-act="ah-next">${nextLabel}${icon('right')}</button></div></div>
     </div>`,
   );
