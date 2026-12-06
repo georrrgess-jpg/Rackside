@@ -104,13 +104,15 @@
 .ah-strip .ah-got { padding: 4px 0; }
 .ah-pips.big { animation: ah-pop 0.4s var(--ease-out, ease-out) both; }
 .m3 .ah-pips.big i.m3 { animation: ah-glint 0.9s ease-out 0.15s both; }
-@keyframes ah-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes ah-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes ah-pop { from { opacity: 0; transform: scale(0.7); } }
 @keyframes ah-glint { 40% { transform: scale(1.35); } }
 .match.landscape .ah-strip { padding: 5px 8px 6px; gap: 4px; }
 .match.landscape .as-msg { font-size: 15px; }
 .match.landscape .as-btns .btn { min-height: 38px; }
 .match.landscape .as-x { width: 30px; height: 30px; }
+.as-x { position: relative; }
+.as-x::after { content: ''; position: absolute; inset: -6px; }
 .reduced .ah-strip, .reduced .ah-pips.big, .reduced .m3 .ah-pips.big i.m3, .reduced .ah-sheet, .reduced .ah-face { animation: none; }
 
 /* earned item row (strip, win sheet) */
@@ -132,6 +134,13 @@
 .ah-rules b { color: var(--cream); }
 .ah-rep { display: flex; justify-content: space-between; align-items: center; }
 .ah-rep small { color: var(--turq); }
+
+/* short landscape: scene and reward on the left, every action on the right, so Next, Play again and Back stay on screen */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ah-sheet[aria-label='ah-end'], .ah-sheet[aria-label='ah-intro'] { width: min(100%, 720px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: center; grid-auto-flow: dense; }
+  .ah-sheet[aria-label='ah-end'] > *, .ah-sheet[aria-label='ah-intro'] > * { grid-column: 1; }
+  .ah-sheet[aria-label='ah-end'] > .btn, .ah-sheet[aria-label='ah-intro'] > .btn { grid-column: 2; }
+}
 
 /* saved shots */
 .ah-clip { display: grid; gap: 8px; padding: 12px; }
