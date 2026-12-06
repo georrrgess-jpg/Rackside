@@ -303,6 +303,7 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
     slot('mode-tours', s) || modeTile({ act: 'tr-list', ic: 'star', name: 'Tours', verb: 'Three stops', state: 'Locked', locked: true }),
     modeTile({ act: 'nav:nights', ic: 'star', name: 'Club Nights', verb: 'Beat 3 shots', state: s.nightRun ? 'In progress' : `${goldNights}/${NIGHTS.length} Gold`, badge: s.nightRun ? 'Resume' : undefined, hot: !!s.nightRun, locked: !openNights, unlock: Number.isFinite(firstNight) ? `Opens at ${firstNight.toLocaleString()} XP` : undefined, progress: goldNights / Math.max(1, NIGHTS.length) }),
     slot('mode-versus', s) || modeTile({ act: 'nav:versus', ic: 'club', name: 'Versus', verb: 'Pass and play', state: '2 players' }),
+    slot('mode-afterhours', s),
   ].join('');
   const improve = [
     modeTile({ act: 'nav:academy', ic: 'cap', name: 'Academy', verb: cleared ? 'Practise a skill' : 'Learn your first skill', state: `${cleared}/${LESSONS.length} drills`, hot: !cleared, progress: cleared / Math.max(1, LESSONS.length), wide: true }),
@@ -318,6 +319,7 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
     <div class="column">
       ${wallet(s)}
       ${upNext}
+      ${slot('home-ah', s)}
       ${today}
       ${modes}
       <section class="home-sec home-prog" aria-labelledby="hs-prog"><h2 class="section-h" id="hs-prog">Progress</h2>${objective}${slot('home-goals', s) || goalLine}</section>
@@ -672,7 +674,7 @@ function locker(s: SaveData, ui: ClubUi): string {
   const more = missing.length
     ? `<details class="more-locked"><summary class="row-btn collapsed"><span class="rb-ico" aria-hidden="true">${icon('lock')}</span><span><b class="tnum">${missing.length} more ${esc(g.name.toLowerCase())} ${missing.length === 1 ? 'item' : 'items'}</b><small>Buy them in the Shop or earn them at the table</small></span>${icon('right')}</summary><div class="more-body">${missing.slice(0, 40).map((i) => lockerMissingRow(s, i)).join('')}${missing.length > 40 ? `<button class="row-btn" data-act="nav:shop"><span class="rb-ico" aria-hidden="true">${icon('bag')}</span><span><b>See the rest in the Shop</b><small class="tnum">${missing.length - 40} more</small></span>${icon('right')}</button>` : ''}</div></details>`
     : '';
-  return `${preview}${loRow}
+  return `${preview}${slot('club-ah', s)}${loRow}
     <div class="lk-strip" role="group" aria-label="Slots">${strip}</div>
     <h2 class="section-h">${esc(g.name)} <small class="tnum">${owned.length} owned</small></h2>
     ${felt}

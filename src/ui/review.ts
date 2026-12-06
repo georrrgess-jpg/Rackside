@@ -64,6 +64,7 @@ export function openReview(host: HTMLElement, shot: ReviewShot, look: TableLook,
       <button class="btn btn-secondary btn-sm" data-r="slow" aria-pressed="false">Slow</button>
       <button class="btn btn-secondary btn-sm" data-r="again">Replay</button>
     </div>
+    <button class="btn btn-ghost btn-sm" data-act="ah-save-shot">Save Shot</button>
     <button class="btn btn-primary" data-r="close">Done</button>
   </div>`;
   // the review sits alone on top: other sheets are hidden until it closes

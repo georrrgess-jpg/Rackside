@@ -9,6 +9,7 @@
 import { registerScreen, registerAction, registerSlot, registerHook, ACTIONS, type PluginHost } from '../ui/plugins';
 import { ITEMS, VENUES, item, venue, type Item } from '../game/data';
 import { buy, equip, isVenueOpen, nextVenue } from '../game/economy';
+import { v11BuyBlock } from '../game/v11';
 import { LOADOUT_SLOTS, type SaveData, type LoadoutSlot } from '../game/save';
 import { bottomNav, esc, swatch, screenHeader } from '../ui/screens';
 import { icon } from '../ui/icons';
@@ -44,6 +45,7 @@ export type Tier = 'common' | 'rare' | 'epic' | 'legend';
 const TIER_NAME: Record<Tier, string> = { common: 'Classic', rare: 'Rare', epic: 'Epic', legend: 'Legendary' };
 /** how special an item feels, by price: it drives the card's glow and ribbon */
 export function tierOf(it: Item): Tier {
+  if (it.tier) return it.tier;
   const p = it.price > 0 ? it.price : 900;
   return p >= 1500 ? 'legend' : p >= 800 ? 'epic' : p >= 400 ? 'rare' : 'common';
 }
@@ -62,7 +64,7 @@ export type ShopState = 'equipped' | 'owned' | 'buy' | 'short' | 'locked';
 export function shopState(s: SaveData, it: Item): ShopState {
   if (s.equipped[it.slot] === it.id) return 'equipped';
   if (s.owned.includes(it.id)) return 'owned';
-  if (!isVenueOpen(s, it.venue)) return 'locked';
+  if (v11BuyBlock(s, it.id) || !isVenueOpen(s, it.venue)) return 'locked';
   return s.coins >= it.price ? 'buy' : 'short';
 }
 /** items the player could buy right now */
@@ -225,6 +227,9 @@ function sheetHtml(s: SaveData, it: Item, done = false): string {
     main = `<button class="btn btn-primary sp-buy" data-act="sp-equip:${it.id}">${icon('check')}${it.slot === 'sign' ? 'Apply' : 'Equip'}</button>`;
   } else if (st === 'equipped') {
     main = `<button class="btn btn-ghost sp-buy" aria-disabled="true" data-act="noop">${icon('check')}In use</button>`;
+  } else if (v11BuyBlock(s, it.id)) {
+    main = `<button class="btn btn-ghost sp-buy" aria-disabled="true" data-act="noop">${icon('lock')}Locked</button>`;
+    sub = `<p class="muted small sp-lock-note">${esc(v11BuyBlock(s, it.id)!)}</p><button class="btn btn-secondary" data-act="nav:afterhours">${icon('star')}Open After Hours</button>`;
   } else {
     main = `<button class="btn btn-ghost sp-buy" aria-disabled="true" data-act="noop">${icon('lock')}Unlocks at ${v.xp.toLocaleString()} XP</button>`;
     sub = `<p class="muted small sp-lock-note">Sold once ${esc(v.name)} opens. You have <span class="tnum">${s.xp.toLocaleString()}</span> XP, and every rack you play earns more.</p>`;

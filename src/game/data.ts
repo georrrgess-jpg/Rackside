@@ -11,6 +11,7 @@ import { V8_LEVELS, V8_VENUES, V8_RIVALS, V8_ITEMS, V8_CUPS, TOURS as V8_TOURS, 
 import { V8_LESSONS } from './drills8';
 import { V10_LEVELS, V10_VENUES, V10_RIVALS, V10_ITEMS, V10_CUPS, V10_TOURS, V10_ROOM, V10_CUP_BALLS, V10_REMASTER } from './chapters10';
 import { V10_LESSONS } from './drills10';
+import { V11_ITEMS, V11_RIVALS } from './chapters-v11';
 const LEVELS = [...V2_LEVELS, ...V3_LEVELS, ...V8_LEVELS, ...V10_LEVELS];
 /** District Tours: V8 (4) + V10 (3) */
 const TOURS: Tour[] = [...V8_TOURS, ...V10_TOURS];
@@ -107,6 +108,8 @@ export interface Rival {
   reward?: string;
   /** stable skill tags shared with Rival Files (V8 cast) */
   tags?: string[];
+  /** V11: met only in an After Hours encounter; in no venue's career list, Rival Files or Ranked */
+  encounterOnly?: boolean;
 }
 
 const LEGACY_RIVALS: Rival[] = [
@@ -184,7 +187,7 @@ const LEGACY_RIVALS: Rival[] = [
 
 /** ordered by XP gate: v3 venues slot into the ladder without moving any original gate */
 export const VENUES: Venue[] = [...LEGACY_VENUES, ...CHAPTER_VENUES, ...V3_VENUES, ...V8_VENUES, ...V10_VENUES].sort((a, b) => a.xp - b.xp);
-export const RIVALS: Rival[] = [...LEGACY_RIVALS, ...CHAPTER_RIVALS, ...V3_RIVALS, ...V8_RIVALS, ...V10_RIVALS];
+export const RIVALS: Rival[] = [...LEGACY_RIVALS, ...CHAPTER_RIVALS, ...V3_RIVALS, ...V8_RIVALS, ...V10_RIVALS, ...V11_RIVALS];
 
 export function rival(id: string): Rival {
   return RIVALS.find((r) => r.id === id) ?? RIVALS[0];
@@ -475,6 +478,8 @@ export interface Item {
   /** art file for room props */
   art?: string;
   /** earned (not bought): rival win, technique track gold, venue ledger, or (V10) a level reward (id = level number) */
+  /** V11: shelf tier for earned items (price -1); priced items derive it from the price */
+  tier?: 'common' | 'rare' | 'epic' | 'legend';
   earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills' | 'streak' | 'rank' | 'milestone' | 'tour' | 'level' | 'v11'; id: string; text: string };
 }
 
@@ -512,7 +517,7 @@ const RANKED_ITEMS: Item[] = [
   { id: 'cue-night-shift', name: 'Night Shift', slot: 'cue', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 35 steps.', pattern: 'circuit', colors: { butt: '#1c1430', wrap: '#0c0818', shaft: '#f2dfb4', accent: '#b68cff', accent2: '#49e4d2' }, earn: { kind: 'milestone', id: '35', text: 'Reach 35 Ranked Milestone steps' } },
   { id: 'trim-copper-crown', name: 'Copper Crown', slot: 'trim', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 65 steps.', colors: { wood: '#3a1f14', wood2: '#1c0e08', metal: '#e8925a', dia: '#ffd76a' }, earn: { kind: 'milestone', id: '65', text: 'Reach 65 Ranked Milestone steps' } },
 ];
-export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS, ...DAILY_ITEMS, ...RANKED_ITEMS, ...V8_ITEMS, ...V10_ITEMS];
+export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS, ...DAILY_ITEMS, ...RANKED_ITEMS, ...V8_ITEMS, ...V10_ITEMS, ...V11_ITEMS];
 const ITEM_MAP = new Map(ITEMS.map((i) => [i.id, i]));
 // V10 legacy remaster: looks only (material, grip, weave, part colors); IDs, prices and routes are untouched
 for (const [id, look] of Object.entries(V10_REMASTER)) {

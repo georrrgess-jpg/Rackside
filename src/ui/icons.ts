@@ -113,6 +113,9 @@ ${CUE(42)}${CUE(-42)}
 <circle cx="32" cy="32" r="27" fill="#f6f1e4"/><circle cx="32" cy="32" r="21" fill="#2bb8a8"/><circle cx="32" cy="32" r="15" fill="#f6f1e4"/><circle cx="32" cy="32" r="9" fill="#ef5d5d"/><circle cx="32" cy="32" r="3.6" fill="#ffc45f"/>
 <ellipse cx="25" cy="21" rx="9" ry="4" transform="rotate(-35 25 21)" fill="#fff" opacity=".3"/>
 <g transform="translate(32 32) rotate(45) scale(.72) translate(-32 -2)"><rect x="30.7" y="1.5" width="2.6" height="3.4" rx=".9" fill="#5fb0ff"/><rect x="30.4" y="4.8" width="3.2" height="3.2" fill="#f5efe0"/><polygon points="30.6,8 33.4,8 34.4,40 29.6,40" fill="url(#$IDm)"/><polygon points="29.6,40 34.4,40 35.8,61 28.2,61" fill="url(#$IDw)"/><rect x="29.2" y="43" width="5.6" height="1.6" fill="#ffc45f"/></g>`,
+  afterhours: `<defs><linearGradient id="$IDm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3a0"/><stop offset="1" stop-color="#e0a23c"/></linearGradient></defs>
+<path d="M40 8A24 24 0 1 0 56 40 19 19 0 0 1 40 8Z" fill="url(#$IDm)"/><path d="M22 18C16 26 16 38 24 46" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="45" cy="44" r="9" fill="#f6f1e4"/><circle cx="45" cy="44" r="9" fill="none" stroke="#49e4d2" stroke-width="2.2" stroke-dasharray="3.4 3"/><circle cx="42.4" cy="41" r="2.4" fill="#fff" opacity=".8"/>`,
   breaklab: `<defs><linearGradient id="$IDw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2d9a0"/><stop offset="1" stop-color="#b98a46"/></linearGradient></defs>
 <path d="M32 6 58 54H6Z" fill="#000" opacity=".16"/><path d="M32 6 58 54H6Z" fill="none" stroke="url(#$IDw)" stroke-width="3.6" stroke-linejoin="round"/>
 ${BALL(32, 22, 5.6, '#ffd34d')}${BALL(26, 33, 5.6, '#3f78c8')}${BALL(38, 33, 5.6, '#ef5d5d')}${BALL(20, 44, 5.6, '#8a5fd0')}${BALL(32, 44, 5.6, '#1d1d28')}${BALL(44, 44, 5.6, '#ee8a2c')}

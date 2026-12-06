@@ -15,10 +15,10 @@ describe('content catalog', () => {
   it('has the target counts', () => {
     // V10 totals (audit-content 3.10): 6 venues, 18 rivals, 37 cues, 12 drills, 6 cups, 13 levels, 7 trims, 15 ball sets, 3 Tours
     expect(VENUES.length).toBe(28); // 14 + 8 World Tour + 6 V10 venues
-    expect(RIVALS.length).toBe(79); // 37 + 24 + 18
+    expect(RIVALS.length).toBe(80); // 37 + 24 + 18 + Velvet (V11, encounter-only)
     const cues = ITEMS.filter((i) => i.slot === 'cue');
-    expect(cues.length).toBe(149); // 112 + 36 V10 venue finishes + the level-30 cue
-    expect(cues.filter((c) => !LEGACY_CUES.includes(c.id) && c.price > 0).length).toBe(72); // 54 + 18 V10 shop cues
+    expect(cues.length).toBe(151); // 112 + 36 V10 venue finishes + the level-30 cue + 2 V11
+    expect(cues.filter((c) => !LEGACY_CUES.includes(c.id) && c.price > 0).length).toBe(73); // 54 + 18 V10 shop cues + Corner Tape
     expect(cues.filter((c) => c.earn?.kind === 'rival').length).toBe(24);
     expect(cues.filter((c) => c.earn?.kind === 'cup').length).toBe(18);
     expect(cues.filter((c) => c.earn?.kind === 'tour').length).toBe(14);
@@ -33,14 +33,14 @@ describe('content catalog', () => {
     expect(NIGHTS.length).toBe(8);
     expect(NIGHTS.flatMap((n) => n.encounters).length).toBe(24);
     const trims = ITEMS.filter((i) => i.slot === 'trim');
-    expect(trims.length).toBe(30); // 23 + 6 V10 ledger trims + the level-29 trim
-    expect(trims.filter((t) => t.price > 0).length).toBe(6);
+    expect(trims.length).toBe(31); // 23 + 6 V10 ledger trims + the level-29 trim
+    expect(trims.filter((t) => t.price > 0).length).toBe(7); // + Vinyl Edge (V11)
     expect(trims.filter((t) => t.earn).length).toBe(23);
     // V10 cosmetic slots: chalk and ferrule lines, card frames
-    expect(ITEMS.filter((i) => i.slot === 'chalk').length).toBe(9); // brass + 4 shop (one free) + level 21 + 3 drill clears
+    expect(ITEMS.filter((i) => i.slot === 'chalk').length).toBe(10); // brass + 4 shop (one free) + level 21 + 3 drill clears
     expect(ITEMS.filter((i) => i.slot === 'ferrule').length).toBe(5); // brass, ivory (free), silver, carbon, black horn (level 27)
-    expect(ITEMS.filter((i) => i.slot === 'frame').length).toBe(8); // 2 Ranked + 3 level + 3 Tour frames
-    expect(ITEMS.filter((i) => i.slot === 'felt').length).toBe(37); // 25 + 12
+    expect(ITEMS.filter((i) => i.slot === 'frame').length).toBe(9); // 2 Ranked + 3 level + 3 Tour frames
+    expect(ITEMS.filter((i) => i.slot === 'felt').length).toBe(38); // 25 + 12
   });
   it('ships the World Tour additions exactly as authored', () => {
     const v8 = VENUES.filter((v) => V8.includes(v.id));
@@ -76,8 +76,8 @@ describe('content catalog', () => {
     }
     // every ball set uses a finish the renderer draws and is distinct within its shelf
     const sets = ITEMS.filter((i) => i.slot === 'balls');
-    expect(sets.length).toBe(32); // 17 + 12 V10 + 3 legacy backfill
-    expect(new Set(sets.map((b) => b.name)).size).toBe(32);
+    expect(sets.length).toBe(33); // 17 + 12 V10 + 3 legacy backfill + Midnight Ivory
+    expect(new Set(sets.map((b) => b.name)).size).toBe(33);
   });
   it('ships the V10 venues in the same row shape', () => {
     const v10 = VENUES.filter((v) => V10.includes(v.id));

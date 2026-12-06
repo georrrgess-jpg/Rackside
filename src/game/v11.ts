@@ -145,10 +145,10 @@ function tx<T>(s: SaveData, fn: (c: SaveData, v: V11State, rw: V11Reward) => T):
   const c = { ...clone(rest), live, lastResult } as SaveData;
   c.v11 = c.v11 ? repairV11(c.v11) : newV11();
   const rw: V11Reward = { coins: 0, xp: 0, items: [], claimed: [] };
+  const have = new Set(c.owned);
   const out = fn(c, c.v11, rw);
   if (rw.claimed.length) {
     const xb = s.xp;
-    const have = new Set(c.owned);
     c.coins += rw.coins;
     c.xp += rw.xp;
     grantEarned(c);

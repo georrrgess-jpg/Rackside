@@ -45,7 +45,7 @@ const FX = vi.hoisted(() => {
   ];
   return { layouts, cards, encs };
 });
-vi.mock('../src/game/chapters-v11', () => ({ LEAVE_LAYOUTS: FX.layouts, BOARD_CARDS: FX.cards, ENCOUNTERS: FX.encs }));
+vi.mock('../src/game/chapters-v11', async (orig) => ({ ...(await orig<any>()), LEAVE_LAYOUTS: FX.layouts, BOARD_CARDS: FX.cards, ENCOUNTERS: FX.encs }));
 
 import { judgeLeave, playLeave, leaveLesson, leaveSandbox, boardSpotlight, nextObjective, snapshotLive, snapshotProblems, velvetProfile, velvetLocal, reviveLive, type RackSnap } from '../src/game/afterHours';
 import { encodeShot, validateShot, clipProblem, restoreLesson, shotStrike, compareEnds, captureShot, shotForReview, type SavedShot } from '../src/game/savedShots';

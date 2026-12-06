@@ -1,11 +1,11 @@
 /**
  * Authoring tool for V11 After Hours: evaluates Leave Lines strokes on the real simulator, measures the
  * Bronze/Silver/Gold success rates over a grid of small stroke errors, and proves the mid-rack snapshots.
- *   npx vite-node scripts/solve-v11.ts            report on the shipped LEAVE_LAYOUTS and ENCOUNTERS
- *   V11_SEARCH=1 npx vite-node scripts/solve-v11.ts <layout-index>   search strokes for a draft layout (see search())
+ *   V11_REPORT=1 npx vite-node scripts/solve-v11.ts   re-measure the shipped LEAVE_LAYOUTS (rates, aim window, witnesses)
+ *   V11_SOLVE=1 npx vite-node scripts/solve-v11.ts    re-derive zones, Gold/Silver witnesses and rates from DRAFTS (paste into chapters-v11.ts)
  * The tests (tests/v11-content.test.ts) import evalLeave/sweep from here, so the shipped numbers stay checked.
  */
-import { applyStrike, cloneBalls, makeBall, run, strikeVec, type Ball, type SimEvent, type Strike } from '../src/core/physics';
+import { applyStrike, makeBall, run, strikeVec, type Ball, type SimEvent, type Strike } from '../src/core/physics';
 import { LEAVE_LAYOUTS, type LeaveLayout } from '../src/game/chapters-v11';
 
 export type LeaveSpec = Pick<LeaveLayout, 'kind' | 'ball' | 'pocket' | 'call' | 'balls' | 'cue' | 'outer' | 'inner'>;
@@ -134,7 +134,59 @@ export function aimWindow(l: LeaveSpec, s: Strike): { lo: number; hi: number } {
 
 export const pct = (x: number) => Math.round(x * 100);
 
-if (process.argv[1]?.includes('solve-v11')) {
+// ---------------------------------------------------------------- authoring: draft layouts -> zones, witnesses, rates
+type Draft = Omit<LeaveSpec, 'outer' | 'inner'>;
+const ZERO = { x: 0, y: 0, r: 0 };
+const D = (kind: Draft['kind'], ball: number, pocket: number, balls: Draft['balls'], cue: Draft['cue'], call?: number): Draft => ({ kind, ball, pocket, call, balls, cue });
+/** Layout geometry and the seed stroke found with grid searches of the real simulator (cue spot x aim x power x tip height). */
+export const DRAFTS: { id: string; d: Draft; seed: Strike; maxOuter: number }[] = [
+  { id: 'v11-leave-stop-line', d: D('pot', 3, 1, [[3, 440, 195]], [435, 375]), seed: { ang: -1.54226, pow: 0.6, a: 0, b: -0.25 }, maxOuter: 60 },
+  { id: 'v11-leave-back-in-frame', d: D('pot', 4, 1, [[4, 445, 120]], [440, 290]), seed: { ang: -1.53806, pow: 0.27, a: 0, b: -1 }, maxOuter: 60 },
+  { id: 'v11-leave-follow-through', d: D('pot', 5, 1, [[5, 470, 175]], [480, 315]), seed: { ang: -1.63298, pow: 0.34, a: 0, b: 0.3 }, maxOuter: 60 },
+  { id: 'v11-leave-thread-the-gap', d: D('pot', 6, 0, [[6, 200, 130], [11, 176, 262], [13, 296, 262]], [280, 160]), seed: { ang: -2.85527, pow: 0.27, a: 0, b: -0.6 }, maxOuter: 34 },
+  { id: 'v11-leave-night-switch', d: D('bank', 7, 1, [[7, 560, 300]], [585, 235]), seed: { ang: 2.03997, pow: 0.27, a: 0, b: 0.3 }, maxOuter: 60 },
+  { id: 'v11-leave-last-order', d: D('eight', 8, 2, [[8, 700, 130], [9, 300, 340]], [640, 200], 2), seed: { ang: -0.94839, pow: 0.34, a: 0, b: 0.6 }, maxOuter: 60 },
+];
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const q = (n: number, k = 5) => +n.toFixed(k);
+
+export function finalize(x: (typeof DRAFTS)[number]) {
+  const d = x.d;
+  const base: LeaveSpec = { ...d, outer: ZERO, inner: ZERO };
+  const C = evalLeave(base, x.seed).end;
+  const cx = Math.round(C.x);
+  const cy = Math.round(C.y);
+  const sp = spread(base, x.seed);
+  const inner = Math.round(clamp(radiusFor(sp, cx, cy, 0.12) ?? 20, 14, 26));
+  const outer = Math.round(clamp(radiusFor(sp, cx, cy, 0.45) ?? 50, inner + 14, x.maxOuter));
+  const spec: LeaveSpec = { ...d, outer: { x: cx, y: cy, r: outer }, inner: { x: cx, y: cy, r: inner } };
+  const gold: Strike[] = [x.seed];
+  let silver: Strike | null = null;
+  let bestGap = 1e9;
+  const mid = (inner + outer) / 2;
+  for (const dp of [0, -0.04, 0.04, -0.08, 0.08, -0.12, 0.12, 0.2, -0.2])
+    for (const db of [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3])
+      for (let da = -0.01; da <= 0.0101; da += 0.0005) {
+        const s: Strike = { ang: q(x.seed.ang + da), pow: q(clamp(x.seed.pow * (1 + dp), 0.05, 1), 3), a: 0, b: q(clamp(x.seed.b + db, -1, 1), 2) };
+        const r = evalLeave(spec, s);
+        if (r.medal === 3 && gold.length < 3 && (s.pow !== x.seed.pow || s.b !== x.seed.b) && !gold.some((g) => g.pow === s.pow && g.b === s.b)) gold.push(s);
+        if (r.medal === 2) {
+          const gap = Math.abs(Math.hypot(r.end.x - cx, r.end.y - cy) - mid);
+          if (gap < bestGap) {
+            bestGap = gap;
+            silver = s;
+          }
+        }
+      }
+  return { id: x.id, spec, gold, silver: silver as Strike | null, rates: sweep(spec, x.seed), window: aimWindow(spec, x.seed) };
+}
+
+if (process.env.V11_SOLVE) {
+  for (const x of DRAFTS) {
+    const f = finalize(x);
+    console.log(JSON.stringify({ id: f.id, outer: f.spec.outer, inner: f.spec.inner, gold: f.gold, silver: f.silver, bronze: pct(f.rates.bronze), silverRate: pct(f.rates.silver), goldRate: pct(f.rates.gold), win: [+f.window.lo.toFixed(2), +f.window.hi.toFixed(2)] }));
+  }
+} else if (process.env.V11_REPORT) {
   for (const l of LEAVE_LAYOUTS) {
     const g = l.gold[0];
     const r = sweep(l, g);

@@ -251,7 +251,7 @@ describe('V10 cue looks', () => {
   });
   it('effective cue looks are unique across the whole catalogue', () => {
     const cues = ITEMS.filter((i) => i.slot === 'cue');
-    expect(cues.length).toBe(149);
+    expect(cues.length).toBe(151);
     for (const c of cues) expect(c.mat && c.grip, `${c.id} has an explicit material and grip`).toBeTruthy();
     const keys = cues.map((c) => `${c.pattern ?? 'plain'}|${c.mat}|${c.grip}|${c.shaft ?? 'maple'}|${c.points ?? 0}`);
     expect(new Set(keys).size).toBe(cues.length);

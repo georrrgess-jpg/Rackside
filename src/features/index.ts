@@ -14,3 +14,4 @@ import './breaklab';
 import './versus';
 import './story';
 import './levelup';
+import './afterhours';
