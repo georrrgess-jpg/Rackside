@@ -475,7 +475,7 @@ export interface Item {
   /** art file for room props */
   art?: string;
   /** earned (not bought): rival win, technique track gold, venue ledger, or (V10) a level reward (id = level number) */
-  earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills' | 'streak' | 'rank' | 'milestone' | 'tour' | 'level'; id: string; text: string };
+  earn?: { kind: 'rival' | 'track' | 'ledger' | 'cup' | 'night' | 'rivals' | 'drills' | 'streak' | 'rank' | 'milestone' | 'tour' | 'level' | 'v11'; id: string; text: string };
 }
 
 const LEGACY_ITEMS: Item[] = [

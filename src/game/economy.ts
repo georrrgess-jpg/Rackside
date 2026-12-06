@@ -4,6 +4,7 @@ import { ECONOMY, VENUES, GOALS, LESSONS, RIVALS, TRACKS, DECOR_SETS, LEVELS, IT
 import type { MatchCore } from '../core/match';
 import { LOADOUT_SLOTS, LOADOUT_OPTIONAL, type SaveData, type LiveMatch, type ResultSummary, type RankedSummary, type Loadout, type LoadoutSlot } from './save';
 import { trackDaily } from './daily';
+import { v11BuyBlock } from './v11';
 import { LEVEL_COINS, FIRST_PAID_LEVEL, MASTERY_XP, MASTERY_COINS } from './chapters10';
 import type { Judgement } from '../core/rules';
 
@@ -184,6 +185,8 @@ export function earnMet(s: SaveData, it: { slot: string; earn?: { kind: string; 
       return tourAwardMet(s, e.id);
     case 'level':
       return levelOf(s.xp) >= Number(e.id);
+    case 'v11':
+      return !!s.v11?.claims.includes(e.id);
   }
   return false;
 }
@@ -249,7 +252,7 @@ export function grantEarned(s: SaveData): string[] {
   const out: string[] = [];
   for (const it of ITEMS) {
     if (!it.earn || s.owned.includes(it.id)) continue;
-    if (!['cup', 'rivals', 'drills', 'night', 'tour', 'level'].includes(it.earn.kind) && !(it.earn.kind === 'ledger' && it.slot === 'trim')) continue;
+    if (!['cup', 'rivals', 'drills', 'night', 'tour', 'level', 'v11'].includes(it.earn.kind) && !(it.earn.kind === 'ledger' && it.slot === 'trim')) continue;
     if (earnMet(s, it)) {
       s.owned.push(it.id);
       out.push(it.id);
@@ -918,6 +921,8 @@ export function buy(s0: SaveData, itemId: string): BuyResult {
   const it = item(itemId);
   if (!it) return { ok: false, reason: 'Unknown item.' };
   if (s0.owned.includes(itemId)) return { ok: false, reason: 'Already owned.' };
+  const blocked = v11BuyBlock(s0, itemId);
+  if (blocked) return { ok: false, reason: blocked };
   if (it.price <= 0) return { ok: false, reason: it.earn ? it.earn.text + '.' : 'This one is earned, not bought.' };
   if (!isVenueOpen(s0, it.venue)) return { ok: false, reason: `Opens with ${venue(it.venue).name}.` };
   if (s0.coins < it.price) return { ok: false, reason: `Needs ${it.price - s0.coins} more coins.` };

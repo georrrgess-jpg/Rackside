@@ -1,9 +1,10 @@
 import type { MatchCore } from '../core/match';
 import { ENGINE_VERSION } from '../core/table';
 import { newDaily, type DailyState } from './daily';
+import { newV11, repairV11, type V11State } from './v11';
 import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, RIVALS, TRACKS, NIGHTS, TOURS, item } from './data';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 export const SAVE_KEY = 'rackside.save';
 export const BACKUP_KEY = 'rackside.save.bak';
 
@@ -265,6 +266,8 @@ export interface SaveData {
   ext: Record<string, unknown>;
   /** Ranked Rivals ladder (v6) */
   ranked: RankedState;
+  /** After Hours (v8): Leave Lines, Midnight Board, Velvet wins, claims and Saved Shots */
+  v11: V11State;
   /** District Tours (v7): best points per stop, [0-3] x 3 */
   tours: Record<string, number[]>;
   /** saved loadouts (v7), up to 3 */
@@ -313,6 +316,7 @@ export function newSave(now = Date.now()): SaveData {
     onboarding: { welcomed: false, tutorial: 'pending', name: '', tips: [] },
     ext: {},
     ranked: newRanked(),
+    v11: newV11(),
     tours: {},
     loadouts: [],
     rivalLog: {},
@@ -473,6 +477,7 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     }
   }
   s.ranked = repairRanked(o.ranked);
+  s.v11 = repairV11(o.v11);
   s.tours = {};
   if (o.tours && typeof o.tours === 'object')
     for (const [k, v] of Object.entries(o.tours as Record<string, unknown>))
