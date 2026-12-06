@@ -164,7 +164,7 @@ function collectionCard(s: SaveData): string {
       const own = s.owned.includes(it.id);
       const why = own ? '' : v11BuyBlock(s, it.id);
       const act = own ? (s.equipped[it.slot] === it.id ? 'noop' : `ah-equip:${it.id}`) : why ? `ah-why:${it.id}` : `sp-open:${it.id}`;
-      const st = own ? (s.equipped[it.slot] === it.id ? 'Equipped' : 'Equip') : why ? (it.price > 0 ? 'Locked' : 'Earn it') : `${it.price.toLocaleString()} coins`;
+      const st = own ? (s.equipped[it.slot] === it.id ? 'Equipped' : 'Equip') : why ? (it.price > 0 ? 'Locked' : it.earn?.text ?? 'Earn it') : `${it.price.toLocaleString()} coins`;
       return `<button class="item lk-item ah-it${own ? '' : ' dim'}" data-act="${act}" aria-label="${esc(it.name)}: ${esc(own ? st : why || st)}"><span class="swatch">${swatch(it)}</span><span class="nm">${esc(it.name)}</span><span class="st">${esc(st)}</span></button>`;
     })
     .join('');
@@ -204,9 +204,8 @@ registerScreen('afterhours', {
 // ---------------------------------------------------------------- Home, Club and objective surfaces
 registerSlot('mode-afterhours', (s) => {
   const ok = leaveUnlocked(s);
-  const o = ok ? nextObjective(s, Date.now()) : null;
   const done = LEAVE_LAYOUTS.filter((l) => bestAny(s, l.id) >= 1).length;
-  return modeTile({ act: 'nav:afterhours', ic: 'star', art: 'afterhours', tone: 'afterhours', name: 'After Hours', verb: 'Leave the white well', state: ok ? `${done}/${LEAVE_LAYOUTS.length || 6} Bronze+` : 'Locked', unlock: 'Opens after your first lesson or rack', locked: !ok, hot: ok && !vs(s).claims.includes('ah:open'), badge: ok && o && !vs(s).claims.includes('ah:open') ? 'New' : undefined, progress: LEAVE_LAYOUTS.length ? done / LEAVE_LAYOUTS.length : 0, wide: true });
+  return modeTile({ act: 'nav:afterhours', ic: 'star', art: 'afterhours', tone: 'afterhours', name: 'After Hours', verb: 'Leave the white well', state: ok ? `${done}/${LEAVE_LAYOUTS.length || 6} Bronze+` : 'Locked', unlock: 'Opens after your first lesson or rack', locked: !ok, hot: ok && !vs(s).claims.includes('ah:open'), progress: LEAVE_LAYOUTS.length ? done / LEAVE_LAYOUTS.length : 0, wide: true });
 });
 registerSlot('home-ah', (s) => {
   if (!leaveUnlocked(s)) return '';
