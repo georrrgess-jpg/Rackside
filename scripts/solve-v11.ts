@@ -71,7 +71,7 @@ export function evalLeave(l: LeaveSpec, s: Strike): LeaveEval {
 }
 
 /** the error grid: aim +-ANG rad, power +-POW (relative), tip height +-SPIN, evenly spaced */
-export const ERR = { ang: 0.0175, pow: 0.12, spin: 0.2, na: 9, np: 7, ns: 3 };
+export const ERR = { ang: 0.0105, pow: 0.1, spin: 0.15, na: 9, np: 7, ns: 3 };
 export interface Rates {
   bronze: number;
   silver: number;

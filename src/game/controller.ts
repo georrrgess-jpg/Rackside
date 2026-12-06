@@ -86,6 +86,10 @@ export interface SandboxOpts {
   leaveLabel?: string;
   /** extra HUD toggles: [action, label][] (actions route to the app) */
   toggles?: [string, string][];
+  /** zones kept on the cloth for the whole drill (Leave Lines: outer and inner) */
+  zones?: { x: number; y: number; r: number; color: string }[];
+  /** ms between the settled stroke and finishSandbox (default 450) */
+  delay?: number;
 }
 
 export interface StartOpts {
@@ -123,7 +127,7 @@ export interface BreakShot {
  * rack: the controller never calls host.setLive or host.finishRack for a local rack.
  */
 export interface LocalOpts {
-  kind: 'versus' | 'breaklab';
+  kind: 'versus' | 'breaklab' | 'afterhours';
   /** the rack to play (a fresh newRack or a restored session) */
   live: LiveMatch;
   /** side names (versus) */
@@ -150,6 +154,10 @@ export interface LocalOpts {
   finish?(live: LiveMatch): void;
   /** Break Lab: the break settled */
   onBreak?(r: BreakShot): void;
+  /** afterhours: the opponent's calibrated profile (the rack runs like any AI rack, unsettled) */
+  ai?: AiProfile;
+  /** afterhours: the player's settled stroke (pre balls, strike, call, rules, events, post) */
+  onShot?(s: TurnShot): void;
   onLeave?(): void;
 }
 
@@ -255,6 +263,9 @@ export class MatchController {
   /** current time scale while balls roll (slow motion near pockets on big shots) */
   private slow = 1;
   private lastStrike: Strike | null = null;
+  /** resting spot of the white after a settled sandbox stroke (drawn as a ghost ring) and the stroke counter that voids a stale result */
+  private leaveMark: { x: number; y: number } | null = null;
+  private sbxGen = 0;
   private evPots = 0;
   lessonStep = 0;
   /** requested ball-in-hand spot when it had to be snapped elsewhere */
@@ -344,7 +355,8 @@ export class MatchController {
     return !!this.core;
   }
   get rivalName(): string {
-    if (this.versus) return this.local!.names?.[1] ?? 'Player 2';
+    if (this.local?.names) return this.local.names[1];
+    if (this.versus) return 'Player 2';
     return this.live ? rival(this.live.rivalId).name : '';
   }
   /** Local Versus: both sides are human, the AI never runs */
@@ -492,7 +504,7 @@ export class MatchController {
   private localTop(): string {
     const l = this.local!;
     if (l.kind === 'breaklab') return `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${esc(l.title ?? 'Break Lab')}</div><div class="muted small">${esc(l.subtitle ?? 'Practice · no awards')}</div></div></div></div>`;
-    const side = (i: 0 | 1) => `<div class="sb-side ${i ? 'r them' : 'me'}"><div class="avatar vs-av" aria-hidden="true">P${i + 1}</div><div class="sb-info"><div class="nm">${esc(this.nameOf(i))}</div><div class="mini-balls ${i ? 'theirs' : 'mine'}"></div></div></div>`;
+    const side = (i: 0 | 1) => `<div class="sb-side ${i ? 'r them' : 'me'}"><div class="avatar vs-av" aria-hidden="true">${l.kind === 'afterhours' ? esc(this.nameOf(i)[0]) : `P${i + 1}`}</div><div class="sb-info"><div class="nm">${esc(this.nameOf(i))}</div><div class="mini-balls ${i ? 'theirs' : 'mine'}"></div></div></div>`;
     return `<div class="scoreboard vs-board">${side(0)}<div class="sb-mid"><span class="turn-badge"></span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>${side(1)}</div>`;
   }
 
@@ -798,9 +810,10 @@ export class MatchController {
         setTimeout(() => this.local?.onBreak?.(r), 350);
         return;
       }
-      if (!this.local && turnPre && turnRules && turnCall && this.lastStrike) {
+      if ((!this.local || this.local.onShot) && turnPre && turnRules && turnCall && this.lastStrike) {
         const shot: TurnShot = { matchId: c.id, mode: this.mode, shotNo: c.shotNo, engine: ENGINE_VERSION, pre: turnPre, post: cloneBalls(c.balls), strike: { ...this.lastStrike }, call: turnCall, guide: this.guideMode(), rules: turnRules, judgement: j, events: sim.events.slice() };
-        emit('turn-shot', shot);
+        if (this.local) this.local.onShot!(shot);
+        else emit('turn-shot', shot);
       }
       this.pushReview();
       if (this.isHuman(shooterSide) && !brk) this.praise(j);
@@ -841,7 +854,11 @@ export class MatchController {
           else sfx.foul();
         }
         this.updateHud();
-        setTimeout(() => this.host.finishSandbox?.(r), r.next ? 0 : 450);
+        const gen = this.sbxGen;
+        // the white's resting spot stays marked (ghost ring) until Retry; a Retry before the host hears of the stroke drops it
+        const b0 = this.balls[0];
+        this.leaveMark = !r.next && this.sandbox!.zones && b0.on ? { x: b0.x, y: b0.y } : null;
+        setTimeout(() => gen === this.sbxGen && this.host.finishSandbox?.(r), r.next ? 0 : this.sandbox!.delay ?? 450);
         return;
       }
       if (this.mode === 'tutorial') {
@@ -995,7 +1012,7 @@ export class MatchController {
     const token = ++this.aiToken;
     const seed = mixSeed(c.seed, c.rackNo, c.shotNo, 0xa1);
     const rk = this.live!.ranked ? rankedProfile(this.live!.ranked.profileId) : undefined;
-    const prof = rk ? rk.ai : rival(this.live!.rivalId).ai;
+    const prof = this.local?.ai ?? (rk ? rk.ai : rival(this.live!.rivalId).ai);
     const quick = this.settings().rivalPace === 'quick';
     this.ai = { gen: think(c.balls, c.rules, 1, prof, seed), token, t: 0, min: quick ? 0.12 : 0.45 + (seed % 100) / 400, decision: null, skip: this.ffHeld };
     this.updateHud();
@@ -1198,7 +1215,8 @@ export class MatchController {
         own = this.balls.filter((b) => b.on && groupOf(b.n) === grp).map((b) => b.n);
       }
     }
-    const zones: Zone[] = [];
+    const zones: Zone[] = [...(this.sandbox?.zones ?? [])];
+    if (this.leaveMark) zones.push({ ...this.leaveMark, r: R, color: 'rgba(255,255,255,1)' });
     let targetPocket = -1;
     const lz = this.local?.zone;
     if (lz && lz.r > 0 && this.bihActive()) zones.push({ ...lz, color: 'rgba(73,228,210,1)' });
@@ -1686,6 +1704,8 @@ export class MatchController {
     if (!this.lesson || this.phase === 'roll' || this.phase === 'stroke') return;
     this.balls = lessonBalls(this.lesson);
     this.lessonStep = 0;
+    this.leaveMark = null;
+    this.sbxGen++;
     if (!keepShots) this.nightShots = 0;
     this.scene.clearFx();
     this.scene.painter.markAll();
