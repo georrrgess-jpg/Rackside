@@ -1075,5 +1075,113 @@
    }
   ],
   "precision": "relaxed"
+ },
+ "express-line": {
+  "witness": [
+   {
+    "ang": -2.71765,
+    "pow": 0.437,
+    "a": 0,
+    "b": -0.5
+   },
+   {
+    "ang": 2.49743,
+    "pow": 0.562,
+    "a": 0,
+    "b": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "switchback": {
+  "witness": [
+   {
+    "ang": -1.9069,
+    "pow": 0.404,
+    "a": 0,
+    "b": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "combination-lock": {
+  "witness": [
+   {
+    "ang": 2.6871,
+    "pow": 0.594,
+    "a": 0,
+    "b": 0
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "deposit-box": {
+  "witness": [
+   {
+    "ang": -0.628,
+    "pow": 0.178,
+    "a": 0,
+    "b": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "hot-spring": {
+  "witness": [
+   {
+    "ang": 2.63049,
+    "pow": 0.6,
+    "a": 0,
+    "b": 1
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "magma-break": {
+  "witness": [
+   {
+    "ang": -3.01669,
+    "pow": 0.662,
+    "a": 0,
+    "b": -0.5
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "summit-run": {
+  "witness": [
+   {
+    "ang": 0.43311,
+    "pow": 0.583,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": -2.03106,
+    "pow": 0.571,
+    "a": 0,
+    "b": 0
+   },
+   {
+    "ang": 2.76211,
+    "pow": 0.565,
+    "a": 0,
+    "b": 1,
+    "call": 3
+   }
+  ],
+  "precision": "relaxed"
+ },
+ "top-of-the-world": {
+  "witness": [
+   {
+    "ang": 0.34654,
+    "pow": 0.569,
+    "a": 0,
+    "b": 0.5,
+    "call": 5
+   }
+  ],
+  "precision": "relaxed"
  }
 }

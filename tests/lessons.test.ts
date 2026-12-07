@@ -4,8 +4,8 @@ import { lessonBalls, judgeLesson } from '../src/game/lessons';
 import { applyStrike, strikeVec, run, canPlace } from '../src/core/physics';
 
 describe('academy drills', () => {
-  it('has 60 drills with unique ids, categories and legal setups', () => {
-    expect(LESSONS.length).toBe(60); // 48 + 12 V10 drills
+  it('has 68 drills with unique ids, categories and legal setups', () => {
+    expect(LESSONS.length).toBe(68); // 48 + 12 V10 drills + 8 V12 drills
     expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
     for (const l of LESSONS) {
       expect(l.cat, l.id).toBeTruthy();

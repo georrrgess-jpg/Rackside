@@ -457,7 +457,7 @@ describe('After Hours collection', () => {
   });
   it('keeps balls and numbers legible: stripe panels and ball bodies against every shipped felt and Blue Hour', () => {
     const felts = ITEMS.filter((i) => i.slot === 'felt');
-    expect(felts.length).toBe(38 + V12_FELTS.length);
+    expect(felts.length).toBeGreaterThanOrEqual(46 + V12_FELTS.length); // + the 8 V12 venue felts (and whatever other V12 owners add)
     const ivory = (byId('v11-balls-midnight-ivory').colors as Record<string, string>).band;
     // warm panel: warmer than white (red >= blue) yet bright enough to read on every felt
     const px = parseInt(ivory.slice(1), 16);

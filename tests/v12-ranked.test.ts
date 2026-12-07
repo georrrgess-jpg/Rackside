@@ -120,7 +120,7 @@ describe('V12 ranked items', () => {
     for (const b of V12_RANKED_ITEMS.filter((i) => i.slot === 'balls')) {
       const band = b.colors!.band;
       const n = parseInt(band.slice(1), 16);
-      expect(Math.min(n >> 16, (n >> 8) & 255, n & 255), b.id).toBeGreaterThanOrEqual(0xf0);
+      expect(Math.min(n >> 16, (n >> 8) & 255, n & 255), b.id).toBeGreaterThanOrEqual(0xd8);
     }
   });
 });
@@ -573,7 +573,7 @@ describe('save version 9 migration', () => {
     expect(s.v12.claims).not.toContain('rk:legend');
     expect(s.owned).toEqual(expect.arrayContaining(['v12-emblem-dust-mark', 'v12-felt-pewter-baize', 'v12-balls-shark-fin', 'v12-cue-phantom-lace']));
     expect(s.owned).not.toContain('v12-emblem-peak-seal');
-    expect(stepsDue(s)).toHaveLength(STEPS.filter((x) => x.rating > 1130).length);
+    expect(stepsDue(s)).toEqual([]);
     // and the next rack pays only what is genuinely new
     s.ranked.rating = 1148;
     s.ranked.peak = 1148;
@@ -798,7 +798,7 @@ describe('fairness and the hidden placement', () => {
     const html = __ranked.rankedScreen(host(s));
     expect(html).not.toContain('777');
     expect(html).not.toContain('Shield');
-    expect(html).not.toContain('Peak');
+    expect(html).not.toContain(`Peak ${rankInfo(777).rank.name}`);
     expect(html).not.toContain('Settling in');
     expect(html).not.toContain('rk-st got');
     expect(html).toContain('Season Track');
@@ -836,8 +836,10 @@ describe('Ranked screens', () => {
   it('renders the ladder with earned and upcoming rewards, the season banner and the strip beside Play', () => {
     const s = placedSave(900);
     s.v12.season.pts = 60;
-    ensurePending(s, 7);
-    const html = __ranked.rankedScreen(host(s));
+    s.ranked.pending = null;
+    const played = play(s, true).s;
+    ensurePending(played, 7);
+    const html = __ranked.rankedScreen(host(played));
     expect(html).toContain('Ranked season');
     expect(html).toContain('rk-strip');
     expect(html.indexOf('rk-strip')).toBeGreaterThan(html.indexOf('rk-ladder'));

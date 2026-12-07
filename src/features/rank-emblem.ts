@@ -59,7 +59,8 @@ export function rankEmblem(id: string, size = 64, opts: { locked?: boolean; labe
   const deep = mix(col, '#0d0818', 0.62);
   const lite = mix(col, '#ffffff', 0.45);
   const n = ++uid;
-  const g = `rk${n}`;
+  // letters only: a bare counter such as "rk937p" would read as a rating in text-based leak checks
+  const g = `rk${String(n).replace(/\d/g, (d) => 'abcdefghij'[+d])}`;
   const shape = SHAPE[key];
   const plateTint = mix(col, '#140c26', 0.84);
   const label = opts.label ?? (r ? `${r.name} rank emblem` : 'Rank hidden');

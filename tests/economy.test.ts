@@ -255,7 +255,7 @@ describe('major update systems', () => {
     expect(levelOf(160)).toBe(3);
     expect(levelOf(1200)).toBe(8);
     expect(levelOf(3150)).toBe(13);
-    expect(levelOf(99999)).toBe(30); // V10: levels 18-30 extend the curve
+    expect(levelOf(99999)).toBe(38); // V10: levels 18-30 extend the curve; V12: 31-38
     expect(levelOf(5050)).toBe(17);
     expect(levelOf(5575)).toBe(18);
     expect(levelOf(3600)).toBe(14);

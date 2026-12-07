@@ -334,6 +334,54 @@ export const CHAPTERS: Chapter[] = [
       { id: 'level-thirty', when: { k: 'level', n: 30 }, lines: [V('velvet', 'Level thirty. They had to make a new cue just for you.', 'wave')], venue: 'neighborhood', side: true },
     ],
   },
+  // V12: four rooms past the televised final. Velvet kept them back until the city had seen you win.
+  {
+    id: 'beyond-the-final',
+    title: 'Beyond the Final',
+    venue: 'monorail-lounge',
+    teaser: 'The cameras are off. The city kept four more rooms from you.',
+    recap: 'After the City Final, Velvet opened four more rooms: a night train, a vault, a crater and the summit.',
+    beats: [
+      venueBeat('monorail-lounge', [
+        V('narrator', 'A lounge car on the last train of the night. The skyline streaks past the glass.'),
+        V('velvet', 'The cameras are off. The city kept four more rooms from you, {name}.'),
+        V('vesper', 'Take the window seat. Every route on this table follows the rails.', 'intro'),
+      ]),
+      winBeat('beat-ilse', 'ilse', [V('ilse', 'Right on time. Unfortunately for me.', 'bad'), V('velvet', 'Next stop is a vault. Bring your best combinations.')]),
+      venueBeat('sapphire-vault', [
+        V('narrator', 'Behind an open bank vault door: a private club, one lamp and one table.'),
+        V('corvin', 'Every lock opens for somebody. Let us see if this table opens for you.', 'intro'),
+      ]),
+      winBeat('beat-halden', 'halden', [V('halden', 'The vault is open. Do not mistake that for a welcome.', 'bad')]),
+      venueBeat('caldera-lounge', [
+        V('narrator', 'Black basalt, drifting steam and lava-light glowing under the glass floor.'),
+        V('ashe', 'Quiet in here. The mountain does the loud part.', 'intro'),
+      ]),
+      winBeat('beat-ysolde', 'ysolde', [V('ysolde', 'The crater remembers everyone who beats it. Briefly.', 'bad'), V('velvet', 'One room left. Higher than anything in this city.')]),
+      venueBeat('pinnacle-hall', [
+        V('narrator', 'A glass roof above the clouds, and one table in the last of the sun.'),
+        V('octavia', 'So this is the room Velvet kept hidden. Welcome to the top of the world.', 'intro'),
+        V('velvet', 'Everything you have learned, {name}. Use all of it.'),
+      ]),
+      winBeat('beat-octavia', 'octavia', [V('octavia', 'One rack proves nothing. The World Final is best of five.', 'bad')]),
+      cupBeat(
+        'world-final',
+        'world-final',
+        [
+          V('narrator', 'The last 8 drops in the last light, far above the city.'),
+          V('octavia', 'World champion. Wear it well. The table will remember.', 'good'),
+          V('velvet', 'Last call was a long time ago, {name}. This is the sunrise.', 'wave'),
+        ],
+        false,
+      ),
+      cupBeat('cup-last-train', 'last-train-classic', [V('ilse', 'Last Train Classic. Your name is on the timetable now.', 'good')]),
+      cupBeat('cup-bullion', 'bullion-open', [V('halden', 'Bullion Open. Keep what is yours. Nobody ever has.', 'good')]),
+      cupBeat('cup-caldera', 'caldera-classic', [V('ysolde', 'Caldera Classic. The crater will remember you.', 'good')]),
+      { id: 'tour-night-express', when: { k: 'tour', id: 'night-express' }, lines: [V('velvet', 'Monorail, vault and the dome. You rode the Night Express end to end.')], venue: 'sapphire-vault', side: true },
+      { id: 'tour-summit-series', when: { k: 'tour', id: 'summit-series' }, lines: [V('velvet', 'Lava-light, the summit and the arena for the encore. That is a series.')], venue: 'pinnacle-hall', side: true },
+      { id: 'level-thirty-eight', when: { k: 'level', n: 38 }, lines: [V('velvet', 'Level thirty-eight. I am running out of cues to give you.', 'wave')], venue: 'neighborhood', side: true },
+    ],
+  },
 ];
 
 export const BEATS: Beat[] = CHAPTERS.flatMap((c) => c.beats);

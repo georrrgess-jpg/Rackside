@@ -411,7 +411,7 @@ function revealSteps(s: SaveData): string {
   const xp = due.reduce((a, x) => a + x.xp, 0);
   const items = due.flatMap((x) => x.items.map((id) => ({ id, from: x.label })));
   const sw = (id: string) => item(id);
-  return `<li class="rk-rv-it"><span class="rk-sw"><i class="coin" aria-hidden="true"></i></span><span><b>${coins} coins · ${xp} XP</b><small>Ladder steps up to ${esc(rankInfo(s.ranked.rating).label)}</small></span></li>${items.map((x) => (sw(x.id) ? `<li class="rk-rv-it"><span class="rk-sw">${swatch(sw(x.id)!)}</span><span><b>${esc(sw(x.id)!.name)}</b><small>${esc(x.from)}</small></span></li>` : '')).join('')}`;
+  return `<li class="rk-rv-it"><span class="rk-sw"><i class="coin" aria-hidden="true"></i></span><span><b>${coins} coins · ${xp} XP</b><small style="text-transform:none">Ladder steps up to ${esc(rankInfo(s.ranked.rating).label)}</small></span></li>${items.map((x) => (sw(x.id) ? `<li class="rk-rv-it"><span class="rk-sw">${swatch(sw(x.id)!)}</span><span><b>${esc(sw(x.id)!.name)}</b><small>${esc(x.from)}</small></span></li>` : '')).join('')}`;
 }
 
 /** show the reveal once (until it is dismissed); other sheets wait their turn */

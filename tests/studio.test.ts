@@ -42,7 +42,7 @@ describe('Collection Studio: search and filters', () => {
     expect(balls.length).toBeGreaterThan(10);
     expect(balls.every((i) => i.slot === 'balls')).toBe(true);
     const cupBalls = filterItems(s, F({ cat: 'balls', src: 'cup' }));
-    expect(cupBalls.length).toBe(14); // 8 World Tour + 6 V10 cup sets
+    expect(cupBalls.length).toBe(18); // 8 World Tour + 6 V10 + 4 V12 cup sets
     expect(cupBalls.every((i) => i.earn?.kind === 'cup')).toBe(true);
     const maple = filterItems(s, F({ venue: 'maple-rec', src: 'shop' }));
     expect(maple.every((i) => i.venue === 'maple-rec' && i.price > 0)).toBe(true);

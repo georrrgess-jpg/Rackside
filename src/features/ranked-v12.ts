@@ -68,7 +68,7 @@ export function trackStrip(s: SaveData, v: SeasonView = seasonView(s)): string {
   const what = r.item ? esc(item(r.item)?.name ?? 'Reward') : `${r.coins} coins${r.xp ? ` · ${r.xp} XP` : ''}`;
   return `<div class="rk-strip" role="group" aria-label="Next Season Track reward: tier ${v.next.n}, ${what}, ${v.toNext} points to go">
     ${rewardSw(r.item)}
-    <span class="rk-strip-t"><b>Tier ${v.next.n}${r.item ? ` · ${what}` : ''}</b><small class="tnum">${r.item ? '' : `${what} · `}${v.toNext} pts to go</small><span class="bar rk-sbar" aria-hidden="true" style="--p:${(v.pct / 100).toFixed(3)}"><i></i></span></span>
+    <span class="rk-strip-t"><b>Tier ${v.next.n} · ${v.toNext} pts to go</b><small class="tnum">${what}</small><span class="bar rk-sbar" aria-hidden="true" style="--p:${(v.pct / 100).toFixed(3)}"><i></i></span></span>
     ${claim}
   </div>`;
 }

@@ -150,7 +150,7 @@ describe('beats fire in order and once', () => {
     }
     expect(pendingBeats(s)).toEqual([]);
     expect(chapterProgress(s).every((v) => v.state === 'done')).toBe(true);
-    expect(currentChapter(s).id).toBe('encore'); // V10 chapter 11 follows House Lights
+    expect(currentChapter(s).id).toBe('beyond-the-final'); // V12 chapter 12 follows Encore
   });
 
   it('nothing plays while the tutorial is pending', () => {

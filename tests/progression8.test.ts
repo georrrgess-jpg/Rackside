@@ -66,9 +66,10 @@ describe('World Tour gates on a fresh save', () => {
     const d = settle(c, finished('career', 'lark', true));
     expect(d.save.xp).toBe(5060);
     expect(d.summary.venuesOpened).toEqual(['gilded-hotel']);
-    // V10: six more venues follow the Gilded Hotel (5575-12200); every venue is open at 12,200 XP
-    expect(openVenues(d.save.xp).length).toBe(VENUES.length - 6);
-    expect(openVenues(12200).length).toBe(VENUES.length);
+    // V10: six more venues follow the Gilded Hotel (5575-12200); V12 adds four more past level 30 (14675-20300)
+    expect(openVenues(d.save.xp).length).toBe(VENUES.length - 10);
+    expect(openVenues(12200).length).toBe(VENUES.length - 4);
+    expect(openVenues(99999).length).toBe(VENUES.length);
   });
 
   it('a shared gate opens both venues and both get an arrival card', () => {

@@ -1,4 +1,4 @@
-/** V10 "Pro Finish": level curve 18-30, level rewards, Club Mastery, new venues, slots and saves. */
+/** V10 "Pro Finish": level curve 18-30 (V12 extends it to 38), level rewards, Club Mastery, new venues, slots and saves. */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { newSave, repair, LOADOUT_SLOTS, type LiveMatch, type SaveData, type Mode } from '../src/game/save';
@@ -6,7 +6,9 @@ import { settleRack, settleLesson, buy, equip, isVenueOpen, openVenues, levelOf,
 import { rival, VENUES, ITEMS, LEVELS, LESSONS, CUPS, CUP_BALLS, TOURS, item, cup, tour, venue, tipColor, ferruleColor, DEFAULT_OWNED } from '../src/game/data';
 import { V10_VENUE_IDS, V10_ITEMS, V10_LEVELS, V10_PRICES, LEVEL_COINS, MASTERY_XP, MASTERY_COINS } from '../src/game/chapters10';
 import { V8_PRICES } from '../src/game/chapters8';
-import { V12_CUES } from '../src/game/chapters-v12';
+import { V12_ITEMS } from '../src/game/chapters-v12';
+import { V12_RANKED_ITEMS } from '../src/game/chapters-v12-ranked';
+import { V12_LEVELS } from '../src/game/chapters-v12-venues';
 import { newRack, type RackResult } from '../src/core/match';
 import { pendingArrivals } from '../src/features/arrival';
 import { levelUpSheet } from '../src/features/levelup';
@@ -20,23 +22,25 @@ function finished(mode: Mode, rivalId: string, win: boolean): LiveMatch {
   return { mode, rivalId, venueId: rival(rivalId).venue, cupId: null, pinAtStart: null, core, startedAt: 0 };
 }
 const settle = (s: SaveData, l: LiveMatch) => settleRack(s, l, 10_000 + seq);
-const LEVEL_ITEM_IDS = ['frame-level-19', 'chalk-level-21', 'emblem-level-23', 'frame-level-25', 'ferrule-level-27', 'trim-level-29', 'cue-thirty', 'frame-level-30'];
+const LEVEL_ITEM_IDS = ['frame-level-19', 'chalk-level-21', 'emblem-level-23', 'frame-level-25', 'ferrule-level-27', 'trim-level-29', 'cue-thirty', 'frame-level-30', 'chalk-level-32', 'ferrule-level-34', 'frame-level-36', 'trim-level-38', 'emblem-level-38'];
 
 describe('V10 level curve', () => {
-  it('extends to 30 levels with deltas 525 -> 825, strictly increasing', () => {
-    expect(LEVELS.length).toBe(30);
-    expect(LEVELS.slice(17)).toEqual(V10_LEVELS);
-    for (let n = 18; n <= 30; n++) expect(LEVELS[n - 1] - LEVELS[n - 2], `level ${n}`).toBe(500 + 25 * (n - 17));
+  it('extends to 30 levels with deltas 525 -> 825, strictly increasing (V12 continues to 38)', () => {
+    expect(LEVELS.length).toBe(38);
+    expect(LEVELS.slice(17, 30)).toEqual(V10_LEVELS);
+    expect(LEVELS.slice(30)).toEqual(V12_LEVELS);
+    for (let n = 18; n <= 38; n++) expect(LEVELS[n - 1] - LEVELS[n - 2], `level ${n}`).toBe(500 + 25 * (n - 17));
     for (let i = 1; i < LEVELS.length; i++) expect(LEVELS[i]).toBeGreaterThan(LEVELS[i - 1]);
     // late deltas never shrink
     for (let i = 17; i < LEVELS.length; i++) expect(LEVELS[i] - LEVELS[i - 1]).toBeGreaterThanOrEqual(LEVELS[i - 1] - LEVELS[i - 2]);
-    expect(MAX_LEVEL).toBe(30);
+    expect(MAX_LEVEL).toBe(38);
     expect(levelOf(13825)).toBe(30);
     expect(levelOf(13824)).toBe(29);
+    expect(levelOf(21325)).toBe(38);
   });
   it('every new level has a reward and pays 200 coins once', () => {
     for (let l = 1; l <= 17; l++) expect(levelRewards(l).coins, `level ${l}`).toBe(0);
-    for (let l = 18; l <= 30; l++) expect(levelRewards(l).coins, `level ${l}`).toBe(LEVEL_COINS);
+    for (let l = 18; l <= 38; l++) expect(levelRewards(l).coins, `level ${l}`).toBe(LEVEL_COINS);
     expect(levelRewards(19).items).toEqual(['frame-level-19']);
     expect(levelRewards(21).items).toEqual(['chalk-level-21']);
     expect(levelRewards(23).items).toEqual(['emblem-level-23']);
@@ -44,8 +48,12 @@ describe('V10 level curve', () => {
     expect(levelRewards(27).items).toEqual(['ferrule-level-27']);
     expect(levelRewards(29).items).toEqual(['trim-level-29']);
     expect(levelRewards(30).items.sort()).toEqual(['cue-thirty', 'frame-level-30']);
+    expect(levelRewards(32).items).toEqual(['chalk-level-32']);
+    expect(levelRewards(34).items).toEqual(['ferrule-level-34']);
+    expect(levelRewards(36).items).toEqual(['frame-level-36']);
+    expect(levelRewards(38).items.sort()).toEqual(['emblem-level-38', 'trim-level-38']);
     // every non-venue level from 19 on carries a cosmetic; venue levels open a room
-    for (let l = 18; l <= 30; l++) {
+    for (let l = 18; l <= 38; l++) {
       const venueLevel = VENUES.some((v) => v.xp === LEVELS[l - 1]);
       expect(venueLevel || levelRewards(l).items.length > 0, `level ${l}`).toBe(true);
     }
@@ -68,7 +76,7 @@ describe('V10 venue gates', () => {
     b.xp = 12140;
     const c = settle(b, finished('career', 'gus', true));
     expect(c.summary.venuesOpened).toEqual(['grand-arena']);
-    expect(openVenues(c.save.xp).length).toBe(VENUES.length);
+    expect(openVenues(c.save.xp).length).toBe(VENUES.length - 4); // the four V12 venues open past level 30
     expect(V10_VENUE_IDS.map((id) => venue(id).xp)).toEqual([5575, 6700, 7925, 9250, 10675, 12200]);
   });
   it('new shelves continue the price curve', () => {
@@ -104,12 +112,12 @@ describe('level rewards settle once', () => {
     expect(d.duplicate).toBe(true);
     expect(d.save.coins).toBe(c.save.coins);
   });
-  it('the climb to 30 grants every level item and 13 x 200 coins exactly once', () => {
+  it('the climb to 38 grants every level item and 21 x 200 coins exactly once', () => {
     let s = newSave(0);
     s.xp = 5520;
     let levelCoins = 0;
     const got = new Set<number>();
-    for (let guard = 0; guard < 400 && levelOf(s.xp) < 30; guard++) {
+    for (let guard = 0; guard < 800 && levelOf(s.xp) < 38; guard++) {
       const r = settle(s, finished('career', 'celeste', true));
       for (const l of r.summary.levelUp?.levels ?? []) {
         expect(got.has(l.level), `level ${l.level} paid twice`).toBe(false);
@@ -118,8 +126,8 @@ describe('level rewards settle once', () => {
       }
       s = r.save;
     }
-    expect([...got].sort((a, b) => a - b)).toEqual([18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
-    expect(levelCoins).toBe(13 * LEVEL_COINS);
+    expect([...got].sort((a, b) => a - b)).toEqual(Array.from({ length: 21 }, (_, i) => 18 + i));
+    expect(levelCoins).toBe(21 * LEVEL_COINS);
     for (const id of LEVEL_ITEM_IDS) expect(s.owned.filter((x) => x === id).length, id).toBe(1);
     // the level-30 cue equips like any cue
     expect(equip(s, 'cue-thirty').equipped.cue).toBe('cue-thirty');
@@ -134,13 +142,15 @@ describe('level rewards settle once', () => {
     expect(r.save.owned).toContain('frame-level-19');
     expect(r.summary.coins).toBe(50 + 200);
   });
-  it('Club Mastery: one star per 1,000 XP past level 30, paid once', () => {
+  it('Club Mastery: one star per 1,000 XP past the last level (38), paid once', () => {
+    const TOP = LEVELS[LEVELS.length - 1];
     expect(masteryStars(13825)).toBe(0);
-    expect(masteryStars(13825 + MASTERY_XP - 1)).toBe(0);
-    expect(masteryStars(13825 + MASTERY_XP)).toBe(1);
+    expect(masteryStars(TOP)).toBe(0);
+    expect(masteryStars(TOP + MASTERY_XP - 1)).toBe(0);
+    expect(masteryStars(TOP + MASTERY_XP)).toBe(1);
     const s = newSave(0);
-    s.xp = 13825 + MASTERY_XP - 30;
-    s.ext.levels = 30;
+    s.xp = TOP + MASTERY_XP - 30;
+    s.ext.levels = MAX_LEVEL;
     const a = settle(s, finished('career', 'ezra', true));
     expect(a.summary.levelUp?.stars).toBe(1);
     expect(a.summary.levelUp?.starCoins).toBe(MASTERY_COINS);
@@ -207,12 +217,12 @@ describe('a V9 save loads into V10', () => {
   });
   it('a save already past 5,575 XP is paid for its levels once on its first settlement', () => {
     const { save } = repair(v9Save(20_000), 10);
-    expect(levelOf(save.xp)).toBe(30);
+    expect(levelOf(save.xp)).toBe(36);
     const r = settle(save, finished('career', 'celeste', true));
-    expect(r.summary.levelUp?.levels.map((l) => l.level)).toEqual([18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
+    expect(r.summary.levelUp?.levels.map((l) => l.level)).toEqual(Array.from({ length: 19 }, (_, i) => 18 + i));
     expect(r.summary.levelUp?.stars).toBe(masteryStars(20_060));
-    expect(r.save.coins).toBe(3200 + 125 + 13 * LEVEL_COINS + masteryStars(20_060) * MASTERY_COINS);
-    for (const id of LEVEL_ITEM_IDS) expect(r.save.owned).toContain(id);
+    expect(r.save.coins).toBe(3200 + 125 + 19 * LEVEL_COINS + masteryStars(20_060) * MASTERY_COINS);
+    for (const id of LEVEL_ITEM_IDS.filter((id) => !['trim-level-38', 'emblem-level-38'].includes(id))) expect(r.save.owned).toContain(id);
     const again = settle(r.save, finished('career', 'celeste', true));
     expect(again.summary.levelUp).toBeUndefined();
   });
@@ -252,7 +262,7 @@ describe('V10 cue looks', () => {
   });
   it('effective cue looks are unique across the whole catalogue', () => {
     const cues = ITEMS.filter((i) => i.slot === 'cue');
-    expect(cues.length).toBe(151 + V12_CUES.length);
+    expect(cues.filter((c) => !V12_ITEMS.includes(c) && !V12_RANKED_ITEMS.includes(c)).length).toBe(175); // V10 content + the 24 V12 venue finishes
     for (const c of cues) expect(c.mat && c.grip, `${c.id} has an explicit material and grip`).toBeTruthy();
     const keys = cues.map((c) => `${c.pattern ?? 'plain'}|${c.mat}|${c.grip}|${c.shaft ?? 'maple'}|${c.points ?? 0}`);
     expect(new Set(keys).size).toBe(cues.length);
@@ -308,7 +318,7 @@ describe('every V10 item resolves and is reachable', () => {
         }
         case 'level':
           expect(Number(e.id)).toBeGreaterThanOrEqual(18);
-          expect(Number(e.id)).toBeLessThanOrEqual(30);
+          expect(Number(e.id)).toBeLessThanOrEqual(38);
           expect(maxed.owned, it.id).toContain(it.id);
           break;
         default:

@@ -236,3 +236,29 @@ Same source and rights as above: original images generated for Rackside with Hig
 | rival_ezra_intro.webp | 360×480 | 12,186 | nano_banana_2 (ref: rival_ezra job) | 02c8552a-96ad-4ccb-8572-e2a74fd0e089 | Story intro, half-body with cue in venue palette: Ezra |
 | rival_ezra_good.webp | 224×224 | 7,166 | nano_banana_2 (ref: rival_ezra job) | 3a3e9446-4a25-4473-8e6e-e0fd060c0f0e | Story reaction: pleased: Ezra |
 | rival_ezra_bad.webp | 224×224 | 5,668 | nano_banana_2 (ref: rival_ezra job) | c3c4bf3d-74ab-485f-88f0-d8631826eeff | Story reaction: rueful: Ezra |
+
+
+## V12 venue expansion (generated 2026-12-07)
+
+Four venues past The Grand Arena (levels 31-37) and their twelve rivals. Generated with Higgsfield (venues with gpt_image_2_6, portraits with nano_banana_2, original fictional characters), then center-cropped, resized and compressed to WebP. Budget: venue images at most 14 KB, portraits at most 9 KB, 170 KB in all.
+
+| File | Size (px) | Bytes | Model | Job ID | Content |
+| --- | --- | ---: | --- | --- | --- |
+| venue_monorail.webp | 400×300 | 13,732 | gpt_image_2_6 | abad96b2-9ee0-4051-909f-d30bbf19ed89 | Monorail Lounge: night-train lounge car with one table |
+| venue_vault.webp | 400×300 | 13,738 | gpt_image_2_6 | fffa060d-a96b-48bf-b6a0-6ecc5ff76b86 | Sapphire Vault: private club in an old bank vault |
+| venue_caldera.webp | 400×300 | 13,596 | gpt_image_2_6 | 13883b62-caae-4d2b-935e-3bdba3de0ba2 | Caldera Lounge: volcanic hot-spring resort lounge |
+| venue_pinnacle.webp | 400×300 | 13,392 | gpt_image_2_6 | b984e18e-25c4-4fa3-9590-3ca39d5a7983 | The Pinnacle: glass-roofed penthouse above the clouds |
+| rival_vesper.webp | 192×192 | 6,248 | nano_banana_2 | 2aa6d836-caa4-4f0a-ab77-fed10bb376a9 | Rival portrait: Vesper |
+| rival_tarn.webp | 192×192 | 6,090 | nano_banana_2 | a3257c0b-c3bd-49db-9119-c2336d8c1d55 | Rival portrait: Tarn |
+| rival_ilse.webp | 192×192 | 6,186 | nano_banana_2 | c01548ec-d674-4bf6-bef2-838d094ee1c0 | Rival portrait: Ilse |
+| rival_corvin.webp | 192×192 | 6,224 | nano_banana_2 | b940cc6d-4709-4989-a127-197a24de1a0d | Rival portrait: Corvin |
+| rival_brigid.webp | 192×192 | 6,754 | nano_banana_2 | ea94fa7d-8834-4b27-a0ff-526b82d63eec | Rival portrait: Brigid |
+| rival_halden.webp | 192×192 | 6,150 | nano_banana_2 | 82c8d20a-9caf-4da2-88cb-6e0a4a0761e5 | Rival portrait: Halden |
+| rival_ashe.webp | 192×192 | 5,794 | nano_banana_2 | 426138b9-0d03-43ad-b730-3c3aaae13b93 | Rival portrait: Ashe |
+| rival_talon.webp | 192×192 | 5,762 | nano_banana_2 | d0a11869-bb79-4f9e-9ae7-ea6e1eee5a48 | Rival portrait: Talon |
+| rival_ysolde.webp | 192×192 | 6,378 | nano_banana_2 | d65fe5f3-af63-4a9d-be99-9248bf802d7e | Rival portrait: Ysolde |
+| rival_leander.webp | 192×192 | 6,508 | nano_banana_2 | 6f1b2013-0250-4cf2-8244-1b9c0b172189 | Rival portrait: Leander |
+| rival_delphine.webp | 192×192 | 6,626 | nano_banana_2 | 3af96b1c-92d3-4b6a-a180-13ec08a1e531 | Rival portrait: Delphine |
+| rival_octavia.webp | 192×192 | 6,652 | nano_banana_2 | f09964bf-aded-4ba8-9088-4a84e98541ae | Rival portrait: Octavia |
+
+V12 venue art total: 129,830 bytes.
