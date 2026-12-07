@@ -6,6 +6,7 @@ import { V10_VENUE_IDS, V10_PRICES } from '../src/game/chapters10';
 import { V12_ITEMS } from '../src/game/chapters-v12';
 import { V12_RANKED_ITEMS } from '../src/game/chapters-v12-ranked';
 import { V13_ITEMS } from '../src/game/chapters-v13';
+import { V13_SHOP_ITEMS } from '../src/game/chapters-v13-items';
 import { V12_VENUE_IDS, V12_PRICES } from '../src/game/chapters-v12-venues';
 
 const V3 = ['corner-diner', 'vinyl-room', 'ember-theater', 'aurora-club'];
@@ -15,7 +16,7 @@ const V12: readonly string[] = V12_VENUE_IDS;
 
 const ART = new Set(readdirSync('src/assets/art').filter((f) => f.endsWith('.webp')).map((f) => f.replace('.webp', '')));
 // the V12 Catalog and Ranked owners add their own items; the totals below pin the shipped base plus the V12 venues
-const OTHERS = new Set([...V12_ITEMS, ...V12_RANKED_ITEMS, ...V13_ITEMS].map((i) => i.id));
+const OTHERS = new Set([...V12_ITEMS, ...V12_RANKED_ITEMS, ...V13_ITEMS, ...V13_SHOP_ITEMS].map((i) => i.id));
 const BASE = ITEMS.filter((i) => !OTHERS.has(i.id));
 const LEGACY_CUES = ['cue-house', 'cue-club-colors', 'cue-dusk-stripe', 'cue-harbor-teal', 'cue-midnight', 'cue-crown'];
 

@@ -703,3 +703,41 @@ describe('rating convergence (simulated players vs calibrated profiles)', () => 
     expect(Math.min(...r.at)).toBeGreaterThanOrEqual(RATING.floor);
   });
 });
+
+describe('V13 Ranked polish', () => {
+  it('draws division pips and a shine layer on the emblem, and keeps gradient ids letters-only', () => {
+    const e = rankEmblem('gold', 64, { shine: true, pips: 2 });
+    expect(e).toContain('rk-shine');
+    expect(e.match(/id="([^"]+)"/g)!.every((x) => /^id="[A-Za-z]+"$/.test(x))).toBe(true);
+    expect(rankEmblem('legend', 64, { pips: 2 })).not.toMatch(/cartouche|rk-pips/);
+    expect(rankEmblem('?', 64, { label: '', pips: 2 })).not.toMatch(/<rect x="-?\d+" y="-?\d+" width="\d+" height="\d+" rx="4.5"/);
+  });
+  it('promotion sheet: rank-up copy, paid rewards, Continue in its own control, skippable unless motion is reduced', () => {
+    const k = { rated: true, placement: false, before: 1040, after: 1061, promoted: ['gold'], v12: { steps: [{ label: 'Rank up', coins: 100, xp: 60, items: [] }], shield: 'gained' } };
+    const r = { id: 'x1', ranked: k } as unknown as Parameters<typeof __ranked.promoSheet>[0];
+    const html = __ranked.promoSheet(r, false);
+    expect(html).toContain('data-sheet="rk-promo"');
+    expect(html).toContain('Rank up');
+    expect(html).toContain('rk-rv-go');
+    expect(html).toContain('data-act="rk-skip"');
+    expect(html).not.toMatch(/\bstill\b/);
+    const calm = __ranked.promoSheet(r, true);
+    expect(calm).toContain('still');
+    expect(calm).not.toContain('class="rk-skip"');
+  });
+  it('the reveal sheet keeps Continue outside the scrolling body and never prints a rating before it is earned', () => {
+    const s = veteran();
+    for (let i = 0; i < 4; i++) ({ s: Object.assign(s, play(s, true).s) });
+    ensurePending(s, 77);
+    const hiddenCard = __ranked.rankedScreen(host(s));
+    expect(hiddenCard).not.toMatch(/rating<|\b\d{3,4} rating/);
+    expect(hiddenCard).toContain('data-act="rk-play"');
+  });
+  it('ranked screen sticky stack is only the Play button', () => {
+    const s = placedSave(953);
+    ensurePending(s, 78);
+    const html = __ranked.rankedScreen(host(s));
+    expect((html.match(/sticky-cta/g) ?? []).length).toBe(1);
+    expect(html).not.toContain('rk-strip');
+  });
+});

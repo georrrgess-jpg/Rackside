@@ -18,7 +18,7 @@ import { levelUpSheet, showLevelUp } from './levelup';
 import { REVEAL_KEY, TOAST_KEY, revealPending, rankedUnlocked } from './ranked-state';
 
 /** set by ranked.ts: the results card markup (so closing the reveal can refresh it without a circular import) */
-export const revealHooks: { result: (s: SaveData, r: ResultSummary) => string } = { result: () => '' };
+export const revealHooks: { result: (s: SaveData, r: ResultSummary) => string; decorate: (app: PluginHost, r: ResultSummary) => void } = { result: () => '', decorate: () => {} };
 
 const rc = (r: Rank): string => `--rc:${r.color};--ra:${r.accent}`;
 const pipsOf = (i: ReturnType<typeof rankInfo>): number | undefined => (i.div === 0 ? undefined : 4 - i.div);
@@ -124,6 +124,8 @@ registerAction('rk-reveal-close', (app) => {
   if (app.screen === 'results' && r && card) {
     app.root.querySelector('.rk-sres')?.remove();
     card.outerHTML = revealHooks.result(s, r);
+    app.root.querySelector('.rk-hero-crest')?.remove();
+    revealHooks.decorate(app, r);
   } else app.render();
   // anything held back behind the reveal (a level-up) shows now
   if (app.screen === 'results') showLevelUp(app);

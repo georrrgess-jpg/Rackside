@@ -494,7 +494,7 @@ describe('Season Track claims', () => {
     v12Hooks.mid = undefined;
     expect(claimTier(s, DEC, 4, NOW).claimed).toHaveLength(1);
   });
-  it('shows the next reward in the strip and the claim state on every tile', () => {
+  it('shows the next reward in the focus card and the claim state on every rail node', () => {
     const s = newSave(NOW);
     s.ranked.pending = null;
     expect(trackStrip(s, seasonView(s, NOW))).toContain('pts to go');
@@ -504,7 +504,9 @@ describe('Season Track claims', () => {
     expect(v.claimable).toEqual([1, 2, 3, 4]);
     expect(trackStrip(s, v)).toContain('Claim 4');
     const card = trackCard(s, v);
-    expect((card.match(/rk-tile[ "][^>]*ready/g) ?? []).length).toBe(4);
+    expect((card.match(/class="rk-n[^"]*ready/g) ?? []).length).toBe(4);
+    expect(card).toContain('rk-rail');
+    expect(card).toContain('rk-focus');
     s.v12.season.pts = 5000;
     expect(trackStrip(s, seasonView(s, NOW))).toContain('Season Track complete');
   });
@@ -833,7 +835,7 @@ describe('fairness and the hidden placement', () => {
 
 // ---------------------------------------------------------------- screens
 describe('Ranked screens', () => {
-  it('renders the ladder with earned and upcoming rewards, the season banner and the strip beside Play', () => {
+  it('renders the ladder with earned and upcoming rewards, the season banner and the next-reward focus above Play', () => {
     const s = placedSave(900);
     s.v12.season.pts = 60;
     s.ranked.pending = null;
@@ -841,9 +843,12 @@ describe('Ranked screens', () => {
     ensurePending(played, 7);
     const html = __ranked.rankedScreen(host(played));
     expect(html).toContain('Ranked season');
-    expect(html).toContain('rk-strip');
-    expect(html.indexOf('rk-strip')).toBeGreaterThan(html.indexOf('rk-ladder'));
-    expect(html.indexOf('rk-strip')).toBeLessThan(html.indexOf('rk-play'));
+    // V13: the next reward lives in the Season Track focus card; the sticky stack is only the Play button
+    expect(html).toContain('rk-focus');
+    expect(html).not.toContain('rk-strip');
+    expect(html.indexOf('rk-focus')).toBeLessThan(html.indexOf('rk-ladder'));
+    expect(html.indexOf('rk-ladder')).toBeLessThan(html.indexOf('rk-play'));
+    expect(html.match(/class="sticky-cta rk-cta"/g)).toHaveLength(1);
     expect(html).toContain('Division II');
     expect(html).toContain('Recent racks');
     const lad = ladderV12(s, false);

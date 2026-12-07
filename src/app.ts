@@ -1,6 +1,6 @@
 import { makeStore, load, persist, Store, SaveData, LiveMatch, newSave, exportSave, importSave, Mode, ResultSummary } from './game/save';
 import { settleRack, settleLesson, settleNight, buy, equip, unequip, pin, isVenueOpen, clone } from './game/economy';
-import { rival, venue, VENUES, LESSONS, ITEMS, item, cup as getCup, cupRival, night, encounterById } from './game/data';
+import { rival, venue, VENUES, CUPS, LESSONS, ITEMS, item, cup as getCup, cupRival, night, encounterById } from './game/data';
 import { MatchController, Host, StartOpts } from './game/controller';
 import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, dailySheet, CareerUi, ClubUi, prewarmTrimArt } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
@@ -1119,6 +1119,7 @@ export function debugApi(app: App) {
     audio,
     save: () => clone(app.data),
     venues: VENUES.map((v) => v.id),
+    cups: CUPS.map((c) => c.id),
     items: ITEMS.map((i) => ({ id: i.id, slot: i.slot })),
   };
 }

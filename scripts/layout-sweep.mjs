@@ -364,22 +364,26 @@ for (const vp of wantVp ? VIEWPORTS.filter((v) => wantVp.includes(v.name)) : VIE
     if (doSheets) {
       await page.evaluate(() => window.__rackside.app.go('career'));
       await page.waitForTimeout(400);
-      const n = await page.evaluate(() => document.querySelectorAll('[data-act^="cup:"]').length);
-      for (let k = 0; k < n; k++) {
-        const opened = await page.evaluate((k) => {
+      const cupIds = await page.evaluate(() => window.__rackside.cups ?? []);
+      for (const id of cupIds) {
+        const opened = await page.evaluate((id) => {
           document.querySelector('[data-sheet]')?.remove();
-          const b = document.querySelectorAll('[data-act^="cup:"]')[k];
-          if (!b) return false;
+          // the root's click delegation opens the sheet exactly as a cup card does
+          const b = document.createElement('button');
+          b.dataset.act = `cup:${id}`;
+          b.style.display = 'none';
+          document.querySelector('.screen')?.appendChild(b);
           b.click();
+          b.remove();
           return !!document.querySelector('[data-sheet="cup"]');
-        }, k);
+        }, id);
         if (!opened) continue;
-        await page.waitForTimeout(250);
+        await page.waitForTimeout(150);
         const found = await page.evaluate(CHECK);
-        report.push({ viewport: vp.name, fixture: fx, screen: `cup-sheet#${k}`, issues: found, errors: [...errors] });
+        report.push({ viewport: vp.name, fixture: fx, screen: `cup-sheet:${id}`, issues: found, errors: [...errors] });
         if (found.length && shots < 120) {
           shots++;
-          await page.screenshot({ path: `${out}/${vp.name}-${fx}-cup-sheet-${k}.jpg`, quality: 60, type: 'jpeg' });
+          await page.screenshot({ path: `${out}/${vp.name}-${fx}-cup-${id}.jpg`, quality: 60, type: 'jpeg' });
         }
       }
       await page.evaluate(() => document.querySelector('[data-sheet]')?.remove());

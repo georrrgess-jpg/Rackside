@@ -387,6 +387,7 @@ registerAction('rk-recover', (app) => {
 
 // ---------------------------------------------------------------- the reveal (sheets live in ranked-reveal.ts)
 revealHooks.result = (s, r) => rankedResult(s, r);
+revealHooks.decorate = (app, r) => decorateResults(app, r);
 
 registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
   const { screen, app } = p;
