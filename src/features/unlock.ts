@@ -113,10 +113,12 @@ function sceneHtml(s: SaveData, v: Venue, i: number, n: number): string {
     <div class="vu-fx title">${burst(10, 1.85, 120, 8)}</div>
     ${seal}
     <div class="vu-panel">
+      <div class="vu-body">
       <p class="vu-blurb">${esc(v.blurb)}</p>
       <ul class="vu-rivals" aria-label="Rivals at ${esc(v.name)}">${rivals}</ul>
       ${shelfBlock}
       ${cupFact ? `<ul class="vu-facts">${cupFact}</ul>` : ''}
+      </div>
       <div class="vu-cta">
       <span class="vu-more" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <button class="btn btn-primary vu-visit" data-act="wt-visit:${v.id}">Visit ${esc(v.name)} ${icon('right')}</button>
@@ -170,7 +172,8 @@ function ready(app: PluginHost, wrap: HTMLElement, snap = false): void {
 /** the panel scrolls on small screens: a chevron shows while there is more below */
 function moreCue(wrap: HTMLElement): void {
   const p = activeScene(wrap)?.querySelector<HTMLElement>('.vu-panel');
-  if (p) p.classList.toggle('more', p.scrollHeight - p.scrollTop - p.clientHeight > 8);
+  const b = p?.querySelector<HTMLElement>('.vu-body');
+  if (p && b) p.classList.toggle('more', b.scrollHeight - b.scrollTop - b.clientHeight > 8);
 }
 
 function begin(app: PluginHost, wrap: HTMLElement, still: boolean): void {
@@ -201,7 +204,7 @@ export function showUnlocks(app: PluginHost, list: Venue[]): boolean {
   const wrap = sheetEl(app);
   if (!wrap) return false;
   paintBallSwatches(wrap);
-  wrap.querySelectorAll<HTMLElement>('.vu-panel').forEach((p) => p.addEventListener('scroll', () => moreCue(wrap), { passive: true }));
+  wrap.querySelectorAll<HTMLElement>('.vu-body').forEach((p) => p.addEventListener('scroll', () => moreCue(wrap), { passive: true }));
   begin(app, wrap, still);
   if (!still) (wrap.querySelector('.vu-skip') as HTMLElement | null)?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
   return true;

@@ -1,6 +1,6 @@
 /* Venue unlock sequence + settle card. Transform and opacity only; the base style of every animated
    element is its END state, so `.play` adds the show and removing it (skip, reduced motion) snaps to rest. */
-.sheet-wrap.vu-wrap { padding: 0; display: block; overflow: hidden; overscroll-behavior: none; touch-action: none; background: #08050f; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.sheet-wrap.vu-wrap { padding: 0; display: block; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; background: #08050f; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .vu { position: absolute; inset: 0; overflow: hidden; color: var(--room-ink, #fff2d8); }
 .vu-scene { --k: 1; position: absolute; inset: 0; overflow: hidden; background: var(--room-bg, #1a1230); }
 .vu-scene[hidden] { display: none; }
@@ -51,8 +51,10 @@
 .vu-flash { inset: 0; opacity: 0; background: radial-gradient(50% 40% at 50% 40%, rgba(255, 244, 214, 0.95), color-mix(in srgb, var(--room-glow) 40%, transparent) 55%, transparent 80%); }
 
 /* the settle card */
-.vu-panel { left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; max-height: 88%; overflow-y: auto; scrollbar-width: none; touch-action: pan-x pan-y; display: grid; gap: 10px; padding: 18px calc(var(--sar, 0px) + 16px) calc(var(--sab, 0px) + 16px) calc(var(--sal, 0px) + 16px); border-radius: 26px 26px 0 0; border-top: 2px solid color-mix(in srgb, var(--room-accent) 75%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--room-bg) 90%, #000) 0%, var(--room-bg) 100%); box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.5), 0 -1px 0 color-mix(in srgb, var(--room-glow) 45%, transparent); overscroll-behavior: contain; }
-.vu-panel::-webkit-scrollbar { display: none; }
+.vu-panel { left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; max-height: 88%; overflow: hidden; display: flex; flex-direction: column; padding: 18px calc(var(--sar, 0px) + 16px) 0 calc(var(--sal, 0px) + 16px); border-radius: 26px 26px 0 0; border-top: 2px solid color-mix(in srgb, var(--room-accent) 75%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--room-bg) 90%, #000) 0%, var(--room-bg) 100%); box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.5), 0 -1px 0 color-mix(in srgb, var(--room-glow) 45%, transparent); }
+/* the card's own scroll area; the buttons below it never move or cover content */
+.vu-body { flex: 1 1 auto; min-height: 0; display: grid; align-content: start; gap: 10px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; padding-bottom: 8px; }
+.vu-body::-webkit-scrollbar { display: none; }
 .vu-panel::before { content: ''; position: absolute; left: 50%; top: 7px; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: color-mix(in srgb, var(--room-ink) 35%, transparent); }
 .vu-blurb { margin: 2px 0 0; font-size: 15px; line-height: 1.4; text-align: center; color: color-mix(in srgb, var(--room-ink) 92%, transparent); }
 .vu-rivals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -96,7 +98,7 @@
 .vu:has(.vu-pager) .vu-head { top: calc(var(--sat, 0px) + 9% + 14px); }
 
 /* tap anywhere to skip the sequence; gone once the card is live */
-.vu-skip { position: absolute; inset: 0; z-index: 1; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.vu-skip { position: absolute; inset: 0; z-index: 1; touch-action: none; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .vu-skip:focus-visible { outline: 3px solid var(--turq); outline-offset: -6px; }
 .vu.ready .vu-skip { display: none; }
 .vu-pager, .vu-panel { z-index: 2; }
@@ -170,7 +172,7 @@
 @keyframes vu-panel { from { opacity: 0; transform: translate3d(0, 46px, 0); } to { opacity: 1; transform: none; } }
 
 /* the buttons stay in view when the card scrolls (short screens) */
-.vu-cta { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 10px; margin-bottom: calc(-16px - var(--sab, 0px)); padding: 10px 0 calc(16px + var(--sab, 0px)); background: linear-gradient(180deg, transparent, var(--room-bg) 14px); }
+.vu-cta { position: relative; flex: none; z-index: 2; display: grid; gap: 10px; padding: 10px 0 calc(16px + var(--sab, 0px)); border-top: 1px solid color-mix(in srgb, var(--room-accent) 28%, transparent); }
 @media (max-height: 700px) and (orientation: portrait) { .vu-panel { max-height: 70%; } }
 @media (max-height: 620px) and (orientation: portrait) { .vu-panel { max-height: 66%; } }
 
@@ -201,7 +203,8 @@
 
 /* short portrait phones: tighter card so the buttons stay in view */
 @media (max-height: 620px) and (orientation: portrait) {
-  .vu-panel { gap: 7px; padding-top: 14px; }
+  .vu-panel { padding-top: 14px; }
+  .vu-body { gap: 7px; }
   .vu-blurb { font-size: 13.5px; }
   .vu-rivals .avatar { width: 44px; height: 44px; border-radius: 13px; }
   .vu-rivals b { font-size: 16px; }
@@ -219,7 +222,8 @@
   .vu-name { font-size: clamp(34px, 8vw, 54px); }
   .vu-sub { display: block; }
   .vu-blurb, .vu-flav { display: none; }
-  .vu-panel { left: auto; right: 0; top: 0; bottom: 0; width: 52%; max-width: none; max-height: none; border-radius: 0; border-top: 0; border-left: 2px solid color-mix(in srgb, var(--room-accent) 75%, transparent); align-content: safe center; gap: 8px; padding-top: 12px; }
+  .vu-panel { left: auto; right: 0; top: 0; bottom: 0; width: 52%; max-width: none; max-height: none; border-radius: 0; border-top: 0; border-left: 2px solid color-mix(in srgb, var(--room-accent) 75%, transparent); padding-top: 12px; }
+  .vu-body { gap: 8px; }
   .vu-scene[data-vk] .vu-panel { background: linear-gradient(180deg, transparent, var(--room-accent) 18%, var(--room-glow) 50%, var(--room-accent) 82%, transparent) left / 3px 100% no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--room-bg) 90%, #000) 0%, var(--room-bg) 100%); border-left-color: transparent; }
   .vu-panel::before { display: none; }
   .vu-facts { display: grid; }
