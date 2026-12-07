@@ -4581,20 +4581,20 @@ body {
 }
 /* results links: three or four buttons share one row on 320-380 px phones without clipping a label */
 @media (max-width: 380px) {
-  .res-links .btn {
+  .screen .res-links .btn.btn-sm {
     padding: 0 6px;
     gap: 4px;
     font-size: 14px;
     letter-spacing: 0;
   }
-  .res-links .btn svg {
+  .screen .res-links .btn.btn-sm svg {
     width: 15px;
     height: 15px;
     flex: none;
   }
-  .res-links .btn .pill,
-  .res-links .btn .badge,
-  .res-links .btn [class*='count'] {
+  .screen .res-links .btn.btn-sm .pill,
+  .screen .res-links .btn.btn-sm .badge,
+  .screen .res-links .btn.btn-sm [class*='count'] {
     transform: scale(0.88);
     transform-origin: center;
     margin-left: 0;
