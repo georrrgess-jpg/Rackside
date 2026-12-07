@@ -412,27 +412,62 @@ function noise3(x: number, y: number, z: number): number {
 function fbm(x: number, y: number, z: number): number {
   return 0.55 * noise3(x, y, z) + 0.3 * noise3(x * 2.03, y * 2.03, z * 2.03) + 0.15 * noise3(x * 4.1, y * 4.1, z * 4.1);
 }
+/**
+ * Feature points of the 3D cell lattice, computed once per lattice cell (the cube maps sample the same few hundred
+ * cells many thousands of times, and every ball number re-samples them), as x, y, z and a colour hash.
+ */
+const CP_N = 32;
+const CP_OFF = 8;
+const CP = new Float64Array(CP_N * CP_N * CP_N * 4);
+const CP_SEEN = new Uint8Array(CP_N * CP_N * CP_N);
+function cellPoint(i: number, j: number, k: number, out: Float64Array, o: number): void {
+  out[o] = i + 0.5 + 0.7 * (hash3(i + 17, j, k) - 0.5);
+  out[o + 1] = j + 0.5 + 0.7 * (hash3(i, j + 31, k) - 0.5);
+  out[o + 2] = k + 0.5 + 0.7 * (hash3(i, j, k) - 0.5);
+  out[o + 3] = hash3(i + 7, j + 3, k + 11);
+}
+const SCRATCH = new Float64Array(4);
+
 /** distance to the nearest of a set of random points in a jittered 3D grid (0 at a point) */
 function cell(x: number, y: number, z: number): { d: number; h: number } {
   const i = Math.floor(x),
     j = Math.floor(y),
     k = Math.floor(z);
-  let best = 9,
+  let best = 99,
     bh = 0;
   for (let a = -1; a <= 1; a++)
     for (let b = -1; b <= 1; b++)
       for (let c = -1; c <= 1; c++) {
-        const h = hash3(i + a, j + b, k + c);
-        const px = i + a + 0.5 + 0.7 * (hash3(i + a + 17, j + b, k + c) - 0.5);
-        const py = j + b + 0.5 + 0.7 * (hash3(i + a, j + b + 31, k + c) - 0.5);
-        const pz = k + c + 0.5 + 0.7 * (h - 0.5);
-        const d = Math.hypot(x - px, y - py, z - pz);
+        const ci = i + a,
+          cj = j + b,
+          ck = k + c;
+        let o: number;
+        let src = CP;
+        const ii = ci + CP_OFF,
+          jj = cj + CP_OFF,
+          kk = ck + CP_OFF;
+        if (ii >= 0 && ii < CP_N && jj >= 0 && jj < CP_N && kk >= 0 && kk < CP_N) {
+          const key = (ii * CP_N + jj) * CP_N + kk;
+          if (!CP_SEEN[key]) {
+            cellPoint(ci, cj, ck, CP, key * 4);
+            CP_SEEN[key] = 1;
+          }
+          o = key * 4;
+        } else {
+          cellPoint(ci, cj, ck, SCRATCH, 0);
+          src = SCRATCH;
+          o = 0;
+        }
+        const dx = x - src[o],
+          dy = y - src[o + 1],
+          dz = z - src[o + 2];
+        const d = dx * dx + dy * dy + dz * dz;
         if (d < best) {
           best = d;
-          bh = hash3(i + a + 7, j + b + 3, k + c + 11);
+          bh = src[o + 3];
         }
       }
-  return { d: best, h: bh };
+  return { d: Math.sqrt(best), h: bh };
 }
 
 /** like `cell`, plus the distance to the second-nearest point: d2 - d1 is small along cell borders */
@@ -440,24 +475,47 @@ function cell2(x: number, y: number, z: number): { d1: number; d2: number; h: nu
   const i = Math.floor(x),
     j = Math.floor(y),
     k = Math.floor(z);
-  let d1 = 9,
-    d2 = 9,
+  let d1 = 99,
+    d2 = 99,
     bh = 0;
   for (let a = -1; a <= 1; a++)
     for (let b = -1; b <= 1; b++)
       for (let c = -1; c <= 1; c++) {
-        const h = hash3(i + a, j + b, k + c);
-        const px = i + a + 0.5 + 0.7 * (hash3(i + a + 17, j + b, k + c) - 0.5);
-        const py = j + b + 0.5 + 0.7 * (hash3(i + a, j + b + 31, k + c) - 0.5);
-        const pz = k + c + 0.5 + 0.7 * (h - 0.5);
-        const d = Math.hypot(x - px, y - py, z - pz);
+        const ci = i + a,
+          cj = j + b,
+          ck = k + c;
+        let px: number, py: number, pz: number, h: number;
+        const ii = ci + CP_OFF,
+          jj = cj + CP_OFF,
+          kk = ck + CP_OFF;
+        if (ii >= 0 && ii < CP_N && jj >= 0 && jj < CP_N && kk >= 0 && kk < CP_N) {
+          const key = (ii * CP_N + jj) * CP_N + kk;
+          if (!CP_SEEN[key]) {
+            cellPoint(ci, cj, ck, CP, key * 4);
+            CP_SEEN[key] = 1;
+          }
+          px = CP[key * 4];
+          py = CP[key * 4 + 1];
+          pz = CP[key * 4 + 2];
+          h = CP[key * 4 + 3];
+        } else {
+          cellPoint(ci, cj, ck, SCRATCH, 0);
+          px = SCRATCH[0];
+          py = SCRATCH[1];
+          pz = SCRATCH[2];
+          h = SCRATCH[3];
+        }
+        const dx = x - px,
+          dy = y - py,
+          dz = z - pz;
+        const d = dx * dx + dy * dy + dz * dz;
         if (d < d1) {
           d2 = d1;
           d1 = d;
-          bh = hash3(i + a + 7, j + b + 3, k + c + 11);
+          bh = h;
         } else if (d < d2) d2 = d;
       }
-  return { d1, d2, h: bh };
+  return { d1: Math.sqrt(d1), d2: Math.sqrt(d2), h: bh };
 }
 
 const clamp255 = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
@@ -512,6 +570,8 @@ export class BallPainter {
   private glyphLv = 0;
   /** maximum sprite size (match sprites stay small; previews may go larger) */
   maxSize = 112;
+  /** cube-map resolution ceiling (the previews use a lower one: the bake is the cost of showing a new set) */
+  maxTex = 128;
 
   constructor() {
     for (let n = 0; n <= 15; n++) {
@@ -617,7 +677,7 @@ export class BallPainter {
       p++;
     }
     this.detail = smooth(26, 72, S);
-    this.texRes = Math.max(16, Math.min(128, Math.round(S * 0.9)));
+    this.texRes = Math.max(16, Math.min(this.maxTex, Math.round(S * 0.9)));
     // numeral mip: the smallest level at least 1.5x the disc's on-screen diameter
     const discPx = S * 0.44;
     const lv = [128, 64, 32, 16];
@@ -1856,6 +1916,7 @@ export function drawBallPreview(
   if (!e) {
     const p = new BallPainter();
     p.maxSize = 256;
+    p.maxTex = 96;
     p.setSet(spec, !!opts.clarity);
     if (opts.felt) p.setFelt(opts.felt);
     p.resize(S);

@@ -16,10 +16,9 @@ import { v11BuyBlock } from '../game/v11';
 import { LOADOUT_SLOTS, type SaveData, type LoadoutSlot } from '../game/save';
 import { COLLECTIONS, collectionOf, collectionItems, collectionProgress, isNewStock, isNewest, type Collection } from '../game/collections';
 import { bottomNav, esc, swatch, screenHeader } from '../ui/screens';
-import { cueInspectSvg } from '../ui/cue';
 import { icon } from '../ui/icons';
 import { paintBallSwatches, paintLook } from './studio';
-import { showcaseHtml, cardBallsHtml, paintCardBalls, paintShowcase } from './shop-show';
+import { showcaseHtml, cardBallsHtml, paintCardBalls, paintShowcase, cueLoupe } from './shop-show';
 import { closeSheetAnimated } from '../ui/fx';
 import { sfx } from '../audio/engine';
 import './shop.css';
@@ -156,7 +155,7 @@ const filtering = (): boolean => ui.show !== 'all' || ui.tier !== 'all';
 /** a card's art: a rack strip for ball sets, a zoomed cue with an inlay loupe, the item swatch otherwise */
 function cardArt(it: Item): string {
   if (it.slot === 'balls') return cardBallsHtml(it);
-  if (it.slot === 'cue') return `<span class="sp-ico s-cue">${swatch(it)}</span><span class="sp-lp" aria-hidden="true">${cueInspectSvg(it, 'inlay', 'cue-zoom').replace('xMidYMid meet', 'xMidYMid slice')}</span>`;
+  if (it.slot === 'cue') return `<span class="sp-ico s-cue">${swatch(it)}</span><span class="sp-lp" aria-hidden="true">${cueLoupe(it, 'inlay')}</span>`;
   return `<span class="sp-ico s-${it.slot}">${swatch(it)}</span>`;
 }
 
@@ -268,7 +267,7 @@ function colSheetHtml(s: SaveData, col: Collection): string {
   const rows = collectionItems(col)
     .map((it) => {
       const st = shopState(s, it);
-      return `<button class="sp-crow ${st}" style="--ac:${accentOf(it)}" data-act="sp-open:${it.id}" aria-label="${esc(`${it.name}, ${SLOT_NAME[it.slot] ?? it.slot}`)}"><span class="sp-crow-art s-${it.slot}">${it.slot === 'cue' ? cueInspectSvg(it, 'inlay', 'cue-zoom').replace('xMidYMid meet', 'xMidYMid slice') : swatch(it)}</span><span class="sp-crow-t"><b>${esc(it.name)}</b><small>${esc(SLOT_NAME[it.slot] ?? it.slot)} · ${TIER_NAME[tierOf(it)]}</small></span>${footTag(s, it, st)}</button>`;
+      return `<button class="sp-crow ${st}" style="--ac:${accentOf(it)}" data-act="sp-open:${it.id}" aria-label="${esc(`${it.name}, ${SLOT_NAME[it.slot] ?? it.slot}`)}"><span class="sp-crow-art s-${it.slot}">${it.slot === 'cue' ? cueLoupe(it, 'inlay') : swatch(it)}</span><span class="sp-crow-t"><b>${esc(it.name)}</b><small>${esc(SLOT_NAME[it.slot] ?? it.slot)} · ${TIER_NAME[tierOf(it)]}</small></span>${footTag(s, it, st)}</button>`;
     })
     .join('');
   return `<div class="sheet-wrap" data-sheet="shop"><div class="card sheet sp-sheet sp-colsheet" role="dialog" aria-modal="true" aria-labelledby="sp-h">
@@ -634,9 +633,21 @@ registerSlot('results-links', (s) => {
   return n ? `<button class="btn btn-ghost btn-sm sp-res" data-act="nav:shop">${icon('bag')}Shop <span class="sp-n tnum">${n}</span></button>` : '';
 });
 
+/** the Club Locker: a loupe on the inlay of every cue tile, so a pattern reads at tile size */
+function decorateLocker(app: PluginHost): void {
+  const cues = new Map(ITEMS.filter((i) => i.slot === 'cue').map((i) => [i.name, i]));
+  for (const tile of app.root.querySelectorAll<HTMLElement>('.screen:not(.leaving) .lk-item')) {
+    const sw = tile.querySelector('.swatch');
+    if (!sw || sw.querySelector('.sp-lp') || !sw.querySelector('.cue-art')) continue;
+    const it = cues.get(tile.querySelector('.nm')?.textContent ?? '');
+    if (it) sw.insertAdjacentHTML('beforeend', `<span class="sp-lp sm" style="--ac:${accentOf(it)}" aria-hidden="true">${cueLoupe(it, 'inlay')}</span>`);
+  }
+}
+
 // a small dot on the Shop tab when something newly affordable is waiting
 registerHook('screen-render', ({ app }: { app: PluginHost }) => {
   if (!app?.data) return;
+  if (app.screen === 'club') decorateLocker(app);
   const btn = app.root.querySelector('.screen:not(.leaving) .bottom-nav .nav-btn[data-act="nav:shop"]') as HTMLElement | null;
   if (!btn || app.screen === 'shop') return;
   const n = unseenDeals(app.data);

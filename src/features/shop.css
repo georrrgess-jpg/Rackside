@@ -1736,3 +1736,24 @@
   width: 100%;
   height: 100%;
 }
+.sp-lp img,
+.sp-loupe img,
+.sp-crow-art img.cue-zoom {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Club locker: inlay loupes */
+.lk-cue,
+.lk-item .swatch {
+  position: relative;
+}
+.sp-lp.sm {
+  right: 4px;
+  bottom: 4px;
+  width: 34px;
+  height: 34px;
+  border-width: 1.5px;
+}

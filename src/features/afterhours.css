@@ -182,8 +182,9 @@
   .ah-obj-go { width: 100%; margin-top: 4px; }
 }
 
-/* description clamps end on a whole word's worth of room: three lines on narrow phones */
-@media (max-width: 400px) { .ah-line-t small { -webkit-line-clamp: 3; line-clamp: 3; } }
+/* descriptions wrap in full */
+/* (the tips are one short sentence: they wrap in full on narrow phones, never end in an ellipsis) */
+.ah-line-t small { display: block; overflow: visible; -webkit-line-clamp: unset; line-clamp: unset; text-wrap: pretty; }
 
 /* Leave Line rows: the real layout, drawn small */
 .ah-line { grid-template-columns: 84px minmax(0, 1fr) auto; }

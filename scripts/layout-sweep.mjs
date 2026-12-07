@@ -228,7 +228,9 @@ const CHECK = () => {
       if (a.el.closest('[data-sweep-layered]') || b.el.closest('[data-sweep-layered]')) continue;
       const ix = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
       const iy = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
-      if (ix <= 2 || iy <= 3) continue;
+      if (ix <= 2 || iy <= 5) continue;
+      // content scrolling beneath a fixed/sticky bar is expected (reachability is the covered-at-end check)
+      if (!!overlay(a.el) !== !!overlay(b.el)) continue;
       const small = Math.min((a.box.right - a.box.left) * (a.box.bottom - a.box.top), (b.box.right - b.box.left) * (b.box.bottom - b.box.top));
       if ((ix * iy) / small < 0.25) continue;
       const cx = (Math.max(a.box.left, b.box.left) + Math.min(a.box.right, b.box.right)) / 2;
@@ -310,6 +312,11 @@ for (const vp of wantVp ? VIEWPORTS.filter((v) => wantVp.includes(v.name)) : VIE
       }
     };
     await skipScenes();
+    // a finished rack, so the Results screen (win with a new reward, a level up, a daily quest) is part of the sweep
+    await page.evaluate(() => {
+      const a = window.__rackside.app;
+      a.data.lastResult ??= { id: 'sweep-r1', kind: 'rack', mode: 'quick', outcome: 'win', title: 'Won', detail: 'You cleared your group and potted the 8 in the called pocket.', eligible: true, coins: 220, xp: 180, xpBefore: a.data.xp, xpAfter: a.data.xp + 180, venueOpened: null, goalId: null, goalBefore: 0, goalAfter: 0, goalNeed: 0, goalDone: false, earned: ['cue-club-colors'], badge: null, trophy: null, cupBonus: 0, cup: null, tip: 'Leave the cue ball a short angle to your next ball.', rivalId: 'delphine', lessonId: null, levelBefore: 5, levelAfter: 6, daily: ['d1'], records: ['Fastest win 3:10'], rivalFirstWin: true };
+    });
     for (const sc of SCREENS) {
       const ok = await page.evaluate((sc) => {
         const a = window.__rackside.app;

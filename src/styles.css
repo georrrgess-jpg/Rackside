@@ -4579,3 +4579,24 @@ body {
   line-height: 1.25;
   text-wrap: pretty;
 }
+/* results links: three or four buttons share one row on 320-380 px phones without clipping a label */
+@media (max-width: 380px) {
+  .res-links .btn {
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .res-links .btn svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+  .res-links .btn .pill,
+  .res-links .btn .badge,
+  .res-links .btn [class*='count'] {
+    transform: scale(0.88);
+    transform-origin: center;
+    margin-left: 0;
+  }
+}

@@ -29,18 +29,19 @@ function sizeCanvas(cv: HTMLCanvasElement, w: number, h: number): CanvasRenderin
   return g;
 }
 
-/** run small jobs a frame apart, two per frame, and stop if the sheet was closed meanwhile */
-function stagger(alive: () => boolean, jobs: (() => void)[], perFrame = 2): void {
+/** run small jobs a frame apart on a time budget (at least one per frame), and stop if the sheet was closed meanwhile */
+function stagger(alive: () => boolean, jobs: (() => void)[], budgetMs = 8): void {
   let i = 0;
   const step = (): void => {
     if (!alive()) return;
-    for (let k = 0; k < perFrame && i < jobs.length; k++) {
+    const t0 = performance.now();
+    do {
       try {
         jobs[i++]();
       } catch (e) {
         console.warn('[rackside] showcase paint failed', e);
       }
-    }
+    } while (i < jobs.length && performance.now() - t0 < budgetMs);
     if (i < jobs.length) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -54,12 +55,33 @@ const LOUPES: { region: 'grip' | 'inlay' | 'tip'; label: string }[] = [
   { region: 'tip', label: 'Tip' },
 ];
 
+/**
+ * A close-up of one part of a cue as a cached image (built once per cue and part, like the locker's cue art), so a
+ * grid of 60 cue cards carries short URLs instead of 14 KB of inline SVG each. The image is cropped to fill its box.
+ */
+const LOUPE_URL = new Map<string, string>();
+export function cueLoupe(it: Item, region: 'grip' | 'inlay' | 'tip', cls = 'cue-zoom'): string {
+  const key = `${it.id}|${region}`;
+  let u = LOUPE_URL.get(key);
+  if (u === undefined) {
+    u = '';
+    try {
+      if (typeof Blob !== 'undefined' && typeof URL?.createObjectURL === 'function') u = URL.createObjectURL(new Blob([cueInspectSvg(it, region, '')], { type: 'image/svg+xml' }));
+    } catch {
+      u = '';
+    }
+    LOUPE_URL.set(key, u);
+  }
+  if (!u) return cueInspectSvg(it, region, cls).replace('xMidYMid meet', 'xMidYMid slice');
+  return `<img class="${cls}" src="${u}" alt="" aria-hidden="true" decoding="async" draggable="false">`;
+}
+
 /** the close-up panel of a product sheet, by slot (painted by paintShowcase) */
 export function showcaseHtml(it: Item, accent: string): string {
   const st = `style="--ac:${accent}"`;
   const fx = `<i class="sp-spot" aria-hidden="true"></i><i class="sp-sheen" aria-hidden="true"></i><i class="sp-spark" aria-hidden="true"></i>`;
   if (it.slot === 'cue') {
-    const loupes = LOUPES.map((l) => `<figure class="sp-loupe l-${l.region}"><span>${cueInspectSvg(it, l.region, 'cue-loupe').replace('xMidYMid meet', 'xMidYMid slice')}</span><figcaption>${l.label}</figcaption></figure>`).join('');
+    const loupes = LOUPES.map((l) => `<figure class="sp-loupe l-${l.region}"><span>${cueLoupe(it, l.region, 'cue-loupe')}</span><figcaption>${l.label}</figcaption></figure>`).join('');
     return `<div class="sp-show sp-show-cue" ${st} role="img" aria-label="${esc(it.name)} close-up: full cue, wrap, inlay and tip">${fx}<div class="sp-cue-main"><span class="sp-sway">${cueSvg(it, 'cue-art')}</span></div><div class="sp-loupes">${loupes}</div></div>`;
   }
   if (it.slot === 'balls') {
@@ -96,17 +118,23 @@ function cardCtx(cv: HTMLCanvasElement): CanvasRenderingContext2D {
   return g;
 }
 
+/** is a card canvas on or near the screen? Off-screen cards wait, so opening a long tab never bakes 36 sets at once */
+function near(cv: HTMLCanvasElement): boolean {
+  const r = cv.getBoundingClientRect();
+  const vh = window.innerHeight || 800;
+  return r.bottom > -vh * 0.5 && r.top < vh * 1.5 && (r.width > 0 || r.height > 0);
+}
+
 function pumpCards(): void {
   cardRaf = 0;
-  const job = cardQueue[0];
-  if (!job) return;
-  if (!job.cv.isConnected) {
-    cardQueue.shift();
-  } else {
+  cardQueue = cardQueue.filter((j) => j.cv.isConnected);
+  if (!cardQueue.length) return;
+  // the ball in progress first, then whichever waiting card is closest to the screen
+  const job = cardQueue.find((j) => j.k > 0 && near(j.cv)) ?? cardQueue.find((j) => near(j.cv));
+  if (job) {
     const g = cardCtx(job.off);
     if (job.k === 0) g.clearRect(0, 0, CARD_W, CARD_H);
-    const r = 21;
-    drawBallPreview(g, item(job.set) ?? null, CARD_BALLS[job.k], 25 + job.k * 50, CARD_H / 2, r, undefined, { shadow: false });
+    drawBallPreview(g, item(job.set) ?? null, CARD_BALLS[job.k], 25 + job.k * 50, CARD_H / 2, 21, undefined, { shadow: false });
     job.k++;
     // show progress as each ball lands
     const t = cardCtx(job.cv);
@@ -114,10 +142,13 @@ function pumpCards(): void {
     t.drawImage(job.off, 0, 0, CARD_W, CARD_H);
     if (job.k >= CARD_BALLS.length) {
       cardDone.set(job.set, job.off);
-      cardQueue.shift();
+      cardQueue.splice(cardQueue.indexOf(job), 1);
     }
+    cardRaf = requestAnimationFrame(pumpCards);
+  } else {
+    // nothing visible: look again shortly (the player may scroll)
+    cardRaf = window.setTimeout(pumpCards, 220) as unknown as number;
   }
-  if (cardQueue.length) cardRaf = requestAnimationFrame(pumpCards);
 }
 
 /** paint every ball-set card canvas under `root`: cached sets copy instantly, new ones take one ball per frame */
@@ -198,7 +229,7 @@ function paintRack(wrap: HTMLElement, it: Item, s: SaveData, alive: () => boolea
     }
   // the cue ball, left of the apex
   jobs.push(() => drawBallPreview(g, it, 0, x1 - 4 * gx - r * 3.1, H / 2 + r * 0.1, r, undefined, { felt }));
-  stagger(alive, jobs, 3);
+  stagger(alive, jobs);
 
   // the hero ball: one painter, three poses a third of a turn apart, cross-faded in CSS
   const hb = [...wrap.querySelectorAll<HTMLCanvasElement>('canvas.sp-hb')];
@@ -229,7 +260,7 @@ function paintRack(wrap: HTMLElement, it: Item, s: SaveData, alive: () => boolea
     box.style.left = `${Math.max(0, free / 2 - hd / 2)}px`;
   }
   // the expensive first build (the cube map at this size) waits until the rack is on screen
-  setTimeout(() => stagger(alive, hero, 1), 90);
+  setTimeout(() => stagger(alive, hero), 90);
 }
 
 function paintPatch(wrap: HTMLElement, it: Item, s: SaveData): void {
