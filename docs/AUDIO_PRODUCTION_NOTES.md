@@ -231,7 +231,7 @@ V9 runtime change (`src/audio/engine.ts`): screen-to-screen music changes are sl
 
 ## Encoding choice
 
-MP3 (libmp3lame) is used because `decodeAudioData` handles it in every target browser, including Safari on iOS and Firefox, where Ogg Vorbis and Opus support is uneven. Music is stereo at an average 72 kbps (ABR) and effects are mono at 64 kbps. The marker convention makes the loop points independent of each decoder's encoder-delay handling.
+MP3 (libmp3lame) is used because `decodeAudioData` handles it in every target browser, including Safari on iOS and Firefox, where Ogg Vorbis and Opus support is uneven. Music is stereo at an average 64 kbps (ABR) and effects are mono at 64 kbps. The marker convention makes the loop points independent of each decoder's encoder-delay handling.
 
 ## Table and voice checks
 

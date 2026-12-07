@@ -31,7 +31,7 @@ TARGET_LUFS = -19.0
 CEILING = -2.7
 MARKER_SILENCE = 0.25
 POSTROLL = 0.75
-MUSIC_KBPS = 72
+MUSIC_KBPS = 64
 SFX_KBPS = 64
 CREDITS = 'Original score and sound design composed and synthesized in code for Rackside (scripts/audio). No samples or third-party recordings.'
 
@@ -280,7 +280,7 @@ def notes(music, mextra, fx, fxextra):
     w('')
     w('## Encoding choice')
     w('')
-    w('MP3 (libmp3lame) is used because `decodeAudioData` handles it in every target browser, including Safari on iOS and Firefox, where Ogg Vorbis and Opus support is uneven. Music is stereo at an average 72 kbps (ABR) and effects are mono at 64 kbps. The marker convention makes the loop points independent of each decoder\'s encoder-delay handling.')
+    w('MP3 (libmp3lame) is used because `decodeAudioData` handles it in every target browser, including Safari on iOS and Firefox, where Ogg Vorbis and Opus support is uneven. Music is stereo at an average 64 kbps (ABR) and effects are mono at 64 kbps. The marker convention makes the loop points independent of each decoder\'s encoder-delay handling.')
     w('')
     history_section(w, music)
     w('## Provenance and license')

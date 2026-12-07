@@ -9,9 +9,9 @@
       "loopSeconds": 93.333333,
       "markerSilence": 0.25,
       "file": "music/after-the-break.mp3",
-      "bytes": 874770,
+      "bytes": 788316,
       "lufs": -19.0,
-      "truePeak": -6.1,
+      "truePeak": -5.9,
       "seamCheck": "pass"
     },
     {
@@ -22,9 +22,9 @@
       "loopSeconds": 82.285714,
       "markerSilence": 0.25,
       "file": "music/chalk-lines.mp3",
-      "bytes": 775199,
+      "bytes": 696554,
       "lufs": -19.0,
-      "truePeak": -5.3,
+      "truePeak": -5.4,
       "seamCheck": "pass"
     },
     {
@@ -35,9 +35,9 @@
       "loopSeconds": 88.421043,
       "markerSilence": 0.25,
       "file": "music/side-a-at-sunset.mp3",
-      "bytes": 824046,
+      "bytes": 742319,
       "lufs": -19.0,
-      "truePeak": -5.5,
+      "truePeak": -5.7,
       "seamCheck": "pass"
     },
     {
@@ -48,7 +48,7 @@
       "loopSeconds": 84.705873,
       "markerSilence": 0.25,
       "file": "music/last-table-lit.mp3",
-      "bytes": 790600,
+      "bytes": 713480,
       "lufs": -19.0,
       "truePeak": -5.8,
       "seamCheck": "pass"
@@ -61,9 +61,9 @@
       "loopSeconds": 87.272721,
       "markerSilence": 0.25,
       "file": "music/find-the-angle.mp3",
-      "bytes": 816816,
+      "bytes": 737090,
       "lufs": -19.0,
-      "truePeak": -4.9,
+      "truePeak": -5.0,
       "seamCheck": "pass"
     },
     {
@@ -74,9 +74,9 @@
       "loopSeconds": 96.0,
       "markerSilence": 0.25,
       "file": "music/on-the-hill.mp3",
-      "bytes": 905292,
+      "bytes": 812568,
       "lufs": -19.0,
-      "truePeak": -5.0,
+      "truePeak": -5.1,
       "seamCheck": "pass"
     },
     {
@@ -87,7 +87,7 @@
       "loopSeconds": 86.153855,
       "markerSilence": 0.25,
       "file": "music/ranked-night.mp3",
-      "bytes": 813226,
+      "bytes": 730098,
       "lufs": -19.0,
       "truePeak": -5.5,
       "seamCheck": "pass"
