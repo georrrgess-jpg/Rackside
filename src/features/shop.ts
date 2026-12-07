@@ -293,10 +293,10 @@ function featured(s: SaveData): string {
   // the newest open venue's stock: what just arrived in the shop
   const open = VENUES.filter((v) => isVenueOpen(s, v.id));
   const newest = open[open.length - 1];
-  const fresh = newest ? sale.filter((it) => it.venue === newest.id && shopState(s, it) !== 'equipped' && !isNewStock(it)).sort(byPrice) : [];
+  const fresh = newest ? sale.filter((it) => it.venue === newest.id && !isOwned(s, it) && !isNewStock(it)).sort(byPrice) : [];
   const arrivals = sale.filter((it) => isNewest(it) && !isOwned(s, it)).sort((a, b) => Number(shopState(s, a) === 'locked') - Number(shopState(s, b) === 'locked') || byPrice(a, b));
   const nv = nextVenue(s.xp);
-  const soon = nv ? sale.filter((it) => it.venue === nv.id).sort(byPrice) : [];
+  const soon = nv ? sale.filter((it) => it.venue === nv.id && !isOwned(s, it)).sort(byPrice) : [];
   const pick = (slot: Item['slot']) => can.find((it) => it.slot === slot);
   const deals = (['cue', 'balls', 'felt', 'trim'] as const).map(pick).filter((x): x is Item => !!x);
   return `${hero(s, can[0], saving[0])}
