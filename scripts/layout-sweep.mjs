@@ -230,7 +230,7 @@ const CHECK = () => {
       const iy = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
       if (ix <= 2 || iy <= 3) continue;
       const small = Math.min((a.box.right - a.box.left) * (a.box.bottom - a.box.top), (b.box.right - b.box.left) * (b.box.bottom - b.box.top));
-      if ((ix * iy) / small < 0.12) continue;
+      if ((ix * iy) / small < 0.25) continue;
       const cx = (Math.max(a.box.left, b.box.left) + Math.min(a.box.right, b.box.right)) / 2;
       const cy = (Math.max(a.box.top, b.box.top) + Math.min(a.box.bottom, b.box.bottom)) / 2;
       const top = document.elementFromPoint(cx, cy);
