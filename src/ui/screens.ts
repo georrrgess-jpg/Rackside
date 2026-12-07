@@ -18,7 +18,9 @@ import { menuBusy } from './fx';
 import { slot } from './plugins';
 import { BALL_COLORS } from '../render/balls';
 import { DAILY, chestReady, chestCoins, questText } from '../game/daily';
-import { bakeTable } from '../render/table';
+import { weeklyView } from '../game/v12-quests';
+import { QDEFS, QCOLOR, qIcon, chestSvg } from './quest-icons';
+import { bakeTable, weaveTile } from '../render/table';
 import './flow.css';
 import './home.css';
 import { nextObjective } from '../game/story';
@@ -331,23 +333,33 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
 }
 
 // ---------------------------------------------------------------- daily table
-/** Home's compact Today strip: three quest rings and the chest; the full list opens as a sheet */
+/** Home's compact Today strip: three quest rings (each with its own icon) and the chest; it opens the Quests screen */
 export function todayStrip(s: SaveData): string {
   const d = s.daily;
   if (d.quests.length !== 3 || s.onboarding.tutorial === 'pending') return '';
+  const now = Date.now();
   const claimed = d.quests.filter((q) => q.claimed).length;
+  const w = weeklyView(s, now);
+  const readyQ = d.quests.filter((q) => !q.claimed && q.progress >= q.need).length;
+  const ready = chestReady(d);
+  const waiting = readyQ + (ready ? 1 : 0) + w.goals.filter((x) => x.ready).length + (w.bonusReady ? 1 : 0);
   const rings = d.quests
     .map((q, i) => {
       const done = q.progress >= q.need;
-      const ready = done && !q.claimed;
+      const rdy = done && !q.claimed;
       const pct = Math.max(0, Math.min(1, q.progress / Math.max(1, q.need)));
-      const inner = q.claimed ? icon('check') : ready ? `<b class="tnum">+${DAILY.quest.coins}</b>` : `<b class="tnum">${Math.min(q.progress, q.need)}/${q.need}</b>`;
-      return `<button class="td-ring${q.claimed ? ' done' : ready ? ' ready' : ''}" data-act="${ready ? `daily-claim:${i}` : 'daily-sheet'}" aria-label="${esc(questText(q))}: ${q.claimed ? 'claimed' : ready ? `claim ${DAILY.quest.coins} coins` : `${Math.min(q.progress, q.need)} of ${q.need}`}"><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${(94.2 * pct).toFixed(1)} 94.2"/></svg>${inner}</button>`;
+      const inner = q.claimed ? icon('check') : rdy ? `<b class="tnum">+${DAILY.quest.coins}</b>` : qIcon(q.kind, 'td-qi');
+      const state = q.claimed ? 'claimed' : rdy ? `claim ${DAILY.quest.coins} coins` : `${Math.min(q.progress, q.need)} of ${q.need}`;
+      return `<button class="td-ring${q.claimed ? ' done' : rdy ? ' ready' : ''}" style="color:${QCOLOR[q.kind]}" data-act="${rdy ? `qs-claim:${i}` : 'nav:quests'}" aria-label="${esc(questText(q))}: ${state}"><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${(94.2 * pct).toFixed(1)} 94.2"/></svg>${inner}</button>`;
     })
     .join('');
-  const ready = chestReady(d);
-  const chest = `<button class="td-chest${d.chest ? ' opened' : ready ? ' ready' : ''}" data-act="${!d.chest && ready ? 'daily-chest' : 'daily-sheet'}" aria-label="${d.chest ? 'Chest opened. Come back tomorrow' : ready ? 'Open the daily chest' : `Daily chest: ${claimed} of 3 quests claimed`}"><span class="chest-ico" aria-hidden="true"></span></button>`;
-  return `<section class="card today" aria-label="Today"><button class="td-head" data-act="daily-sheet"><span class="kicker">Today</span><b class="tnum">${claimed}/3 quests</b><small>${d.streak ? `${icon('flame')}<span class="tnum">${d.streak}</span>-day streak` : 'See the quests'}</small></button><div class="td-rings">${rings}</div>${chest}</section>`;
+  const chest = `<button class="td-chest${d.chest ? ' opened' : ready ? ' ready' : ''}" data-act="${!d.chest && ready ? 'qs-chest' : 'nav:quests'}" aria-label="${d.chest ? 'Chest opened. Come back tomorrow' : ready ? 'Open the daily chest' : `Daily chest: ${claimed} of 3 quests claimed`}">${chestSvg('', d.chest)}</button>`;
+  const sub = waiting
+    ? `<span class="td-ready">${waiting} to claim</span>`
+    : d.streak
+      ? `${icon('flame')}<span class="tnum">${d.streak}</span>-day streak`
+      : `<span class="td-weekly">Weekly ${w.claimedN}/3</span>`;
+  return `<section class="card today td2${waiting ? ' hot' : ''}" aria-label="Today">${QDEFS}<button class="td-head" data-act="nav:quests" aria-label="Open Quests: ${claimed} of 3 quests claimed${waiting ? `, ${waiting} to claim` : ''}"><span class="kicker">Today</span><b class="tnum">${claimed}/3 quests</b><small>${sub}</small></button><div class="td-rings">${rings}</div>${chest}</section>`;
 }
 
 /** the Today strip's sheet: the three quests and the chest in full */
@@ -595,11 +607,34 @@ function cardSwatch(it: Item): string {
     : `<span class="card-sw frame" style="--a:${a};--b:${b};--c:${hi}" role="img" aria-label="${esc(it.name)} card frame"><i></i></span>`;
 }
 
+/** the cloth weave as a CSS background layer for a felt swatch (the table's own tile, drawn 3x so it reads at thumbnail size) */
+const WEAVE_BG = new Map<string, string>();
+function weaveBg(weave?: string): string {
+  if (!weave || typeof document === 'undefined') return '';
+  let u = WEAVE_BG.get(weave);
+  if (u !== undefined) return u;
+  u = '';
+  try {
+    const t = weaveTile(weave);
+    if (t) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = t.width;
+      const g = cv.getContext('2d')!;
+      for (let i = 0; i < 3; i++) g.drawImage(t, 0, 0);
+      u = `url('${toBlobUrl(cv.toDataURL('image/png'))}') 0 0/${t.width}px ${t.width}px,`;
+    }
+  } catch {
+    u = '';
+  }
+  WEAVE_BG.set(weave, u);
+  return u;
+}
+
 export function swatch(it: Item): string {
   if (it.slot === 'cue') return cueSvg(it);
   if (it.slot === 'trim') return trimPreview(it);
   if (it.slot === 'emblem' || it.slot === 'frame') return cardSwatch(it);
-  if (it.slot === 'felt' && it.colors) return `<span class="felt-sw" style="background:${it.colors.felt}"><i style="background:#f5c400"></i><i style="background:linear-gradient(180deg,#f7f3e8 30%,#1f4fc8 30% 70%,#f7f3e8 70%)"></i><i style="background:#151319"></i></span>`;
+  if (it.slot === 'felt' && it.colors) return `<span class="felt-sw" style="background:${weaveBg(it.pattern)}${it.colors.felt}"><i style="background:#f5c400"></i><i style="background:linear-gradient(180deg,#f7f3e8 30%,#1f4fc8 30% 70%,#f7f3e8 70%)"></i><i style="background:#151319"></i></span>`;
   if (it.slot === 'balls') return `<span class="felt-sw ball-sw" style="background:#1f5f58" role="img" aria-label="${esc(it.name)} ball set: 1, 10 and 8"><canvas class="ball-sw-cv" data-set="${esc(it.id)}" aria-hidden="true"></canvas></span>`;
   if (it.slot === 'sign') return `<img src="${art('wall_sign')}" alt="" class="sw-img">`;
   if (it.slot === 'prop' && it.art) return `<img src="${art(it.art)}" alt="" class="sw-img">`;
@@ -883,7 +918,7 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
   for (const rec of r.records ?? []) details.push(`New personal best · ${esc(rec)}`);
   if (r.rivalFirstWin && rv) details.push(`First win over ${esc(rv.name)}`);
   if (r.badge) details.push('New badge earned');
-  if (r.daily?.length) details.push(`Daily quest${r.daily.length > 1 ? 's' : ''} complete · claim ${r.daily.length > 1 ? 'them' : 'it'} on Home`);
+  if (r.daily?.length) details.push(`Daily quest${r.daily.length > 1 ? 's' : ''} complete · claim ${r.daily.length > 1 ? 'them' : 'it'} in Quests`);
   if (r.levelAfter && r.levelBefore && r.levelAfter > r.levelBefore && !feature.includes('Level up')) details.push(`Level ${r.levelAfter} reached`);
   // primary and paths
   let primary = `<button class="btn btn-primary" data-act="again">${icon('play')}Next rack</button>`;
@@ -905,7 +940,7 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
     ${slot('results-top', s, r)}
     ${feature}
     ${featureAct}
-    ${r.daily?.length ? `<button class="btn btn-secondary daily-done" data-act="nav:home">${icon('star')}Daily quest done · claim on Home</button>` : ''}
+    ${r.daily?.length ? `<button class="btn btn-secondary daily-done" data-act="nav:quests">${icon('star')}Daily quest done · claim in Quests</button>` : ''}
     ${slot('results-detail', s, r)}
     ${progress}
   </div>

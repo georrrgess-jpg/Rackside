@@ -109,7 +109,7 @@ describe('V11 QA: migration of an established save', () => {
     (base.onboarding as Record<string, unknown>).tutorial = 'done';
     const r = repair(base);
     const s = r.save;
-    expect(s.v).toBe(8);
+    expect(s.v).toBe(9);
     expect(s.v11).toEqual(newV11());
     expect(wallet(s)).toEqual([1234, 2400]);
     expect(s.owned).toEqual(expect.arrayContaining(['cue-house', 'cue-brass-angle', 'felt-teal']));

@@ -5,6 +5,7 @@ import type { MatchCore } from '../core/match';
 import { LOADOUT_SLOTS, LOADOUT_OPTIONAL, type SaveData, type LiveMatch, type ResultSummary, type RankedSummary, type Loadout, type LoadoutSlot } from './save';
 import { trackDaily } from './daily';
 import { v11BuyBlock } from './v11';
+import { settleV12, shieldClamp, winStreak, v12BuyBlock } from './v12';
 import { LEVEL_COINS, FIRST_PAID_LEVEL, MASTERY_XP, MASTERY_COINS } from './chapters10';
 import type { Judgement } from '../core/rules';
 
@@ -501,11 +502,15 @@ function settleRanked(s: SaveData, live: LiveMatch, eligible: boolean, now: numb
   let after = before;
   let exp = expected(before, info.oppRating);
   let kUsed: number | undefined;
+  let shieldHeld = false;
   if (rated) {
     // dynamic step: decays with games played, small bounded boost on a streak (history = recent form)
     const u = rate(before, info.oppRating, win, rk.games, rk.history.map((h) => h.r));
     kUsed = Math.round(u.k * 10) / 10;
-    after = u.rating;
+    // V12: a promotion shield stops one loss at the division floor (never in placement, never for a concession)
+    const sh = shieldClamp(s, before, u.rating, { win, conceded: reason === 'conceded', placement });
+    after = sh.after;
+    shieldHeld = sh.held;
     exp = u.expected;
     rk.rating = after;
     rk.games++;
@@ -545,6 +550,32 @@ function settleRanked(s: SaveData, live: LiveMatch, eligible: boolean, now: numb
     }
   }
   if (rk.pending?.matchId === info.matchId) rk.pending = null;
+  // V12: season points, streak and Clutch bonuses, and any ladder step the new peak has earned.
+  // The placing rack pays no step: those are paid with the reveal, when the rank becomes visible.
+  const st = core.stats;
+  const v12 = settleV12(s, {
+    matchId: info.matchId,
+    now,
+    rated,
+    paySteps: rated && !placement,
+    before,
+    after,
+    shieldHeld,
+    placement,
+    facts: {
+      win,
+      scored: rated && eligible && reason !== 'conceded',
+      placement,
+      streak: win ? winStreak(rk.history) : 0,
+      fouls: st.fouls,
+      bestRun: st.bestRun ?? 0,
+      calledBanks: st.calledBanks,
+      deficit: st.deficit ?? 0,
+      breakAndRun: !!core.result.breakAndRun && core.result.winner === 0,
+      expected: exp,
+    },
+  });
+  earned.push(...v12.items);
   return {
     matchId: info.matchId,
     profileId: info.profileId,
@@ -566,6 +597,7 @@ function settleRanked(s: SaveData, live: LiveMatch, eligible: boolean, now: numb
     milestones,
     rated,
     lossStreak: rk.lossStreak,
+    v12,
   };
 }
 
@@ -829,6 +861,11 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
     tour: tourInfo,
     levelUp: lu ?? undefined,
   };
+  if (rankedInfo?.v12) {
+    // streak and Clutch coins and ladder steps are part of what this rack paid
+    summary.coins += rankedInfo.v12.coins;
+    summary.xp += rankedInfo.v12.xp;
+  }
   if (rankedInfo) {
     summary.title = reasonConceded ? 'Conceded: rated loss' : win ? 'Ranked win' : 'Ranked loss';
     if (reasonConceded) summary.detail = 'A confirmed concession counts as a rated loss, with no Milestone progress.';
@@ -921,7 +958,7 @@ export function buy(s0: SaveData, itemId: string): BuyResult {
   const it = item(itemId);
   if (!it) return { ok: false, reason: 'Unknown item.' };
   if (s0.owned.includes(itemId)) return { ok: false, reason: 'Already owned.' };
-  const blocked = v11BuyBlock(s0, itemId);
+  const blocked = v11BuyBlock(s0, itemId) ?? v12BuyBlock(itemId);
   if (blocked) return { ok: false, reason: blocked };
   if (it.price <= 0) return { ok: false, reason: it.earn ? it.earn.text + '.' : 'This one is earned, not bought.' };
   if (!isVenueOpen(s0, it.venue)) return { ok: false, reason: `Opens with ${venue(it.venue).name}.` };

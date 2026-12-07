@@ -91,18 +91,23 @@ export function profile(id: string): RankedProfile | undefined {
 /**
  * Target odds: placement racks sit at an honest 50% (so five racks measure skill instead of
  * rewarding a newcomer edge); the next ten rated racks keep a small encouraging edge, then 52%.
+ * V12: after placement, a run of three or more losses eases the next pairing by 3 points of win
+ * chance per loss beyond two (at most 6), so a bad night does not snowball. Placement is untouched.
  */
-export function targetOdds(games: number): number {
-  return games < RATING.placementRacks ? 0.5 : games < 15 ? 0.54 : 0.52;
+export function targetOdds(games: number, lossStreak = 0): number {
+  const base = games < RATING.placementRacks ? 0.5 : games < 15 ? 0.54 : 0.52;
+  return games >= RATING.placementRacks && lossStreak >= 3 ? base + 0.03 * Math.min(2, lossStreak - 2) : base;
 }
 
 /**
  * Pick the next opponent: eligible profiles within 120 points (95 during placement) of the target rating, weighted toward
  * the target odds, rotating styles away from the last few opponents. If the band is empty, the
  * nearest calibrated profile is used and the real difficulty is shown. Deterministic for a seed.
+ * V12 (after placement only): rivals met four to six racks ago count at 60% weight so the ladder
+ * keeps rotating through the whole roster instead of settling on two or three names.
  */
-export function pickOpponent(rating: number, games: number, recentRivals: string[], seed: number): { profile: RankedProfile; expected: number; label: string; cls: string; outOfBand: boolean } {
-  const target = ratingForOdds(rating, targetOdds(games));
+export function pickOpponent(rating: number, games: number, recentRivals: string[], seed: number, lossStreak = 0): { profile: RankedProfile; expected: number; label: string; cls: string; outOfBand: boolean } {
+  const target = ratingForOdds(rating, targetOdds(games, lossStreak));
   // placement stays close to the provisional rating, so each rack measures the same level
   const reach = games < RATING.placementRacks ? 95 : 120;
   let band = PROFILES.filter((p) => Math.abs(p.rating - target) <= reach);
@@ -113,7 +118,8 @@ export function pickOpponent(rating: number, games: number, recentRivals: string
   }
   const fresh = band.filter((p) => !recentRivals.slice(-3).includes(p.rival));
   const pool = fresh.length ? fresh : band;
-  const weights = pool.map((p) => Math.exp(-Math.pow((p.rating - target) / 70, 2)));
+  const older = games >= RATING.placementRacks ? recentRivals.slice(-6, -3) : [];
+  const weights = pool.map((p) => Math.exp(-Math.pow((p.rating - target) / 70, 2)) * (older.includes(p.rival) ? 0.6 : 1));
   const total = weights.reduce((a, b) => a + b, 0);
   // seeded pick (mulberry-style hash) so a committed pairing is reproducible
   let h = (seed ^ 0x9e3779b9) >>> 0;

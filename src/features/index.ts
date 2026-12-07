@@ -15,3 +15,4 @@ import './versus';
 import './story';
 import './levelup';
 import './afterhours';
+import './quests';

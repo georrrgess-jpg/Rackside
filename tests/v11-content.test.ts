@@ -9,6 +9,7 @@ import { judge, newRules, type RulesState, type ShotCall } from '../src/core/rul
 import { pathClear } from '../src/core/geometry';
 import { PHY, POCKETS } from '../src/core/table';
 import { BALL_COLORS } from '../src/render/balls';
+import { V12_FELTS } from '../src/game/chapters-v12';
 
 const ID = (n: string) => `v11-leave-${n}`;
 const ART = new Set(readdirSync('src/assets/art').filter((f) => f.endsWith('.webp')).map((f) => f.replace('.webp', '')));
@@ -456,7 +457,7 @@ describe('After Hours collection', () => {
   });
   it('keeps balls and numbers legible: stripe panels and ball bodies against every shipped felt and Blue Hour', () => {
     const felts = ITEMS.filter((i) => i.slot === 'felt');
-    expect(felts.length).toBe(38);
+    expect(felts.length).toBe(38 + V12_FELTS.length);
     const ivory = (byId('v11-balls-midnight-ivory').colors as Record<string, string>).band;
     // warm panel: warmer than white (red >= blue) yet bright enough to read on every felt
     const px = parseInt(ivory.slice(1), 16);

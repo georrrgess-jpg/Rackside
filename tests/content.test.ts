@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs';
 import { VENUES, RIVALS, ITEMS, LESSONS, CUPS, GOALS, TRACKS, DECOR_SETS, LEVELS, NIGHTS, TOURS, item, rival, venue } from '../src/game/data';
 import { V8_VENUE_IDS, V8_PRICES } from '../src/game/chapters8';
 import { V10_VENUE_IDS, V10_PRICES } from '../src/game/chapters10';
+import { V12_CUES, V12_FELTS, V12_BALLS } from '../src/game/chapters-v12';
 
 const V3 = ['corner-diner', 'vinyl-room', 'ember-theater', 'aurora-club'];
 const V8: readonly string[] = V8_VENUE_IDS;
@@ -17,8 +18,8 @@ describe('content catalog', () => {
     expect(VENUES.length).toBe(28); // 14 + 8 World Tour + 6 V10 venues
     expect(RIVALS.length).toBe(80); // 37 + 24 + 18 + Velvet (V11, encounter-only)
     const cues = ITEMS.filter((i) => i.slot === 'cue');
-    expect(cues.length).toBe(151); // 112 + 36 V10 venue finishes + the level-30 cue + 2 V11
-    expect(cues.filter((c) => !LEGACY_CUES.includes(c.id) && c.price > 0).length).toBe(73); // 54 + 18 V10 shop cues + Corner Tape
+    expect(cues.length).toBe(151 + V12_CUES.length); // 112 + 36 V10 venue finishes + the level-30 cue + 2 V11, + the V12 catalog cues
+    expect(cues.filter((c) => !LEGACY_CUES.includes(c.id) && c.price > 0).length).toBe(73 + V12_CUES.length); // 54 + 18 V10 shop cues + Corner Tape, + the V12 catalog cues
     expect(cues.filter((c) => c.earn?.kind === 'rival').length).toBe(24);
     expect(cues.filter((c) => c.earn?.kind === 'cup').length).toBe(18);
     expect(cues.filter((c) => c.earn?.kind === 'tour').length).toBe(14);
@@ -40,7 +41,7 @@ describe('content catalog', () => {
     expect(ITEMS.filter((i) => i.slot === 'chalk').length).toBe(10); // brass + 4 shop (one free) + level 21 + 3 drill clears
     expect(ITEMS.filter((i) => i.slot === 'ferrule').length).toBe(5); // brass, ivory (free), silver, carbon, black horn (level 27)
     expect(ITEMS.filter((i) => i.slot === 'frame').length).toBe(9); // 2 Ranked + 3 level + 3 Tour frames
-    expect(ITEMS.filter((i) => i.slot === 'felt').length).toBe(38); // 25 + 12
+    expect(ITEMS.filter((i) => i.slot === 'felt').length).toBe(38 + V12_FELTS.length); // 25 + 12 V10 + Blue Hour, + the V12 catalog felts
   });
   it('ships the World Tour additions exactly as authored', () => {
     const v8 = VENUES.filter((v) => V8.includes(v.id));
@@ -76,8 +77,8 @@ describe('content catalog', () => {
     }
     // every ball set uses a finish the renderer draws and is distinct within its shelf
     const sets = ITEMS.filter((i) => i.slot === 'balls');
-    expect(sets.length).toBe(33); // 17 + 12 V10 + 3 legacy backfill + Midnight Ivory
-    expect(new Set(sets.map((b) => b.name)).size).toBe(33);
+    expect(sets.length).toBe(33 + V12_BALLS.length); // 17 + 12 V10 + 3 legacy backfill + Midnight Ivory, + the V12 catalog sets
+    expect(new Set(sets.map((b) => b.name)).size).toBe(sets.length);
   });
   it('ships the V10 venues in the same row shape', () => {
     const v10 = VENUES.filter((v) => V10.includes(v.id));

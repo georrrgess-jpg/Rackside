@@ -72,7 +72,7 @@ export function ballSpec(it?: Item | BallSetSpec | null): BallSetSpec {
 
 const specKey = (s: BallSetSpec) => `${s.finish}|${s.band ?? ''}|${s.edge ?? ''}|${s.pin ?? ''}|${s.spot ?? ''}|${s.cueBall ?? ''}|${s.numerals ?? ''}`;
 
-type Tex = '' | 'pearl' | 'marble' | 'crackle' | 'agate' | 'opal' | 'resin' | 'glass' | 'sunset' | 'tortoise' | 'ice' | 'speckle' | 'nebula' | 'abalone' | 'granite' | 'goldleaf' | 'etch';
+type Tex = '' | 'pearl' | 'marble' | 'crackle' | 'agate' | 'opal' | 'resin' | 'glass' | 'sunset' | 'tortoise' | 'ice' | 'speckle' | 'nebula' | 'abalone' | 'granite' | 'goldleaf' | 'etch' | 'galaxy' | 'hex' | 'pinline' | 'split' | 'glow' | 'checker' | 'carrara' | 'swirl' | 'weave' | 'camo' | 'halftone' | 'plaid';
 
 /** Material description for one finish. Lighting terms are screen fixed; `tex` rolls with the ball. */
 interface Finish {
@@ -139,7 +139,42 @@ export const FINISHES: Record<string, Finish> = {
   seastone: fin({ spec: 0.7, pow: 60, sheen: 0.22, env: 0.45, soft: 0.75, wrap: 0.45, tex: 'granite', texK: 1, rim: [170, 200, 195], rimK: 0.5 }),
   broadcast: fin({ spec: 1.6, pow: 340, env: 1.5, soft: 0.08, fill: 0.28 }),
   goldleaf: fin({ spec: 1.3, pow: 220, env: 1.05, soft: 0.25, tex: 'goldleaf', texK: 1, specTint: [1, 0.95, 0.85], rim: [240, 200, 110], rimK: 0.7 }),
+  // ---- V12 (all baked into the finish cube map: no per-frame work)
+  galaxy: fin({ spec: 1.4, pow: 300, env: 1.15, soft: 0.2, depth: 0.92, sat: 1.1, tex: 'galaxy', texK: 1, rim: [130, 120, 255], rimK: 0.9 }),
+  hex: fin({ spec: 1.2, pow: 190, env: 0.95, soft: 0.3, tex: 'hex', texK: 1 }),
+  pinline: fin({ spec: 1.35, pow: 250, env: 1.3, soft: 0.15, tex: 'pinline', texK: 1 }),
+  split: fin({ spec: 1.2, pow: 200, env: 1, soft: 0.3, sat: 1.05, tex: 'split', texK: 1 }),
+  glow: fin({ spec: 1.45, pow: 300, env: 1.2, soft: 0.15, depth: 0.9, tex: 'glow', texK: 1, rim: [120, 255, 235], rimK: 0.7 }),
+  checker: fin({ spec: 0.9, pow: 120, sheen: 0.2, env: 0.6, soft: 0.5, wrap: 0.5, tex: 'checker', texK: 1 }),
+  carrara: fin({ spec: 1.3, pow: 240, env: 1.1, soft: 0.25, tex: 'carrara', texK: 1, rim: [200, 205, 215], rimK: 0.5 }),
+  swirl: fin({ spec: 1.25, pow: 210, env: 1, soft: 0.3, tex: 'swirl', texK: 1, rim: [255, 170, 210], rimK: 0.7 }),
+  weave: fin({ spec: 0.9, pow: 90, sheen: 0.3, sheenPow: 6, env: 0.5, soft: 0.6, depth: 0.95, tex: 'weave', texK: 1 }),
+  camo: fin({ spec: 0.35, pow: 30, sheen: 0.3, sheenPow: 5, env: 0.15, soft: 1, wrap: 0.5, tex: 'camo', texK: 1 }),
+  halftone: fin({ spec: 1, pow: 150, env: 0.8, soft: 0.4, wrap: 0.45, tex: 'halftone', texK: 1 }),
+  plaid: fin({ spec: 0.8, pow: 70, sheen: 0.25, env: 0.45, soft: 0.7, wrap: 0.48, tex: 'plaid', texK: 1 }),
 };
+/** the V12 finish patterns; on these the 8 ball is held near black (see buildTex) */
+export const V12_FINISHES = ['galaxy', 'hex', 'pinline', 'split', 'glow', 'checker', 'carrara', 'swirl', 'weave', 'camo', 'halftone', 'plaid'] as const;
+const V12_TEX = new Set<string>(V12_FINISHES);
+
+/** truncated-icosahedron panel centres: 12 pentagons then 20 hexagons (unit vectors), built once on first use */
+let HEX_C: Float32Array | null = null;
+function hexCentres(): Float32Array {
+  if (HEX_C) return HEX_C;
+  const P = (1 + Math.sqrt(5)) / 2;
+  const v: number[][] = [];
+  for (const a of [-1, 1]) for (const b of [-1, 1]) v.push([0, a, b * P], [a, b * P, 0], [b * P, 0, a]);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) v.push([a, b, c]);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) v.push([0, a / P, b * P], [a / P, b * P, 0], [b * P, 0, a / P]);
+  HEX_C = new Float32Array(v.length * 3);
+  v.forEach((p, i) => {
+    const l = Math.hypot(p[0], p[1], p[2]);
+    HEX_C![i * 3] = p[0] / l;
+    HEX_C![i * 3 + 1] = p[1] / l;
+    HEX_C![i * 3 + 2] = p[2] / l;
+  });
+  return HEX_C;
+}
 
 type M3 = Float64Array; // row-major 3x3, ball frame -> screen frame
 
@@ -1101,8 +1136,232 @@ export class BallPainter {
               hb += (78 * gl - hb) * k2;
               break;
             }
+            case 'galaxy': {
+              // deep space: the body sinks toward ink, spiral arms in its own hue, and star dust
+              const cl = fbm(qx * 2.4 + qy * 0.7, qy * 2.4, qz * 2.4 + 3);
+              const arm = smooth(-0.3, 0.9, Math.sin(3 * Math.atan2(qz, qx) + 6 * qy + 7 * (cl - 0.5)));
+              const dkn = 0.3 * tk;
+              cr -= cr * dkn;
+              cg -= cg * dkn;
+              cb -= cb * dkn;
+              const k2 = arm * 0.8 * tk;
+              cr += (cr * 0.6 + 70 * cl + 20 - cr) * k2;
+              cg += (cg * 0.5 + 40 * cl + 10 - cg) * k2;
+              cb += (cb * 0.7 + 150 * cl + 20 - cb) * k2;
+              const star = hash3(Math.floor(qx * 44), Math.floor(qy * 44), Math.floor(qz * 44));
+              if (star > 0.972) {
+                const st = (0.55 + 0.45 * ((star - 0.972) / 0.028)) * Math.min(1, tk * 1.4);
+                cr += (255 - cr) * st;
+                cg += (250 - cg) * st;
+                cb += (240 - cb) * st;
+              }
+              hr -= 7 * cl * tk;
+              hg -= 9 * cl * tk;
+              hb += 2 * tk;
+              break;
+            }
+            case 'hex': {
+              // football panels: 12 pentagons and 20 hexagons, seams between them
+              const C = hexCentres();
+              let d1 = -2,
+                d2 = -2,
+                b1 = 0;
+              for (let k = 0; k < 32; k++) {
+                const d = C[k * 3] * qx + C[k * 3 + 1] * qy + C[k * 3 + 2] * qz;
+                if (d > d1) {
+                  d2 = d1;
+                  d1 = d;
+                  b1 = k;
+                } else if (d > d2) d2 = d;
+              }
+              const seam = 1 - smooth(0.006, 0.03 + 0.02 * (1 - det), d1 - d2);
+              if (b1 < 12) {
+                cr -= cr * 0.3 * tk;
+                cg -= cg * 0.3 * tk;
+                cb -= cb * 0.3 * tk;
+                hr -= 24 * tk;
+                hg -= 24 * tk;
+                hb -= 20 * tk;
+              } else {
+                cr += (255 - cr) * 0.07 * tk;
+                cg += (255 - cg) * 0.07 * tk;
+                cb += (255 - cb) * 0.07 * tk;
+              }
+              const sk = seam * 0.62 * tk;
+              cr -= cr * sk;
+              cg -= cg * sk;
+              cb -= cb * sk;
+              hr -= (hr - 120) * seam * 0.5 * tk;
+              hg -= (hg - 120) * seam * 0.5 * tk;
+              hb -= (hb - 124) * seam * 0.5 * tk;
+              break;
+            }
+            case 'pinline': {
+              // fine meridian pinstripes: 24 hair lines running pole to pole
+              const ln = 1 - smooth(0.03, 0.12 + 0.08 * (1 - det), Math.abs(Math.sin(12 * Math.atan2(qz, qx))));
+              const dark = cr * 0.3 + cg * 0.59 + cb * 0.11 > 110;
+              const tr = dark ? 14 : 255;
+              const lk = ln * 0.5 * tk;
+              cr += (tr - cr) * lk;
+              cg += (tr - cg) * lk;
+              cb += (tr - cb) * lk;
+              hr -= 30 * ln * tk;
+              hg -= 28 * ln * tk;
+              hb -= 22 * ln * tk;
+              break;
+            }
+            case 'split': {
+              // two-tone: a tilted plane splits a lit half from a deep half, with a bright seam
+              const d = qy * 0.9 + qx * 0.35 + qz * 0.2;
+              const sd = smooth(-0.02, 0.02, d) * 2 - 1;
+              const up = Math.max(0, sd) * 0.34 * tk;
+              const dn = Math.max(0, -sd) * 0.4 * tk;
+              cr += (255 - cr) * up - cr * dn;
+              cg += (255 - cg) * up - cg * dn;
+              cb += (255 - cb) * up - cb * dn;
+              const seam = (1 - smooth(0.012, 0.05, Math.abs(d))) * 0.55 * tk;
+              cr += (255 - cr) * seam;
+              cg += (250 - cg) * seam;
+              cb += (240 - cb) * seam;
+              hr -= Math.max(0, -sd) * 20 * tk;
+              hg -= Math.max(0, -sd) * 18 * tk;
+              hb -= Math.max(0, -sd) * 14 * tk;
+              break;
+            }
+            case 'glow': {
+              // neon: a halo ring around each number disc, in the set's edge colour
+              const ac = n >= 9 ? qx : qz;
+              const a = ac < 0 ? -ac : ac;
+              const ring = smooth(0.62, 0.88, a) * (1 - smooth(0.89, 0.94, a));
+              const g0 = this.edgeC ?? [90, 255, 230];
+              const gk = ring * 0.85 * tk;
+              cr += (g0[0] - cr) * gk;
+              cg += (g0[1] - cg) * gk;
+              cb += (g0[2] - cb) * gk;
+              const gl = Math.max(0, 1 - Math.abs(a - 0.9) / 0.05) * 0.5 * tk;
+              cr += (255 - cr) * gl;
+              cg += (255 - cg) * gl;
+              cb += (255 - cb) * gl;
+              break;
+            }
+            case 'checker': {
+              // checkerboard cells: 12 around, 6 pole to pole
+              const th = Math.atan2(qz, qx);
+              const par = (Math.floor((th / (2 * Math.PI)) * 12 + 6) + Math.floor((Math.asin(qy) / Math.PI) * 6 + 3)) & 1;
+              if (par) {
+                cr -= cr * 0.26 * tk;
+                cg -= cg * 0.26 * tk;
+                cb -= cb * 0.26 * tk;
+                hr -= 16 * tk;
+                hg -= 16 * tk;
+                hb -= 14 * tk;
+              } else {
+                cr += (255 - cr) * 0.14 * tk;
+                cg += (255 - cg) * 0.14 * tk;
+                cb += (255 - cb) * 0.14 * tk;
+              }
+              break;
+            }
+            case 'carrara': {
+              // polished stone: soft cloud, then a broad and a hair vein
+              const w1 = fbm(qx * 1.9, qy * 1.9 + 4, qz * 1.9);
+              const v1 = Math.sin(5.2 * fq * qx + 6 * w1 + 2 * qz);
+              const v2 = Math.sin(11 * fq * qy + 9 * w1 - 3 * qx);
+              const vein = Math.min(1, Math.exp(-(v1 * v1) / 0.012) + 0.55 * Math.exp(-(v2 * v2) / 0.006));
+              const cloud = smooth(0.4, 0.75, w1) * 0.22 * tk;
+              cr += (255 - cr) * (cloud + vein * 0.5 * tk);
+              cg += (255 - cg) * (cloud + vein * 0.5 * tk);
+              cb += (255 - cb) * (cloud + vein * 0.5 * tk);
+              hr -= (hr - 96) * vein * 0.5 * tk;
+              hg -= (hg - 100) * vein * 0.5 * tk;
+              hb -= (hb - 108) * vein * 0.5 * tk;
+              break;
+            }
+            case 'swirl': {
+              // twisted ribbons spiralling around the ball
+              const rb = smooth(0.1, 0.5, Math.sin(3 * Math.atan2(qz, qx) + 5 * Math.asin(qy)));
+              cr += (255 - cr) * 0.4 * rb * tk - cr * 0.1 * (1 - rb) * tk;
+              cg += (255 - cg) * 0.4 * rb * tk - cg * 0.1 * (1 - rb) * tk;
+              cb += (255 - cb) * 0.4 * rb * tk - cb * 0.1 * (1 - rb) * tk;
+              hr += (br - hr) * 0.16 * rb * tk;
+              hg += (bg - hg) * 0.16 * rb * tk;
+              hb += (bb - hb) * 0.16 * rb * tk;
+              break;
+            }
+            case 'weave': {
+              // carbon twill: a diagonal over-under of small cells
+              const i = Math.floor((Math.atan2(qz, qx) / (2 * Math.PI)) * 32 + 16);
+              const j = Math.floor((Math.asin(qy) / Math.PI) * 16 + 8);
+              const t = (i + j) & 3;
+              const v = t < 2 ? 1 : -1;
+              const rr = ((i * 3 + j * 5) & 1 ? 0.04 : 0) + 0.12;
+              cr += v > 0 ? (255 - cr) * rr * tk : -cr * rr * 1.4 * tk;
+              cg += v > 0 ? (255 - cg) * rr * tk : -cg * rr * 1.4 * tk;
+              cb += v > 0 ? (255 - cb) * rr * tk : -cb * rr * 1.4 * tk;
+              hr -= (v > 0 ? 3 : 15) * tk;
+              hg -= (v > 0 ? 3 : 15) * tk;
+              hb -= (v > 0 ? 2 : 12) * tk;
+              break;
+            }
+            case 'camo': {
+              // tonal camouflage: three big blotches of the ball's own colour
+              const m1 = fbm(qx * 2.3, qy * 2.3, qz * 2.3);
+              const m2 = fbm(qx * 2.3 + 9, qy * 2.3 + 4, qz * 2.3 + 1);
+              const dk = smooth(0.52, 0.6, m1) * 0.42 * tk;
+              const lt = smooth(0.56, 0.64, m2) * (1 - dk) * 0.3 * tk;
+              cr += (cr * 0.45 + 130 - cr) * lt - cr * dk;
+              cg += (cg * 0.45 + 125 - cg) * lt - cg * dk;
+              cb += (cb * 0.35 + 90 - cb) * lt - cb * dk;
+              hr -= 52 * dk;
+              hg -= 48 * dk;
+              hb -= 66 * dk;
+              break;
+            }
+            case 'halftone': {
+              // halftone dot grid, evenly spaced around the ball
+              const ph = (Math.asin(qy) / Math.PI) * 10 + 5;
+              const j = Math.floor(ph);
+              const cols = Math.max(4, Math.round(22 * Math.cos(((j + 0.5 - 5) / 10) * Math.PI)));
+              const u = ((Math.atan2(qz, qx) / (2 * Math.PI) + 0.5) * cols + (j & 1) * 0.5) % 1;
+              const dd = Math.hypot(u - 0.5, (ph - j - 0.5) * 0.9);
+              const dot = 1 - smooth(0.22, 0.32, dd);
+              cr += (255 - cr) * 0.32 * dot * tk;
+              cg += (255 - cg) * 0.32 * dot * tk;
+              cb += (255 - cb) * 0.32 * dot * tk;
+              hr -= 15 * dot * tk;
+              hg -= 14 * dot * tk;
+              hb -= 8 * dot * tk;
+              break;
+            }
+            case 'plaid': {
+              // tartan: soft wide ribbons both ways, crossing darker, with a hair line down each
+              const th = Math.atan2(qz, qx);
+              const ph = Math.asin(qy);
+              const sa = Math.sin(5 * th);
+              const sb = Math.sin(7 * ph);
+              const ra = smooth(0.35, 0.8, sa);
+              const rb2 = smooth(0.35, 0.8, sb);
+              const dk = (ra * 0.2 + rb2 * 0.2 + ra * rb2 * 0.2) * tk;
+              cr -= cr * dk;
+              cg -= cg * dk;
+              cb -= cb * dk;
+              const hl = Math.max(1 - smooth(0.02, 0.08, Math.abs(sa)), 1 - smooth(0.02, 0.08, Math.abs(sb))) * 0.4 * tk;
+              cr += (255 - cr) * hl;
+              cg += (255 - cg) * hl;
+              cb += (255 - cb) * hl;
+              hr -= 28 * (ra * 0.5 + rb2 * 0.5) * tk;
+              hg -= 26 * (ra * 0.5 + rb2 * 0.5) * tk;
+              hb -= 20 * (ra * 0.5 + rb2 * 0.5) * tk;
+              break;
+            }
             default:
               break;
+          }
+          if (n === 8 && V12_TEX.has(tex)) {
+            // the 8 ball stays clearly black under every V12 finish
+            cr = Math.min(cr, 62);
+            cg = Math.min(cg, 62);
+            cb = Math.min(cb, 66);
           }
           out[o] = clamp255(cr);
           out[o + 1] = clamp255(cg);

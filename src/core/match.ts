@@ -1,7 +1,7 @@
 import { Ball, cloneBalls, rack, spot8, nearestFree, Sim, Strike, StrikeVec, strikeVec, applyStrike, run, canPlace } from './physics';
 import { RulesState, Side, ShotCall, Judgement, newRules, judge, judgeTimeout, cloneRules } from './rules';
 import { mixSeed } from './rng';
-import { ENGINE_VERSION, HEAD_STRING, PHY } from './table';
+import { ENGINE_VERSION, HEAD_STRING, PHY, groupOf } from './table';
 
 /** Per-rack participation and technique tallies used for awards and feedback. */
 export interface RackStats {
@@ -24,6 +24,8 @@ export interface RackStats {
   safeties: number;
   pendingSafety: boolean;
   eightWin: boolean;
+  /** V12: the most balls the player ever had left to clear beyond the rival's (after groups were set); read at ranked settlement for Comeback */
+  deficit?: number;
 }
 
 export interface PendingShot {
@@ -83,6 +85,7 @@ export function newStats(): RackStats {
     safeties: 0,
     pendingSafety: false,
     eightWin: false,
+    deficit: 0,
   };
 }
 
@@ -183,6 +186,11 @@ export function resolveShot(m: MatchCore, sim: Sim, clockFoul = false): Judgemen
   }
   if (j.respot8) spot8(m.balls);
   m.rules = j.next;
+  const g = j.next.groups;
+  if (!j.next.open && g[0] && g[1]) {
+    const left = (grp: string) => m.balls.filter((b) => b.on && b.n !== 0 && b.n !== 8 && groupOf(b.n) === grp).length;
+    st.deficit = Math.max(st.deficit ?? 0, left(g[0]) - left(g[1]));
+  }
   m.shotNo++;
   m.pending = null;
   m.lastJudgement = j;

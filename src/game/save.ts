@@ -2,9 +2,10 @@ import type { MatchCore } from '../core/match';
 import { ENGINE_VERSION } from '../core/table';
 import { newDaily, type DailyState } from './daily';
 import { newV11, repairV11, type V11State } from './v11';
+import { newV12, repairV12, seedFromPeak, type V12State, type V12Summary } from './v12';
 import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, RIVALS, TRACKS, NIGHTS, TOURS, item } from './data';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 export const SAVE_KEY = 'rackside.save';
 export const BACKUP_KEY = 'rackside.save.bak';
 
@@ -119,6 +120,8 @@ export interface RankedSummary {
   stepsAfter: number;
   /** milestone item ids earned by this rack */
   milestones: string[];
+  /** V12: season points, streak/Clutch bonuses, ladder steps and the shield for this rack */
+  v12?: V12Summary;
   rated: boolean;
   lossStreak: number;
 }
@@ -268,6 +271,8 @@ export interface SaveData {
   ranked: RankedState;
   /** After Hours (v8): Leave Lines, Midnight Board, Velvet wins, claims and Saved Shots */
   v11: V11State;
+  /** V12 Ranked (v9): Season Track, ladder steps, streak and Clutch bonuses, promotion shield */
+  v12: V12State;
   /** District Tours (v7): best points per stop, [0-3] x 3 */
   tours: Record<string, number[]>;
   /** saved loadouts (v7), up to 3 */
@@ -317,6 +322,7 @@ export function newSave(now = Date.now()): SaveData {
     ext: {},
     ranked: newRanked(),
     v11: newV11(),
+    v12: newV12(now),
     tours: {},
     loadouts: [],
     rivalLog: {},
@@ -478,6 +484,11 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
   }
   s.ranked = repairRanked(o.ranked);
   s.v11 = repairV11(o.v11);
+  // V12 (v9): a save without the namespace gets it seeded from its saved peak; nothing is paid retroactively
+  if (o.v12 === undefined) {
+    s.v12 = newV12(now);
+    seedFromPeak(s.v12, s.ranked, s.owned);
+  } else s.v12 = repairV12(o.v12, now);
   s.tours = {};
   if (o.tours && typeof o.tours === 'object')
     for (const [k, v] of Object.entries(o.tours as Record<string, unknown>))

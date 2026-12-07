@@ -12,14 +12,15 @@ import { VENUES, LESSONS, ITEMS, CUP_BALLS, V8_ROOM, TOURS, rival, venue, cup, i
 import { isVenueOpen, tourOpen, tourBests, tourTotal, venueLedger, currentTarget, canPin, recommendation } from '../game/economy';
 import { V8_VENUE_IDS } from '../game/chapters8';
 import { V10_VENUE_IDS } from '../game/chapters10';
+import { V12_VENUE_IDS } from '../game/chapters-v12-venues';
 import { bg } from '../art';
 import { icon } from '../ui/icons';
 import { esc, careerVenueId } from '../ui/screens';
 import { cueSvg } from '../ui/cue';
 import './arrival.css';
 
-/** World Tour-style venues (V8 and V10): arrival cards, the Career venue card and Home goals */
-const V8 = new Set<string>([...V8_VENUE_IDS, ...V10_VENUE_IDS]);
+/** World Tour-style venues (V8, V10 and V12): arrival cards, the Career venue card and Home goals */
+const V8 = new Set<string>([...V8_VENUE_IDS, ...V10_VENUE_IDS, ...V12_VENUE_IDS]);
 export const arriveKey = (id: string) => `arrive:${id}`;
 
 /** open V8 venues whose arrival card has not been shown yet (newest first) */

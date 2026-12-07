@@ -252,8 +252,12 @@ describe('ranked settlement', () => {
       const r = play(s, won);
       s = r.s;
       const want = rate(before, opp, won, games, form);
-      expect(s.ranked.rating).toBe(want.rating);
-      expect(r.r.summary.ranked!.delta).toBe(want.delta);
+      // V12: after placement a promotion shield may stop one loss at the division floor (never during placement)
+      const held = r.r.summary.ranked!.v12?.shield === 'held';
+      expect(held && i < RATING.placementRacks).toBe(false);
+      const wantRating = held ? rankInfo(before).from : want.rating;
+      expect(s.ranked.rating).toBe(wantRating);
+      expect(r.r.summary.ranked!.delta).toBe(wantRating - before);
       expect(r.r.summary.ranked!.k).toBeCloseTo(want.k, 0);
     }
     expect(s.ranked.placement).toBe(5);

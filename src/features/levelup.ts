@@ -40,7 +40,7 @@ export function levelUpSheet(r: ResultSummary, xp: number): string {
   const title = top !== null ? `Level ${top}` : 'Club Mastery';
   const label = top !== null ? `Level up: level ${top}` : 'Club Mastery star earned';
   return `<div class="sheet-wrap lvl-wrap" data-sheet="levelup"><div class="card sheet lvl-sheet" role="dialog" aria-modal="true" aria-label="${label}">
-    <span class="kicker">${top !== null ? (lu.levels.length > 1 ? `${lu.levels.length} levels reached` : 'Level up') : 'Past level 30'}</span>
+    <span class="kicker">${top !== null ? (lu.levels.length > 1 ? `${lu.levels.length} levels reached` : 'Level up') : `Past level ${MAX_LEVEL}`}</span>
     <h2 class="lvl-title tnum">${title}</h2>
     ${rows ? `<ul class="lvl-rows">${rows}</ul>` : ''}
     ${stars}${next}

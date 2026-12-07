@@ -43,8 +43,8 @@ describe('V11 save v8', () => {
     delete old.v11;
     Object.assign(old, { v: 7, coins: 321, xp: 700, owned: ['cue-house', 'cue-brass-angle'], loadouts: [{ name: 'Mine', eq: {} }] });
     const r = repair(old);
-    expect(SAVE_VERSION).toBe(8);
-    expect(r.save.v).toBe(8);
+    expect(SAVE_VERSION).toBe(9);
+    expect(r.save.v).toBe(9);
     expect(r.repaired).toBe(true);
     expect(r.save.v11).toEqual(newV11());
     expect(wallet(r.save)).toEqual([321, 700]);

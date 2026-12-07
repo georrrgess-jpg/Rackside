@@ -6,6 +6,7 @@ import { settleRack, settleLesson, buy, equip, isVenueOpen, openVenues, levelOf,
 import { rival, VENUES, ITEMS, LEVELS, LESSONS, CUPS, CUP_BALLS, TOURS, item, cup, tour, venue, tipColor, ferruleColor, DEFAULT_OWNED } from '../src/game/data';
 import { V10_VENUE_IDS, V10_ITEMS, V10_LEVELS, V10_PRICES, LEVEL_COINS, MASTERY_XP, MASTERY_COINS } from '../src/game/chapters10';
 import { V8_PRICES } from '../src/game/chapters8';
+import { V12_CUES } from '../src/game/chapters-v12';
 import { newRack, type RackResult } from '../src/core/match';
 import { pendingArrivals } from '../src/features/arrival';
 import { levelUpSheet } from '../src/features/levelup';
@@ -251,7 +252,7 @@ describe('V10 cue looks', () => {
   });
   it('effective cue looks are unique across the whole catalogue', () => {
     const cues = ITEMS.filter((i) => i.slot === 'cue');
-    expect(cues.length).toBe(151);
+    expect(cues.length).toBe(151 + V12_CUES.length);
     for (const c of cues) expect(c.mat && c.grip, `${c.id} has an explicit material and grip`).toBeTruthy();
     const keys = cues.map((c) => `${c.pattern ?? 'plain'}|${c.mat}|${c.grip}|${c.shaft ?? 'maple'}|${c.points ?? 0}`);
     expect(new Set(keys).size).toBe(cues.length);

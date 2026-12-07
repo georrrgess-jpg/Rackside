@@ -5,6 +5,7 @@
  * and every reward is claimed once per quest per day.
  */
 import type { SaveData } from './save';
+import { trackWeekly, noteDayClaim, noteChest } from './v12-quests';
 
 export type QuestKind = 'pots' | 'wins' | 'racks' | 'drills' | 'banks' | 'stars' | 'run' | 'combos' | 'eight';
 export interface QuestDef {
@@ -126,6 +127,8 @@ export function trackDaily(s: SaveData, ev: DailyEvent, now: number): QuestKind[
     q.progress = q.kind === 'run' ? Math.max(q.progress, Math.min(q.need, v)) : Math.min(q.need, q.progress + v);
     if (q.progress >= q.need) done.push(q.kind);
   }
+  // V12: the weekly challenge counts the same settled events
+  trackWeekly(s, ev, now);
   return done;
 }
 
@@ -149,6 +152,7 @@ export function claimQuest(s: SaveData, index: number, now: number): ClaimResult
       s.owned.push(DAILY.streakCue);
       item = DAILY.streakCue;
     }
+    noteDayClaim(s, now);
   }
   return { ok: true, coins: DAILY.quest.coins, xp: DAILY.quest.xp, item };
 }
@@ -166,6 +170,7 @@ export function openChest(s: SaveData, now: number): ClaimResult {
   const coins = chestCoins(d);
   s.coins += coins;
   s.xp += DAILY.chest.xp;
+  noteChest(s, now);
   return { ok: true, coins, xp: DAILY.chest.xp, item: null };
 }
 

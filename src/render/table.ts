@@ -7,7 +7,7 @@ export interface TableLook {
   brass: boolean;
   /** Table Trim: outer rail material and small accents only (cloth, cushions and pockets never change) */
   trim?: { wood: string; wood2: string; metal: string; dia: string; sight?: string; cap?: string } | null;
-  /** cloth weave texture (plain, twill, herringbone, fine, wool; V10 baize, tweed, speed); presentation only */
+  /** cloth weave texture (plain, twill, herringbone, fine, wool; V10 baize, tweed, speed; V12 see WEAVES); presentation only */
   weave?: string;
   /** equipped ball set (render spec) and Table Clarity; read by the scene, not baked into the table */
   balls?: { finish: string; band?: string; edge?: string; pin?: string };
@@ -60,16 +60,24 @@ function clothNoise(): HTMLCanvasElement {
   return c;
 }
 
+/** every cloth weave the table can draw; V12 adds check .. moire (large-scale motifs, still under ~8% alpha) */
+export const WEAVES = ['plain', 'twill', 'herringbone', 'fine', 'wool', 'baize', 'tweed', 'speed', 'check', 'pinstripe', 'cord', 'houndstooth', 'argyle', 'basket', 'chevron', 'tartan', 'quilt', 'denim', 'velour', 'moire'] as const;
+/** V12 tile sizes (px); the rest keep the V10 rule below */
+const V12_TILE: Record<string, number> = { check: 32, pinstripe: 32, cord: 32, houndstooth: 32, argyle: 32, basket: 32, chevron: 32, tartan: 96, quilt: 48, denim: 32, velour: 64, moire: 128 };
+/** tartan bands along one axis: a wide dark band, a hair line, a mid band, a second hair line */
+const tartanBand = (t: number): number => (t < 20 ? -0.55 : t < 26 ? 0 : t < 28 ? 0.8 : t < 46 ? 0 : t < 56 ? -0.3 : t < 58 ? 0.7 : 0);
+/** V12 tile strengths (alpha out of 255); every one stays under ~8% so guides, balls and pockets read the same */
+const WEAVE_A: Record<string, number> = { check: 15, pinstripe: 17, cord: 13, houndstooth: 15, argyle: 15, basket: 13, chevron: 14, tartan: 16, quilt: 16, denim: 13, velour: 10, moire: 12 };
 const weaveTiles = new Map<string, HTMLCanvasElement>();
 /**
  * A restrained weave over the felt colour, one texel per device pixel. Light and dark threads only
  * (no hue), alpha kept under ~7% so guides, balls and pockets read the same on every cloth.
  */
-function weaveTile(weave: string): HTMLCanvasElement | null {
-  if (!weave || !['plain', 'twill', 'herringbone', 'fine', 'wool', 'baize', 'tweed', 'speed'].includes(weave)) return null;
+export function weaveTile(weave: string): HTMLCanvasElement | null {
+  if (!weave || !(WEAVES as readonly string[]).includes(weave)) return null;
   const hit = weaveTiles.get(weave);
   if (hit) return hit;
-  const n = weave === 'herringbone' ? 48 : weave === 'wool' || weave === 'baize' || weave === 'tweed' ? 128 : 32;
+  const n = V12_TILE[weave] ?? (weave === 'herringbone' ? 48 : weave === 'wool' || weave === 'baize' || weave === 'tweed' ? 128 : 32);
   const c = document.createElement('canvas');
   c.width = c.height = n;
   const g = c.getContext('2d')!;
@@ -127,8 +135,74 @@ function weaveTile(weave: string): HTMLCanvasElement | null {
           // worsted speed cloth: very tight diagonal, almost glassy
           v = (x + y) % 3 === 0 ? 0.5 : (x + y) % 3 === 1 ? -0.35 : 0;
           break;
+        case 'check': {
+          // gingham: 8 px bands each way, darker where they cross
+          const a = (x >> 3) & 1;
+          const b = (y >> 3) & 1;
+          v = a && b ? -0.8 : a || b ? -0.3 : 0.25;
+          break;
+        }
+        case 'pinstripe':
+          // a one-pixel tailor stripe every 16 px along the table, over a plain weave
+          v = y % 16 === 0 ? 0.95 : y % 16 === 1 ? -0.35 : ((x >> 1) + (y >> 1)) % 2 ? 0.14 : -0.1;
+          break;
+        case 'cord':
+          // corduroy wales: ridge, shoulder, valley, shadow
+          v = [0.8, 0.3, -0.3, -0.8][y & 3];
+          break;
+        case 'houndstooth': {
+          // 4 px warp and weft bands with a 2/2 twill inside each cell, which breaks the checks into teeth
+          const flip = ((x >> 2) ^ (y >> 2)) & 1;
+          v = (flip ? (x + y) & 3 : (x - y + 64) & 3) < 2 ? -0.7 : 0.45;
+          break;
+        }
+        case 'argyle': {
+          // diamond lattice: hair lines on the diagonals, every other diamond a shade deeper
+          const u = (x + y) % 32;
+          const w = (x - y + 64) % 32;
+          v = u < 2 || w < 2 ? 0.85 : (u >> 4) ^ (w >> 4) ? -0.4 : 0.1;
+          break;
+        }
+        case 'basket':
+          // 8 px blocks of horizontal then vertical threads
+          v = ((x >> 3) + (y >> 3)) % 2 ? (y & 1 ? 0.6 : -0.5) : x & 1 ? 0.6 : -0.5;
+          break;
+        case 'chevron': {
+          // stepped zigzag bands
+          const t = (y + Math.abs((x % 16) - 8)) % 8;
+          v = t < 2 ? 0.7 : t >= 6 ? -0.65 : 0;
+          break;
+        }
+        case 'tartan': {
+          // crossing wide bands, a plain-weave dot under both
+          v = Math.max(-1, Math.min(1, tartanBand(x) + tartanBand(y) + (((x >> 1) + (y >> 1)) % 2 ? 0.06 : -0.06)));
+          if (tartanBand(x) < 0 && tartanBand(y) < 0) v = -0.9;
+          break;
+        }
+        case 'quilt': {
+          // puffed diamonds: a dark stitch on the seams, a soft highlight in each cushion
+          const u = (x + y) % 48;
+          const w = (x - y + 96) % 48;
+          v = u < 2 || w < 2 ? -0.95 : 0.55 * (1 - Math.min(1, Math.hypot(u - 24, w - 24) / 22)) - 0.1;
+          break;
+        }
+        case 'denim':
+          // raw denim: a tight twill with a few long slubs
+          v = (x + y) % 2 ? 0.35 : -0.3;
+          if (r() > 0.985 || (y % 7 === 3 && (x >> 3) % 3 === 0)) v = v > 0 ? 0.9 : -0.9;
+          break;
+        case 'velour':
+          // soft lit nap: slow mottle with a fine, bright-tipped grain
+          v = mottle(x, y) * 0.45 + (r() - 0.5) * 0.9;
+          break;
+        case 'moire': {
+          // watered silk: two near-parallel gratings beat against each other
+          const tt = (2 * Math.PI) / n;
+          v = (Math.sin((23 * x + 4 * y) * tt) + Math.sin((21 * x - 3 * y) * tt)) * 0.48;
+          break;
+        }
       }
-      const a = weave === 'fine' ? 7 : weave === 'speed' ? 6 : weave === 'wool' ? 13 : weave === 'baize' ? 12 : weave === 'tweed' ? 16 : 14;
+      const a = WEAVE_A[weave] ?? (weave === 'fine' ? 7 : weave === 'speed' ? 6 : weave === 'wool' ? 13 : weave === 'baize' ? 12 : weave === 'tweed' ? 16 : 14);
       img.data[o] = img.data[o + 1] = img.data[o + 2] = v > 0 ? 255 : 0;
       img.data[o + 3] = Math.round(Math.min(1, Math.abs(v)) * a);
     }

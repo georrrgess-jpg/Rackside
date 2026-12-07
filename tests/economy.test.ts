@@ -190,7 +190,7 @@ describe('save', () => {
   });
   it('migrates an older save', () => {
     const { save } = repair({ v: 1, wallet: 120, xp: 40 });
-    expect(save.v).toBe(8);
+    expect(save.v).toBe(9);
     expect(save.coins).toBe(120);
     expect(save.xp).toBe(40);
   });
