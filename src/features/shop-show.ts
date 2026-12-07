@@ -10,11 +10,11 @@
  */
 import { item, type Item } from '../game/data';
 import type { SaveData } from '../game/save';
-import { drawBallPreview } from '../render/balls';
+import { drawBallPreview, warmBallPreview } from '../render/balls';
 import { weaveTile } from '../render/table';
 import { tableLook } from '../render/look';
 import { cueSvg, cueInspectSvg } from '../ui/cue';
-import { swatch, esc } from '../ui/screens';
+import { swatch, esc, inputQuiet } from '../ui/screens';
 
 const dprOf = (): number => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
 
@@ -29,23 +29,36 @@ function sizeCanvas(cv: HTMLCanvasElement, w: number, h: number): CanvasRenderin
   return g;
 }
 
-/** run small jobs a frame apart on a time budget (at least one per frame), and stop if the sheet was closed meanwhile */
-function stagger(alive: () => boolean, jobs: (() => void)[], budgetMs = 8): void {
+/**
+ * Run small jobs a frame apart on a time budget (at least one step per frame), and stop if the sheet was closed
+ * meanwhile. A job gets the milliseconds left in this frame and returns false when it needs another frame to finish
+ * (the big ball bakes are sliced that way, see warmBallPreview).
+ */
+type Job = (left: number) => boolean | void;
+function stagger(alive: () => boolean, jobs: Job[], budgetMs = 6): void {
   let i = 0;
   const step = (): void => {
     if (!alive()) return;
     const t0 = performance.now();
     do {
       try {
-        jobs[i++]();
+        if (jobs[i](Math.max(1, budgetMs - (performance.now() - t0))) === false) break;
       } catch (e) {
         console.warn('[rackside] showcase paint failed', e);
       }
+      i++;
     } while (i < jobs.length && performance.now() - t0 < budgetMs);
     if (i < jobs.length) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
 }
+
+/** a ball preview job: bake in slices, then paint */
+const ballJob = (g: CanvasRenderingContext2D, it: Item | null, n: number, x: number, y: number, r: number, pose: { x?: number; y?: number; z?: number } | undefined, opts: { felt?: string; shadow?: boolean }, afterPaint?: () => void): Job => (left) => {
+  if (!warmBallPreview(it, n, r, dprOf(), opts, left)) return false;
+  afterPaint?.();
+  drawBallPreview(g, it, n, x, y, r, pose, opts);
+};
 
 // ---------------------------------------------------------------- markup
 
@@ -60,18 +73,152 @@ const LOUPES: { region: 'grip' | 'inlay' | 'tip'; label: string }[] = [
  * grid of 60 cue cards carries short URLs instead of 14 KB of inline SVG each. The image is cropped to fill its box.
  */
 const LOUPE_URL = new Map<string, string>();
-export function cueLoupe(it: Item, region: 'grip' | 'inlay' | 'tip', cls = 'cue-zoom'): string {
+/** key -> baked bitmap URL (an SVG image is rasterised on the main thread every time it scrolls into view; a bitmap decodes off-thread) */
+const LOUPE_BMP = new Map<string, string>();
+const loupeQueue: { key: string; it: Item; region: 'grip' | 'inlay' | 'tip' }[] = [];
+const loupeQueued = new Set<string>();
+let loupeTimer = 0;
+let loupeActive = 0;
+let seen = new Map<string, number>();
+let seenAt = -1e9;
+
+function pumpLoupes(): void {
+  loupeTimer = 0;
+  if (loupeActive >= 3) return;
+  // what is on screen now, by key: one query, not one per queued loupe
+  const vh = window.innerHeight || 800;
+  const now = performance.now();
+  // (measured at most every 300 ms: three jobs finishing together must not re-measure 200 images each)
+  if (now - seenAt > 300) {
+    seenAt = now;
+    seen = new Map<string, number>();
+    for (const el of document.querySelectorAll<HTMLImageElement>('img[data-lk]')) {
+      const key = el.dataset.lk ?? '';
+      const r = el.getBoundingClientRect();
+      const d = r.width > 0 ? (r.bottom < 0 ? -r.bottom + vh : Math.max(0, r.top)) : 1e6;
+      if (d < (seen.get(key) ?? Infinity)) seen.set(key, d);
+    }
+  }
+  // drop what no screen shows any more (it is queued again when a card asks for it)
+  for (let i = loupeQueue.length - 1; i >= 0; i--) {
+    if (!seen.has(loupeQueue[i].key)) {
+      loupeQueued.delete(loupeQueue[i].key);
+      loupeQueue.splice(i, 1);
+    }
+  }
+  if (!loupeQueue.length) return;
+  // never while a finger is scrolling or a sheet is opening: the swap waits for a still moment
+  if (!inputQuiet(350) || document.querySelector('[data-sheet="shop"][data-item]')) {
+    loupeTimer = window.setTimeout(pumpLoupes, 250);
+    return;
+  }
+  // the one nearest the top of the screen first, and only what is on or close to the screen
+  let pick = 0;
+  let best = Infinity;
+  loupeQueue.forEach((j, i) => {
+    const d = seen.get(j.key) ?? 1e6;
+    if (d < best) {
+      best = d;
+      pick = i;
+    }
+  });
+  if (best > vh * 1.5) {
+    loupeTimer = window.setTimeout(pumpLoupes, 400);
+    return;
+  }
+  const job = loupeQueue.splice(pick, 1)[0];
+  loupeActive++;
+  const done = (): void => {
+    loupeActive--;
+    loupeQueued.delete(job.key);
+    if (loupeQueue.length && !loupeTimer) loupeTimer = window.setTimeout(pumpLoupes, 0);
+  };
+  // three at a time: the decode and the encode run mostly off the main thread
+  if (loupeActive < 3 && loupeQueue.length && !loupeTimer) loupeTimer = window.setTimeout(pumpLoupes, 0);
+  // if the bake fails the SVG itself is shown
+  const showSvg = (): void => {
+    const u = loupeSvgUrl(job.it, job.region);
+    if (u) for (const el of document.querySelectorAll<HTMLImageElement>('img[data-lk]')) if (el.dataset.lk === job.key) el.src = u;
+  };
+  const im = new Image();
+  im.src = loupeSvgUrl(job.it, job.region);
+  im.decode().then(
+    () => {
+      try {
+        const aw = im.naturalWidth || 100;
+        const ah = im.naturalHeight || 100;
+        const k = Math.min(192 / Math.min(aw, ah), 640 / Math.max(aw, ah));
+        const c = document.createElement('canvas');
+        c.width = Math.max(8, Math.round(aw * k));
+        c.height = Math.max(8, Math.round(ah * k));
+        c.getContext('2d')?.drawImage(im, 0, 0, c.width, c.height);
+        c.toBlob((blob) => {
+          if (blob) {
+            const u = URL.createObjectURL(blob);
+            LOUPE_BMP.set(job.key, u);
+            for (const el of document.querySelectorAll<HTMLImageElement>('img[data-lk]')) if (el.dataset.lk === job.key) el.src = u;
+          } else showSvg();
+          done();
+        }, 'image/webp', 0.9);
+      } catch {
+        showSvg();
+        done();
+      }
+    },
+    () => {
+      showSvg();
+      done();
+    },
+  );
+}
+
+function queueLoupe(key: string, it: Item, region: 'grip' | 'inlay' | 'tip'): void {
+  if (loupeQueued.has(key) || typeof document === 'undefined' || typeof window === 'undefined') return;
+  loupeQueued.add(key);
+  loupeQueue.push({ key, it, region });
+  seenAt = -1e9;
+  // after the screen has painted, and never ahead of the first frame
+  if (!loupeTimer) loupeTimer = window.setTimeout(pumpLoupes, 120);
+}
+
+/** the SVG of a loupe as a blob URL ('' when blobs are unavailable), built once */
+function loupeSvgUrl(it: Item, region: 'grip' | 'inlay' | 'tip'): string {
   const key = `${it.id}|${region}`;
   let u = LOUPE_URL.get(key);
   if (u === undefined) {
     u = '';
     try {
-      if (typeof Blob !== 'undefined' && typeof URL?.createObjectURL === 'function') u = URL.createObjectURL(new Blob([cueInspectSvg(it, region, '')], { type: 'image/svg+xml' }));
+      if (typeof Blob !== 'undefined' && typeof URL?.createObjectURL === 'function') {
+        // a fixed pixel size so the image has an intrinsic shape (an SVG with only a viewBox has none)
+        const svg = cueInspectSvg(it, region, '');
+        const vb = /viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg);
+        const vw = vb ? Number(vb[3]) : 100;
+        const vh = vb ? Number(vb[4]) : 30;
+        const k = 192 / Math.min(vw, vh);
+        u = URL.createObjectURL(new Blob([svg.replace('<svg ', `<svg width="${Math.round(vw * k)}" height="${Math.round(vh * k)}" `)], { type: 'image/svg+xml' }));
+      }
     } catch {
       u = '';
     }
     LOUPE_URL.set(key, u);
   }
+  return u;
+}
+
+/**
+ * A loupe (a close-up of one part of a cue). Card loupes (cls 'cue-zoom', dozens per tab) start empty and are filled
+ * with a bitmap baked in the background for the cards on screen, so opening a tab never builds 60 SVGs and scrolling
+ * never rasterises them; product-sheet loupes (a handful) show their SVG straight away.
+ */
+export function cueLoupe(it: Item, region: 'grip' | 'inlay' | 'tip', cls = 'cue-zoom'): string {
+  const key = `${it.id}|${region}`;
+  const bmp = LOUPE_BMP.get(key);
+  if (bmp) return `<img class="${cls}" src="${bmp}" alt="" aria-hidden="true" decoding="async" draggable="false">`;
+  if (cls === 'cue-zoom' && typeof document !== 'undefined' && typeof window !== 'undefined' && typeof URL?.createObjectURL === 'function') {
+    queueLoupe(key, it, region);
+    return `<img class="${cls}" data-lk="${key}" alt="" aria-hidden="true" decoding="async" draggable="false">`;
+  }
+  const u = loupeSvgUrl(it, region);
   if (!u) return cueInspectSvg(it, region, cls).replace('xMidYMid meet', 'xMidYMid slice');
   return `<img class="${cls}" src="${u}" alt="" aria-hidden="true" decoding="async" draggable="false">`;
 }
@@ -132,6 +279,11 @@ function pumpCards(): void {
   // the ball in progress first, then whichever waiting card is closest to the screen
   const job = cardQueue.find((j) => j.k > 0 && near(j.cv)) ?? cardQueue.find((j) => near(j.cv));
   if (job) {
+    // the bake is sliced (a new set's painter and cube maps are the cost), the paint is one drawImage
+    if (!warmBallPreview(item(job.set) ?? null, CARD_BALLS[job.k], 21, dprOf(), { shadow: false }, 5)) {
+      cardRaf = requestAnimationFrame(pumpCards);
+      return;
+    }
     const g = cardCtx(job.off);
     if (job.k === 0) g.clearRect(0, 0, CARD_W, CARD_H);
     drawBallPreview(g, item(job.set) ?? null, CARD_BALLS[job.k], 25 + job.k * 50, CARD_H / 2, 21, undefined, { shadow: false });
@@ -218,18 +370,17 @@ function paintRack(wrap: HTMLElement, it: Item, s: SaveData, alive: () => boolea
   const x1 = W - r * 1.5;
   const g = sizeCanvas(rack, W, H);
   const order = [1, 10, 3, 9, 8, 11, 2, 14, 5, 12, 7, 13, 15, 4, 6];
-  const jobs: (() => void)[] = [];
+  const jobs: Job[] = [];
   let k = 0;
   for (let col = 0; col < 5; col++)
     for (let row = 0; row <= col; row++) {
       const n = order[k++];
       const x = x1 - (4 - col) * gx;
       const y = H / 2 + (row - col / 2) * r * 2.03 + r * 0.1;
-      jobs.push(() => drawBallPreview(g, it, n, x, y, r, undefined, { felt }));
+      jobs.push(ballJob(g, it, n, x, y, r, undefined, { felt }));
     }
   // the cue ball, left of the apex
-  jobs.push(() => drawBallPreview(g, it, 0, x1 - 4 * gx - r * 3.1, H / 2 + r * 0.1, r, undefined, { felt }));
-  stagger(alive, jobs);
+  jobs.push(ballJob(g, it, 0, x1 - 4 * gx - r * 3.1, H / 2 + r * 0.1, r, undefined, { felt }));
 
   // the hero ball: one painter, three poses a third of a turn apart, cross-faded in CSS
   const hb = [...wrap.querySelectorAll<HTMLCanvasElement>('canvas.sp-hb')];
@@ -237,21 +388,28 @@ function paintRack(wrap: HTMLElement, it: Item, s: SaveData, alive: () => boolea
   const hr = Math.max(22, Math.min(H * 0.32, free / 2 - 4));
   const hd = Math.round(hr * 2 + 14);
   const poses = [{ y: 0 }, { y: 2.15, x: 0.35 }, { y: 4.25, x: -0.3, z: 0.2 }];
-  const hero = hb.map((cv, i) => () => {
-    const hg = sizeCanvas(cv, hd, hd);
-    // a soft contact shadow of our own (the painter's shadow sprite shows its square edge at this size)
-    hg.save();
-    hg.translate(hd / 2 + hr * 0.16, hd / 2 + hr * 0.86);
-    hg.scale(1, 0.32);
-    const sh = hg.createRadialGradient(0, 0, 1, 0, 0, hr * 1.2);
-    sh.addColorStop(0, 'rgba(0,0,0,0.5)');
-    sh.addColorStop(1, 'rgba(0,0,0,0)');
-    hg.fillStyle = sh;
-    hg.beginPath();
-    hg.arc(0, 0, hr * 1.2, 0, Math.PI * 2);
-    hg.fill();
-    hg.restore();
-    drawBallPreview(hg, it, 10, hd / 2, hd / 2 - hr * 0.04, hr, poses[i], { felt, shadow: false });
+  const hero: Job[] = hb.map((cv, i) => {
+    const draw = (): void => {
+      const hg = sizeCanvas(cv, hd, hd);
+      // a soft contact shadow of our own (the painter's shadow sprite shows its square edge at this size)
+      hg.save();
+      hg.translate(hd / 2 + hr * 0.16, hd / 2 + hr * 0.86);
+      hg.scale(1, 0.32);
+      const sh = hg.createRadialGradient(0, 0, 1, 0, 0, hr * 1.2);
+      sh.addColorStop(0, 'rgba(0,0,0,0.5)');
+      sh.addColorStop(1, 'rgba(0,0,0,0)');
+      hg.fillStyle = sh;
+      hg.beginPath();
+      hg.arc(0, 0, hr * 1.2, 0, Math.PI * 2);
+      hg.fill();
+      hg.restore();
+      drawBallPreview(hg, it, 10, hd / 2, hd / 2 - hr * 0.04, hr, poses[i], { felt, shadow: false });
+    };
+    // the baked painter is shared by the three poses; only the first one waits on the bake
+    return (left) => {
+      if (!warmBallPreview(it, 10, hr, dprOf(), { felt, shadow: false }, left)) return false;
+      draw();
+    };
   });
   const box = stage.querySelector('.sp-hero-ball') as HTMLElement | null;
   if (box) {
@@ -259,8 +417,8 @@ function paintRack(wrap: HTMLElement, it: Item, s: SaveData, alive: () => boolea
     box.style.height = `${hd}px`;
     box.style.left = `${Math.max(0, free / 2 - hd / 2)}px`;
   }
-  // the expensive first build (the cube map at this size) waits until the rack is on screen
-  setTimeout(() => stagger(alive, hero), 90);
+  // the rack first (small, quick), then the hero ball, whose big bake is sliced across frames
+  stagger(alive, [...jobs, ...hero]);
 }
 
 function paintPatch(wrap: HTMLElement, it: Item, s: SaveData): void {
@@ -329,26 +487,24 @@ function paintPatch(wrap: HTMLElement, it: Item, s: SaveData): void {
   pk.addColorStop(1, 'rgba(7,5,10,0)');
   g.fillStyle = pk;
   g.fillRect(0, 0, H * 0.4, H * 0.4);
-  // a ball and its contact shadow, from the player's own set
+  // a ball and its contact shadow, from the player's own set (its bake is sliced across frames, the cloth is already up)
   const br = H * 0.17;
   const bx = W * 0.64;
   const by = H * 0.6;
-  g.save();
-  g.translate(bx + br * 0.28, by + br * 0.82);
-  g.scale(1, 0.34);
-  const sh = g.createRadialGradient(0, 0, 1, 0, 0, br * 1.25);
-  sh.addColorStop(0, 'rgba(0,0,0,0.55)');
-  sh.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = sh;
-  g.beginPath();
-  g.arc(0, 0, br * 1.25, 0, Math.PI * 2);
-  g.fill();
-  g.restore();
-  try {
-    drawBallPreview(g, ownBalls(s), 3, bx, by, br, { y: 0.3, x: 0.15 }, { felt: f, shadow: false });
-  } catch (e) {
-    console.warn('[rackside] showcase ball failed', e);
-  }
+  const shadow = (): void => {
+    g.save();
+    g.translate(bx + br * 0.28, by + br * 0.82);
+    g.scale(1, 0.34);
+    const sh = g.createRadialGradient(0, 0, 1, 0, 0, br * 1.25);
+    sh.addColorStop(0, 'rgba(0,0,0,0.55)');
+    sh.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sh;
+    g.beginPath();
+    g.arc(0, 0, br * 1.25, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  };
+  stagger(() => wrap.isConnected, [ballJob(g, ownBalls(s), 3, bx, by, br, { y: 0.3, x: 0.15 }, { felt: f, shadow: false }, shadow)]);
 }
 
 /** paint a freshly inserted product sheet's close-up (static canvases, a few frames apart) */

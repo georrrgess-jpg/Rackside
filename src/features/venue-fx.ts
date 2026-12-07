@@ -308,6 +308,53 @@ export function bakedBackdrop(id: string, portrait: boolean): string {
   return url;
 }
 
+/**
+ * The same backdrop, drawn now but encoded off the main thread (toBlob): the synchronous toDataURL of two 360x640 /
+ * 640x360 WebP images was a 250 ms stall (at 4x CPU) on the first frames of every new-venue match.
+ */
+function bakedBackdropAsync(id: string, portrait: boolean): Promise<string> {
+  const key = `${id}|${portrait ? 'p' : 'l'}`;
+  const hit = URLS.get(key);
+  if (hit !== undefined) return Promise.resolve(hit);
+  return new Promise((resolve) => {
+    const fail = (): void => {
+      URLS.set(key, '');
+      resolve('');
+    };
+    try {
+      const bake = BAKE[id];
+      const cv = document.createElement('canvas');
+      cv.width = portrait ? 360 : 640;
+      cv.height = portrait ? 640 : 360;
+      const g = cv.getContext('2d');
+      if (!bake || !g || typeof cv.toBlob !== 'function' || typeof URL?.createObjectURL !== 'function') return fail();
+      bake(g, cv.width, cv.height);
+      cv.toBlob((b) => {
+        const u = b ? URL.createObjectURL(b) : '';
+        URLS.set(key, u);
+        resolve(u);
+      }, 'image/webp', 0.86);
+    } catch {
+      fail();
+    }
+  });
+}
+
+/** fill a room's empty backdrop layers: the orientation on screen first, the other one a moment later */
+function fillBackdrops(match: HTMLElement, id: string): void {
+  const order: boolean[] = match.classList.contains('landscape') ? [false, true] : [true, false];
+  order.forEach((portrait, i) => {
+    setTimeout(() => {
+      void bakedBackdropAsync(id, portrait).then((u) => {
+        const el = match.querySelector<HTMLElement>(`.vfx .vf-bg.${portrait ? 'p' : 'l'}`);
+        if (!el || !u || match.dataset.venue !== id) return;
+        el.style.backgroundImage = `url('${u}')`;
+        el.removeAttribute('data-pending');
+      });
+    }, i === 0 ? 60 : 1500);
+  });
+}
+
 // ---------------------------------------------------------------- animated pieces (compositor only)
 const pct = (n: number) => `${n.toFixed(1)}%`;
 
@@ -355,11 +402,11 @@ export function ambientPieces(id: string): string {
   return out;
 }
 
-/** build the ambience layer markup for a room (exported for tests) */
-export function ambienceHtml(id: string, still: boolean): string {
-  const p = bakedBackdrop(id, true);
-  const l = bakedBackdrop(id, false);
-  const sty = (u: string) => (u ? ` style="background-image:url('${u}')"` : '');
+/** build the ambience layer markup for a room (exported for tests); `lazy` leaves the backdrops empty for fillBackdrops */
+export function ambienceHtml(id: string, still: boolean, lazy = false): string {
+  const p = lazy ? '' : bakedBackdrop(id, true);
+  const l = lazy ? '' : bakedBackdrop(id, false);
+  const sty = (u: string) => (u ? ` style="background-image:url('${u}')"` : lazy ? ' data-pending="1"' : '');
   return `<div class="vfx vf-${id.split('-')[0]}${still ? ' vf-still' : ''}" aria-hidden="true"><i class="vf-bg p"${sty(p)}></i><i class="vf-bg l"${sty(l)}></i>${ambientPieces(id)}</div>`;
 }
 
@@ -375,6 +422,9 @@ registerHook('match-start', (p: { live?: { venueId?: string } | null; app: Plugi
   if (!match || !isNewVenue(id)) return;
   ctl?.scene?.setVenue?.(id);
   match.querySelector('.vfx')?.remove();
-  match.insertAdjacentHTML('afterbegin', ambienceHtml(id, p.app.reducedMotion()));
+  // an already baked room shows at once; a new one is drawn and encoded in later tasks, so the first frames stay light
+  const cached = URLS.get(`${id}|p`) !== undefined && URLS.get(`${id}|l`) !== undefined;
+  match.insertAdjacentHTML('afterbegin', ambienceHtml(id, p.app.reducedMotion(), !cached));
   match.dataset.venue = id;
+  if (!cached) fillBackdrops(match, id);
 });

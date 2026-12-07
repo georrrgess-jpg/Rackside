@@ -93,8 +93,9 @@
 .rk-broken { grid-template-columns: 1fr; }
 
 /* the one fixed control: the Play button. The screen reserves its room (styles.css .has-cta), so nothing hides behind it. */
-.rk-cta .rk-play { width: 100%; min-height: 54px; padding-inline: 14px; font-size: clamp(17px, 5.4vw, 20px); letter-spacing: 0.02em; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 8px; }
-.rk-cta .rk-play span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sticky-cta.rk-cta > .rk-play { width: 100%; min-height: 54px; padding-inline: 14px; font-size: clamp(18px, 6vw, 24px); letter-spacing: 0; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.sticky-cta.rk-cta > .rk-play span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 340px) { .sticky-cta.rk-cta > .rk-play { padding-inline: 8px; gap: 6px; } .rk-cta .rk-play svg { width: 14px; height: 14px; } }
 .rk-cta .rk-play svg { flex: none; }
 
 /* generic bits */
@@ -356,8 +357,8 @@
 .rk-res-step.held svg { color: #7fe3ff; }
 .rk-res-step b { color: var(--cream); }
 
-/* Results screen: the rank crest on the hero, and a footer that never covers a card */
-.screen.results.rk-results { padding-bottom: calc(var(--rk-foot, 150px) + 20px); }
+/* Results screen: the rank crest on the hero (the footer flows in the page, see .res-foot in styles.css) */
+.screen.results.rk-results { padding-bottom: calc(var(--sab) + 20px); }
 .screen.results.rk-results .hero { position: relative; }
 .rk-hero-crest { position: absolute; right: 12px; top: 10px; z-index: 2; display: grid; justify-items: center; gap: 2px; pointer-events: none; }
 .rk-hero-crest b { font: 800 11px/1 var(--ui); text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 8px; border-radius: 999px; background: rgba(10, 6, 20, 0.7); color: var(--rc); white-space: nowrap; }

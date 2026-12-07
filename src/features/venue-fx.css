@@ -3,7 +3,9 @@
    piece is a good resting state, so reduced motion (class or OS setting) simply stops the animation. */
 .vfx { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict; }
 .vfx > i { position: absolute; display: block; pointer-events: none; }
-.vf-bg { inset: 0; background-size: cover; background-position: 50% 50%; background-repeat: no-repeat; }
+.vf-bg { inset: 0; background-size: cover; background-position: 50% 50%; background-repeat: no-repeat; opacity: 1; transition: opacity 0.4s ease; }
+.vf-bg[data-pending] { opacity: 0; }
+.reduced .vf-bg { transition: none; }
 .vf-bg.l { display: none; }
 .match.landscape .vf-bg.p { display: none; }
 .match.landscape .vf-bg.l { display: block; }

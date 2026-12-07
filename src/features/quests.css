@@ -504,3 +504,10 @@
 .reduced .qs-card.ready .qs-head::after { opacity: 0; }
 .reduced .qs-chest.ready .qs-spark { opacity: 0.9; }
 .reduced .qs-day.today i::after { opacity: 1; }
+
+/* narrow phones (320 to 374): the head takes its own row so the rings never sit on its text */
+@media (max-width: 374px) {
+  .screen.home .today.td2 { grid-template-columns: minmax(0, 1fr) auto; }
+  .screen.home .today.td2 .td-head { grid-column: 1 / -1; min-height: 0; }
+  .screen.home .today.td2 .td-rings { justify-content: space-between; }
+}

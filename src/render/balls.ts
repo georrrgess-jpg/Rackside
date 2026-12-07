@@ -622,8 +622,16 @@ export class BallPainter {
 
   /** Allocate sprites for a ball diameter in device pixels. */
   resize(diameterPx: number): void {
+    if (!this.resizeAlloc(diameterPx)) return;
+    this.buildLight();
+    this.makeSprites();
+    this.warmStage = 2;
+  }
+
+  /** the geometry half of resize (false if the size is unchanged); the lighting and sprites follow via buildLight/makeSprites */
+  private resizeAlloc(diameterPx: number): boolean {
     const S = Math.max(8, Math.min(this.maxSize, Math.round(diameterPx)));
-    if (S === this.size) return;
+    if (S === this.size) return false;
     this.size = S;
     const r = S / 2;
     const covAll = new Float32Array(S * S);
@@ -691,9 +699,54 @@ export class BallPainter {
       s.dirty = true;
       s.tex = null;
     }
-    this.buildLight();
-    this.makeSprites();
+    return true;
   }
+
+  /**
+   * Time-sliced preview build (shop sheets): geometry, then the lighting a slice at a time, then the sprites and the
+   * cube map of ball n a face at a time. Each call does at least one unit of work and stops once `budgetMs` is spent;
+   * returns true when ball n can be painted without any further bake. The result is identical to resize() + fresh().
+   */
+  warmStep(diameterPx: number, n: number, budgetMs: number): boolean {
+    const t0 = performance.now();
+    const more = (): boolean => performance.now() - t0 < budgetMs;
+    if (this.warmStage === 0) {
+      if (this.resizeAlloc(diameterPx)) {
+        this.warmP = 0;
+        this.warmStage = 1;
+        if (!more()) return false;
+      } else this.warmStage = 2;
+    }
+    if (this.warmStage === 1) {
+      while (this.warmP < this.count) {
+        const to = Math.min(this.count, this.warmP + 400);
+        this.buildLight(this.warmP, to);
+        this.warmP = to;
+        if (!more()) return false;
+      }
+      this.makeSprites();
+      this.warmStage = 2;
+      this.warmFace = 0;
+      if (!more()) return false;
+    }
+    const sp = this.sprites[n];
+    if (sp.tex || n === 0 || this.fin.tex === '' || this.fin.tex === 'sunset') return true;
+    const res = this.texRes;
+    this.warmTex ??= new Uint8Array(6 * res * res * 6);
+    while (this.warmFace < 6) {
+      this.buildTex(sp, this.warmTex, this.warmFace, this.warmFace + 1);
+      this.warmFace++;
+      if (this.warmFace < 6 && !more()) return false;
+    }
+    sp.tex = this.warmTex;
+    this.warmTex = null;
+    this.warmFace = 0;
+    return true;
+  }
+  private warmStage = 0;
+  private warmP = 0;
+  private warmFace = 0;
+  private warmTex: Uint8Array | null = null;
 
   /**
    * Screen-fixed lighting for the current size, finish and cloth, supersampled 3x3 per pixel.
@@ -701,12 +754,14 @@ export class BallPainter {
    * coat reflects. A (added): Fresnel reflection of a simple room (a softbox window and a fill window above,
    * the lit cloth below the horizon, a dim room between), a tight hot core and a broad sheen.
    */
-  private buildLight(): void {
+  private buildLight(from = 0, to = this.count): void {
     const S = this.size;
-    const P = this.count;
+    const P = to;
     const f = this.fin;
-    this.lit = new Float32Array(P * 6);
-    this.aux = new Float32Array(P);
+    if (from === 0) {
+      this.lit = new Float32Array(this.count * 6);
+      this.aux = new Float32Array(this.count);
+    }
     const L = norm(-0.36, -0.5, -0.79);
     const H = norm(L[0], L[1], L[2] - 1);
     const fr = this.felt[0] / 255,
@@ -738,7 +793,7 @@ export class BallPainter {
     const r = S / 2;
     const SS = 3;
     const inv = 1 / (SS * SS);
-    for (let p = 0; p < P; p++) {
+    for (let p = from; p < P; p++) {
       const k = this.pix[p];
       const i = k % S;
       const j = (k - i) / S;
@@ -986,9 +1041,8 @@ export class BallPainter {
   }
 
   /** Finish-pattern cube map for ball n: colour-region RGB and white-region RGB per texel. */
-  private buildTex(s: Sprite): Uint8Array {
+  private buildTex(s: Sprite, out: Uint8Array = new Uint8Array(6 * this.texRes * this.texRes * 6), face0 = 0, face1 = 6): Uint8Array {
     const res = this.texRes;
-    const out = new Uint8Array(6 * res * res * 6);
     const f = this.fin;
     const tex = f.tex;
     const n = s.n;
@@ -1003,8 +1057,8 @@ export class BallPainter {
       bg = this.rgb[n * 3 + 1],
       bb = this.rgb[n * 3 + 2];
     const [wr, wg, wb] = this.white;
-    let o = 0;
-    for (let face = 0; face < 6; face++)
+    let o = face0 * res * res * 6;
+    for (let face = face0; face < face1; face++)
       for (let j = 0; j < res; j++)
         for (let i = 0; i < res; i++) {
           const u = ((i + 0.5) / res) * 2 - 1;
@@ -1877,6 +1931,46 @@ function norm(x: number, y: number, z: number): [number, number, number] {
 
 const previewPainters = new Map<string, { p: BallPainter; poses: string[] }>();
 
+const warming = new Map<string, BallPainter>();
+
+function newPreviewPainter(spec: BallSetSpec, opts: BallPreviewOpts): BallPainter {
+  const p = new BallPainter();
+  p.maxSize = 256;
+  p.maxTex = 96;
+  p.setSet(spec, !!opts.clarity);
+  if (opts.felt) p.setFelt(opts.felt);
+  return p;
+}
+
+function keepPreview(key: string, p: BallPainter): { p: BallPainter; poses: string[] } {
+  const e = { p, poses: new Array<string>(16).fill('') };
+  previewPainters.set(key, e);
+  if (previewPainters.size > 16) previewPainters.delete(previewPainters.keys().next().value as string);
+  return e;
+}
+
+/**
+ * Bake what drawBallPreview(ctx, set, n, ..., r, ...) needs (painter, lighting, cube map) in time slices, so a big
+ * preview never freezes a frame. Call once per frame until it returns true; the matching draw is then one paint.
+ * `scale` is the canvas transform scale (device pixels per CSS pixel).
+ */
+export function warmBallPreview(set: Item | BallSetSpec | null | undefined, n: number, r: number, scale: number, opts: BallPreviewOpts = {}, budgetMs = 6): boolean {
+  const spec = ballSpec(set);
+  const S = Math.max(8, Math.min(256, Math.round(2 * r * scale)));
+  const key = `${specKey(spec)}|${S}|${opts.clarity ? 1 : 0}|${opts.felt ?? ''}`;
+  const hit = previewPainters.get(key);
+  if (hit) return hit.p.warmStep(S, Math.max(0, Math.min(15, n | 0)), budgetMs);
+  let p = warming.get(key);
+  if (!p) {
+    p = newPreviewPainter(spec, opts);
+    warming.set(key, p);
+  }
+  if (!p.warmStep(S, Math.max(0, Math.min(15, n | 0)), budgetMs)) return false;
+  warming.delete(key);
+  keepPreview(key, p);
+  return true;
+}
+
 export interface BallPreviewOpts {
   /** Table Clarity treatment */
   clarity?: boolean;
@@ -1914,15 +2008,10 @@ export function drawBallPreview(
   const key = `${specKey(spec)}|${S}|${opts.clarity ? 1 : 0}|${opts.felt ?? ''}`;
   let e = previewPainters.get(key);
   if (!e) {
-    const p = new BallPainter();
-    p.maxSize = 256;
-    p.maxTex = 96;
-    p.setSet(spec, !!opts.clarity);
-    if (opts.felt) p.setFelt(opts.felt);
+    const p = warming.get(key) ?? newPreviewPainter(spec, opts);
+    warming.delete(key);
     p.resize(S);
-    e = { p, poses: new Array(16).fill('') };
-    previewPainters.set(key, e);
-    if (previewPainters.size > 16) previewPainters.delete(previewPainters.keys().next().value as string);
+    e = keepPreview(key, p);
   }
   const nn = Math.max(0, Math.min(15, n | 0));
   const rx = typeof rot === 'object' ? rot.x ?? 0 : 0;

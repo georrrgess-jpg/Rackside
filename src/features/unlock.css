@@ -177,8 +177,8 @@
 /* panel edge line per room, and the "more below" chevron */
 .vu-scene[data-vk] .vu-panel { background: linear-gradient(90deg, transparent, var(--room-accent) 18%, var(--room-glow) 50%, var(--room-accent) 82%, transparent) top / 100% 3px no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--room-bg) 90%, #000) 0%, var(--room-bg) 100%); border-top-color: transparent; }
 .vu-scene[data-vk='pinnacle'] .vu-panel { background: linear-gradient(90deg, #8a6a1e, #fff1b8 28%, #f4d27a 52%, #b8902e 78%, #fff0c0) top / 100% 3px no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--room-bg) 90%, #000) 0%, var(--room-bg) 100%); }
-.vu-more { position: sticky; bottom: 4px; height: 0; width: 0; justify-self: center; margin-top: -10px; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.2s ease; }
-.vu-more svg { position: absolute; left: -15px; bottom: 0; width: 30px; height: 30px; padding: 5px; box-sizing: border-box; border-radius: 50%; color: var(--room-glow); background: color-mix(in srgb, var(--room-bg) 88%, transparent); border: 1.5px solid color-mix(in srgb, var(--room-accent) 70%, transparent); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); }
+.vu-more { position: absolute; left: 50%; top: -24px; height: 0; width: 0; margin: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.2s ease; }
+.vu-more svg { position: absolute; left: -15px; top: 0; width: 30px; height: 30px; padding: 5px; box-sizing: border-box; border-radius: 50%; color: var(--room-glow); background: color-mix(in srgb, var(--room-bg) 88%, transparent); border: 1.5px solid color-mix(in srgb, var(--room-accent) 70%, transparent); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); }
 .vu-panel.more .vu-more { opacity: 1; }
 .vu-panel.more .vu-more svg { animation: vu-bob 1.6s ease-in-out infinite; }
 @keyframes vu-bob { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, 4px, 0); } }

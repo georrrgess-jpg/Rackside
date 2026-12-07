@@ -547,26 +547,33 @@ export function itemState(s: SaveData, it: Item): St {
 
 const TRIM_PREVIEW = new Map<string, string>();
 const TRIM_PENDING = new Map<string, Item>();
+/** trims whose PNG is being encoded right now (the encode runs off the main thread) */
+const TRIM_BUSY = new Set<string>();
 let trimTimer = 0;
-/** the same baked material the table uses, so preview and play match */
-function bakeTrimPreview(it: Item): string {
-  let u = TRIM_PREVIEW.get(it.id);
-  if (u !== undefined) return u;
-  try {
-    const c = it.colors!;
-    const cv = bakeTable(0.5, { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia, sight: it.sight, cap: it.cap } });
-    // a blob: URL keeps the multi-hundred-KB PNG out of every Club render's HTML string
-    u = toBlobUrl(cv.toDataURL('image/png'));
-  } catch {
-    u = '';
+let lastInput = 0;
+let inputWired = false;
+/** true when no finger has touched, scrolled or wheeled the screen for `ms` (idle bakes wait for it) */
+export function inputQuiet(ms = 500): boolean {
+  if (!inputWired && typeof window !== 'undefined') {
+    inputWired = true;
+    const mark = (): void => {
+      lastInput = performance.now();
+    };
+    for (const ev of ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'scroll']) window.addEventListener(ev, mark, { passive: true, capture: true });
   }
-  TRIM_PREVIEW.set(it.id, u);
-  return u;
+  return performance.now() - lastInput >= ms;
+}
+/** the same baked material the table uses, so preview and play match */
+function bakeTrimCanvas(it: Item): HTMLCanvasElement {
+  const c = it.colors!;
+  return bakeTable(0.5, { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia, sight: it.sight, cap: it.cap } });
 }
 /**
  * Baking a trim preview (a table render plus a PNG encode) used to run inside the Club/Shop render, a
  * 100+ ms stall on the first visit. A screen now draws the card with a plain felt colour and the baked
  * image is swapped in from idle time, one trim per task; prewarmTrimArt() does the same ahead of time.
+ * V13: the PNG is encoded with toBlob (off the main thread; the sync toDataURL cost 70 ms a trim at 4x CPU and
+ * hitched every scroll), and nothing is baked while a finger is on the screen or within half a second of one.
  */
 function pumpTrims(): void {
   trimTimer = 0;
@@ -580,33 +587,51 @@ function pumpTrims(): void {
     trimTimer = window.setTimeout(pumpTrims, 900);
     return;
   }
+  // a finger on the list (scroll, tap): the bake waits until it has been still for a moment
+  if (!inputQuiet(500)) {
+    trimTimer = window.setTimeout(pumpTrims, 250);
+    return;
+  }
   const next = TRIM_PENDING.entries().next();
   if (next.done) return;
   const [id, it] = next.value;
   TRIM_PENDING.delete(id);
-  const u = bakeTrimPreview(it);
-  if (u) {
-    document.querySelectorAll<HTMLElement>('.trim-sw[data-trim]').forEach((el) => {
-      if (el.dataset.trim === id) el.style.backgroundImage = `url('${u}')`;
-    });
+  TRIM_BUSY.add(id);
+  const finish = (u: string): void => {
+    TRIM_BUSY.delete(id);
+    TRIM_PREVIEW.set(id, u);
+    if (u) {
+      document.querySelectorAll<HTMLElement>('.trim-sw[data-trim]').forEach((el) => {
+        if (el.dataset.trim === id) el.style.backgroundImage = `url('${u}')`;
+      });
+    }
+    if (TRIM_PENDING.size) queueTrims();
+  };
+  try {
+    const cv = bakeTrimCanvas(it);
+    // a blob: URL keeps the multi-hundred-KB PNG out of every Club render's HTML string
+    if (typeof cv.toBlob === 'function' && typeof URL?.createObjectURL === 'function') cv.toBlob((b) => finish(b ? URL.createObjectURL(b) : ''), 'image/png');
+    else finish(toBlobUrl(cv.toDataURL('image/png')));
+  } catch {
+    finish('');
   }
-  if (TRIM_PENDING.size) queueTrims();
 }
 function queueTrims(): void {
   if (trimTimer || typeof window === 'undefined') return;
+  inputQuiet();
   const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   trimTimer = ric ? ric(pumpTrims, { timeout: 400 }) : window.setTimeout(pumpTrims, 40);
 }
 /** bake the Club's trim previews in idle time so a first visit finds them ready */
 export function prewarmTrimArt(items: readonly Item[]): void {
-  for (const it of items) if (it.slot === 'trim' && !TRIM_PREVIEW.has(it.id)) TRIM_PENDING.set(it.id, it);
+  for (const it of items) if (it.slot === 'trim' && !TRIM_PREVIEW.has(it.id) && !TRIM_BUSY.has(it.id)) TRIM_PENDING.set(it.id, it);
   if (TRIM_PENDING.size) queueTrims();
 }
 function trimPreview(it: Item): string {
   const u = TRIM_PREVIEW.get(it.id);
   // a close-up of one corner: rail material, pocket cap and sights are what trim changes
   if (u === undefined) {
-    TRIM_PENDING.set(it.id, it);
+    if (!TRIM_BUSY.has(it.id)) TRIM_PENDING.set(it.id, it);
     queueTrims();
     return `<span class="trim-sw full" data-trim="${esc(it.id)}" style="background-color:#137d73" role="img" aria-label="${esc(it.name)} table trim"></span>`;
   }

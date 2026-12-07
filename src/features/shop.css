@@ -495,7 +495,7 @@
   box-shadow: 0 5px 6px rgba(6, 2, 16, 0.5), inset 0 3px 3px rgba(255, 255, 255, 0.45), inset 0 -3px 3px rgba(0, 0, 0, 0.3);
 }
 .sp-ico .card-sw {
-  transform: scale(1.35);
+  /* no zoom: a 1.35 scale pushed emblem/frame swatches past the art box and clipped them (V13 review) */
   filter: drop-shadow(0 4px 6px rgba(6, 2, 16, 0.5));
 }
 
@@ -1756,4 +1756,12 @@
   width: 34px;
   height: 34px;
   border-width: 1.5px;
+}
+
+/* very short phones (320x568): the sticky tab bar stays under 12% of the screen */
+@media (max-height: 600px) and (orientation: portrait) {
+  .sp-top { padding: 2px 16px 6px; }
+  .sp-tab { padding: 5px 2px 4px; }
+  .sp-tab-ico { width: 26px; height: 26px; }
+  .sp-tab-ico svg { width: 22px; height: 22px; }
 }

@@ -118,10 +118,10 @@ function sceneHtml(s: SaveData, v: Venue, i: number, n: number): string {
       ${shelfBlock}
       ${cupFact ? `<ul class="vu-facts">${cupFact}</ul>` : ''}
       <div class="vu-cta">
+      <span class="vu-more" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <button class="btn btn-primary vu-visit" data-act="wt-visit:${v.id}">Visit ${esc(v.name)} ${icon('right')}</button>
       <div class="vu-acts">${last ? '' : `<button class="btn btn-secondary btn-sm" data-act="vu-next">Next venue ${icon('right')}</button>`}<button class="btn btn-ghost btn-sm" data-act="vu-later">${n > 1 ? 'Later for all' : 'Later'}</button></div>
       </div>
-      <span class="vu-more" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     </div>
   </section>`;
 }

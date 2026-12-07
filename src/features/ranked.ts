@@ -407,21 +407,13 @@ registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
 });
 
 /**
- * Results polish that needs the live layout: reserve room for the fixed footer so no card is ever
- * covered by it, add the rank crest to the hero, and count the rating change and season points up.
+ * Results polish that needs the live layout: add the rank crest to the hero, and count the rating change and season points up.
  */
 function decorateResults(app: PluginHost, r: ResultSummary): void {
   const k = r.ranked;
   const el = app.root.querySelector<HTMLElement>('.screen.results');
   if (!el || !k) return;
   el.classList.add('rk-results');
-  const foot = el.querySelector<HTMLElement>('.res-foot');
-  const reserve = () => {
-    if (foot) el.style.setProperty('--rk-foot', `${Math.ceil(foot.getBoundingClientRect().height)}px`);
-  };
-  reserve();
-  requestAnimationFrame(reserve);
-  if (foot && typeof ResizeObserver !== 'undefined') new ResizeObserver(reserve).observe(foot);
   const s = app.data;
   const hero = el.querySelector('.hero');
   if (hero && !hero.querySelector('.rk-hero-crest')) {
