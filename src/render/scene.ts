@@ -297,6 +297,15 @@ export class Scene {
     this.ctx = canvas.getContext('2d', { alpha: true })!;
   }
 
+  /** V13: the room being played; its rail inlays are baked into the table (a new room re-bakes) */
+  private venue = '';
+  setVenue(id: string): void {
+    if (id === this.venue) return;
+    this.venue = id;
+    this.layerKey = '';
+    this.lastSig = NaN;
+  }
+
   setLook(look: TableLook): void {
     this.look = look;
     this.clarity = !!look.clarity;
@@ -332,7 +341,7 @@ export class Scene {
   private ensureLayer(): void {
     const scale = this.view.s * this.dpr;
     const tr = this.look.trim;
-    const look = `${this.look.felt}|${this.look.feltDark}|${this.look.brass}|${this.look.weave ?? ''}|${tr ? tr.wood + tr.wood2 + tr.metal + tr.dia + (tr.sight ?? '') + (tr.cap ?? '') : ''}`;
+    const look = `${this.look.felt}|${this.look.feltDark}|${this.look.brass}|${this.look.weave ?? ''}|${tr ? tr.wood + tr.wood2 + tr.metal + tr.dia + (tr.sight ?? '') + (tr.cap ?? '') : ''}|${this.venue}`;
     const key = `${scale.toFixed(4)}|${look}`;
     if (key === this.layerKey && this.layer) return;
     // a small resize (a phone toolbar sliding, a status line) keeps the old bake, drawn scaled: a full
@@ -346,7 +355,7 @@ export class Scene {
     this.bakeLayer(scale, look, key);
   }
   private bakeLayer(scale: number, look: string, key: string): void {
-    this.layer = bakeTable(scale, this.look);
+    this.layer = bakeTable(scale, this.venue ? { ...this.look, venue: this.venue } : this.look);
     this.layerKey = key;
     this.layerScale = scale;
     this.layerLook = look;

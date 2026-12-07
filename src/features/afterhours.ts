@@ -18,8 +18,7 @@ import { shotForReview, captureShot, clipProblem, restoreLesson, compareEnds, ty
 import type { SaveData, ResultSummary, LiveMatch } from '../game/save';
 import type { SandboxResult } from '../game/controller';
 import { levelUpSheet } from './levelup';
-import { PHY } from '../core/table';
-import { BALL_COLORS } from '../render/balls';
+import { hubArt, layoutTable, shotTable, ghostTable, cardGlyph, medalDisc, medalLadder } from './afterhours-art';
 import type { ReviewShot } from '../ui/review';
 
 type Host = PluginHost & { lastShot?: ReviewShot | null; clubUi?: { tab: string; sel: string | null; filter: string } };
@@ -90,8 +89,12 @@ function rewardChips(rw: V11Reward | undefined): string {
 function objectiveCard(s: SaveData): string {
   const o = nextObjective(s, Date.now());
   if (!o) return `<section class="card ah-obj done"><span class="kicker">All clear</span><b>Every After Hours objective is done.</b><small class="muted">Chase Gold on any layout or replay a Velvet rack.</small></section>`;
+  // an action card: the kicker says what kind of thing it is, the title is only its name, the button is the verb
+  const enc = o.kind === 'encounter' ? (ENCOUNTERS as Enc[]).find((e) => e.id === o.id) : undefined;
+  const kind = o.kind === 'encounter' ? "Velvet's rack" : o.kind === 'board' ? 'Midnight Board' : 'Leave Line';
+  const name = enc ? enc.name : plain(o.label);
   const verb = o.kind === 'encounter' ? 'Take it on' : 'Play';
-  return `<section class="card ah-obj" aria-label="Next objective"><span class="kicker">Next up</span><b>${esc(plain(o.label))}</b><button class="btn btn-primary ah-obj-go" data-act="${objAct(o)}">${icon('play')}${verb}</button></section>`;
+  return `<section class="card ah-obj" aria-label="Next objective"><span class="kicker">Next up · ${kind}</span><b>${esc(name)}</b><button class="btn btn-primary ah-obj-go" data-act="${objAct(o)}">${icon('play')}${verb}</button></section>`;
 }
 
 function lineRow(s: SaveData, l: LeaveLayout, rec: boolean): string {
@@ -100,7 +103,7 @@ function lineRow(s: SaveData, l: LeaveLayout, rec: boolean): string {
   const tries = vs(s).lines[l.id]?.tries ?? 0;
   const reward = left.coins ? `${coinChip(left.coins)}${xpChip(left.xp)}` : `<span class="ah-chip done">${icon('check')}Paid in full</span>`;
   return `<button class="card ah-line${rec ? ' rec' : ''}" data-act="ah-line:${l.id}" aria-label="${esc(l.name)}, ${MED[m]}${rec ? ', recommended next' : ''}">
-    <span class="ah-n tnum" aria-hidden="true">${l.order}</span>
+    <span class="ah-n tnum" aria-hidden="true"><span class="ah-lthumb">${layoutTable(l, m, '')}</span><em>${l.order}</em></span>
     <span class="ah-line-t"><b>${esc(l.name)}${rec ? '<em class="ah-tag">Next</em>' : ''}</b><small>${esc(l.tip)}</small><span class="ah-chips">${reward}</span></span>
     <span class="ah-line-r">${pips(m)}<small class="tnum">${tries ? `${tries} ${tries === 1 ? 'try' : 'tries'}` : 'New'}</small></span></button>`;
 }
@@ -121,13 +124,13 @@ function boardTab(s: SaveData, o: Objective | null): string {
         .map((id, k) => {
           const l = lay(id);
           const hit = o?.kind === 'board' && o.card === c.id && o.slot === k;
-          return `<button class="ah-slot${hit ? ' rec' : ''}" data-act="ah-slot:${c.id}:${k}" aria-label="Slot ${k + 1}: ${esc(l?.name ?? id)}, ${MED[p.slots[k]]}"><small>Slot ${k + 1}</small><b>${esc(l?.name ?? id)}</b>${pips(p.slots[k])}</button>`;
+          return `<button class="ah-slot${hit ? ' rec' : ''}" data-act="ah-slot:${c.id}:${k}" aria-label="Slot ${k + 1}: ${esc(l?.name ?? id)}, ${MED[p.slots[k]]}"><span class="ah-sthumb">${l ? layoutTable(l, p.slots[k], '') : ''}</span><small>Slot ${k + 1}</small><b>${esc(l?.name ?? id)}</b>${pips(p.slots[k])}</button>`;
         })
         .join('');
       const it = c.item ? item(c.item) : undefined;
       const rw = p.done ? `<span class="ah-chip done">${icon('check')}Completed</span>` : `${coinChip(c.coins)}${xpChip(c.xp)}${it ? `<span class="ah-chip">${esc(it.name)}</span>` : ''}`;
-      return `<section class="card ah-card${i === spot ? ' spot' : ''}${p.gold ? ' gold' : ''}" aria-label="${esc(c.name)}">
-        <header><span><b>${esc(c.name)}</b>${i === spot ? '<em class="ah-tag">This week</em>' : ''}${p.gold ? '<em class="ah-tag gold">Gold card</em>' : ''}</span><small class="tnum">${p.cleared}/3 cleared</small></header>
+      return `<section class="card ah-card k${i}${i === spot ? ' spot' : ''}${p.gold ? ' gold' : ''}" aria-label="${esc(c.name)}">
+        <header>${cardGlyph(c.id)}<span class="ah-card-t"><b>${esc(c.name)}</b>${i === spot ? '<em class="ah-tag">This week</em>' : ''}${p.gold ? '<em class="ah-tag gold">Gold card</em>' : ''}</span><small class="tnum">${p.cleared}/3 cleared</small></header>
         <div class="ah-slots">${slots}</div><div class="ah-chips">${rw}</div></section>`;
     })
     .join('');
@@ -136,7 +139,8 @@ function boardTab(s: SaveData, o: Objective | null): string {
 
 function velvetTab(s: SaveData, o: Objective | null): string {
   const stored = s.ext[LIVE_KEY] as { id?: string; live?: LiveMatch } | undefined;
-  const head = `<section class="card ah-velvet"><span class="avatar xl" style="background-image:url('${art('coach_velvet')}')" role="img" aria-label="Velvet"></span><span><b>Velvet</b><small>The house coach who never leaves an easy out.</small></span></section>`;
+  const winCount = vs(s).wins.length;
+  const head = `<section class="card ah-velvet"><span class="ah-stage" role="img" aria-label="Velvet"><span class="ah-portrait" style="background-image:url('${art('coach_velvet')}')"></span><em>Velvet</em></span><span class="ah-velvet-t"><b>Velvet</b><small>The house coach who never leaves an easy out.</small><span class="ah-chip done tnum">${winCount} of ${ENCOUNTERS.length} racks won</span></span></section>`;
   const rows = (ENCOUNTERS as Enc[])
     .map((e) => {
       const open = encounterUnlocked(s, e.id);
@@ -180,6 +184,7 @@ export function hubScreen(app: PluginHost): string {
   const body = ahUi.tab === 'board' ? boardTab(s, o) : ahUi.tab === 'velvet' ? velvetTab(s, o) : linesTab(s, o);
   const n = vs(s).shots.length;
   return `<div class="screen afterhours has-nav"><div class="column">${head}
+    <div class="ah-hero" data-sweep-skip>${hubArt()}</div>
     <p class="ah-sub">Pot the ball. Leave the cue ball somewhere useful.</p>
     ${objectiveCard(s)}
     <div class="tabs ah-tabs" role="tablist" aria-label="After Hours sections">${tabs.map(([t, n2]) => `<button class="tab${ahUi.tab === t ? ' on' : ''}" role="tab" aria-selected="${ahUi.tab === t}" data-act="ah-tab:${t}">${n2}</button>`).join('')}</div>
@@ -307,7 +312,7 @@ function onLineResult(app: PluginHost, l: LeaveLayout, r: SandboxResult): void {
   showStrip(
     app,
     `<div class="ah-strip hud${v.medal ? ` m${v.medal}` : ' miss'}" role="status" aria-live="polite">
-      <div class="as-main">${pips(v.medal, true)}<span class="as-msg">${esc(v.message)}${sub}</span><button class="as-x" data-act="ah-dismiss" aria-label="Hide result"><span aria-hidden="true">&times;</span></button></div>
+      <div class="as-main">${medalDisc(v.medal)}<span class="as-msg">${esc(v.message)}${sub}${medalLadder(v.medal)}</span><button class="as-x" data-act="ah-dismiss" aria-label="Hide result"><span aria-hidden="true">&times;</span></button></div>
       ${itemRows(s, gained(rw, res.cardDone ? bc?.item : undefined, 1))}
       <div class="as-row"><div class="as-chips">${rewardChips(rw)}${res.cardDone ? `<span class="ah-chip best">${esc(bc?.name ?? 'Card')} complete</span>` : ''}${hintBtn}</div><div class="as-btns"><button class="btn ${up ? 'btn-secondary' : 'btn-primary'} btn-sm" data-act="retry">${icon('retry')}Retry</button><button class="btn ${up ? 'btn-primary' : 'btn-secondary'} btn-sm" data-act="ah-next">${nextLabel}${icon('right')}</button></div></div>
     </div>`,
@@ -347,7 +352,7 @@ function sheet(app: PluginHost, name: string, body: string, hud = false): void {
   host.insertAdjacentHTML('beforeend', `<div class="sheet-wrap${hud ? ' hud' : ''}" data-sheet="${name}"><div class="card sheet ah-sheet" role="dialog" aria-modal="true" aria-label="${name}">${body}</div></div>`);
   (host.querySelector(`[data-sheet="${name}"] .btn-primary`) as HTMLElement | null)?.focus({ preventScroll: true });
 }
-const velvetFace = `<span class="avatar xl ah-face" style="background-image:url('${art('coach_velvet')}')" role="img" aria-label="Velvet"></span>`;
+const velvetFace = `<span class="ah-stage ah-face" role="img" aria-label="Velvet"><span class="ah-portrait" style="background-image:url('${art('coach_velvet')}')"></span><em>Velvet</em></span>`;
 
 function openIntro(app: PluginHost, id: string): void {
   const e = encOf(id);
@@ -476,10 +481,8 @@ registerAction('ah-why', (app, [id]) => app.toast(v11BuyBlock(app.data, id) ?? i
 // ---------------------------------------------------------------- Saved Shots
 const rowOf = (c: SavedShot) => c as SavedShot & { id: number };
 function clipThumb(c: SavedShot): string {
-  const dot = (n: number, x: number, y: number) => `<circle cx="${x / 10}" cy="${y / 10}" r="${PHY.R * 0.9}" fill="${n ? (BALL_COLORS[n] ?? '#ddd') : '#f7f3e8'}" stroke="rgba(0,0,0,.4)" stroke-width="2"/>`;
   const w = c.p.find((b) => !b[0]);
-  const z = c.z ? `<circle cx="${c.z[0] / 10}" cy="${c.z[1] / 10}" r="${PHY.R * 1.5}" fill="none" stroke="#ffc45f" stroke-width="5" stroke-dasharray="9 7"/>${w ? `<path d="M${w[1] / 10} ${w[2] / 10}L${c.z[0] / 10} ${c.z[1] / 10}" stroke="#ffc45f" stroke-opacity=".6" stroke-width="3" stroke-dasharray="4 8"/>` : ''}` : '';
-  return `<svg class="ah-thumb" viewBox="0 0 ${PHY.W} ${PHY.H}" role="img" aria-label="Table when you shot, with the amber ring where the white finished"><rect width="${PHY.W}" height="${PHY.H}" rx="14" fill="#14665c"/>${c.p.filter((b) => b[0]).map((b) => dot(b[0], b[1], b[2])).join('')}${z}${w ? dot(0, w[1], w[2]) : ''}</svg>`;
+  return shotTable(c.p.filter((b) => b[0]).map((b) => [b[0], b[1] / 10, b[2] / 10] as [number, number, number]), w ? [w[1] / 10, w[2] / 10] : null, c.z ? [c.z[0] / 10, c.z[1] / 10] : null, 'Table when you shot, with the amber ring where the white finished');
 }
 export function shotsScreen(app: PluginHost): string {
   const s = app.data;
@@ -487,11 +490,11 @@ export function shotsScreen(app: PluginHost): string {
   const cards = [0, 1, 2, 3]
     .map((i) => {
       const c = clips[i];
-      if (!c) return `<section class="card ah-clip empty"><b>Empty slot</b><small class="muted">Open Shot Review after a rack and tap Save Shot.</small></section>`;
+      if (!c) return `<section class="card ah-clip empty"><span class="ah-clip-ghost" aria-hidden="true">${ghostTable()}</span><b>Empty slot ${i + 1}</b><small class="muted">Open Shot Review after a rack and tap Save Shot.</small></section>`;
       const bad = clipProblem(c);
       const k = rowOf(c);
       const pow = c.s[1] / 10;
-      return `<section class="card ah-clip${bad ? ' bad' : ''}" aria-label="Saved shot ${i + 1}">${bad ? '' : clipThumb(c)}<div class="ah-clip-t"><b>${esc(c.l || 'Saved shot')}</b><small class="tnum">${bad ? esc(bad) : `Shot #${k.id} · Power ${Math.round(pow)}% · white ${c.z ? `ended at ${Math.round(c.z[0] / 10)}, ${Math.round(c.z[1] / 10)}` : 'dropped'}`}</small></div>
+      return `<section class="card ah-clip${bad ? ' bad' : ''}" aria-label="Saved shot ${i + 1}">${bad ? '' : `<span class="ah-clip-fr">${clipThumb(c)}<em class="ah-clip-n tnum">${i + 1}/4</em></span>`}<div class="ah-clip-t"><b>${esc(c.l || 'Saved shot')}</b><small class="tnum">${bad ? esc(bad) : `Shot #${k.id} · Power ${Math.round(pow)}% · white ${c.z ? `ended at ${Math.round(c.z[0] / 10)}, ${Math.round(c.z[1] / 10)}` : 'dropped'}`}</small></div>
         <div class="ah-clip-b">${bad ? '' : `<button class="btn btn-primary btn-sm" data-act="ah-try:${k.id}">${icon('play')}Try This Shot</button>`}<button class="btn btn-ghost btn-sm" data-act="ah-del:${k.id}"><span aria-hidden="true">&times;</span>Delete Shot</button></div></section>`;
     })
     .join('');

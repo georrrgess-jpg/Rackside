@@ -12,6 +12,7 @@
  * Nothing here feeds back into the simulation or rules: audio only listens to events.
  */
 import MANIFEST from '../assets/audio/manifest.json';
+import { playStinger, STINGER_SECONDS } from './venue-stinger';
 
 const URLS = import.meta.glob('../assets/audio/**/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 function urlOf(file: string): string | null {
@@ -483,6 +484,18 @@ export class AudioEngine {
   }
   chime(): void {
     this.play('unlock', 0.75, 1, 1);
+  }
+  /** V13: a World Tour room's arrival stinger (synthesized; nothing plays when muted or effects are off) */
+  stinger(venueId: string): void {
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || this.levels.muted || this.levels.sfx <= 0 || !this.fxBus) return;
+    if (!playStinger(c, this.fxBus, venueId)) return;
+    if (!this.duckBus) return;
+    const base = this.context === 'results' ? 0.35 : 1;
+    const t = c.currentTime;
+    this.duckBus.gain.cancelScheduledValues(t);
+    this.duckBus.gain.setTargetAtTime(base * 0.5, t, 0.05);
+    this.duckBus.gain.setTargetAtTime(base, t + STINGER_SECONDS * 0.8, 0.4);
   }
   foul(): void {
     this.play('foul', 0.8, 1, 1);

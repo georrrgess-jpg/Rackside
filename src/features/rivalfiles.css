@@ -174,3 +174,15 @@
   gap: 8px;
   padding-top: 4px;
 }
+
+/* V13: the record reads as "0W · 0L" (plain digits next to their letters), and the profile disclosure says what it holds */
+.rf-wl { display: flex; align-items: baseline; gap: 2px; font-variant-numeric: normal; }
+.rf-wl b { font: 800 20px/1 var(--display); color: var(--cream); }
+.rf-wl i { font: 700 13px/1 var(--ui); font-style: normal; color: var(--lav); margin-right: 3px; }
+.rf-wl span { margin-right: 3px; color: var(--lav-2); }
+.rf-prof summary { gap: 8px; flex-wrap: wrap; }
+.rf-prof summary small { margin-left: auto; font-weight: 500; font-size: 12px; color: var(--lav-2); }
+.rf-prof summary::after { content: ''; width: 8px; height: 8px; border-right: 2px solid var(--lav); border-bottom: 2px solid var(--lav); transform: rotate(45deg); margin-left: 6px; flex: none; }
+.rf-prof[open] summary::after { transform: rotate(225deg); }
+.rf-prof summary::-webkit-details-marker { display: none; }
+.rf-prof summary { list-style: none; }

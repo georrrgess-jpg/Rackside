@@ -3,7 +3,18 @@
  * supported viewport matrix and reports document overflow, clipped text, overlapping controls and
  * undersized tap targets. Screenshots are taken only where something was found.
  *
- * Usage: node scripts/layout-sweep.mjs <url> <outDir> [--screens a,b] [--quick]
+ * Usage: node scripts/layout-sweep.mjs <url> <outDir> [--screens a,b] [--quick] [--core] [--vp=p320x568,l844x390]
+ *        [--fixtures=fresh,mid] [--match] [--sheets]
+ *   --core     the four phone sizes the release gate uses: 320x568, 360x640, 390x844, 844x390
+ *   --match    also visits the in-match HUD (scoreboard, controls) against the longest rival names, both turn states
+ *   --sheets   also opens the cup sheets from Career and checks them as modals
+ *
+ * V13 systematic overlap guard (all kinds below are reported per screen state):
+ *   text-overlap         two text elements whose visible text boxes intersect, with both on top at the overlap (a badge
+ *                        sitting on a name, wrapped values dropping under labels). [data-sweep-layered] opts out.
+ *   bar-covers-viewport  a fixed or sticky bar that covers more than 12% of the viewport (reserve space or make it static)
+ *   ellipsis-short       a short label (<= 14 chars: a name, a tag) clipped by an ellipsis, even when it has a title,
+ *                        because a title does not exist on touch. [data-ellipsis-ok] opts out.
  * Exit code 0 always; read <outDir>/report.json (and report.md).
  *
  * Exceptions are narrow and explicit: elements (or ancestors) with [data-sweep-skip] are decorative
@@ -17,10 +28,16 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 const [url = 'http://localhost:4173/', out = 'sweep-out'] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const argScreens = process.argv.find((a) => a.startsWith('--screens='))?.split('=')[1];
 const quick = process.argv.includes('--quick');
+const core = process.argv.includes('--core');
+const argVp = process.argv.find((a) => a.startsWith('--vp='))?.split('=')[1]?.split(',');
+const argFx = process.argv.find((a) => a.startsWith('--fixtures='))?.split('=')[1]?.split(',');
+const doMatch = process.argv.includes('--match');
+const doSheets = process.argv.includes('--sheets');
 mkdirSync(out, { recursive: true });
 
 const VIEWPORTS = [
   { name: 'p320x568', w: 320, h: 568 },
+  { name: 'p360x640', w: 360, h: 640 },
   { name: 'p390x664', w: 390, h: 664 },
   { name: 'p390x844', w: 390, h: 844 },
   { name: 'p430x932', w: 430, h: 932 },
@@ -31,7 +48,9 @@ const VIEWPORTS = [
   { name: 'z150-1280', w: 853, h: 533, dpr: 1.5 },
   { name: 'z200-1280', w: 640, h: 400, dpr: 2 },
 ];
-const DEFAULT_SCREENS = ['home', 'career', 'academy', 'club', 'settings', 'results', 'nights', 'ranked', 'workshop', 'studio', 'tours', 'breaklab', 'versus', 'story', 'shop'];
+const DEFAULT_SCREENS = ['home', 'career', 'academy', 'club', 'settings', 'results', 'nights', 'ranked', 'workshop', 'studio', 'tours', 'breaklab', 'versus', 'story', 'shop', 'afterhours', 'ah-shots'];
+/** rivals with the longest names and the longest role lines, used by the --match HUD pass */
+const HUD_RIVALS = ['delphine', 'leander', 'octavia', 'vesper'];
 const SCREENS = argScreens ? argScreens.split(',') : DEFAULT_SCREENS;
 
 /** save fixtures, applied on top of the game's own fresh save */
@@ -72,7 +91,10 @@ const CHECK = () => {
     return r;
   };
   const skip = (el) => {
-    if (el.closest('[data-sweep-skip], canvas, svg, .match, [aria-hidden="true"], .sr-only')) return true;
+    if (el.closest('[data-sweep-skip], canvas, svg, [aria-hidden="true"], .sr-only')) return true;
+    // the match is a canvas game: only its HUD rows (scoreboard, controls) are swept, and only in the --match pass
+    const inMatch = el.closest('.match');
+    if (inMatch && !(window.__sweepMatch && el.closest('.mt-top, .ctrl'))) return true;
     // content of a collapsed <details> is not rendered for the player (its summary is)
     const d = el.closest('details:not([open])');
     return !!d && !el.closest('summary');
@@ -94,7 +116,11 @@ const CHECK = () => {
     const hidesY = ['hidden', 'clip'].includes(cs.overflowY);
     const ell = cs.textOverflow === 'ellipsis';
     if (hidesX && el.scrollWidth > el.clientWidth + 1) {
-      if (ell && (el.title || el.getAttribute('aria-label') || el.closest('[title]'))) continue;
+      if (ell && (el.title || el.getAttribute('aria-label') || el.closest('[title]'))) {
+        // a title is not reachable by touch: a short label (a name, a tag) must fit outright
+        if (!el.closest('[data-ellipsis-ok]') && el.textContent.trim().length <= 14) issues.push({ kind: 'ellipsis-short', el: path(el), text: label(el) });
+        continue;
+      }
       issues.push({ kind: ell ? 'ellipsis-no-full-label' : 'clipped-x', el: path(el), text: label(el) });
     } else if (hidesY && el.scrollHeight > el.clientHeight + 2 && cs.webkitLineClamp === 'none') issues.push({ kind: 'clipped-y', el: path(el), text: label(el) });
     // text running off the viewport edge (content of a horizontal scroller is reachable by scrolling it)
@@ -165,14 +191,80 @@ const CHECK = () => {
       if (bar && !el.contains(top) && bar.getBoundingClientRect().top > innerHeight / 2 && r.bottom > bar.getBoundingClientRect().top + 4) issues.push({ kind: 'covered-at-end', el: path(el), text: label(el) });
     }
   }
+  // ---- V13 overlap guard -------------------------------------------------------------------------
+  // (1) text-overlap: the visible box of each text element (its text range, cut by every clipping ancestor and the
+  // viewport); two that intersect while both are on top at the overlap are a collision.
+  const clipTo = (el, r) => {
+    let l = r.left, t = r.top, rr = r.right, b = r.bottom;
+    for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
+      const c = getComputedStyle(e);
+      if (c.overflowX !== 'visible' || c.overflowY !== 'visible') {
+        const q = e.getBoundingClientRect();
+        if (c.overflowX !== 'visible') { l = Math.max(l, q.left); rr = Math.min(rr, q.right); }
+        if (c.overflowY !== 'visible') { t = Math.max(t, q.top); b = Math.min(b, q.bottom); }
+      }
+    }
+    l = Math.max(l, 0); t = Math.max(t, 0); rr = Math.min(rr, innerWidth); b = Math.min(b, innerHeight);
+    return rr - l > 1 && b - t > 1 ? { left: l, top: t, right: rr, bottom: b } : null;
+  };
+  const texts = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (skip(el) || (modal && !modal.contains(el))) continue;
+    const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!own.length || !vis(el)) continue;
+    const rg = document.createRange();
+    rg.setStartBefore(own[0]);
+    rg.setEndAfter(own[own.length - 1]);
+    const tr = rg.getBoundingClientRect();
+    if (tr.width < 2 || tr.height < 2) continue;
+    const box = clipTo(el, tr);
+    if (box) texts.push({ el, box });
+  }
+  const seenPair = new Set();
+  for (let i = 0; i < texts.length; i++) {
+    for (let j = i + 1; j < texts.length; j++) {
+      const a = texts[i], b = texts[j];
+      if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      if (a.el.closest('[data-sweep-layered]') || b.el.closest('[data-sweep-layered]')) continue;
+      const ix = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+      const iy = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+      if (ix <= 2 || iy <= 3) continue;
+      const small = Math.min((a.box.right - a.box.left) * (a.box.bottom - a.box.top), (b.box.right - b.box.left) * (b.box.bottom - b.box.top));
+      if ((ix * iy) / small < 0.12) continue;
+      const cx = (Math.max(a.box.left, b.box.left) + Math.min(a.box.right, b.box.right)) / 2;
+      const cy = (Math.max(a.box.top, b.box.top) + Math.min(a.box.bottom, b.box.bottom)) / 2;
+      const top = document.elementFromPoint(cx, cy);
+      // something else (a sheet, a toast) is on top of both: not their collision
+      if (!top || !(a.el.contains(top) || b.el.contains(top) || top.contains(a.el) || top.contains(b.el))) continue;
+      const key = path(a.el) + '|' + path(b.el);
+      if (seenPair.has(key)) continue;
+      seenPair.add(key);
+      issues.push({ kind: 'text-overlap', el: path(a.el), text: `${label(a.el)} ↔ ${label(b.el)} (${Math.round(ix)}x${Math.round(iy)}px)` });
+    }
+  }
+  // (2) bars: a fixed or sticky element covering more than 12% of the viewport hides what the player needs
+  const vpArea = innerWidth * innerHeight;
+  for (const el of document.querySelectorAll('body *')) {
+    const cs = getComputedStyle(el);
+    if (cs.position !== 'fixed' && cs.position !== 'sticky') continue;
+    if (el.id === 'app' || el.matches('[aria-modal], .sheet-wrap, .title-screen, .match, .rotate-card, [data-sweep-skip]') || el.closest('[aria-modal], .sheet-wrap, .title-screen')) continue;
+    if (el.querySelector('.screen, .match')) continue;
+    const r = vis(el);
+    if (!r || !(el.textContent.trim() || el.querySelector('button, svg, img'))) continue;
+    const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
+    const h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+    if (w > 0 && h > 0 && (w * h) / vpArea > 0.12) issues.push({ kind: 'bar-covers-viewport', el: path(el), text: `${Math.round(((w * h) / vpArea) * 100)}% of the viewport (${Math.round(w)}x${Math.round(h)})` });
+  }
   return issues;
 };
 
 const browser = await chromium.launch();
 const report = [];
 let shots = 0;
-for (const vp of quick ? VIEWPORTS.filter((v) => ['p320x568', 'p390x844', 'l844x390'].includes(v.name)) : VIEWPORTS) {
+const wantVp = argVp ?? (core ? ['p320x568', 'p360x640', 'p390x844', 'l844x390'] : quick ? ['p320x568', 'p390x844', 'l844x390'] : null);
+for (const vp of wantVp ? VIEWPORTS.filter((v) => wantVp.includes(v.name)) : VIEWPORTS) {
   for (const [fx, make] of Object.entries(FIXTURES)) {
+    if (argFx && !argFx.includes(fx)) continue;
     const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: vp.dpr ?? 1, hasTouch: vp.w < 900, reducedMotion: 'reduce' });
     const page = await ctx.newPage();
     const errors = [];
@@ -267,6 +359,62 @@ for (const vp of quick ? VIEWPORTS.filter((v) => ['p320x568', 'p390x844', 'l844x
         await page.screenshot({ path: `${out}/${vp.name}-${fx}-${sc}.jpg`, quality: 60, type: 'jpeg' });
       }
       errors.length = 0;
+    }
+    // sheets: the cup sheet of every cup, opened from Career and checked as a modal
+    if (doSheets) {
+      await page.evaluate(() => window.__rackside.app.go('career'));
+      await page.waitForTimeout(400);
+      const n = await page.evaluate(() => document.querySelectorAll('[data-act^="cup:"]').length);
+      for (let k = 0; k < n; k++) {
+        const opened = await page.evaluate((k) => {
+          document.querySelector('[data-sheet]')?.remove();
+          const b = document.querySelectorAll('[data-act^="cup:"]')[k];
+          if (!b) return false;
+          b.click();
+          return !!document.querySelector('[data-sheet="cup"]');
+        }, k);
+        if (!opened) continue;
+        await page.waitForTimeout(250);
+        const found = await page.evaluate(CHECK);
+        report.push({ viewport: vp.name, fixture: fx, screen: `cup-sheet#${k}`, issues: found, errors: [...errors] });
+        if (found.length && shots < 120) {
+          shots++;
+          await page.screenshot({ path: `${out}/${vp.name}-${fx}-cup-sheet-${k}.jpg`, quality: 60, type: 'jpeg' });
+        }
+      }
+      await page.evaluate(() => document.querySelector('[data-sheet]')?.remove());
+    }
+    // match HUD: the scoreboard and controls against the longest rival names, in both turn states
+    if (doMatch) {
+      for (const rv of HUD_RIVALS) {
+        for (const hand of ['right', 'left']) {
+          const ok = await page.evaluate(([rv, hand]) => {
+            const a = window.__rackside.app;
+            a.data.settings.hand = hand;
+            try { a.startMatch({ mode: 'quick', rivalId: rv }); return true; } catch { return false; }
+          }, [rv, hand]);
+          if (!ok) continue;
+          await page.waitForTimeout(500);
+          await page.click('.ci-go', { timeout: 1500 }).catch(() => {});
+          await page.waitForTimeout(300);
+          const found = [];
+          for (const them of [false, true]) {
+            // the widest badge state: the rival's turn
+            await page.evaluate((them) => {
+              window.__sweepMatch = true;
+              const t = document.querySelector('.turn-badge');
+              if (t && them) { t.innerHTML = '<span class="tb-l">Their turn</span><span class="tb-s">Them</span>'; }
+            }, them);
+            for (const i of await page.evaluate(CHECK)) if (!found.some((f) => f.kind === i.kind && f.el === i.el && f.text === i.text)) found.push(i);
+          }
+          await page.evaluate(() => { window.__sweepMatch = false; });
+          report.push({ viewport: vp.name, fixture: fx, screen: `match-hud:${rv}:${hand}`, issues: found, errors: [...errors] });
+          if (found.length && shots < 120) {
+            shots++;
+            await page.screenshot({ path: `${out}/${vp.name}-${fx}-match-${rv}-${hand}.jpg`, quality: 60, type: 'jpeg' });
+          }
+        }
+      }
     }
     await ctx.close();
   }

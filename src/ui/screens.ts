@@ -18,12 +18,14 @@ import { menuBusy } from './fx';
 import { slot } from './plugins';
 import { BALL_COLORS } from '../render/balls';
 import { DAILY, chestReady, chestCoins, questText } from '../game/daily';
-import { weeklyView } from '../game/v12-quests';
-import { QDEFS, QCOLOR, qIcon, chestSvg } from './quest-icons';
+import { weeklyView, streakDots, chestDrop } from '../game/v12-quests';
+import { CHEST_TIER } from '../game/chapters-v13';
+import { QDEFS, QCOLOR, TIER_COL, qIcon, chestSvg, flameSvg, type QTier } from './quest-icons';
 import { bakeTable, weaveTile } from '../render/table';
 import './flow.css';
 import './home.css';
 import { nextObjective } from '../game/story';
+import { rivalTags, RIVAL_TAGS } from '../features/rivalfiles';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -280,7 +282,7 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
       : oa !== 'quick'
         ? `<button class="btn btn-ghost btn-sm" data-act="quick">${icon('play')}Quick rack</button>`
         : '';
-  const upNext = `<section class="card up-next" aria-label="Up next"><span class="un-art" aria-hidden="true">${heroArt()}</span>${pic}<div class="un-text"><span class="kicker">${esc(kicker)}</span><b class="un-title">${esc(title)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</div>${badge}<button class="btn btn-primary btn-lg is-hero" data-act="${esc(act)}">${esc(label)} ${icon('play')}</button>${alt ? `<div class="un-more">${alt}</div>` : ''}</section>`;
+  const upNext = `<section class="card up-next" aria-label="Up next"><span class="un-art" aria-hidden="true">${heroArt()}</span>${pic}<div class="un-text"><span class="kicker" title="${esc(kicker)}">${esc(kicker)}</span><b class="un-title">${esc(title)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</div>${badge}<button class="btn btn-primary btn-lg is-hero" data-act="${esc(act)}">${esc(label)} ${icon('play')}</button>${alt ? `<div class="un-more">${alt}</div>` : ''}</section>`;
   // Progress: next venue bar and the pinned goal on one card
   const nv = lv.nextVenue;
   const objective = nv
@@ -353,13 +355,21 @@ export function todayStrip(s: SaveData): string {
       return `<button class="td-ring${q.claimed ? ' done' : rdy ? ' ready' : ''}" style="color:${QCOLOR[q.kind]}" data-act="${rdy ? `qs-claim:${i}` : 'nav:quests'}" aria-label="${esc(questText(q))}: ${state}"><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${(94.2 * pct).toFixed(1)} 94.2"/></svg>${inner}</button>`;
     })
     .join('');
-  const chest = `<button class="td-chest${d.chest ? ' opened' : ready ? ' ready' : ''}" data-act="${!d.chest && ready ? 'qs-chest' : 'nav:quests'}" aria-label="${d.chest ? 'Chest opened. Come back tomorrow' : ready ? 'Open the daily chest' : `Daily chest: ${claimed} of 3 quests claimed`}">${chestSvg('', d.chest)}</button>`;
+  // the chest glows in the rarity of the cosmetic it holds today (coin gold when it holds none)
+  const drop = ready ? chestDrop(s, d.day) : null;
+  const rc = drop ? TIER_COL[(CHEST_TIER[drop] ?? 'rare') as QTier] : '#ffc45f';
+  const chest = `<button class="td-chest${d.chest ? ' opened' : ready ? ' ready' : ''}" style="--rc:${rc}" data-act="${!d.chest && ready ? 'qs-chest' : 'nav:quests'}" aria-label="${d.chest ? 'Chest opened. Come back tomorrow' : ready ? `Open the daily chest${drop ? ': a cosmetic is inside' : ''}` : `Daily chest: ${claimed} of 3 quests claimed`}"><i class="qs-rays"></i>${chestSvg('', d.chest)}</button>`;
+  // the foot: the last seven days and the weekly track
+  const dots = streakDots(s, d.day);
+  const doneDays = dots.filter((x) => x.state === 'done').length;
+  const days = `<span class="td-days" role="img" aria-label="Last seven days: ${doneDays} with a quest claimed">${flameSvg('td-fl', d.streak > 0)}${dots.map((x) => `<i class="${x.state === 'done' ? 'on' : ''}${x.now ? ' now' : ''}"></i>`).join('')}</span>`;
+  const wk = `<span class="td-week" role="img" aria-label="Weekly challenge: ${w.claimedN} of 3 goals claimed${w.bonusClaimed ? ', bonus claimed' : ''}">Weekly<span class="wk">${w.goals.map((x) => `<i class="${x.claimed ? 'on' : x.ready || x.g.progress > 0 ? 'part' : ''}"></i>`).join('')}</span>${w.bonusClaimed ? icon('star') : ''}</span>`;
   const sub = waiting
     ? `<span class="td-ready">${waiting} to claim</span>`
     : d.streak
-      ? `${icon('flame')}<span class="tnum">${d.streak}</span>-day streak`
-      : `<span class="td-weekly">Weekly ${w.claimedN}/3</span>`;
-  return `<section class="card today td2${waiting ? ' hot' : ''}" aria-label="Today">${QDEFS}<button class="td-head" data-act="nav:quests" aria-label="Open Quests: ${claimed} of 3 quests claimed${waiting ? `, ${waiting} to claim` : ''}"><span class="kicker">Today</span><b class="tnum">${claimed}/3 quests</b><small>${sub}</small></button><div class="td-rings">${rings}</div>${chest}</section>`;
+      ? `${icon('flame')}<span class="tnum">${d.streak}-day streak</span>`
+      : `<span class="td-weekly">Start a streak</span>`;
+  return `<section class="card today td2${waiting ? ' hot' : ''}" aria-label="Today">${QDEFS}<i class="td-fx" aria-hidden="true"></i><button class="td-head" data-act="nav:quests" aria-label="Open Quests: ${claimed} of 3 quests claimed${waiting ? `, ${waiting} to claim` : ''}"><span class="kicker">Today</span><b class="tnum">${claimed}/3 quests</b><small>${sub}</small></button><div class="td-rings">${rings}</div>${chest}<div class="td-foot">${days}${wk}</div></section>`;
 }
 
 /** the Today strip's sheet: the three quests and the chest in full */
@@ -396,6 +406,11 @@ export function dailyCard(s: SaveData): string {
 }
 
 // ---------------------------------------------------------------- career
+/** what kind of habit a Rival File tag describes: attack (amber), defence (turquoise) or position and precision (lavender) */
+const TAG_KIND: Record<string, 'atk' | 'def' | 'pos'> = {
+  combos: 'atk', breakouts: 'atk', banks: 'atk', break: 'atk', 'firm-speed': 'atk', cuts: 'atk', follow: 'atk',
+  traps: 'def', safeties: 'def', kicks: 'def', 'two-way': 'def', 'no-banks': 'def', 'soft-speed': 'def', 'loose-leaves': 'def',
+};
 /** venue shown by the last Career render (read by Career slots, which only receive the save) */
 export let careerVenueId = 'neighborhood';
 /** the last Career render asked to show where the next venue sits (read by the venue picker) */
@@ -411,14 +426,16 @@ export function careerScreen(s: SaveData, ui: CareerUi): string {
       const beaten = (s.rivalWins[id] ?? 0) > 0;
       const sel = ui.rival === id;
       const reward = r.reward ? item(r.reward)! : null;
-      const traits = (r.traits ?? [r.tag]).slice(0, 2).map((t) => `<span class="trait">${esc(t)}</span>`).join('');
+      // V13: style tags (the Rival File's own labels), tinted by what kind of habit they describe
+      const tagIds = rivalTags(r).slice(0, sel ? 3 : 2);
+      const traits = tagIds.map((t) => `<span class="trait tg-${TAG_KIND[t] ?? 'pos'}">${esc(RIVAL_TAGS[t]?.label ?? t)}</span>`).join('');
       // V8 Rival Files: the selected card carries a Rival File button (a sibling: buttons cannot nest)
       if (sel) return `<div class="rc-wrap">${rivalCard(true)}<button class="btn btn-secondary btn-sm rf-open" data-sweep-layered data-act="rf-open:${id}" aria-label="Rival File: ${esc(r.name)}">${icon('info')}Rival File</button></div>`;
       return rivalCard(false);
       function rivalCard(sel: boolean): string {
       return `<button class="rival-card${sel ? ' sel' : ''}" data-act="rival:${id}" aria-pressed="${sel}">
         <span class="avatar lg" style="background-image:url('${art(r.portrait)}')"></span>
-        <span class="rc-body"><span class="rc-name">${esc(r.name)}${beaten ? `<span class="chip open sm">${icon('check')}Beaten</span>` : `<span class="chip gold sm">New</span>`}</span><span class="traits">${traits}</span>
+        <span class="rc-body"><span class="rc-name">${esc(r.name)}${beaten ? `<span class="chip open sm">${icon('check')}Beaten</span>` : `<span class="chip gold sm">New</span>`}</span><span class="rc-role">${esc(r.tag)}</span><span class="traits">${traits}</span>
         ${sel ? `<span class="muted small">${esc(r.style)}</span>${reward ? `<span class="reward-line">${s.owned.includes(reward.id) ? 'Earned' : 'First win'}: ${esc(reward.name)} cue</span>` : ''}` : ''}</span>
         <span class="chev">${icon('right')}</span>
       </button>`;
@@ -974,7 +991,7 @@ export function cupSheet(s: SaveData, cupId: string): string {
   return `<div class="sheet-wrap" data-sheet="cup"><div class="card sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
     <h2>${esc(c.name)}</h2>
     <div class="versus"><div class="side"><span class="avatar" style="background-image:url('${art('avatar_player')}')"></span><span class="name">You</span></div><span class="vs-badge">VS</span><div class="side r"><span class="avatar" style="background-image:url('${art(opp.portrait)}')"></span><span class="name">${esc(opp.name)}</span></div></div>
-    <ul class="terms"><li><b>Format</b> ${esc(cupFormat(c.id))}</li><li><b>Guide</b> ${c.guideMax === 'full' ? 'Any' : c.guideMax === 'short' ? 'Short at most' : 'Pro only (aim line)'}</li><li><b>Clock</b> ${c.clock ? `${c.clock} s per shot` : 'None'}</li><li><b>Entry</b> Free. Each finished rack pays the normal award.</li><li><b>Title</b> ${esc(c.trophyName)} trophy + ${ECONOMY.cupFirstBonus} coins the first time${s.cupsWon.includes(c.id) ? ' (already won)' : ''}</li></ul>
+    <ul class="terms"><li><b>Format</b><span>${esc(cupFormat(c.id))}</span></li><li><b>Guide</b><span>${c.guideMax === 'full' ? 'Any' : c.guideMax === 'short' ? 'Short at most' : 'Pro only (aim line)'}</span></li><li><b>Clock</b><span>${c.clock ? `${c.clock} s per shot` : 'None'}</span></li><li><b>Entry</b><span>Free. Each finished rack pays the normal award.</span></li><li><b>Title</b><span>${esc(c.trophyName)} and ${ECONOMY.cupFirstBonus} coins the first time${s.cupsWon.includes(c.id) ? ' (already won)' : ''}</span></li></ul>
     ${other ? `<p class="muted small warn">Starting this cup ends your ${esc(other.name)} run. Racks already played keep their awards.</p>` : ''}
     <button class="btn btn-primary" data-act="cup-start:${c.id}">${run ? `Resume · ${run.stage && c.stages.length > 1 ? 'final ' : ''}${run.wins}–${run.losses}` : 'Enter cup'}</button>
     <button class="btn btn-ghost" data-act="close-sheet">Not now</button>

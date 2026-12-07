@@ -388,11 +388,11 @@ export function rivalFileSheet(s: SaveData, id: string): string {
       <span><span class="kicker">Rival File · ${esc(v.name)}</span><h2 id="rf-title">${esc(r.name)}</h2><span class="rf-str"><span class="chip sm">${esc(strengthLabel(r.ai))}</span><span class="muted small tnum">Venue tier ${vt.tier} of ${vt.of}</span></span></span>
     </header>
     <section class="rf-sec" aria-label="Tendencies"><h3 class="kicker">Tendencies</h3><ul class="rf-tags">${tagRows}</ul>
-      <details class="rf-prof"><summary>Profile numbers</summary><ul>${prof}</ul><p class="muted small">Fixed style numbers. Physics and rules are the same for everyone.</p></details></section>
+      <details class="rf-prof"><summary><span>Profile numbers</span><small>How this rival is tuned</small></summary><ul>${prof}</ul><p class="muted small">Fixed style numbers. Physics and rules are the same for everyone.</p></details></section>
     <section class="rf-sec" aria-label="Counter"><h3 class="kicker">How to beat ${esc(r.name)}</h3><p>${esc(RIVAL_TAGS[primary].counter)}</p>${drillHtml}</section>
     ${reward}
     <section class="rf-sec" aria-label="Records"><h3 class="kicker">Records</h3>
-      <dl class="rf-rec"><div><dt>First eligible win</dt><dd>${esc(rv.firstWin)}</dd></div><div><dt>Recorded ${esc(rv.recorded.toLowerCase())}</dt><dd class="tnum">${rv.w} W · ${rv.l} L</dd></div></dl>
+      <dl class="rf-rec"><div><dt>First eligible win</dt><dd>${esc(rv.firstWin)}</dd></div><div><dt>Recorded ${esc(rv.recorded.toLowerCase())}</dt><dd class="rf-wl"><b>${rv.w}</b><i>W</i><span aria-hidden="true">·</span><b>${rv.l}</b><i>L</i></dd></div></dl>
       ${recentStrip(rv.recent)}
       ${rv.note ? `<p class="muted small rf-note">${esc(rv.note)}</p>` : ''}
     </section>

@@ -19,10 +19,30 @@
  */
 
 /** every forearm inlay pattern `cueMarkup` draws (anything else falls back to the classic four-point inlay) */
-export const CUE_PATTERNS = ['bands', 'rings', 'stripe', 'diamond', 'mosaic', 'circuit', 'leaf', 'chevron', 'dots', 'wave', 'crown', 'shield', 'grain', 'score', 'relay', 'pennant', 'pin', 'marquee', 'frames', 'kiln', 'rivet', 'tile', 'key', 'postcard', 'slash', 'slate', 'growth', 'crest', 'vein', 'sequence', 'deck', 'flags', 'route', 'velvet', 'deco', 'eight', 'bubbles', 'harlequin', 'lightning', 'scales', 'ladder', 'orbit', 'barcode', 'pixel', 'helix'] as const;
+export const CUE_PATTERNS = ['bands', 'rings', 'stripe', 'diamond', 'mosaic', 'circuit', 'leaf', 'chevron', 'dots', 'wave', 'crown', 'shield', 'grain', 'score', 'relay', 'pennant', 'pin', 'marquee', 'frames', 'kiln', 'rivet', 'tile', 'key', 'postcard', 'slash', 'slate', 'growth', 'crest', 'vein', 'sequence', 'deck', 'flags', 'route', 'velvet', 'deco', 'eight', 'bubbles', 'harlequin', 'lightning', 'scales', 'ladder', 'orbit', 'barcode', 'pixel', 'helix', 'rose', 'chain', 'piano', 'compass'] as const;
 export const V12_CUE_PATTERNS = ['harlequin', 'lightning', 'scales', 'ladder', 'orbit', 'barcode', 'pixel', 'helix'] as const;
 export const V12_CUE_MATS = ['flame', 'rosewood'] as const;
 export const V12_CUE_GRIPS = ['cork', 'braid'] as const;
+/** V13: inlays rose, chain, piano and compass; butt material `opal`; wrap `gator` */
+export const V13_CUE_PATTERNS = ['rose', 'chain', 'piano', 'compass'] as const;
+export const V13_CUE_MATS = ['opal'] as const;
+export const V13_CUE_GRIPS = ['gator'] as const;
+/** inlays that get an ink underlay and bolder strokes (the V12 and V13 motifs are fine line work that vanishes at match scale) */
+const INK_PATTERNS = new Set<string>([...V12_CUE_PATTERNS, ...V13_CUE_PATTERNS]);
+const INK = '#07050a';
+/**
+ * A dark outline copy of an inlay: every shape redrawn in ink with a wider stroke, to sit under the real inlay.
+ * Light-on-dark and dark-on-light inlays both gain an edge, which is what keeps them readable on a 6 px forearm.
+ */
+function inkUnder(deco: string): string {
+  return deco.replace(/<(path|rect|circle|ellipse)\b([^>]*?)\/>/g, (_m, tag: string, attrs: string) => {
+    const none = /fill="none"/.test(attrs);
+    const sw = /stroke-width="([\d.]+)"/.exec(attrs);
+    const w = none ? (sw ? Number(sw[1]) : 1) + 1.3 : 1;
+    const keep = attrs.replace(/\s(fill|stroke|stroke-width|opacity|fill-opacity|stroke-opacity|stroke-linejoin|stroke-dasharray)="[^"]*"/g, '');
+    return `<${tag}${keep} fill="${none ? 'none' : INK}" stroke="${INK}" stroke-width="${w.toFixed(2)}" stroke-opacity="${none ? '.6' : '.75'}" stroke-linejoin="round"/>`;
+  });
+}
 
 export interface CueColors {
   butt: string;
@@ -634,6 +654,88 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
       }
       break;
     }
+    case 'rose': {
+      // rose window: a spoked wheel at the centre with petal beads, a clover roundel at each end, joined by beaded rails
+      const cx = at(0.5);
+      const h = half(cx);
+      const R = h * 0.86;
+      deco += `<circle cx="${r2(cx)}" cy="${r2(y)}" r="${r2(R)}" fill="none" stroke="${c.accent}" stroke-width="1"/><circle cx="${r2(cx)}" cy="${r2(y)}" r="${r2(R * 0.4)}" fill="${a2}" stroke="${c.accent}" stroke-width=".6"/>`;
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        deco += `<path d="M${r2(cx + Math.cos(a) * R * 0.4)} ${r2(y + Math.sin(a) * R * 0.4)}L${r2(cx + Math.cos(a) * R)} ${r2(y + Math.sin(a) * R)}" stroke="${c.accent}" stroke-width=".8" fill="none"/>`;
+        const b = a + Math.PI / 8;
+        deco += `<circle cx="${r2(cx + Math.cos(b) * R * 0.7)}" cy="${r2(y + Math.sin(b) * R * 0.7)}" r="${r2(R * 0.13)}" fill="${i % 2 ? a2 : c.accent}"/>`;
+      }
+      for (const k of [0.13, 0.87]) {
+        const x = at(k);
+        const hh = half(x) * 0.5;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) deco += `<circle cx="${r2(x + dx * hh * 0.5)}" cy="${r2(y + dy * hh * 0.5)}" r="${r2(hh * 0.42)}" fill="${dx ? c.accent : a2}"/>`;
+      }
+      for (const s of [-1, 1]) for (let i = 0; i < 6; i++) {
+        const k = i < 3 ? 0.22 + i * 0.07 : 0.64 + (i - 3) * 0.07;
+        const x = at(k);
+        deco += `<circle cx="${r2(x)}" cy="${r2(y + s * half(x) * 0.62)}" r=".8" fill="${i % 2 ? a2 : c.accent}"/>`;
+      }
+      break;
+    }
+    case 'chain': {
+      // interlocked links: open rings and edge-on links alternate along the forearm
+      const n = 7;
+      const h = half(fa0);
+      const step = fl / (n + 0.4);
+      for (let i = 0; i < n; i++) {
+        const x = at((i + 0.7) / (n + 0.4));
+        const hh = half(x) * 0.78;
+        if (i % 2 === 0) deco += `<ellipse cx="${r2(x)}" cy="${r2(y)}" rx="${r2(step * 0.82)}" ry="${r2(hh)}" fill="none" stroke="${c.accent}" stroke-width="1.7"/>`;
+      }
+      for (let i = 0; i < n; i++) {
+        const x = at((i + 0.7) / (n + 0.4));
+        const hh = half(x) * 0.78;
+        if (i % 2 === 1) deco += `<rect x="${r2(x - step * 0.3)}" y="${r2(y - hh * 0.92)}" width="${r2(step * 0.6)}" height="${r2(hh * 1.84)}" rx="${r2(step * 0.3)}" fill="${a2}" stroke="${shadeHex(c.accent, 0.55)}" stroke-width=".7"/><path d="M${r2(x)} ${r2(y - hh * 0.6)}L${r2(x)} ${r2(y + hh * 0.6)}" stroke="${shadeHex(a2, 0.5)}" stroke-width=".6"/>`;
+      }
+      deco += `<path d="M${r2(fa0)} ${r2(y)}L${r2(at(0.04))} ${r2(y)}M${r2(at(0.96))} ${r2(y)}L${r2(fa1)} ${r2(y)}" stroke="${c.accent}" stroke-width="1.2" fill="none"/>`;
+      void h;
+      break;
+    }
+    case 'piano': {
+      // a run of ivory keys with the black keys in their groups of two and three
+      const nk = 14;
+      const kw = fl / nk;
+      const ky = (x: number) => half(x) * 0.9;
+      for (let i = 0; i < nk; i++) {
+        const x = at(i / nk);
+        deco += `<rect x="${r2(x + 0.15)}" y="${r2(y - ky(x))}" width="${r2(kw - 0.3)}" height="${r2(ky(x) * 2)}" fill="${c.accent}" stroke="${shadeHex(c.accent, 0.5)}" stroke-width=".4"/>`;
+      }
+      // black keys sit on the joins after keys 0,1 | 3,4,5 | 7,8 | 10,11,12 (a C-major octave pattern, repeated)
+      for (const i of [0, 1, 3, 4, 5, 7, 8, 10, 11, 12]) {
+        const x = at((i + 1) / nk);
+        deco += `<rect x="${r2(x - kw * 0.3)}" y="${r2(y - ky(x))}" width="${r2(kw * 0.6)}" height="${r2(ky(x) * 1.15)}" rx=".5" fill="${a2}"/>`;
+      }
+      break;
+    }
+    case 'compass': {
+      // a compass rose: an eight-point star in a ring at the centre, a graduated scale running out to a pointer on each side
+      const cx = at(0.5);
+      const h = half(cx);
+      const R = h * 0.88;
+      deco += `<circle cx="${r2(cx)}" cy="${r2(y)}" r="${r2(R)}" fill="none" stroke="${c.accent}" stroke-width=".9"/>`;
+      const star = (len: number, w: number, a: number, fill: string) => `<path d="M${r2(cx + Math.cos(a) * len)} ${r2(y + Math.sin(a) * len)}L${r2(cx + Math.cos(a + Math.PI / 2) * w)} ${r2(y + Math.sin(a + Math.PI / 2) * w)}L${r2(cx - Math.cos(a) * len)} ${r2(y - Math.sin(a) * len)}L${r2(cx + Math.cos(a - Math.PI / 2) * w)} ${r2(y + Math.sin(a - Math.PI / 2) * w)}Z" fill="${fill}"/>`;
+      deco += star(R * 1.0, R * 0.2, Math.PI / 4, a2) + star(R * 1.0, R * 0.2, -Math.PI / 4, a2) + star(R * 1.05, R * 0.24, 0, c.accent) + star(R * 1.05, R * 0.24, Math.PI / 2, c.accent);
+      deco += `<circle cx="${r2(cx)}" cy="${r2(y)}" r="${r2(R * 0.14)}" fill="${a2}"/>`;
+      for (const s of [-1, 1]) {
+        const x0 = cx + s * R * 1.25;
+        const x1 = s < 0 ? fa0 + 3 : fa1 - 3;
+        deco += `<path d="M${r2(x0)} ${r2(y)}L${r2(x1)} ${r2(y)}" stroke="${c.accent}" stroke-width=".7"/>`;
+        const nt = 8;
+        for (let i = 1; i <= nt; i++) {
+          const x = x0 + ((x1 - x0) * i) / nt;
+          const tl = (i % 4 === 0 ? 0.62 : i % 2 === 0 ? 0.42 : 0.26) * half(x);
+          deco += `<path d="M${r2(x)} ${r2(y - tl)}L${r2(x)} ${r2(y + tl)}" stroke="${i % 4 === 0 ? a2 : c.accent}" stroke-width="${i % 4 === 0 ? 1 : 0.6}"/>`;
+        }
+        deco += `<path d="M${r2(x1)} ${r2(y - half(x1) * 0.5)}L${r2(x1 + s * 3)} ${r2(y)}L${r2(x1)} ${r2(y + half(x1) * 0.5)}Z" fill="${a2}"/>`;
+      }
+      break;
+    }
     case 'bubbles':
       for (let i = 0; i < 16; i++) {
         const x = at(((i * 0.618) % 1) * 0.94 + 0.03);
@@ -652,6 +754,16 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
         deco += `<path d="M${r2(fa0)} ${r2(y + s * h0)}L${r2(tipX)} ${r2(y + s * 0.2)}L${r2(fa0)} ${r2(y + s * 0.1)}Z" fill="${shadeHex(c.accent, 0.6)}"/><path d="M${r2(fa0)} ${r2(y + s * h0 * 0.82)}L${r2(tipX - 3)} ${r2(y + s * 0.35)}L${r2(fa0)} ${r2(y + s * 0.4)}Z" fill="${c.accent}"/>`;
       }
     }
+  }
+
+  // V12/V13 inlays: bolder strokes on the slim match cue, an ink underlay at every size, and a clear-coat glint over the run
+  let ink = '';
+  let inlayGlint = '';
+  if (pattern && INK_PATTERNS.has(pattern) && deco) {
+    const sk = buttHalf < 9 ? 1.55 : 1.15;
+    deco = deco.replace(/stroke-width="([\d.]+)"/g, (_m, w: string) => `stroke-width="${(Number(w) * sk).toFixed(2)}"`);
+    ink = inkUnder(deco);
+    inlayGlint = `<path d="M${r2(fa0)} ${r2(y - half(fa0) * 0.5)}L${r2(fa1)} ${r2(y - half(fa1) * 0.5)}" stroke="#fff" stroke-width="${r2(Math.max(0.7, half(fa0) * 0.16))}" stroke-linecap="round" opacity=".3"/>`;
   }
 
   // ---------- defs: cylinder shading, gloss, wood grain, linen wrap, metal
@@ -687,6 +799,8 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
 <pattern id="${id('cbm')}" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="${c.butt}"/><rect width="1" height="1" fill="#fff" opacity=".09"/><rect x="1" y="1" width="1" height="1" fill="#fff" opacity=".05"/><rect x="1" width="1" height="1" fill="#000" opacity=".22"/></pattern>
 <pattern id="${id('flm')}" width="7" height="${r2(H)}" patternUnits="userSpaceOnUse" patternTransform="skewX(-22)"><rect width="2.6" height="${r2(H)}" fill="#2a1204" opacity=".34"/><rect x="3.4" width="1.3" height="${r2(H)}" fill="#fff0c0" opacity=".3"/></pattern>
 <pattern id="${id('cor')}" width="3.4" height="3.4" patternUnits="userSpaceOnUse"><rect width="3.4" height="3.4" fill="${c.wrap}"/><circle cx=".8" cy=".9" r=".5" fill="#000" opacity=".3"/><circle cx="2.4" cy="2.5" r=".45" fill="${shadeHex(c.wrap, 1.7)}" opacity=".75"/><circle cx="2.5" cy=".7" r=".3" fill="${shadeHex(c.wrap, 1.5)}" opacity=".55"/><circle cx=".9" cy="2.6" r=".28" fill="#000" opacity=".22"/></pattern>
+<linearGradient id="${id('opl')}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7affd8" stop-opacity=".22"/><stop offset=".3" stop-color="#ff8ad8" stop-opacity=".2"/><stop offset=".6" stop-color="#8ab4ff" stop-opacity=".24"/><stop offset="1" stop-color="#ffe08a" stop-opacity=".2"/></linearGradient>
+<pattern id="${id('gat')}" width="3.6" height="3.6" patternUnits="userSpaceOnUse"><rect width="3.6" height="3.6" fill="${shadeHex(c.wrap, 0.55)}"/><rect x=".25" y=".25" width="3.1" height="3.1" rx="1" fill="${c.wrap}"/><path d="M.7 1.2Q1.8 .5 2.9 1.2" stroke="${shadeHex(c.wrap, 1.8)}" stroke-width=".35" fill="none" opacity=".7"/><circle cx="1.8" cy="2.3" r=".32" fill="#000" opacity=".3"/></pattern>
 <pattern id="${id('brd')}" width="4.4" height="3" patternUnits="userSpaceOnUse"><rect width="4.4" height="3" fill="${c.wrap}"/><path d="M0 0L2.2 3L4.4 0" stroke="${shadeHex(c.wrap, 1.7)}" stroke-width=".9" fill="none" opacity=".75"/><path d="M0 1.5L2.2 4.5L4.4 1.5M0 -1.5L2.2 1.5L4.4 -1.5" stroke="#000" stroke-width=".6" fill="none" opacity=".34"/></pattern>
 </defs>`;
 
@@ -758,6 +872,9 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
       case 'flame':
         // tiger-striped flame figure: bold slanted bands in dark and light, plus fine grain
         return seg(f0, f1, `url(#${id('flm')})`) + lines(f0, f1, 3, shadeHex(c.butt, 0.5), 0.4, 0.35, 0.8);
+      case 'opal':
+        // mother-of-pearl: a shifting rainbow sheen over the body colour, with a few bright growth lines
+        return seg(f0, f1, `url(#${id('pearl')})`, 'opacity=".55"') + seg(f0, f1, `url(#${id('opl')})`) + lines(f0, f1, 3, '#ffffff', 0.5, 0.35, 1.2);
       case 'rosewood':
         // dense dark-red grain lines with violet streaks
         return lines(f0, f1, 7, shadeHex(c.butt, 0.45), 0.5, 0.55, 0.5, 0.7) + lines(f0, f1, 2, '#6a2a58', 0.9, 0.3, 1.1, 0.4);
@@ -843,7 +960,7 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
     return seg(f0, f1, metal) + seg(f0 + (f1 - f0) * 0.4, f0 + (f1 - f0) * 0.6, c.accent, 'opacity=".9"');
   };
   // wrap: nylon on basic, Irish linen on standard and premium, stitched leather on legendary
-  const GRIP: Record<string, string> = { nylon: 'nyl', linen: 'lin', leather: 'lea', woven: 'wov', rope: 'rop', velvet: 'vel', cork: 'cor', braid: 'brd' };
+  const GRIP: Record<string, string> = { nylon: 'nyl', linen: 'lin', leather: 'lea', woven: 'wov', rope: 'rop', velvet: 'vel', cork: 'cor', braid: 'brd', gator: 'gat' };
   let wrapFill = `url(#${id(GRIP[grip] ?? 'lin')})`;
   let stitch = '';
   if (grip === 'wrapless') {
@@ -920,13 +1037,19 @@ ${ring(F.wrap, F.ring2)}
 ${seg(F.ring2, F.forearm, c.butt)}
 ${grain}
 ${sleeve}
-<g clip-path="url(#${id('fa')})">${points}${inlay}</g>
+<g clip-path="url(#${id('fa')})">${points}${ink}${inlay}${inlayGlint}</g>
 ${collar}
 ${seg(F.joint, F.shaft, shaftK === 'carbon' ? `url(#${id('cw')})` : `url(#${id('sh')})`)}
 ${shaftK === 'carbon' ? seg(F.joint + 0.0015, F.joint + 0.0075, c.accent) + seg(F.joint + 0.009, F.joint + 0.0105, c.accent, 'opacity=".7"') : ''}
 ${gap}
 ${seg(F.shaft, F.ferrule, `url(#${id('fer')})`)}
 ${seg(F.ferrule, 1, `url(#${id('tip')})`)}
+${seg(F.shaft, F.shaft + 0.0022, '#2a1a0a', 'opacity=".6"')}
+${seg(F.ferrule - 0.0018, F.ferrule, '#2a1a0a', 'opacity=".55"')}
+${seg(F.shaft + 0.0034, F.ferrule - 0.0036, '#fff', 'opacity=".22"')}
+${seg(1 - 0.0042, 1, shadeHex(tipC, 1.55), 'opacity=".6"')}
+${T === 0 ? seg(F.cap + 0.004, F.cap + 0.0075, c.accent, 'opacity=".8"') : ''}
+${seg(F.cap + 0.0095, F.cap + 0.0112, shadeHex(c.accent, 0.55), 'opacity=".7"')}
 ${layers}
 ${chalk}
 <path d="${sil}" fill="url(#${id('cyl')})"/>

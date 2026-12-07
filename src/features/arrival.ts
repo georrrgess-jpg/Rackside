@@ -15,8 +15,8 @@ import { V10_VENUE_IDS } from '../game/chapters10';
 import { V12_VENUE_IDS } from '../game/chapters-v12-venues';
 import { bg } from '../art';
 import { icon } from '../ui/icons';
-import { esc, careerVenueId } from '../ui/screens';
-import { cueSvg } from '../ui/cue';
+import { esc, careerVenueId, swatch as itemSwatch } from '../ui/screens';
+import { crest, isNewVenue, venueKey } from './venue-art';
 import './arrival.css';
 
 /** World Tour-style venues (V8, V10 and V12): arrival cards, the Career venue card and Home goals */
@@ -68,13 +68,13 @@ export function roomStyle(id: string): string {
   return `--room-bg:#1a1230;--room-ink:#fff2d8;--room-accent:${a};--room-glow:color-mix(in srgb,${a} 55%,#fff)`;
 }
 
+/**
+ * An item's real artwork (the same render the Pro Shop shows: cue image, cloth with its weave, painted ball
+ * set, table-trim corner) in a fixed frame. Ball-set canvases are painted by the screen-render hook, or by
+ * paintBallSwatches for a sheet. Size it with --sw-w / --sw-h.
+ */
 export function swatch(it: Item): string {
-  const c = it.colors ?? {};
-  if (it.slot === 'cue') return `<span class="wt-sw cue">${cueSvg(it)}</span>`;
-  if (it.slot === 'felt') return `<span class="wt-sw felt" style="background:${c.felt ?? '#137d73'}" aria-hidden="true"></span>`;
-  if (it.slot === 'balls') return `<span class="wt-sw balls" aria-hidden="true"><i style="background:#f5c400"></i><i style="background:#1f4fc8"></i><i style="background:linear-gradient(180deg,${c.band ?? '#fff'} 0 26%,#e0302a 26% 74%,${c.band ?? '#fff'} 74%)"></i></span>`;
-  if (it.slot === 'trim') return `<span class="wt-sw trim" style="background:linear-gradient(135deg,${c.wood ?? '#8a5a32'} 0 60%,${c.metal ?? '#e0a453'} 60%)" aria-hidden="true"></span>`;
-  return `<span class="wt-sw" aria-hidden="true"></span>`;
+  return `<span class="vsw s-${it.slot}">${itemSwatch(it)}</span>`;
 }
 
 export function slotName(it: Item): string {
@@ -89,6 +89,14 @@ registerAction('wt-shop', (app, [id]) => {
 });
 
 // ---------------------------------------------------------------- Career venue card (V8 venues)
+const coin = (n: number) => n.toLocaleString();
+
+/** one shelf item as a tile: real artwork, name, kind and price (or an Owned mark); the whole tile opens the Shop sheet */
+export function shelfTile(it: Item, owned: boolean): string {
+  const price = owned ? `<span class="wt-own">${icon('check')}Owned</span>` : `<span class="wt-price tnum"><i class="coin sm"></i>${coin(it.price)}</span>`;
+  return `<button class="wt-tile${owned ? ' owned' : ''}" data-act="wt-shop:${it.id}" title="${esc(it.name)}, ${slotName(it)}${owned ? ', owned' : `, ${coin(it.price)} coins`}" aria-label="${esc(it.name)} ${slotName(it)}, ${owned ? 'owned' : `${coin(it.price)} coins`}">${swatch(it)}<span class="wt-tn"><b>${esc(it.name)}</b><small>${slotName(it)}</small></span>${price}</button>`;
+}
+
 registerSlot('career-venue', (s) => {
   const v = venue(careerVenueId);
   if (!V8.has(v.id) || !isVenueOpen(s, v.id)) return '';
@@ -105,18 +113,21 @@ registerSlot('career-venue', (s) => {
       return `<li><span><b>${esc(l.name)}</b><small>${esc(l.text)}</small></span>${done ? mark(true, 'Cleared') : `<button class="btn btn-ghost btn-sm" data-act="lesson:${l.id}" aria-label="Play drill ${esc(l.name)}">${icon('play')}Drill</button>`}</li>`;
     })
     .join('');
-  const shelfRows = shelf(v.id)
-    .map((it) => `<li><button class="wt-shelf-item" data-act="wt-shop:${it.id}" aria-label="${esc(it.name)} ${slotName(it)}, ${own(it.id) ? 'owned' : `${it.price} coins`}">${swatch(it)}<span><b>${esc(it.name)}</b><small>${slotName(it)}</small></span><span class="tnum wt-price">${own(it.id) ? mark(true) : `<i class="coin sm"></i>${it.price}`}</span></button></li>`)
-    .join('');
-  const rewards = [
-    cupCue && c ? `<li>${swatch(cupCue)}<span><b>${esc(cupCue.name)}${cupBalls ? ` + ${esc(cupBalls.name)} balls` : ''}</b><small>First ${esc(c.name)} title</small></span>${mark(own(cupCue.id))}</li>` : '',
-    felt ? `<li>${swatch(felt)}<span><b>${esc(felt.name)} felt</b><small>Beat all three rivals</small></span>${mark(own(felt.id))}</li>` : '',
-    trim ? `<li>${swatch(trim)}<span><b>${esc(trim.name)} trim</b><small>Complete the venue: rivals, cup and both drills</small></span>${mark(own(trim.id))}</li>` : '',
+  const shelfItems = shelf(v.id);
+  const row = (it: Item | undefined, title: string, how: string, on: boolean) => (it ? `<li class="${on ? 'got' : ''}">${swatch(it)}<span><b>${title}</b><small>${how}</small></span>${mark(on)}</li>` : '');
+  const rewardRows = [
+    row(cupCue, `${esc(cupCue?.name ?? '')}${cupBalls ? ` + ${esc(cupBalls.name)} balls` : ''}`, `First ${esc(c?.name ?? '')} title`, own(cupCue?.id)),
+    row(felt, `${esc(felt?.name ?? '')} felt`, 'Beat all three rivals', own(felt?.id)),
+    row(trim, `${esc(trim?.name ?? '')} trim`, 'Complete the venue: rivals, cup and both drills', own(trim?.id)),
   ].join('');
-  return `<section class="card wt-venue" style="${roomStyle(v.id)}" aria-label="${esc(v.name)} details">
-    <h3 class="wt-h">Venue rewards</h3><ul class="wt-list">${rewards}</ul>
+  const gotN = [cupCue, felt, trim].filter((i) => i && own(i.id)).length;
+  const totN = [cupCue, felt, trim].filter(Boolean).length;
+  const ownedN = shelfItems.filter((i) => own(i.id)).length;
+  const k = venueKey(v.id);
+  return `<section class="card wt-venue${k ? ` v-${k}` : ''}" style="${roomStyle(v.id)}" aria-label="${esc(v.name)} details">
+    <h3 class="wt-h first">${isNewVenue(v.id) ? crest(v.id, 'v-crest sm') : ''}Venue rewards<small class="tnum">${gotN} of ${totN} earned</small></h3><ul class="wt-list wt-rewards">${rewardRows}</ul>
     <h3 class="wt-h">Drills</h3><ul class="wt-list wt-drills">${drills}</ul>
-    <h3 class="wt-h">Shelf</h3><ul class="wt-list wt-shelf-list">${shelfRows}</ul>
+    <h3 class="wt-h">Shelf<small class="tnum">${ownedN} of ${shelfItems.length} owned</small></h3><ul class="wt-shelf-grid">${shelfItems.map((it) => `<li>${shelfTile(it, own(it.id))}</li>`).join('')}</ul>
   </section>`;
 });
 

@@ -11,9 +11,13 @@
  *   freezes the weekly goals (no progress, no claims) until real time catches up.
  * - No retroactive pay: a fresh state starts every goal at zero, and streak rungs a player had already
  *   passed when the state was created (`base`) are shown as done but never pay.
+ * V13 adds, in the same `paid` list: daily claim keys (`q:<day>:<slot>` per quest, `cc:<day>` per chest) so a
+ * replayed or reversed day can never pay twice, and the chest's cosmetic roll (`cx:<day>`, one per day, never a
+ * duplicate of something owned, guaranteed after `CHEST_PITY` dry chests).
  */
 import type { SaveData } from './save';
 import type { DailyEvent } from './daily';
+import { CHEST_POOL, CHEST_WEIGHT, CHEST_TIER } from './chapters-v13';
 
 export const QKEY = 'v12-quests';
 const DAY = 86_400_000;
@@ -54,13 +58,15 @@ export interface Milestone {
   days: number;
   coins: number;
   xp: number;
-  /** a cosmetic that pays at this rung (the day-7 Hot Streak cue is granted by daily.claimQuest) */
+  /** a cosmetic that pays at this rung (V13: with the coins, once) */
   item?: string;
+  /** the item is granted by daily.claimQuest the moment the streak gets here (the day-7 Hot Streak cue), not claimed */
+  auto?: boolean;
 }
 export const MILESTONES: Milestone[] = [
-  { days: 7, coins: 0, xp: 0, item: 'cue-hot-streak' },
-  { days: 14, coins: 350, xp: 70 },
-  { days: 30, coins: 1000, xp: 200 },
+  { days: 7, coins: 0, xp: 0, item: 'cue-hot-streak', auto: true },
+  { days: 14, coins: 350, xp: 70, item: 'v13-felt-fortnight-ember' },
+  { days: 30, coins: 1000, xp: 200, item: 'v13-cue-thirty-strong' },
 ];
 
 export interface WGoal {
@@ -78,6 +84,10 @@ export interface QState {
   reached: number;
   /** the last UTC day counted for a "different days" goal */
   dayMark: number;
+  /** chests opened since the last cosmetic drop (the pity counter) */
+  dry: number;
+  /** the latest cosmetic a chest dropped, as `<day>|<item id>` (so an opened chest can still show it) */
+  drop: string;
 }
 
 // ---------------------------------------------------------------- weeks
@@ -130,7 +140,7 @@ function sane(v: unknown): QState | null {
   }
   if (goals.length !== 3) return null;
   const n = (x: unknown) => (Number.isFinite(x) ? Math.max(0, Math.floor(x as number)) : 0);
-  return { week: Math.floor(o.week as number), goals, paid: (o.paid as unknown[]).filter((p): p is string => typeof p === 'string').slice(-400), base: n(o.base), reached: n(o.reached), dayMark: n(o.dayMark) };
+  return { week: Math.floor(o.week as number), goals, paid: (o.paid as unknown[]).filter((p): p is string => typeof p === 'string').slice(-600), base: n(o.base), reached: n(o.reached), dayMark: n(o.dayMark), dry: n(o.dry), drop: typeof o.drop === 'string' ? o.drop.slice(0, 80) : '' };
 }
 
 const paidAny = (st: QState, week: number) => st.paid.some((k) => k.startsWith(`w${week}:`));
@@ -140,7 +150,7 @@ export function ensureQuests(s: SaveData, now: number): { st: QState; behind: bo
   const wk = weekIndex(now);
   let st = sane(s.ext[QKEY]);
   if (!st) {
-    st = { week: wk, goals: rollWeekly(wk, s.xp), paid: [], base: s.daily.streak, reached: s.daily.streak, dayMark: 0 };
+    st = { week: wk, goals: rollWeekly(wk, s.xp), paid: [], base: s.daily.streak, reached: s.daily.streak, dayMark: 0, dry: 0, drop: '' };
   } else if (wk > st.week) {
     st.week = wk;
     st.goals = rollWeekly(wk, s.xp);
@@ -219,23 +229,125 @@ export function claimWeeklyBonus(s: SaveData, now: number): QClaim {
 
 export type RungState = 'done' | 'ready' | 'locked';
 export function rungState(s: SaveData, st: QState, m: Milestone): RungState {
-  if (m.item && s.owned.includes(m.item)) return 'done';
-  if (st.paid.includes(`m${m.days}`) || (m.days <= st.base && !m.item)) return 'done';
-  // an item rung is paid by daily.claimQuest the moment the streak gets there
-  if (m.item) return 'locked';
+  if (m.auto) {
+    // paid by daily.claimQuest the moment the streak gets there
+    return m.item && s.owned.includes(m.item) ? 'done' : 'locked';
+  }
+  if (st.paid.includes(`m${m.days}`) || m.days <= st.base) return 'done';
   return st.reached >= m.days ? 'ready' : 'locked';
 }
 export function claimMilestone(s: SaveData, days: number, now: number): QClaim {
   const { st } = ensureQuests(s, now);
   const m = MILESTONES.find((x) => x.days === days);
-  if (!m || m.item) return { ok: false, reason: 'No such reward.' };
+  if (!m || m.auto) return { ok: false, reason: 'No such reward.' };
   const state = rungState(s, st, m);
   if (state === 'done') return { ok: false, reason: 'Already claimed.' };
   if (state !== 'ready') return { ok: false, reason: `Reach a ${days}-day streak first.` };
   st.paid.push(`m${days}`);
   s.coins += m.coins;
   s.xp += m.xp;
-  return { ok: true, coins: m.coins, xp: m.xp, item: null };
+  let item: string | null = null;
+  if (m.item && !s.owned.includes(m.item)) {
+    s.owned.push(m.item);
+    item = m.item;
+  }
+  return { ok: true, coins: m.coins, xp: m.xp, item };
+}
+
+// ---------------------------------------------------------------- daily claim keys (clock-reversal safety)
+const DAYKEY = /^\d{4}-\d{2}-\d{2}$/;
+const qKey = (day: string, i: number) => `q:${day}:${i}`;
+const cKey = (day: string) => `cc:${day}`;
+const xKey = (day: string) => `cx:${day}`;
+const paidList = (s: SaveData): string[] => {
+  const p = (s.ext[QKEY] as { paid?: unknown } | undefined)?.paid;
+  return Array.isArray(p) ? (p as unknown[]).filter((k): k is string => typeof k === 'string') : [];
+};
+/** has this daily quest already paid on that local day (kept across rerolls and clock changes)? */
+export const questPaid = (s: SaveData, day: string, i: number): boolean => paidList(s).includes(qKey(day, i));
+export const chestPaid = (s: SaveData, day: string): boolean => paidList(s).includes(cKey(day));
+export function markQuestPaid(s: SaveData, day: string, i: number, now: number): void {
+  const { st } = ensureQuests(s, now);
+  if (!st.paid.includes(qKey(day, i))) st.paid.push(qKey(day, i));
+}
+export function markChestPaid(s: SaveData, day: string, now: number): void {
+  const { st } = ensureQuests(s, now);
+  if (!st.paid.includes(cKey(day))) st.paid.push(cKey(day));
+}
+/** what a day already paid: used when a day is rolled again (the clock went back) so it shows as done, not claimable */
+export function paidOn(s: SaveData, day: string): { quests: boolean[]; chest: boolean } {
+  const p = paidList(s);
+  return { quests: [0, 1, 2].map((i) => p.includes(qKey(day, i))), chest: p.includes(cKey(day)) };
+}
+
+// ---------------------------------------------------------------- calendar
+const pad = (n: number) => String(n).padStart(2, '0');
+const noon = (k: string) => {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Date(y, m - 1, d, 12);
+};
+const keyOf = (t: Date) => `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+export const shiftDay = (k: string, n: number): string => keyOf(new Date(noon(k).getTime() + n * DAY));
+
+export interface Dot {
+  day: string;
+  /** weekday letter */
+  letter: string;
+  state: 'done' | 'today' | 'missed';
+  /** this is today */
+  now: boolean;
+}
+/** the last seven local days: a day counts when a quest paid on it or it sits inside the current streak run */
+export function streakDots(s: SaveData, today: string): Dot[] {
+  const d = s.daily;
+  const p = paidList(s);
+  const lastKey = DAYKEY.test(d.lastClaimDay) ? d.lastClaimDay : '';
+  const first = lastKey && d.streak > 0 ? shiftDay(lastKey, -(d.streak - 1)) : '';
+  return Array.from({ length: 7 }, (_, k) => {
+    const day = shiftDay(today, k - 6);
+    const done = (!!first && day >= first && day <= lastKey) || p.some((x) => x.startsWith(`q:${day}:`));
+    const isNow = day === today;
+    return { day, letter: 'SMTWTFS'[noon(day).getDay()], state: done ? 'done' : isNow ? 'today' : 'missed', now: isNow };
+  });
+}
+
+// ---------------------------------------------------------------- chest cosmetic
+/** the share of chests that carry a cosmetic, and how many dry chests guarantee the next one */
+export const CHEST_RATE = 30;
+export const CHEST_PITY = 4;
+/** the cosmetic today's chest holds, or null: pure (same answer all day), never an item the player owns */
+export function chestDrop(s: SaveData, day: string): string | null {
+  const pool = CHEST_POOL.filter((id) => !s.owned.includes(id));
+  if (!pool.length) return null;
+  const dry = sane(s.ext[QKEY])?.dry ?? 0;
+  if (dry < CHEST_PITY && hash(`rackside-chest-${day}`) % 100 >= CHEST_RATE) return null;
+  const w = pool.map((id) => CHEST_WEIGHT[CHEST_TIER[id]]);
+  let r = hash(`rackside-chest-pick-${day}`) % w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < pool.length; i++) {
+    if (r < w[i]) return pool[i];
+    r -= w[i];
+  }
+  return pool[0];
+}
+/** the cosmetic a chest dropped on that day (still shown after the chest is open), or null */
+export function droppedOn(s: SaveData, day: string): string | null {
+  const d = sane(s.ext[QKEY])?.drop ?? '';
+  return d.startsWith(`${day}|`) ? d.slice(day.length + 1) : null;
+}
+/** pay the day's cosmetic once (called as the chest opens); a second call for the same day pays nothing */
+export function settleChest(s: SaveData, day: string, now: number): string | null {
+  const { st } = ensureQuests(s, now);
+  if (st.paid.includes(xKey(day))) return null;
+  const id = chestDrop(s, day);
+  st.paid.push(xKey(day));
+  if (id && !s.owned.includes(id)) {
+    s.owned.push(id);
+    st.dry = 0;
+    st.drop = `${day}|${id}`;
+    return id;
+  }
+  st.dry += 1;
+  return null;
 }
 
 // ---------------------------------------------------------------- views

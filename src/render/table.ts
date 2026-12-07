@@ -1,5 +1,6 @@
 import { PHY, POCKETS } from '../core/table';
 import { RAIL } from './view';
+import { drawVenueTrim } from './venue-trim';
 
 export interface TableLook {
   felt: string;
@@ -12,6 +13,8 @@ export interface TableLook {
   /** equipped ball set (render spec) and Table Clarity; read by the scene, not baked into the table */
   balls?: { finish: string; band?: string; edge?: string; pin?: string };
   clarity?: boolean;
+  /** V13: the World Tour room being played; adds that room's rail inlays to the bake (match only) */
+  venue?: string;
 }
 
 /** visual cushion depth (V10: 12, was 14, so the wood rail reads more substantial; matches the 12-unit corner jaws) */
@@ -61,13 +64,17 @@ function clothNoise(): HTMLCanvasElement {
 }
 
 /** every cloth weave the table can draw; V12 adds check .. moire (large-scale motifs, still under ~8% alpha) */
-export const WEAVES = ['plain', 'twill', 'herringbone', 'fine', 'wool', 'baize', 'tweed', 'speed', 'check', 'pinstripe', 'cord', 'houndstooth', 'argyle', 'basket', 'chevron', 'tartan', 'quilt', 'denim', 'velour', 'moire'] as const;
+export const WEAVES = ['plain', 'twill', 'herringbone', 'fine', 'wool', 'baize', 'tweed', 'speed', 'check', 'pinstripe', 'cord', 'houndstooth', 'argyle', 'basket', 'chevron', 'tartan', 'quilt', 'denim', 'velour', 'moire', 'brocade', 'scallop', 'seersucker', 'trellis'] as const;
+/** the V13 weaves: brocade (damask medallions), scallop (overlapping arcs), seersucker (puckered stripes), trellis (woven slats) */
+export const V13_WEAVES = ['brocade', 'scallop', 'seersucker', 'trellis'] as const;
 /** V12 tile sizes (px); the rest keep the V10 rule below */
-const V12_TILE: Record<string, number> = { check: 32, pinstripe: 32, cord: 32, houndstooth: 32, argyle: 32, basket: 32, chevron: 32, tartan: 96, quilt: 48, denim: 32, velour: 64, moire: 128 };
+const V12_TILE: Record<string, number> = { check: 32, pinstripe: 32, cord: 32, houndstooth: 32, argyle: 32, basket: 32, chevron: 32, tartan: 96, quilt: 48, denim: 32, velour: 64, moire: 128, brocade: 64, scallop: 32, seersucker: 32, trellis: 48 };
+/** V12 and V13 motifs are drawn at 2 texels per device pixel step so the pattern reads on a phone (older weaves stay 1:1) */
+const MOTIF_ZOOM = 2;
 /** tartan bands along one axis: a wide dark band, a hair line, a mid band, a second hair line */
 const tartanBand = (t: number): number => (t < 20 ? -0.55 : t < 26 ? 0 : t < 28 ? 0.8 : t < 46 ? 0 : t < 56 ? -0.3 : t < 58 ? 0.7 : 0);
 /** V12 tile strengths (alpha out of 255); every one stays under ~8% so guides, balls and pockets read the same */
-const WEAVE_A: Record<string, number> = { check: 15, pinstripe: 17, cord: 13, houndstooth: 15, argyle: 15, basket: 13, chevron: 14, tartan: 16, quilt: 16, denim: 13, velour: 10, moire: 12 };
+const WEAVE_A: Record<string, number> = { check: 20, pinstripe: 22, cord: 17, houndstooth: 20, argyle: 20, basket: 17, chevron: 18, tartan: 20, quilt: 20, denim: 17, velour: 13, moire: 15, brocade: 22, scallop: 21, seersucker: 20, trellis: 21 };
 const weaveTiles = new Map<string, HTMLCanvasElement>();
 /**
  * A restrained weave over the felt colour, one texel per device pixel. Light and dark threads only
@@ -201,14 +208,60 @@ export function weaveTile(weave: string): HTMLCanvasElement | null {
           v = (Math.sin((23 * x + 4 * y) * tt) + Math.sin((21 * x - 3 * y) * tt)) * 0.48;
           break;
         }
+        case 'brocade': {
+          // damask: a diamond medallion ring with a four-petal bloom inside, small buds at the corners, satin float ground
+          const dx = Math.abs(x - 32);
+          const dy = Math.abs(y - 32);
+          const ring = Math.abs(dx + dy - 21);
+          const petal = Math.min(Math.hypot(dx - 6, dy), Math.hypot(dx, dy - 6)) < 4.2;
+          const bud = Math.min(x, 64 - x) + Math.min(y, 64 - y) < 6 && Math.hypot(Math.min(x, 64 - x), Math.min(y, 64 - y)) < 3.6;
+          v = ring < 1.8 ? 0.9 : petal ? 0.8 : bud ? 0.7 : dx + dy < 21 ? (((x >> 1) + (y >> 1)) % 2 ? 0.28 : -0.12) : (((x >> 1) + (y >> 1)) % 2 ? -0.32 : 0.06);
+          if (ring >= 1.8 && ring < 3.2) v = -0.5;
+          break;
+        }
+        case 'scallop': {
+          // overlapping scales: rows of 16 px arcs, each row offset by half a scale
+          const row = y >> 3;
+          const lx = ((x + (row & 1) * 8) % 16) - 8;
+          const ly = y % 8;
+          const d = Math.hypot(lx, ly + 3);
+          v = d > 8 && d < 9.8 ? -0.9 : d <= 8 ? 0.42 * (1 - d / 9) - 0.05 + (ly < 1 ? 0.35 : 0) : 0;
+          break;
+        }
+        case 'seersucker': {
+          // puckered bands: a raised, lit ruffle then a flat, fine-checked band, with a shadow line at each edge
+          const b = x % 16;
+          v = b < 8 ? 0.7 * Math.sin((Math.PI * b) / 8) - 0.18 + (((y >> 1) + (b >> 1)) % 2 ? 0.08 : -0.08) : ((x >> 1) + (y >> 1)) % 2 ? -0.3 : -0.1;
+          if (b === 8 || b === 9) v = -0.85;
+          break;
+        }
+        case 'trellis': {
+          // woven slats on the diagonal: the over strand is lit, the under strand shadowed, a bright rivet where they cross
+          const u = (x + y) % 24;
+          const w = (x - y + 96) % 24;
+          const su = u < 4;
+          const sw = w < 4;
+          const over = (((x + y) / 24) | 0) % 2 === ((((x - y + 96) / 24) | 0) % 2);
+          v = su && sw ? 0.95 : su ? (over ? 0.7 : -0.7) : sw ? (over ? -0.7 : 0.7) : ((x >> 1) + (y >> 1)) % 2 ? 0.06 : -0.1;
+          break;
+        }
       }
       const a = WEAVE_A[weave] ?? (weave === 'fine' ? 7 : weave === 'speed' ? 6 : weave === 'wool' ? 13 : weave === 'baize' ? 12 : weave === 'tweed' ? 16 : 14);
       img.data[o] = img.data[o + 1] = img.data[o + 2] = v > 0 ? 255 : 0;
       img.data[o + 3] = Math.round(Math.min(1, Math.abs(v)) * a);
     }
   g.putImageData(img, 0, 0);
-  weaveTiles.set(weave, c);
-  return c;
+  let out = c;
+  if (V12_TILE[weave] !== undefined) {
+    // V12/V13 motifs: crisp 2x nearest-neighbour step (a pattern tile that repeats every 2n device pixels)
+    out = document.createElement('canvas');
+    out.width = out.height = n * MOTIF_ZOOM;
+    const og = out.getContext('2d')!;
+    og.imageSmoothingEnabled = false;
+    og.drawImage(c, 0, 0, out.width, out.height);
+  }
+  weaveTiles.set(weave, out);
+  return out;
 }
 
 /** Bake the static table (frame, rails, cloth, pockets, diamonds) once per size and look. */
@@ -685,6 +738,9 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
     dia(ry, (H / 4) * i, 'y');
     dia(W - ry, (H / 4) * i, 'y');
   }
+
+  // ---------------------------------------------------------------- V13 venue inlays on the rail (none for other rooms)
+  if (look.venue) drawVenueTrim(g, look.venue);
 
   // ---------------------------------------------------------------- markings: faint head string, spots
   g.strokeStyle = 'rgba(255,255,255,0.075)';

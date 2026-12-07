@@ -1094,3 +1094,105 @@
   box-sizing: border-box;
   overflow: visible;
 }
+
+/* ---------------------------------------------------------------- V13: robust scoreboard
+ * The middle column (compact turn badge, cup score, clock) is reserved first and never grows with a name;
+ * each side takes what is left and ellipsizes (the full name is in its title). Narrow phones shrink the
+ * avatars and swap the badge for its short form so the longest rival names (Delphine, Leander, Octavia)
+ * stay whole down to 320 px. */
+.match.v5 .scoreboard {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.match.v5 .sb-side,
+.match.v5 .sb-info {
+  min-width: 0;
+}
+.match.v5 .sb-side .sb-info {
+  flex: 1 1 auto;
+}
+.match.v5 .sb-side .nm {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.match.v5 .sb-mid {
+  min-width: 0;
+}
+.match.v5 .turn-badge {
+  display: inline-grid;
+  justify-items: center;
+  min-width: 7.6em;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  line-height: 1.25;
+}
+.match.v5 .turn-badge .tb-s {
+  display: none;
+}
+@media (max-width: 400px) {
+  .match.v5 .turn-badge {
+    min-width: 0;
+    font-size: 10.5px;
+    padding: 2px 7px;
+  }
+  .match.v5 .turn-badge .tb-l {
+    display: none;
+  }
+  .match.v5 .turn-badge .tb-s {
+    display: inline;
+  }
+  .match.v5.portrait .sb-side {
+    gap: 5px;
+    padding: 3px 7px 3px 3px;
+  }
+  .match.v5.portrait .sb-side.r {
+    padding: 3px 3px 3px 7px;
+  }
+  .match.v5.portrait .sb-side .avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .match.v5.portrait .sb-side .nm,
+  .match.v5.portrait .sb-side .nm.long {
+    font-size: 13.5px;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 340px) {
+  .match.v5.portrait .sb-side {
+    gap: 4px;
+    padding: 3px 5px 3px 3px;
+  }
+  .match.v5.portrait .sb-side.r {
+    padding: 3px 3px 3px 5px;
+  }
+  .match.v5.portrait .sb-side .avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .match.v5.portrait .sb-side .nm,
+  .match.v5.portrait .sb-side .nm.long {
+    font-size: 12.5px;
+  }
+  .match.v5 .mt-top {
+    column-gap: 5px;
+  }
+}
+/* aim wheel in the narrow landscape column: the plate says "Fine" so it is never wider than the wheel */
+.match.v5.landscape .aimwheel .aw-label {
+  font-size: 0;
+  padding: 2px 6px;
+}
+.match.v5.landscape .aimwheel .aw-label::before {
+  content: 'Fine';
+  font-size: 11px;
+  letter-spacing: 0.4px;
+}
+/* ball-count digits stay readable */
+.match.v5 .mini-balls .left {
+  font-size: 11px;
+  font-weight: 800;
+}

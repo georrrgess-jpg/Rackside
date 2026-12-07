@@ -2487,10 +2487,18 @@ textarea {
   gap: 6px;
   font-size: 14.5px;
 }
+.terms li {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: baseline;
+}
 .terms b {
-  display: inline-block;
-  min-width: 64px;
   color: var(--amber);
+}
+.terms li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ledger {
   list-style: none;
@@ -4278,7 +4286,7 @@ body {
 
 /* ---------- Results: compact hero with the headline, docked footer for the next action */
 .screen.results.has-foot {
-  padding-bottom: calc(var(--sab) + 150px);
+  padding-bottom: calc(var(--sab) + 14px);
 }
 .screen.results .hero {
   height: clamp(118px, 19vh, 176px);
@@ -4363,19 +4371,28 @@ body {
   margin: 8px 0 0;
 }
 .res-foot {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 40;
-  display: grid;
-  gap: 8px;
-  padding: 18px calc(var(--sar) + 16px) calc(var(--sab) + 12px) calc(var(--sal) + 16px);
-  background: linear-gradient(180deg, rgba(18, 12, 31, 0), rgba(18, 12, 31, 0.92) 30%, #120c1f);
+  /* V13: no fixed footer. The links flow at the end of the page and only the primary action sticks to the thumb
+   * zone (one 56 px button, about 10% of a phone), so nothing is ever covered at the end of the scroll. */
+  display: contents;
 }
-.res-foot > * {
+.screen .res-foot > .btn-primary {
+  position: sticky;
+  bottom: calc(var(--sab) + 8px);
+  z-index: 40;
   width: min(100%, 480px);
-  justify-self: center;
+  align-self: center;
+  margin-top: auto;
+  min-height: 56px;
+  box-shadow: 0 10px 22px rgba(10, 6, 18, 0.55), 0 3px 0 rgba(10, 6, 18, 0.6);
+}
+.res-foot > .res-links {
+  width: min(100%, 480px);
+  align-self: center;
+  margin-top: 8px;
+}
+.screen.results .column {
+  flex: 0 0 auto;
+  margin-bottom: 12px;
 }
 .res-links {
   display: flex;
@@ -4403,16 +4420,13 @@ body {
   .res-head h1 {
     font-size: 32px;
   }
-  .res-foot {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    align-items: center;
-    padding-top: 10px;
+  .screen .res-foot > .btn-primary {
+    min-height: 44px;
+    font-size: 22px;
+    bottom: calc(var(--sab) + 6px);
   }
-  .res-foot > * {
-    width: 100%;
-  }
-  .screen.results.has-foot {
-    padding-bottom: calc(var(--sab) + 84px);
+  .res-foot > .res-links {
+    margin-top: 6px;
   }
 }
 
@@ -4542,4 +4556,26 @@ body {
   .screen.ranked .rk-pair .avatar.xl { width: 60px; height: 80px; }
   .screen.ranked .rk-pair .rk-play { grid-column: auto; width: 100%; min-height: 56px; font-size: 22px; padding-inline: 12px; }
   .screen.ranked .rk-hero .rk-stand small { display: none; }
+}
+
+/* ---------------------------------------------------------------- V13 global polish */
+/* a long action label wraps inside its button instead of being cut at the edge */
+.btn.daily-done,
+.acad-actions .btn,
+.btn.wrap {
+  white-space: normal;
+  line-height: 1.08;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  text-wrap: balance;
+}
+/* Club: the equipped card's detail line wraps (two lines) instead of ending in an ellipsis */
+.screen .lk-preview .lk-look small {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.25;
+  text-wrap: pretty;
 }

@@ -8,6 +8,7 @@ import { V10_VENUE_IDS, V10_ITEMS, V10_LEVELS, V10_PRICES, LEVEL_COINS, MASTERY_
 import { V8_PRICES } from '../src/game/chapters8';
 import { V12_ITEMS } from '../src/game/chapters-v12';
 import { V12_RANKED_ITEMS } from '../src/game/chapters-v12-ranked';
+import { V13_ITEMS } from '../src/game/chapters-v13';
 import { V12_LEVELS } from '../src/game/chapters-v12-venues';
 import { newRack, type RackResult } from '../src/core/match';
 import { pendingArrivals } from '../src/features/arrival';
@@ -262,7 +263,7 @@ describe('V10 cue looks', () => {
   });
   it('effective cue looks are unique across the whole catalogue', () => {
     const cues = ITEMS.filter((i) => i.slot === 'cue');
-    expect(cues.filter((c) => !V12_ITEMS.includes(c) && !V12_RANKED_ITEMS.includes(c)).length).toBe(175); // V10 content + the 24 V12 venue finishes
+    expect(cues.filter((c) => !V12_ITEMS.includes(c) && !V12_RANKED_ITEMS.includes(c) && !V13_ITEMS.includes(c)).length).toBe(175); // V10 content + the 24 V12 venue finishes
     for (const c of cues) expect(c.mat && c.grip, `${c.id} has an explicit material and grip`).toBeTruthy();
     const keys = cues.map((c) => `${c.pattern ?? 'plain'}|${c.mat}|${c.grip}|${c.shaft ?? 'maple'}|${c.points ?? 0}`);
     expect(new Set(keys).size).toBe(cues.length);

@@ -1,0 +1,206 @@
+/**
+ * Ranked reveal sheets: the placement reveal (the payoff of five racks) and the rank-up / division-up
+ * reveal on Results. Both are short (under two seconds), skippable (tap the crest or press Skip), and
+ * fully shown at once under reduced motion. Rewards appear as real swatches. The Continue button
+ * lives in its own row, so it can never cover the reward text.
+ * Placement stays hidden everywhere else; the numbers appear first on the placement sheet.
+ */
+import { registerAction, registerHook, type PluginHost } from '../ui/plugins';
+import type { SaveData, ResultSummary } from '../game/save';
+import { RANKS, rankInfo, rankOrder, rankById, type Rank } from '../game/rating';
+import { item } from '../game/data';
+import { stepsDue, collectSteps, type V12Claim } from '../game/v12';
+import { esc } from '../ui/screens';
+import { icon } from '../ui/icons';
+import { rankEmblem } from './rank-emblem';
+import { rewardThumb, paintRankBalls } from './ranked-art';
+import { levelUpSheet, showLevelUp } from './levelup';
+import { REVEAL_KEY, TOAST_KEY, revealPending, rankedUnlocked } from './ranked-state';
+
+/** set by ranked.ts: the results card markup (so closing the reveal can refresh it without a circular import) */
+export const revealHooks: { result: (s: SaveData, r: ResultSummary) => string } = { result: () => '' };
+
+const rc = (r: Rank): string => `--rc:${r.color};--ra:${r.accent}`;
+const pipsOf = (i: ReturnType<typeof rankInfo>): number | undefined => (i.div === 0 ? undefined : 4 - i.div);
+
+function row(id: string | null, name: string, sub: string): string {
+  return `<li class="rk-rv-it"><span class="rk-rv-pv">${rewardThumb(id, 'rail')}</span><span><b>${esc(name)}</b><small>${esc(sub)}</small></span></li>`;
+}
+const coinRow = (coins: number, xp: number, sub: string): string => `<li class="rk-rv-it"><span class="rk-rv-pv"><span class="rk-pv coin s-rail"><span class="rk-pv-coin"><i class="coin" aria-hidden="true"></i></span></span></span><span><b class="tnum">${coins} coins · ${xp} XP</b><small>${esc(sub)}</small></span></li>`;
+
+/** the rank crest, its mystery double, the light show and the sparks */
+function stage(from: string | null, to: string, size: number, pips: number | undefined, fromPips?: number): string {
+  const sparks = [1, 2, 3, 4, 5, 6].map((n) => `<i class="rk-spark s${n}"></i>`).join('');
+  return `<div class="rk-stage">
+      <span class="rk-rays" aria-hidden="true"></span><span class="rk-ring a" aria-hidden="true"></span><span class="rk-ring b" aria-hidden="true"></span>
+      <span class="rk-emb q" aria-hidden="true">${from === null ? rankEmblem('?', size, { label: '' }) : rankEmblem(from, size, { label: '', pips: fromPips })}</span>
+      <span class="rk-emb real">${rankEmblem(to, size, { shine: true, pips })}</span>${sparks}
+    </div>`;
+}
+
+// ---------------------------------------------------------------- the placement reveal
+/** reward rows for every rank up to and including the placed one */
+function revealRewards(rating: number): string {
+  const lines: string[] = [];
+  for (const r of RANKS) {
+    if (r.min > rating) continue;
+    for (const id of r.rewards) {
+      if (id.startsWith('trophy-')) {
+        lines.push(row(id, 'Club display trophy', r.name));
+        continue;
+      }
+      const it = item(id);
+      if (it) lines.push(row(it.id, it.name, r.name));
+    }
+  }
+  return lines.join('');
+}
+
+/** the coins, XP and cosmetics the saved peak has earned on the ladder, paid when the reveal is collected */
+function revealSteps(s: SaveData): string {
+  const due = stepsDue(s);
+  if (!due.length) return '';
+  const coins = due.reduce((a, x) => a + x.coins, 0);
+  const xp = due.reduce((a, x) => a + x.xp, 0);
+  const items = due.flatMap((x) => x.items.map((id) => ({ id, from: x.label })));
+  return `${coinRow(coins, xp, `Ladder steps up to ${rankInfo(s.ranked.rating).label}`)}${items.map((x) => (item(x.id) ? row(x.id, item(x.id)!.name, x.from) : '')).join('')}`;
+}
+
+/** the reveal sheet for a finished placement (hidden numbers appear here, and only here, first) */
+export function revealSheet(s: SaveData, still: boolean): string {
+  const rating = s.ranked.rating;
+  const i = rankInfo(rating);
+  const label = `Placement complete: ${i.label}, rating ${rating}`;
+  const due = stepsDue(s).length;
+  return `<div class="sheet-wrap rk-rev-wrap" data-sheet="rk-reveal"><div class="card sheet rk-rev${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}" style="${rc(i.rank)}">
+    ${still ? '' : `<button class="rk-skip" data-act="rk-skip" aria-label="Skip the animation">Skip</button>`}
+    <div class="rk-rv-hero" data-act="rk-skip">
+      <span class="kicker rk-rv-k">Placement complete</span>
+      ${stage(null, i.rank.id, 148, pipsOf(i))}
+      <h2 class="rk-rv-name">${esc(i.rank.name)}${i.divName ? ` <span>${i.divName}</span>` : ''}</h2>
+      <p class="rk-rv-tag">${esc(i.rank.tag)}</p>
+      <p class="rk-rv-rating"><b class="tnum">${rating}</b> rating</p>
+    </div>
+    <div class="rk-rv-body">
+      <span class="kicker rk-rv-h">Unlocked for you</span>
+      <ul class="rk-rv-list">${revealRewards(rating)}${revealSteps(s)}</ul>
+      <p class="muted small rk-rv-note">Your rank comes from five racks against opponents matched to you. From here, every rack moves it.</p>
+    </div>
+    <button class="btn btn-primary rk-rv-go" data-act="rk-reveal-close">${due ? 'Collect and continue' : 'Continue'}</button>
+  </div></div>`;
+}
+
+/** show the reveal once (until it is dismissed); other sheets wait their turn */
+export function showReveal(app: PluginHost): boolean {
+  const s = app.data;
+  if (!revealPending(s) || !rankedUnlocked(s)) return false;
+  if (app.root.querySelector('.sheet-wrap')) return false;
+  app.root.insertAdjacentHTML('beforeend', revealSheet(s, app.reducedMotion()));
+  paintRankBalls(app.root);
+  (app.root.querySelector('[data-sheet="rk-reveal"] .rk-rv-go') as HTMLElement | null)?.focus({ preventScroll: true });
+  return true;
+}
+
+registerAction('rk-reveal', (app) => {
+  showReveal(app);
+});
+/** jump to the finished picture: the animation is skipped, nothing else changes */
+registerAction('rk-skip', (app) => {
+  app.root.querySelector('.rk-rev')?.classList.add('still');
+  app.root.querySelector('.rk-skip')?.remove();
+});
+registerAction('rk-reveal-close', (app) => {
+  const s = app.data;
+  // the ladder steps the placing rack's peak earned are paid here, once, when the rank becomes visible
+  const paid: V12Claim | null = stepsDue(s).length ? collectSteps(s) : null;
+  if (s.ranked.placedId) s.ext[REVEAL_KEY] = s.ranked.placedId;
+  app.persist();
+  app.root.querySelector('[data-sheet="rk-reveal"]')?.remove();
+  if (paid && paid.levelUp && (paid.levelUp.levels.length || paid.levelUp.stars) && app.screen !== 'results') {
+    app.root.insertAdjacentHTML('beforeend', levelUpSheet({ levelUp: paid.levelUp } as ResultSummary, s.xp));
+  }
+  const r = s.lastResult;
+  const card = app.root.querySelector('.rk-res');
+  if (app.screen === 'results' && r && card) {
+    app.root.querySelector('.rk-sres')?.remove();
+    card.outerHTML = revealHooks.result(s, r);
+  } else app.render();
+  // anything held back behind the reveal (a level-up) shows now
+  if (app.screen === 'results') showLevelUp(app);
+});
+
+// ---------------------------------------------------------------- the rank-up / division-up reveal
+/** the sheet for a promotion made by a result (rank or division), with what it paid */
+export function promoSheet(r: ResultSummary, still: boolean): string {
+  const k = r.ranked;
+  if (!k) return '';
+  const a = rankInfo(k.after);
+  const b = rankInfo(k.before);
+  const rankUp = a.index > b.index;
+  const title = rankUp ? 'Rank up' : 'Division up';
+  const steps = k.v12?.steps ?? [];
+  const coins = steps.reduce((x, p) => x + p.coins, 0);
+  const xp = steps.reduce((x, p) => x + p.xp, 0);
+  const rows: string[] = [];
+  if (coins || xp) rows.push(coinRow(coins, xp, steps.map((p) => p.label).join(' · ')));
+  for (const p of steps) for (const id of p.items) if (item(id)) rows.push(row(id, item(id)!.name, p.label));
+  for (const id of k.promoted) {
+    for (const rid of rankById(id).rewards) {
+      if (rid.startsWith('trophy-')) rows.push(row(rid, 'Club display trophy', rankById(id).name));
+      else if (item(rid)) rows.push(row(rid, item(rid)!.name, rankById(id).name));
+    }
+  }
+  const shield = k.v12?.shield === 'gained' ? `<li class="rk-rv-it"><span class="rk-rv-pv"><span class="rk-pv coin s-rail"><span class="rk-pv-coin">${icon('shield')}</span></span></span><span><b>Promotion shield</b><small>Your next loss stops at this floor</small></span></li>` : '';
+  const label = `${title}: ${a.label}, rating ${k.after}`;
+  return `<div class="sheet-wrap rk-rev-wrap rk-promo" data-sheet="rk-promo"><div class="card sheet rk-rev${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}" style="${rc(a.rank)}">
+    ${still ? '' : `<button class="rk-skip" data-act="rk-skip" aria-label="Skip the animation">Skip</button>`}
+    <div class="rk-rv-hero" data-act="rk-skip">
+      <span class="kicker rk-rv-k">${title}</span>
+      ${stage(b.rank.id, a.rank.id, 148, pipsOf(a), pipsOf(b))}
+      <h2 class="rk-rv-name">${esc(a.rank.name)}${a.divName ? ` <span>${a.divName}</span>` : ''}</h2>
+      <p class="rk-pr-from"><span>${esc(b.label)}</span>${icon('right')}<b>${esc(a.label)}</b></p>
+      <p class="rk-rv-rating"><b class="tnum">${k.after}</b> rating <span class="up tnum">+${Math.max(0, k.after - k.before)}</span></p>
+    </div>
+    <div class="rk-rv-body">
+      <span class="kicker rk-rv-h">${rows.length || shield ? 'Paid for this step' : 'Keep climbing'}</span>
+      <ul class="rk-rv-list">${rows.join('')}${shield}${rows.length || shield ? '' : `<li class="rk-rv-it plain"><span>${esc(a.rank.tag)}. Every rack from here moves your rating.</span></li>`}</ul>
+    </div>
+    <button class="btn btn-primary rk-rv-go" data-act="rk-promo-close">Continue</button>
+  </div></div>`;
+}
+
+/** show the promotion sheet once per result */
+export function showPromo(app: PluginHost): boolean {
+  const s = app.data;
+  const r = s.lastResult;
+  const k = r?.ranked;
+  if (!r || !k || !k.rated || k.placement || s.ext[TOAST_KEY] === r.id) return false;
+  if (rankOrder(k.after) <= rankOrder(k.before)) return false;
+  if (revealPending(s) || app.root.querySelector('.sheet-wrap')) return false;
+  s.ext[TOAST_KEY] = r.id;
+  app.persist();
+  app.root.insertAdjacentHTML('beforeend', promoSheet(r, app.reducedMotion()));
+  paintRankBalls(app.root);
+  (app.root.querySelector('[data-sheet="rk-promo"] .rk-rv-go') as HTMLElement | null)?.focus({ preventScroll: true });
+  return true;
+}
+registerAction('rk-promo-close', (app) => {
+  app.root.querySelector('[data-sheet="rk-promo"]')?.remove();
+});
+
+/** other sheets (a level-up, a venue unlock) go first; the promotion plays as soon as the screen is clear */
+function whenClear(app: PluginHost, id: string, tries: number): void {
+  window.setTimeout(() => {
+    if (app.screen !== 'results' || app.data.lastResult?.id !== id) return;
+    if (!showPromo(app) && tries > 0 && app.data.ext[TOAST_KEY] !== id && app.root.querySelector('.sheet-wrap')) whenClear(app, id, tries - 1);
+  }, tries === 12 ? 420 : 700);
+}
+registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
+  const { screen, app } = p;
+  const s = app.data;
+  if (screen !== 'results') return;
+  const r = s.lastResult;
+  const k = r?.ranked;
+  if (!r || !k || !k.rated || k.placement || s.ext[TOAST_KEY] === r.id) return;
+  if (rankOrder(k.after) > rankOrder(k.before)) whenClear(app, r.id, 12);
+});

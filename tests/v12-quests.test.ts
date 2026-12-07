@@ -2,10 +2,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { newSave, type SaveData } from '../src/game/save';
 import { ensureDaily, claimQuest, openChest, trackDaily, dayKey } from '../src/game/daily';
-import { ensureQuests, weekIndex, weekStart, weekLeft, rollWeekly, claimWeekly, claimWeeklyBonus, claimMilestone, rungState, weeklyView, QREWARD, MILESTONES, WEEKLY, QKEY } from '../src/game/v12-quests';
+import { ensureQuests, streakDots, shiftDay, chestDrop, droppedOn, settleChest, questPaid, chestPaid, paidOn, CHEST_PITY, weekIndex, weekStart, weekLeft, rollWeekly, claimWeekly, claimWeeklyBonus, claimMilestone, rungState, weeklyView, QREWARD, MILESTONES, WEEKLY, QKEY } from '../src/game/v12-quests';
 import { ACTIONS, SCREENS } from '../src/ui/plugins';
 import { todayStrip } from '../src/ui/screens';
 import '../src/features';
+import { V13_ITEMS, CHEST_POOL, V13_STREAK_ITEMS } from '../src/game/chapters-v13';
+import { ITEMS } from '../src/game/data';
 import { questsScreen, nextClaim, readyCount, chestReveal } from '../src/features/quests';
 
 const DAY = 86_400_000;
@@ -233,14 +235,14 @@ describe('Quests screen', () => {
     expect(html).toContain('qs-flame');
     expect(html).toContain('Streak rewards');
     expect(html).toContain('Weekly challenge');
-    expect(html).toContain('Day 7');
-    expect(html).toContain('Day 14');
-    expect(html).toContain('Day 30');
+    for (const d of [7, 14, 30]) expect(html).toContain(`<b class="tnum">${d}</b><small>days</small>`);
     expect(html).toContain('Hot Streak');
+    expect(html).toContain('qs-cal');
+    expect(html).toContain('qs-board');
     // each quest kind has its own drawn icon
     expect(html).toContain('<svg class="qi-svg"');
-    // the sticky button is the next claim
-    expect(html).toContain('class="qs-cta"');
+    // claims are waiting, so there is no second "next step" button competing with them (V13: no sticky bar)
+    expect(html).not.toContain('class="qs-cta"');
     expect(nextClaim(s, now).act).toBe('qs-claim:0');
     // every data-act on the screen is routable
     const acts = [...html.matchAll(/data-act="([^"]+)"/g)].map((m) => m[1].split(':')[0]);
@@ -309,7 +311,7 @@ describe('Quests screen', () => {
   it('uses transform/opacity-only animation and honours reduced motion in its stylesheet', async () => {
     const css = (await import('node:fs')).readFileSync(new URL('../src/features/quests.css', import.meta.url), 'utf8');
     expect(css).not.toMatch(/backdrop-filter/);
-    expect(css).toContain('.reduced .qs-card.just');
+    expect(css).toContain('.reduced .quests-screen *');
     for (const m of css.matchAll(/@keyframes [\w-]+ \{/g)) {
       let depth = 1;
       let i = m.index! + m[0].length;
@@ -317,5 +319,192 @@ describe('Quests screen', () => {
       while (depth && i < css.length) depth += css[i] === '{' ? 1 : css[i] === '}' ? -1 : 0, i++;
       expect(css.slice(from, i), m[0]).not.toMatch(/\b(width|height|top|left|right|bottom|margin|box-shadow|filter|background)\s*:/);
     }
+  });
+});
+
+describe('V13: no sticky bar, one next step', () => {
+  it('shows the next-step button only when nothing is waiting to be claimed', () => {
+    const s = open();
+    const now = Date.now();
+    ensureDaily(s, now);
+    ensureQuests(s, now);
+    const idle = questsScreen(host(s));
+    expect((idle.match(/class="qs-cta"/g) ?? []).length).toBe(1);
+    finishAll(s, now);
+    const busy = questsScreen(host(s));
+    expect(busy).not.toContain('class="qs-cta"');
+    expect((busy.match(/OPEN IT!/g) ?? []).length).toBeLessThanOrEqual(1);
+  });
+  it('the header counts claims instead of saying "Back tomorrow"', () => {
+    const s = open();
+    const now = Date.now();
+    ensureDaily(s, now);
+    expect(questsScreen(host(s))).not.toContain('Back tomorrow');
+  });
+});
+
+describe('V13: streak calendar', () => {
+  const dayAt = (i: number) => new Date(2026, 5, 1 + i, 12).getTime();
+  it('shifts local days across month ends and returns seven dots ending today', () => {
+    expect(shiftDay('2026-03-01', -1)).toBe('2026-02-28');
+    expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01');
+    const s = open();
+    const dots = streakDots(s, '2026-06-10');
+    expect(dots).toHaveLength(7);
+    expect(dots[6]).toMatchObject({ day: '2026-06-10', now: true, state: 'today' });
+    expect(dots.slice(0, 6).every((d) => d.state === 'missed' && !d.now)).toBe(true);
+  });
+  it('marks the days inside the streak run as done', () => {
+    const s = open();
+    for (let i = 0; i < 3; i++) {
+      finishAll(s, dayAt(i));
+      claimQuest(s, 0, dayAt(i));
+    }
+    const dots = streakDots(s, dayKey(dayAt(2)));
+    expect(dots.filter((d) => d.state === 'done').map((d) => d.day)).toEqual([dayKey(dayAt(0)), dayKey(dayAt(1)), dayKey(dayAt(2))]);
+    expect(dots[6].state).toBe('done');
+  });
+  it('survives a junk last-claim day', () => {
+    const s = open();
+    s.daily.streak = 4;
+    s.daily.lastClaimDay = 'nope';
+    expect(() => streakDots(s, '2026-06-10')).not.toThrow();
+  });
+});
+
+describe('V13: claim keys and clock reversal', () => {
+  const dayAt = (i: number) => new Date(2026, 5, 1 + i, 12).getTime();
+  it('a quest claimed once cannot be claimed again after the clock goes back and the day is rolled again', () => {
+    const s = open();
+    finishAll(s, dayAt(5));
+    expect(claimQuest(s, 1, dayAt(5)).ok).toBe(true);
+    const coins = s.coins;
+    expect(questPaid(s, dayKey(dayAt(5)), 1)).toBe(true);
+    // forward to the next day, then the clock jumps back to the same day
+    ensureDaily(s, dayAt(6));
+    ensureDaily(s, dayAt(5));
+    const q = ensureDaily(s, dayAt(5)).quests[1];
+    q.progress = q.need;
+    expect(claimQuest(s, 1, dayAt(5)).ok).toBe(false);
+    expect(s.coins).toBe(coins);
+    expect(paidOn(s, dayKey(dayAt(5))).quests[1]).toBe(true);
+  });
+  it('the chest pays once per day even when the clock is reversed', () => {
+    const s = open();
+    finishAll(s, dayAt(2));
+    ensureDaily(s, dayAt(2)).quests.forEach((q) => (q.claimed = true));
+    expect(openChest(s, dayAt(2)).ok).toBe(true);
+    const coins = s.coins;
+    ensureDaily(s, dayAt(3));
+    ensureDaily(s, dayAt(2));
+    ensureDaily(s, dayAt(2)).quests.forEach((q) => (q.claimed = true));
+    expect(openChest(s, dayAt(2)).ok).toBe(false);
+    expect(s.coins).toBe(coins);
+    expect(chestPaid(s, dayKey(dayAt(2)))).toBe(true);
+  });
+  it('the streak does not reset or move backward when the clock is behind', () => {
+    const s = open();
+    for (let i = 0; i < 4; i++) {
+      finishAll(s, dayAt(i));
+      claimQuest(s, 0, dayAt(i));
+    }
+    expect(s.daily.streak).toBe(4);
+    ensureDaily(s, dayAt(1));
+    expect(s.daily.streak).toBe(4);
+    finishAll(s, dayAt(1));
+    claimQuest(s, 2, dayAt(1));
+    expect(s.daily.streak).toBe(4);
+  });
+});
+
+describe('V13: chest cosmetic', () => {
+  const dayAt = (i: number) => new Date(2026, 5, 1 + i, 12).getTime();
+  const days = (n: number) => Array.from({ length: n }, (_, i) => dayKey(dayAt(i)));
+  it('is deterministic per day and only ever names a pool item the player does not own', () => {
+    const s = open();
+    for (const d of days(60)) {
+      const a = chestDrop(s, d);
+      expect(a).toBe(chestDrop(s, d));
+      if (a) expect(CHEST_POOL).toContain(a);
+    }
+    const all = { ...s, owned: [...s.owned, ...CHEST_POOL] } as SaveData;
+    for (const d of days(30)) expect(chestDrop(all, d)).toBeNull();
+  });
+  it('drops on roughly a third of days and never gives the same item twice', () => {
+    const s = open();
+    const got: string[] = [];
+    for (let i = 0; i < 90; i++) {
+      finishAll(s, dayAt(i));
+      ensureDaily(s, dayAt(i)).quests.forEach((q) => (q.claimed = true));
+      const r = openChest(s, dayAt(i));
+      expect(r.ok).toBe(true);
+      if (r.ok && r.item) got.push(r.item);
+    }
+    expect(got.length).toBeGreaterThan(5);
+    expect(got.length).toBeLessThanOrEqual(CHEST_POOL.length);
+    expect(new Set(got).size).toBe(got.length);
+    for (const id of got) expect(s.owned.filter((o) => o === id)).toHaveLength(1);
+  });
+  it('a dry run of chests ends with a guaranteed find (pity)', () => {
+    const s = open();
+    s.ext[QKEY] = { ...(ensureQuests(s, dayAt(0)).st as object), dry: CHEST_PITY } as never;
+    expect(chestDrop(s, '2026-06-01')).toBeTruthy();
+  });
+  it('settling the same day twice pays one cosmetic and records it for the sheet', () => {
+    const s = open();
+    ensureQuests(s, dayAt(0));
+    (s.ext[QKEY] as { dry: number }).dry = CHEST_PITY;
+    const d = dayKey(dayAt(0));
+    const first = settleChest(s, d, dayAt(0));
+    expect(first).toBeTruthy();
+    expect(settleChest(s, d, dayAt(0))).toBeNull();
+    expect(s.owned.filter((o) => o === first)).toHaveLength(1);
+    expect(droppedOn(s, d)).toBe(first);
+    expect(droppedOn(s, dayKey(dayAt(1)))).toBeNull();
+  });
+  it('the reveal sheet shows the find and an Equip button, and stays plain without one', () => {
+    const find = CHEST_POOL[0];
+    const html = chestReveal(120, 20, 3, 'x', find);
+    expect(html).toContain('has-find');
+    expect(html).toContain(`data-act="qs-equip:${find}"`);
+    expect(chestReveal(120, 20, 3, 'x')).not.toContain('has-find');
+    expect(chestReveal(120, 20, 3, 'x', find, true)).not.toContain('qs-equip');
+  });
+});
+
+describe('V13: curated cosmetics', () => {
+  it('are registered in ITEMS once, earned-only, with unique ids', () => {
+    const ids = V13_ITEMS.map((i) => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const it of V13_ITEMS) {
+      expect(it.id.startsWith('v13-')).toBe(true);
+      expect(ITEMS.filter((x) => x.id === it.id)).toHaveLength(1);
+      expect(it.price).toBe(-1);
+      expect(it.tier).toBeTruthy();
+    }
+  });
+  it('streak rungs 14 and 30 point at real earned items', () => {
+    for (const m of MILESTONES.filter((x) => x.days > 7)) {
+      const it = ITEMS.find((x) => x.id === m.item);
+      expect(it, String(m.days)).toBeTruthy();
+      expect(V13_STREAK_ITEMS.map((x) => x.id)).toContain(m.item);
+    }
+  });
+  it('the pool does not overlap the streak rewards and never holds a paid item', () => {
+    for (const id of CHEST_POOL) {
+      expect(V13_STREAK_ITEMS.map((x) => x.id)).not.toContain(id);
+      expect(ITEMS.find((x) => x.id === id)!.price).toBe(-1);
+    }
+  });
+  it('a milestone claim grants the cosmetic once', () => {
+    const s = open();
+    s.daily.streak = 14;
+    ensureQuests(s, MON);
+    (s.ext[QKEY] as { reached: number; base: number }).reached = 14;
+    (s.ext[QKEY] as { base: number }).base = 0;
+    const r = claimMilestone(s, 14, MON);
+    expect(r.ok && r.item).toBe(MILESTONES[1].item);
+    expect(s.owned.filter((o) => o === MILESTONES[1].item)).toHaveLength(1);
+    expect(claimMilestone(s, 14, MON).ok).toBe(false);
   });
 });

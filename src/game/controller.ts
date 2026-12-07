@@ -445,7 +445,7 @@ export class MatchController {
       : `<div class="scoreboard">
           <div class="sb-side me"><div class="avatar" style="background-image:url('${art('avatar_player')}')"></div><div class="sb-info"><div class="nm${(s.onboarding.name || '').length > 7 ? ' long' : ''}" title="${esc(s.onboarding.name || 'You')}">${esc(s.onboarding.name || 'You')}</div><div class="mini-balls mine"></div></div></div>
           <div class="sb-mid"><span class="turn-badge">Your turn</span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>
-          <div class="sb-side r them"><div class="avatar" style="background-image:url('${art(rv!.portrait)}')"></div><div class="sb-info"><div class="nm">${rv!.name} <small>AI</small></div><div class="mini-balls theirs"></div></div></div>
+          <div class="sb-side r them"><div class="avatar" style="background-image:url('${art(rv!.portrait)}')"></div><div class="sb-info"><div class="nm" title="${esc(rv!.name)}">${rv!.name} <small>AI</small></div><div class="mini-balls theirs"></div></div></div>
         </div>`;
     const lessonCard = isTut
       ? `<div class="card lesson-card hud coach-slot" aria-live="polite"></div>`
@@ -504,7 +504,7 @@ export class MatchController {
   private localTop(): string {
     const l = this.local!;
     if (l.kind === 'breaklab') return `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${esc(l.title ?? 'Break Lab')}</div><div class="muted small">${esc(l.subtitle ?? 'Practice · no awards')}</div></div></div></div>`;
-    const side = (i: 0 | 1) => `<div class="sb-side ${i ? 'r them' : 'me'}"><div class="avatar vs-av" aria-hidden="true">${l.kind === 'afterhours' ? esc(this.nameOf(i)[0]) : `P${i + 1}`}</div><div class="sb-info"><div class="nm">${esc(this.nameOf(i))}</div><div class="mini-balls ${i ? 'theirs' : 'mine'}"></div></div></div>`;
+    const side = (i: 0 | 1) => `<div class="sb-side ${i ? 'r them' : 'me'}"><div class="avatar vs-av${l.kind === 'afterhours' ? ' pic' : ''}" aria-hidden="true"${l.kind === 'afterhours' ? ` style="background-image:url('${art(i ? 'coach_velvet' : 'avatar_player')}');background-size:cover;background-position:center 15%"` : ''}>${l.kind === 'afterhours' ? '' : `P${i + 1}`}</div><div class="sb-info"><div class="nm">${esc(this.nameOf(i))}</div><div class="mini-balls ${i ? 'theirs' : 'mine'}"></div></div></div>`;
     return `<div class="scoreboard vs-board">${side(0)}<div class="sb-mid"><span class="turn-badge"></span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>${side(1)}</div>`;
   }
 
@@ -2237,8 +2237,14 @@ export class MatchController {
     const tb = this.root.querySelector('.turn-badge') as HTMLElement | null;
     if (tb && c) {
       const mine = c.rules.turn === 0;
-      const t = this.phase === 'done' ? 'Rack over' : this.versus ? `${mine ? '◀ ' : ''}${this.nameOf(c.rules.turn)}'s turn${mine ? '' : ' ▶'}` : mine ? 'Your turn' : `${this.rivalName}'s turn`;
-      if (tb.textContent !== t) tb.textContent = t;
+      // compact on purpose: the name lives in the scoreboard (and the active side is lit), so the badge never grows with it
+      const [t, short, full] = this.phase === 'done' ? ['Rack over', 'Over', 'Rack over'] : this.versus ? [mine ? '\u25C0 Turn' : 'Turn \u25B6', mine ? '\u25C0' : '\u25B6', `${this.nameOf(c.rules.turn)}'s turn`] : mine ? ['Your turn', 'You', 'Your turn'] : ['Their turn', 'Them', `${this.rivalName}'s turn`];
+      if (tb.dataset.k !== t) {
+        tb.dataset.k = t;
+        tb.innerHTML = `<span class="tb-l">${t}</span><span class="tb-s" aria-hidden="true">${short}</span>`;
+        tb.setAttribute('aria-label', full);
+        tb.title = full;
+      }
       tb.classList.toggle('them', !mine);
     }
     // toggles

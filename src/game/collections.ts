@@ -1,0 +1,80 @@
+/**
+ * Shop collections (owner: Shop/Catalog): the V12 and V13 coin cosmetics grouped into themed outfits, so the
+ * shop can show them as sets, with completion progress ("2 of 4 owned"). A collection is a list of item ids;
+ * it adds nothing to the economy and an item belongs to at most one collection. (Item.set is a different
+ * thing: the Club's pinned decor ledgers.)
+ */
+import { ITEMS, item, type Item } from './data';
+import { V12_ITEMS } from './chapters-v12';
+import { V13_SHOP_ITEMS } from './chapters-v13-items';
+
+export interface Collection {
+  id: string;
+  name: string;
+  blurb: string;
+  /** ids in display order: cues first, then cloth, then balls */
+  ids: string[];
+}
+
+const c = (id: string, name: string, blurb: string, ids: string[]): Collection => ({ id, name, blurb, ids });
+
+export const COLLECTIONS: Collection[] = [
+  // V13 outfits
+  c('leadlight', 'Leadlight', 'Cathedral glass: a rose-window cue, indigo damask and jewel-pane balls.', ['v13-cue-rose-window', 'v13-felt-vestry-brocade', 'v13-balls-leadlight-glass']),
+  c('foundry', 'Foundry', 'Steel links, charcoal scales and balls cracked with molten glow.', ['v13-cue-link-chain', 'v13-felt-cinder-scallop', 'v13-balls-magma-core']),
+  c('ragtime', 'Ragtime', 'Ivory keys, puckered seersucker and bold deco zigzag.', ['v13-cue-ragtime-keys', 'v13-felt-parlor-seersucker', 'v13-balls-deco-zigzag']),
+  c('cartographer', 'Cartographer', 'A compass-rose cue, trellis cloth and mosaic-tile balls.', ['v13-cue-compass-rose', 'v13-felt-chart-trellis', 'v13-balls-tessera-atlas']),
+  // V12 outfits
+  c('arcade-night', 'Arcade Night', 'Eight-bit sprites, graphite gingham and a neon halo on every number.', ['v12-cue-pixel-run', 'v12-cue-arcade-glass', 'v12-felt-graphite-check', 'v12-balls-neon-edge']),
+  c('tailor-shop', 'Tailor Shop', 'Rungs, pinstripes and tartan ribbons, cut to measure.', ['v12-cue-ladder-back', 'v12-felt-fir-pinstripe', 'v12-balls-plaid-parlor']),
+  c('trailhead', 'Trailhead', 'Tiger maple, corduroy wales and camouflage blotches.', ['v12-cue-tiger-maple', 'v12-felt-cocoa-cord', 'v12-balls-camo-hustle']),
+  c('pop-art', 'Pop Art', 'A scanned bar code, steel houndstooth and comic halftone dots.', ['v12-cue-bar-code', 'v12-felt-steel-houndstooth', 'v12-balls-halftone-pop']),
+  c('carnival', 'Harlequin Carnival', 'Harlequin diamonds, aubergine argyle and candy ribbons.', ['v12-cue-joker-lattice', 'v12-cue-flame-harlequin', 'v12-felt-aubergine-argyle', 'v12-balls-candy-twist']),
+  c('greenhouse', 'Greenhouse', 'Fish-scale teal, moss basketweave and checkerboard cells.', ['v12-cue-scale-model', 'v12-felt-moss-basket', 'v12-balls-checker-break']),
+  c('storm-front', 'Storm Front', 'A yellow bolt, stepped pewter chevrons and split lit-and-deep balls.', ['v12-cue-bolt-line', 'v12-felt-pewter-chevron', 'v12-balls-split-decision']),
+  c('hearth', 'Hearth and Home', 'Braided copper, forest tartan and amber-stitched football panels.', ['v12-cue-copper-braid', 'v12-felt-hearth-tartan', 'v12-balls-football-panel']),
+  c('observatory', 'Observatory', 'Crossing orbits, quilted ink and spiral galaxies.', ['v12-cue-rosewood-orbit', 'v12-cue-twin-orbit', 'v12-felt-ink-quilt', 'v12-balls-deep-field']),
+  c('iron-works', 'Iron Works', 'Gunmetal plate scales, raw denim and satin carbon twill.', ['v12-cue-scale-armor', 'v12-felt-denim-slub', 'v12-balls-carbon-weave']),
+  c('auction-house', 'Auction House', 'A gold-tagged burl lot, mulberry velour and polished marble.', ['v12-cue-auction-lot', 'v12-felt-mulberry-velour', 'v12-balls-carrara-hall']),
+  c('deep-current', 'Deep Current', 'Electric bolts and double helixes over watered silk, with hair-fine pin lines.', ['v12-cue-voltage', 'v12-cue-obsidian-helix', 'v12-felt-lagoon-moire', 'v12-balls-pin-meridian']),
+];
+
+const OF = new Map<string, Collection>();
+for (const col of COLLECTIONS) for (const id of col.ids) OF.set(id, col);
+
+/** the collection an item belongs to, if any */
+export function collectionOf(it: Pick<Item, 'id'>): Collection | undefined {
+  return OF.get(it.id);
+}
+
+/** items of a collection, resolved (unknown ids are skipped) */
+export function collectionItems(col: Collection): Item[] {
+  return col.ids.map((id) => item(id)).filter((x): x is Item => !!x);
+}
+
+export interface Progress {
+  owned: number;
+  total: number;
+  /** coins to buy every missing piece (all are for sale) */
+  cost: number;
+  done: boolean;
+}
+export function collectionProgress(col: Collection, owned: readonly string[]): Progress {
+  const list = collectionItems(col);
+  const have = list.filter((it) => owned.includes(it.id));
+  const cost = list.filter((it) => !owned.includes(it.id)).reduce((a, it) => a + Math.max(0, it.price), 0);
+  return { owned: have.length, total: list.length, cost, done: have.length === list.length };
+}
+
+const NEW_IDS = new Set<string>([...V12_ITEMS, ...V13_SHOP_ITEMS].map((i) => i.id));
+/** the "New" badge: the V12 catalog and the V13 outfits */
+export function isNewStock(it: Pick<Item, 'id'>): boolean {
+  return NEW_IDS.has(it.id);
+}
+/** the V13 outfits get a fresher badge than V12 */
+export function isNewest(it: Pick<Item, 'id'>): boolean {
+  return V13_SHOP_ITEMS.some((i) => i.id === it.id);
+}
+
+/** every id in a collection must resolve (checked by the tests) */
+export const ALL_COLLECTED = (): string[] => ITEMS.filter((i) => OF.has(i.id)).map((i) => i.id);

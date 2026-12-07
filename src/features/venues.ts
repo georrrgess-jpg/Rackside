@@ -6,12 +6,14 @@
  */
 import { registerSlot, registerHook, registerAction, type PluginHost } from '../ui/plugins';
 import type { SaveData } from '../game/save';
-import { VENUES, cup, venue } from '../game/data';
+import { VENUES, cup, venue, rival } from '../game/data';
+import type { Item } from '../game/data';
 import { venueLedger } from '../game/economy';
-import { bg } from '../art';
+import { bg, art } from '../art';
 import { icon } from '../ui/icons';
 import { esc, careerVenueId, careerAllOpen } from '../ui/screens';
-import { roomStyle } from './arrival';
+import { roomStyle, shelf, swatch } from './arrival';
+import { crest, isNewVenue, venueKey, FLAVOR } from './venue-art';
 import './venues.css';
 
 export type CupState = 'none' | 'open' | 'run' | 'won';
@@ -31,6 +33,14 @@ export interface PickCard {
   toGo: number;
   /** progress toward the gate, 0..1 (1 when open) */
   pct: number;
+  /** the venue's rivals with whether each has been beaten (for the portrait row) */
+  rivals: { id: string; name: string; portrait: string; color: string; beaten: boolean }[];
+  /** the cup's name, for the status line */
+  cupName: string;
+  /** a short shelf preview: the best cue, a cloth and a ball set (only some are drawn) */
+  preview: Item[];
+  shelfCount: number;
+  shelfOwned: number;
 }
 export interface PickerModel {
   cards: PickCard[];
@@ -63,7 +73,22 @@ function cardOf(s: SaveData, id: string, selected: string): PickCard {
     xp: v.xp,
     toGo: Math.max(0, v.xp - s.xp),
     pct: open ? 1 : Math.max(0, Math.min(1, s.xp / v.xp)),
+    rivals: v.rivals.map((r) => {
+      const rv = rival(r);
+      return { id: r, name: rv.name, portrait: rv.portrait, color: rv.color ?? '#c9bde6', beaten: (s.rivalWins[r] ?? 0) > 0 };
+    }),
+    cupName: c?.name ?? '',
+    preview: previewOf(id),
+    shelfCount: shelf(id).length,
+    shelfOwned: shelf(id).filter((i) => s.owned.includes(i.id)).length,
   };
+}
+
+/** the best cue, one cloth and one ball set from the venue's shelf */
+function previewOf(id: string): Item[] {
+  const items = shelf(id);
+  const best = (slot: Item['slot']) => items.filter((i) => i.slot === slot).sort((a, b) => b.price - a.price)[0];
+  return [best('cue'), best('felt'), best('balls')].filter(Boolean) as Item[];
 }
 
 /** every open venue in gate order, then the next one to open (teased), then a count of the rest */
@@ -81,28 +106,56 @@ export function pickerModel(s: SaveData, selected: string): PickerModel {
 }
 
 const cupWord = (c: CupState) => (c === 'won' ? 'cup won' : c === 'run' ? 'cup in progress' : c === 'open' ? 'cup to win' : '');
+const cupShort = (c: CupState) => (c === 'won' ? 'Cup won' : c === 'run' ? 'Cup live' : 'Cup open');
 
 function label(c: PickCard): string {
   if (!c.open) return `${c.name}, locked. Opens at ${c.xp.toLocaleString()} XP, ${c.toGo.toLocaleString()} XP to go.`;
   return `${c.name}. ${c.rivalsBeaten} of ${c.rivalsTotal} rivals beaten${c.cup !== 'none' ? `, ${cupWord(c.cup)}` : ''}${c.complete ? ', complete' : ''}${c.selected ? '. Selected' : ''}`;
 }
 
+/** a small progress ring with the completed count inside */
+function ring(done: number, total: number, cls = 'vp-ring'): string {
+  const full = total > 0 && done >= total;
+  return `<span class="${cls}${full ? ' full' : ''}" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${((94.2 * done) / Math.max(1, total)).toFixed(1)} 94.2"/></svg><b class="tnum">${full ? icon('check') : done}</b></span>`;
+}
+
+/** the three rivals as portraits; a beaten rival carries a tick, an unbeaten one a glowing ring */
+function portraits(c: PickCard): string {
+  return `<span class="vp-faces" aria-hidden="true">${c.rivals.map((r) => `<span class="vp-face${r.beaten ? ' beat' : ''}" style="--rc:${r.color};background-image:url('${art(r.portrait)}')">${r.beaten ? `<i>${icon('check')}</i>` : ''}</span>`).join('')}</span>`;
+}
+
+/** shelf preview: real artwork of the best cue, a cloth and (for the chosen and new rooms) a ball set */
+function shelfRow(c: PickCard): string {
+  if (!c.shelfCount) return '';
+  const withBalls = c.selected || isNewVenue(c.id);
+  const items = c.preview.filter((i) => withBalls || i.slot !== 'balls');
+  const more = c.shelfCount - items.length;
+  return `<span class="vp-shelf" aria-hidden="true">${items.map((i) => swatch(i)).join('')}${more > 0 ? `<small class="vp-more-n tnum">+${more}</small>` : ''}</span>`;
+}
+
 function openCard(c: PickCard): string {
-  const pips = Array.from({ length: c.rivalsTotal }, (_, i) => `<i${i < c.rivalsBeaten ? ' class="on"' : ''}></i>`).join('');
   const tag = c.selected ? `<span class="vp-tag on">${icon('check')}Here</span>` : c.complete ? `<span class="vp-tag done">${icon('star')}Complete</span>` : '';
-  const cupChip = c.cup === 'none' ? '' : `<span class="vp-cup ${c.cup}" title="${cupWord(c.cup)}">${icon('trophy')}${c.cup === 'run' ? '<small>live</small>' : ''}</span>`;
-  return `<li class="vp-item"><button class="vp-card${c.selected ? ' sel' : ''}${c.complete ? ' done' : ''}" style="${roomStyle(c.id)}" data-act="venue:${c.id}" aria-pressed="${c.selected}" aria-label="${esc(label(c))}">
+  const cupChip = c.cup === 'none' ? '' : `<span class="vp-cup ${c.cup}" title="${esc(c.cupName)}: ${cupWord(c.cup)}">${icon('trophy')}<small>${cupShort(c.cup)}</small></span>`;
+  const vk = venueKey(c.id);
+  const flav = FLAVOR[c.id];
+  return `<li class="vp-item"><button class="vp-card${c.selected ? ' sel' : ''}${c.complete ? ' done' : ''}" style="${roomStyle(c.id)}"${vk ? ` data-vk="${vk}"` : ''} data-act="venue:${c.id}" aria-pressed="${c.selected}" aria-label="${esc(label(c))}">
     <span class="vp-art" style="background:${bg(venue(c.id).art)}"></span><span class="vp-shade"></span>
-    <span class="vp-top">${tag}<span class="vp-led tnum" aria-hidden="true">${c.ledgerDone}/${c.ledgerTotal} done</span></span>
-    <span class="vp-bot"><b class="vp-name">${esc(c.name)}</b><span class="vp-meta"><span class="vp-pips" aria-hidden="true">${pips}</span><span class="tnum">${c.rivalsBeaten}/${c.rivalsTotal} rivals</span>${cupChip}</span></span>
+    <span class="vp-top">${tag}<span class="vp-led tnum" aria-hidden="true">${ring(c.ledgerDone, c.ledgerTotal)}<span>${c.ledgerDone}/${c.ledgerTotal}</span></span></span>
+    <span class="vp-bot">
+      <span class="vp-title">${isNewVenue(c.id) ? crest(c.id, 'v-crest') : ''}<span class="vp-tt"><b class="vp-name">${esc(c.name)}</b>${flav ? `<small class="vp-flav">${esc(flav)}</small>` : ''}</span></span>
+      <span class="vp-meta">${portraits(c)}<span class="tnum vp-rv">${c.rivalsBeaten}/${c.rivalsTotal}<small> rivals</small></span>${cupChip}</span>
+      ${shelfRow(c)}
+    </span>
   </button></li>`;
 }
 
 function nextCard(c: PickCard): string {
   const pct = Math.round(c.pct * 100);
-  return `<li class="vp-item"><button class="vp-card locked next" style="${roomStyle(c.id)}" data-act="vp-peek:${c.id}" aria-label="${esc(label(c))}">
+  const vk = venueKey(c.id);
+  return `<li class="vp-item"><button class="vp-card locked next" style="${roomStyle(c.id)}"${vk ? ` data-vk="${vk}"` : ''} data-act="vp-peek:${c.id}" aria-label="${esc(label(c))}">
     <span class="vp-art" style="background:${bg(venue(c.id).art)}"></span><span class="vp-shade"></span>
     <span class="vp-lock" aria-hidden="true">${icon('lock')}</span>
+    <span class="vp-sil" aria-hidden="true">${c.rivals.map(() => '<i></i>').join('')}<small>${c.rivals.length} rivals</small></span>
     <span class="vp-bot"><span class="vp-kick">Next venue</span><b class="vp-name">${esc(c.name)}</b><span class="vp-meta tnum"><span>${c.toGo.toLocaleString()} XP to go</span><span class="vp-gate">${c.xp.toLocaleString()} XP</span></span><span class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress to ${esc(c.name)}"><i style="width:${pct}%"></i></span></span>
   </button></li>`;
 }
@@ -116,12 +169,19 @@ export function pickerHtml(s: SaveData, selected: string): string {
   </section>`;
 }
 
-/** the selected venue's line under the carousel: blurb and its completion ring */
+/**
+ * The selected venue's header under the carousel: its art cropped wide and washed in the room palette, the
+ * crest, a one-line flavor, the blurb and the completion ring (which opens the ledger).
+ */
 export function detailHtml(s: SaveData, id: string): string {
   const v = venue(id);
   const led = venueLedger(s, id);
-  const ring = led.complete ? icon('check') : `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${((94.2 * led.done) / Math.max(1, led.total)).toFixed(1)} 94.2"/></svg>`;
-  return `<div class="vp-detail" style="${roomStyle(id)}"><p class="vp-blurb" title="${esc(v.blurb)}">${esc(v.blurb)}</p><button class="ledger-pill${led.complete ? ' complete' : ''}" data-act="ledger:${id}" aria-label="Venue completion ${led.done} of ${led.total}">${ring}<span class="tnum">${led.done} of ${led.total}</span></button></div>`;
+  const r = led.complete ? icon('check') : `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${((94.2 * led.done) / Math.max(1, led.total)).toFixed(1)} 94.2"/></svg>`;
+  const vk = venueKey(id);
+  const kick = FLAVOR[id] ?? `Level gate · ${v.xp.toLocaleString()} XP`;
+  return `<div class="vp-detail${vk ? ` v-${vk}` : ''}" style="${roomStyle(id)}"><span class="vb-art" style="background:${bg(v.art)}" aria-hidden="true"></span><span class="vb-wash" aria-hidden="true"></span>
+    <span class="vb-body">${isNewVenue(id) ? `<span class="vb-crest" aria-hidden="true">${crest(id, 'v-crest')}</span>` : ''}<span class="vb-txt"><small class="vb-kick">${esc(kick)}</small><b class="vb-name">${esc(v.name)}</b><p class="vp-blurb" title="${esc(v.blurb)}">${esc(v.blurb)}</p></span></span>
+    <button class="ledger-pill${led.complete ? ' complete' : ''}" data-act="ledger:${id}" aria-label="Venue completion ${led.done} of ${led.total}">${r}<span class="tnum">${led.done} of ${led.total}</span></button></div>`;
 }
 
 registerSlot('career-picker', (s) => pickerHtml(s, careerVenueId) + detailHtml(s, careerVenueId));

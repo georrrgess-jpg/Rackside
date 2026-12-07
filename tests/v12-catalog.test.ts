@@ -41,7 +41,7 @@ const all = ITEMS;
 const sets = all.filter((i) => i.slot === 'balls');
 const felts = all.filter((i) => i.slot === 'felt');
 const cues = all.filter((i) => i.slot === 'cue');
-const old = (i: Item) => !i.id.startsWith('v12-');
+const old = (i: Item) => !i.id.startsWith('v12-') && !i.id.startsWith('v13-');
 
 describe('V12 catalog: ids, slots, tiers', () => {
   it('ships 16 cues, 12 felts and 12 ball sets with stable v12- ids', () => {

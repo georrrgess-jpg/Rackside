@@ -5,7 +5,7 @@
  * and every reward is claimed once per quest per day.
  */
 import type { SaveData } from './save';
-import { trackWeekly, noteDayClaim, noteChest } from './v12-quests';
+import { trackWeekly, noteDayClaim, noteChest, questPaid, chestPaid, markQuestPaid, markChestPaid, paidOn, settleChest } from './v12-quests';
 
 export type QuestKind = 'pots' | 'wins' | 'racks' | 'drills' | 'banks' | 'stars' | 'run' | 'combos' | 'eight';
 export interface QuestDef {
@@ -100,7 +100,17 @@ export function ensureDaily(s: SaveData, now: number): DailyState {
     d.day = day;
     d.quests = rollQuests(day, s.xp);
     d.chest = false;
-    if (d.lastClaimDay && d.lastClaimDay !== day && d.lastClaimDay !== prevDay(day)) d.streak = 0;
+    // a missed day resets the streak; a clock that moved back (day before the last claim) never does
+    if (d.lastClaimDay && d.lastClaimDay !== day && d.lastClaimDay !== prevDay(day) && d.lastClaimDay < day) d.streak = 0;
+    // V13: a day that already paid (the clock went back to it) comes back done, never claimable twice
+    const paid = paidOn(s, day);
+    d.quests.forEach((q, i) => {
+      if (paid.quests[i]) {
+        q.progress = q.need;
+        q.claimed = true;
+      }
+    });
+    if (paid.chest) d.chest = true;
   }
   return d;
 }
@@ -140,11 +150,14 @@ export function claimQuest(s: SaveData, index: number, now: number): ClaimResult
   if (!q) return { ok: false, reason: 'No such quest.' };
   if (q.claimed) return { ok: false, reason: 'Already claimed.' };
   if (q.progress < q.need) return { ok: false, reason: 'Not finished yet.' };
+  if (questPaid(s, d.day, index)) return { ok: false, reason: 'Already claimed.' };
   q.claimed = true;
+  markQuestPaid(s, d.day, index, now);
   s.coins += DAILY.quest.coins;
   s.xp += DAILY.quest.xp;
   let item: string | null = null;
-  if (d.lastClaimDay !== d.day) {
+  // the streak only moves forward: a claim on a day before the last claim (clock set back) pays but changes nothing
+  if (d.lastClaimDay !== d.day && !(d.lastClaimDay && d.day < d.lastClaimDay)) {
     d.streak = d.lastClaimDay === prevDay(d.day) ? d.streak + 1 : 1;
     d.lastClaimDay = d.day;
     d.bestStreak = Math.max(d.bestStreak, d.streak);
@@ -166,12 +179,15 @@ export function chestCoins(d: DailyState): number {
 export function openChest(s: SaveData, now: number): ClaimResult {
   const d = ensureDaily(s, now);
   if (!chestReady(d)) return { ok: false, reason: d.chest ? 'Already opened today.' : 'Claim all three quests first.' };
+  if (chestPaid(s, d.day)) return { ok: false, reason: 'Already opened today.' };
   d.chest = true;
+  markChestPaid(s, d.day, now);
   const coins = chestCoins(d);
   s.coins += coins;
   s.xp += DAILY.chest.xp;
   noteChest(s, now);
-  return { ok: true, coins, xp: DAILY.chest.xp, item: null };
+  // V13: the chest can also hold a cosmetic (one roll per day, never a duplicate)
+  return { ok: true, coins, xp: DAILY.chest.xp, item: settleChest(s, d.day, now) };
 }
 
 export function questText(q: Quest): string {

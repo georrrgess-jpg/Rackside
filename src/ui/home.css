@@ -512,10 +512,13 @@
 }
 .wl-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 12px 5px;
   min-width: 0;
-  font-size: 15px;
+  height: 20px;
+  overflow: hidden;
+  font-size: 14.5px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -534,8 +537,7 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--lav);
-  overflow: hidden;
-  text-overflow: clip;
+  white-space: nowrap;
 }
 .wl-bar {
   display: block;
@@ -737,4 +739,29 @@
   .mt-art .tw {
     opacity: 0.9;
   }
+}
+
+/* ---------------------------------------------------------------- V13 Home polish */
+/* "Up next" kicker: one line, even on 320 (it shrinks its type, then ellipsizes; the full text is in its title) */
+.up-next .un-text .kicker {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 360px) {
+  .up-next .un-text .kicker {
+    padding: 3px 8px;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+}
+/* welcome name suggestions sit on the cream bubble: dark ink on a light chip (the dark glass chip read 2.4:1) */
+.wl-bubble .wl-chips .chip-btn {
+  color: #34196a;
+  background: #f0e6ff;
+  border-color: #b79ee6;
+}
+.wl-bubble .wl-chips .chip-btn:active {
+  background: #e2d1ff;
 }

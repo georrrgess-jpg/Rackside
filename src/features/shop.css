@@ -947,25 +947,22 @@
 /* short landscape: sheet uses the width, preview beside the details */
 @media (orientation: landscape) and (max-height: 500px) {
   .sheet.sp-sheet {
-    width: min(100%, 720px);
+    width: min(100%, 760px);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
     column-gap: 16px;
     align-content: start;
   }
   .sp-sheet > * {
     grid-column: 2;
   }
-  .sp-sheet > .sp-stage,
-  .sp-sheet > .sp-sheet-art {
+  .sp-sheet > .sp-view {
     grid-column: 1;
-    grid-row: 1 / span 6;
+    grid-row: 1 / span 12;
     align-self: start;
   }
-  .sp-sheet > .sp-sheet-sw {
-    grid-column: 1;
-    grid-row: 7;
-    margin-top: 8px;
+  .sp-colsheet {
+    display: flex !important;
   }
 }
 
@@ -985,8 +982,757 @@
 .reduced .t-epic .sp-hero-art::after {
   animation: none;
 }
-@media (max-width: 360px) {
-  .sp-hero {
-    grid-template-columns: 1fr;
+
+/* ================================================================ V13: browsing, sets, showcase */
+[hidden] {
+  display: none !important;
+}
+/* the shared swatch frame (arrival.css) is a 56x40 chip; inside a shop card the art fills the stage */
+.sp-ico .vsw {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  overflow: visible;
+  background: none;
+}
+.sp-ico .vsw .cue-art {
+  width: 100%;
+  transform: none;
+}
+.sp-ico .vsw .felt-sw:not(.ball-sw) {
+  width: 78%;
+  height: 74%;
+}
+.sp-ico .vsw .ball-sw {
+  width: 100%;
+  height: 100%;
+}
+.sp-ico .vsw .ball-sw-cv {
+  width: 92px;
+  height: 31px;
+  aspect-ratio: auto;
+  transform: scale(1.45);
+}
+
+/* filter and sort chips: one scrolling row under the strip */
+.sp-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 2px 16px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.sp-chips::-webkit-scrollbar {
+  display: none;
+}
+.sp-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: rgba(23, 17, 39, 0.7);
+  color: var(--lav);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sp-chip:active {
+  transform: scale(0.96);
+}
+.sp-chip svg {
+  width: 14px;
+  height: 14px;
+}
+.sp-chip.on {
+  background: rgba(73, 228, 210, 0.18);
+  border-color: var(--turq);
+  color: var(--turq);
+}
+.sp-chip-k {
+  font-size: 11px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--lav-2);
+}
+.sp-chip-sep {
+  flex: none;
+  width: 1.5px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--line);
+}
+.sp-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--turq);
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* NEW badge and the earned (reward) frame */
+.sp-new {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 8px 8px 3px 8px;
+  background: #ff7ab6;
+  color: #2a0a1c;
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+.sp-new.v13 {
+  background: linear-gradient(90deg, #7ff3e3, #49e4d2);
+  color: #062521;
+}
+.sp-card.earned {
+  border: 3px double rgba(255, 214, 128, 0.78);
+  padding: 4.5px 4.5px 8.5px;
+  background: linear-gradient(180deg, color-mix(in srgb, #ffc45f 10%, rgba(34, 22, 54, 0.96)), rgba(20, 14, 36, 0.96) 72%);
+}
+.sp-card.earned .sp-art {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 214, 128, 0.5);
+}
+.sp-rar.rw {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: linear-gradient(90deg, #ffd57f, #e0a42c);
+}
+.sp-rar.rw svg {
+  width: 12px;
+  height: 12px;
+}
+.sp-tag.earn {
+  min-width: 0;
+  max-width: 100%;
+  color: #ffd98a;
+  font-size: 12px;
+}
+.sp-tag.earn span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* cue cards: a loupe on the inlay, so a pattern reads at card size */
+.sp-lp {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 2;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #120c22;
+  border: 2px solid color-mix(in srgb, var(--ac, #49e4d2) 60%, #fff);
+  box-shadow: 0 3px 8px rgba(6, 2, 16, 0.6);
+}
+.sp-lp svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sp-card.is-cue .sp-art .sp-ico {
+  rotate: -12deg;
+  scale: 1.02;
+  translate: -6px -2px;
+}
+/* ball cards: a strip of three real balls */
+.sp-ball-cv {
+  display: block;
+  width: min(100%, 150px);
+  height: auto;
+  aspect-ratio: 150 / 48;
+  filter: drop-shadow(0 6px 5px rgba(6, 2, 16, 0.55));
+}
+.sp-ico .ball-art {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+
+/* collections */
+.sp-colrail {
+  grid-auto-columns: minmax(150px, 44%);
+}
+.sp-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 10px 11px;
+  border-radius: 18px;
+  border: 1.5px solid var(--line);
+  background: linear-gradient(180deg, rgba(40, 28, 68, 0.95), rgba(20, 14, 36, 0.95));
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-col:active {
+  transform: scale(0.97);
+}
+.sp-col.done {
+  border-color: #ffc45f;
+}
+.sp-col b {
+  font-family: var(--display);
+  font-size: 17px;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  overflow-wrap: anywhere;
+}
+.sp-col-dots {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  padding: 2px 0 4px;
+}
+.sp-col-dots .sp-new {
+  top: -4px;
+  right: -4px;
+}
+.sp-cdot {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: color-mix(in srgb, var(--ac, #49e4d2) 40%, #fff);
+  background: color-mix(in srgb, var(--ac, #49e4d2) 18%, #1a1230);
+  border: 1.5px dashed color-mix(in srgb, var(--ac, #49e4d2) 50%, transparent);
+  opacity: 0.7;
+}
+.sp-cdot svg {
+  width: 20px;
+  height: 20px;
+}
+.sp-cdot.own {
+  opacity: 1;
+  border-style: solid;
+  background: color-mix(in srgb, var(--ac, #49e4d2) 45%, #1a1230);
+}
+.sp-col-p {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--lav-2);
+}
+.sp-col-p svg {
+  width: 14px;
+  height: 14px;
+  color: var(--turq);
+}
+.sp-col-bar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.sp-col-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7ff3e3, #49e4d2);
+}
+.sp-col.done .sp-col-bar i {
+  background: linear-gradient(90deg, #ffd98a, #f2a53a);
+}
+.sp-colhead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 18px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: rgba(23, 17, 39, 0.7);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-colhead span:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sp-colhead small {
+  color: var(--lav-2);
+  font-size: 12px;
+}
+.sp-colhead svg {
+  width: 16px;
+  height: 16px;
+  color: var(--lav-2);
+}
+.sp-crows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sp-crow {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--ac, #49e4d2) 35%, var(--line));
+  background: rgba(23, 17, 39, 0.7);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-crow-art {
+  display: grid;
+  place-items: center;
+  height: 52px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: radial-gradient(80% 90% at 50% 40%, color-mix(in srgb, var(--ac, #49e4d2) 40%, #33245a), #150e26);
+  --sw-w: 72px;
+  --sw-h: 52px;
+}
+.sp-crow-art .vsw {
+  background: none;
+}
+.sp-crow-t {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sp-crow-t b {
+  font-size: 14px;
+  line-height: 1.15;
+}
+.sp-crow-t small {
+  color: var(--lav-2);
+  font-size: 12px;
+}
+.sp-crow .sp-price,
+.sp-crow .sp-tag {
+  margin: 0;
+  padding: 0;
+  max-width: 120px;
+}
+.sp-crow .sp-price .sp-coins {
+  padding: 2px 8px 2px 5px;
+}
+
+/* sheet: pane switcher, set line, money, earn-how */
+.sp-view {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.sp-seg {
+  align-self: center;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(10, 6, 18, 0.55);
+  border: 1.5px solid var(--line);
+}
+.sp-seg button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--lav);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sp-seg button.on {
+  background: linear-gradient(180deg, #5cf0dd, #2fcfbc);
+  color: #08241f;
+}
+.sp-cap {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lav-2);
+}
+.sp-stage {
+  aspect-ratio: 2 / 1;
+}
+.sp-pill.rw {
+  background: linear-gradient(90deg, #ffd57f, #e0a42c);
+}
+.sp-pill.nw {
+  background: #ff7ab6;
+  color: #2a0a1c;
+}
+.sp-money {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.sp-money div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+}
+.sp-money dt {
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--lav-2);
+  white-space: nowrap;
+}
+.sp-money dd {
+  margin: 0;
+  white-space: nowrap;
+  font-weight: 800;
+}
+.sp-setline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: rgba(23, 17, 39, 0.7);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-setline > span {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sp-setline small {
+  font-size: 12px;
+  color: var(--lav-2);
+}
+.sp-setline svg {
+  width: 16px;
+  height: 16px;
+  color: var(--lav-2);
+}
+.sp-earn-how {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(255, 214, 128, 0.6);
+  background: rgba(255, 196, 95, 0.08);
+  font-size: 14px;
+}
+.sp-earn-how b {
+  color: #ffd98a;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+.sp-sheet.earned {
+  border-color: rgba(255, 214, 128, 0.75);
+  box-shadow: inset 0 0 0 2px rgba(255, 214, 128, 0.22);
+}
+
+/* ---- the showcase panes: static baked layers, motion is transform and opacity only */
+.sp-show {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 16px;
+  background: radial-gradient(75% 85% at 50% 38%, color-mix(in srgb, var(--ac, #49e4d2) 46%, #33245a) 0%, color-mix(in srgb, var(--ac, #49e4d2) 14%, #1a1230) 58%, #120c22 100%);
+}
+.sp-sheen {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 30%;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transform: translateX(-160%) rotate(8deg);
+  animation: sp-sheen 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes sp-sheen {
+  0%,
+  58% {
+    transform: translateX(-160%) rotate(8deg);
   }
+  100% {
+    transform: translateX(420%) rotate(8deg);
+  }
+}
+.sp-show .sp-spark {
+  opacity: 0.8;
+  animation: sp-twinkle 2.8s ease-in-out infinite;
+}
+.sp-show-cue {
+  display: flex;
+  flex-direction: column;
+  min-height: 190px;
+}
+.sp-cue-main {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  padding: 18px 8px 4px;
+  min-height: 104px;
+}
+.sp-sway {
+  display: block;
+  width: 96%;
+  transform: rotate(-9deg);
+  animation: sp-sway 8s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.sp-sway .cue-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 7px 5px rgba(6, 2, 16, 0.6));
+}
+@keyframes sp-sway {
+  from {
+    transform: rotate(-10.5deg) translateY(2px);
+  }
+  to {
+    transform: rotate(-7.5deg) translateY(-3px);
+  }
+}
+.sp-loupes {
+  display: grid;
+  grid-template-columns: 1.15fr 1.15fr 0.7fr;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  background: linear-gradient(180deg, transparent, rgba(8, 4, 16, 0.55));
+}
+.sp-loupe {
+  margin: 0;
+  min-width: 0;
+}
+.sp-loupe > span {
+  display: block;
+  height: 58px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #120c22;
+  border: 1.5px solid color-mix(in srgb, var(--ac, #49e4d2) 45%, var(--line));
+}
+.sp-loupe svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sp-loupe figcaption {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--lav);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-show-balls,
+.sp-show-felt {
+  aspect-ratio: 16 / 9;
+}
+.sp-show-balls {
+  background: radial-gradient(120% 100% at 38% 42%, color-mix(in srgb, var(--felt, #137d73) 100%, #fff 14%), var(--felt, #137d73) 45%, var(--felt-dark, #0b4a45));
+}
+.sp-rack,
+.sp-patch {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+}
+.sp-show-felt .sp-patch {
+  position: relative;
+}
+.sp-hero-ball {
+  position: absolute;
+  top: 50%;
+  margin-top: -1px;
+  transform: translateY(-50%);
+  animation: sp-bob 6s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes sp-bob {
+  from {
+    transform: translateY(-52%);
+  }
+  to {
+    transform: translateY(-48%);
+  }
+}
+.sp-hb {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.sp-hb[data-pose='0'] {
+  opacity: 1;
+}
+.sp-hero-ball .sp-hb {
+  animation: sp-pose 9s linear infinite;
+}
+.sp-hero-ball .sp-hb[data-pose='1'] {
+  animation-delay: -6s;
+}
+.sp-hero-ball .sp-hb[data-pose='2'] {
+  animation-delay: -3s;
+}
+@keyframes sp-pose {
+  0%,
+  26% {
+    opacity: 1;
+  }
+  36%,
+  92% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.sp-show-other {
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+}
+.sp-show-other .sp-ico {
+  width: 70%;
+  height: 120px;
+  position: relative;
+  z-index: 1;
+}
+.sp-show-other .sp-ico .vsw {
+  --sw-w: 100%;
+  --sw-h: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-sheen,
+  .sp-sway,
+  .sp-hero-ball,
+  .sp-hero-ball .sp-hb,
+  .sp-show .sp-spark {
+    animation: none !important;
+  }
+}
+.reduced .sp-sheen,
+.reduced .sp-sway,
+.reduced .sp-hero-ball,
+.reduced .sp-hero-ball .sp-hb,
+.reduced .sp-show .sp-spark {
+  animation: none !important;
+}
+.reduced .sp-hb[data-pose='0'] {
+  opacity: 1 !important;
+}
+.reduced .sp-hb:not([data-pose='0']) {
+  opacity: 0 !important;
+}
+
+/* spotlight: stays compact on short and narrow phones so the first row of items stays on screen */
+@media (max-width: 360px), (max-height: 700px) and (orientation: portrait) {
+  .sp-hero {
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+    gap: 8px;
+    padding: 6px;
+  }
+  .sp-hero-art {
+    min-height: 104px;
+  }
+  .sp-hero-t b {
+    font-size: 21px;
+  }
+  .sp-hero-t > .sp-hero-d:first-of-type {
+    display: none;
+  }
+}
+
+/* short landscape: the tab row scrolls away with the page (no dark sticky box) and its tabs sit icon-beside-label */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sp-top {
+    position: static;
+    margin: 0;
+    padding: 0 0 4px;
+    background: none;
+  }
+  .sp-tab {
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px 4px;
+  }
+  .sp-tab-ico {
+    width: 26px;
+    height: 26px;
+  }
+  .sp-tab-ico svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .sp-tab-nm {
+    margin-left: 10px;
+  }
+}
+.sp-hero .sp-lp {
+  width: 38px;
+  height: 38px;
+  right: 4px;
+  bottom: 4px;
+}
+.sp-ico .vsw .card-sw {
+  transform: scale(1.05);
+}
+.sp-crow-art .cue-zoom {
+  display: block;
+  width: 100%;
+  height: 100%;
 }

@@ -1,0 +1,57 @@
+/* V13 venue ambience: a baked backdrop and a few compositor-only pieces behind the match table.
+   Only transform and opacity animate; no blur or filter on an animated layer. The base style of every
+   piece is a good resting state, so reduced motion (class or OS setting) simply stops the animation. */
+.vfx { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict; }
+.vfx > i { position: absolute; display: block; pointer-events: none; }
+.vf-bg { inset: 0; background-size: cover; background-position: 50% 50%; background-repeat: no-repeat; }
+.vf-bg.l { display: none; }
+.match.landscape .vf-bg.p { display: none; }
+.match.landscape .vf-bg.l { display: block; }
+
+/* Monorail Lounge: window lights and platform lamps streak past */
+.vf-streak { left: 0; top: var(--y); width: var(--w); height: var(--h, 2px); border-radius: 2px; opacity: 0.8; transform: translate3d(-100%, 0, 0); will-change: transform; animation: vf-run var(--d) linear var(--dl) infinite; }
+.vf-streak.c0 { background: linear-gradient(90deg, transparent, #ffb347 55%, #fff3d6); }
+.vf-streak.c1 { background: linear-gradient(90deg, transparent, #46d6c0 60%, #e8fffa); }
+.vf-streak.c2 { background: linear-gradient(90deg, transparent, rgba(232, 255, 250, 0.8) 70%, #fff); opacity: 0.55; }
+@keyframes vf-run { from { transform: translate3d(-100%, 0, 0); } to { transform: translate3d(100vw, 0, 0); } }
+
+/* Sapphire Vault: gold glints and a slow light sweep */
+.vf-glint { left: var(--x); top: var(--y); width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); opacity: 0.35; transform: scale(0.7); background: radial-gradient(circle, #fff 0 14%, rgba(255, 233, 160, 0.95) 15% 24%, transparent 26%); will-change: transform, opacity; animation: vf-glint var(--d) ease-in-out var(--dl) infinite; }
+.vf-glint::before, .vf-glint::after { content: ''; position: absolute; left: 50%; top: 50%; background: linear-gradient(90deg, transparent, #ffe9a0 50%, transparent); width: 340%; height: 1.5px; transform: translate(-50%, -50%); }
+.vf-glint::after { width: 1.5px; height: 340%; background: linear-gradient(180deg, transparent, #ffe9a0 50%, transparent); }
+@keyframes vf-glint { 0%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); } 40%, 55% { opacity: 1; transform: scale(1) rotate(45deg); } }
+.vf-sweep { top: -10%; bottom: -10%; left: 0; width: 22vw; opacity: 0.5; background: linear-gradient(90deg, transparent, rgba(160, 200, 255, 0.22), transparent); transform: translate3d(-120%, 0, 0) skewX(-18deg); will-change: transform; animation: vf-sweep 11s ease-in-out 1s infinite; }
+@keyframes vf-sweep { 0% { transform: translate3d(-120%, 0, 0) skewX(-18deg); } 55%, 100% { transform: translate3d(520%, 0, 0) skewX(-18deg); } }
+
+/* Caldera Lounge: embers rise and die, the floor glow breathes */
+.vf-ember { left: var(--x); bottom: -2%; width: var(--s); height: var(--s); border-radius: 50%; opacity: 0.55; background: radial-gradient(circle, #fff3d0 0 25%, #ff9a50 45%, rgba(255, 90, 30, 0) 72%); transform: translate3d(0, -30vh, 0); will-change: transform, opacity; animation: vf-rise var(--d) ease-out var(--dl) infinite; }
+.vf-ember.e1 { background: radial-gradient(circle, #ffd9a0 0 25%, #ff6a3a 50%, rgba(255, 60, 20, 0) 72%); }
+.vf-ember.e2 { background: radial-gradient(circle, #ffe9c0 0 30%, #ffb070 55%, rgba(255, 120, 40, 0) 75%); }
+@keyframes vf-rise { 0% { opacity: 0; transform: translate3d(0, 0, 0); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--dx), -105vh, 0); } }
+.vf-heat { left: 0; right: 0; bottom: 0; height: 40%; opacity: 0.8; background: radial-gradient(70% 100% at 50% 100%, rgba(255, 106, 58, 0.34), transparent 72%); will-change: opacity; animation: vf-breathe 5s ease-in-out infinite; }
+@keyframes vf-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+/* The Pinnacle: skyline windows twinkle, cloud drifts, the sun glints */
+.vf-win { left: var(--x); bottom: var(--b); width: 2.4px; height: 2.4px; background: var(--c); box-shadow: 0 0 4px var(--c); opacity: 0.85; will-change: opacity; animation: vf-twinkle var(--d) ease-in-out var(--dl) infinite; }
+@keyframes vf-twinkle { 0%, 100% { opacity: 0.15; } 45%, 60% { opacity: 1; } }
+.vf-cloud { left: -40vw; top: var(--y); width: 70vw; height: 7vh; border-radius: 50%; opacity: 0.3; background: radial-gradient(closest-side, rgba(255, 190, 160, 0.85), rgba(255, 190, 160, 0) 100%); transform: translate3d(0, 0, 0); will-change: transform; animation: vf-drift var(--d) linear var(--dl) infinite; }
+.vf-cloud.b { opacity: 0.22; height: 5vh; background: radial-gradient(closest-side, rgba(232, 160, 176, 0.9), rgba(232, 160, 176, 0) 100%); }
+@keyframes vf-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(190vw, 0, 0); } }
+.vf-sun { left: 50%; bottom: 3%; width: 56px; height: 56px; margin-left: -28px; border-radius: 50%; opacity: 0.55; background: radial-gradient(circle, rgba(255, 240, 192, 0.9), rgba(255, 224, 138, 0) 70%); will-change: transform, opacity; animation: vf-sun 6s ease-in-out infinite; }
+@keyframes vf-sun { 0%, 100% { opacity: 0.45; transform: scale(0.92); } 50% { opacity: 0.8; transform: scale(1.12); } }
+
+/* reduced motion: stills (a few pieces keep a pleasing resting state, the rest are hidden) */
+.vfx.vf-still *, .reduced .vfx * { animation: none !important; will-change: auto !important; }
+.vf-still .vf-streak, .reduced .vf-streak { transform: translate3d(8vw, 0, 0); }
+.vf-still .vf-sweep, .reduced .vf-sweep, .vf-still .vf-cloud.b, .reduced .vf-cloud.b { display: none; }
+.vf-still .vf-ember, .reduced .vf-ember { transform: translate3d(0, calc(var(--s) * -22), 0); opacity: 0.6; }
+.vf-still .vf-cloud, .reduced .vf-cloud { transform: translate3d(60vw, 0, 0); }
+.vf-still .vf-glint, .reduced .vf-glint { opacity: 0.7; transform: scale(0.8) rotate(45deg); }
+@media (prefers-reduced-motion: reduce) {
+  .vfx * { animation: none !important; will-change: auto !important; }
+  .vf-streak { transform: translate3d(8vw, 0, 0); }
+  .vf-sweep, .vf-cloud.b { display: none; }
+  .vf-ember { transform: translate3d(0, calc(var(--s) * -22), 0); opacity: 0.6; }
+  .vf-cloud { transform: translate3d(60vw, 0, 0); }
+  .vf-glint { opacity: 0.7; transform: scale(0.8) rotate(45deg); }
+}

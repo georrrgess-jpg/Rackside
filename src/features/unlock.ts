@@ -13,13 +13,17 @@
  */
 import { registerAction, registerHook, emit, type PluginHost } from '../ui/plugins';
 import type { SaveData } from '../game/save';
-import { rival, cup, type Venue } from '../game/data';
+import { rival, cup, item, CUP_BALLS, type Venue } from '../game/data';
 import { isVenueOpen } from '../game/economy';
 import { art, bg } from '../art';
 import { icon } from '../ui/icons';
 import { esc } from '../ui/screens';
 import { audio } from '../audio/engine';
-import { pendingArrivals, resultUnlocks, markSeen, shownThisSession, shelf, roomStyle } from './arrival';
+import { pendingArrivals, resultUnlocks, markSeen, shownThisSession, shelf, roomStyle, swatch, slotName } from './arrival';
+import { rivalTags, RIVAL_TAGS } from './rivalfiles';
+import { crest, isNewVenue, venueKey, FLAVOR } from './venue-art';
+import { ambientPieces } from './venue-fx';
+import { paintBallSwatches } from './studio';
 import './unlock.css';
 
 /** timeline (seconds at full speed): lock breaks, panel is ready */
@@ -27,6 +31,8 @@ const T_BREAK = 0.85;
 const T_READY = 2.4;
 /** scenes after the first in a pager play a shorter version */
 const QUICK = 0.45;
+/** when each new room's synthesized stinger starts (seconds at full speed), so its peak meets the name landing */
+const STINGER_AT: Record<string, number> = { 'monorail-lounge': 0.6, 'sapphire-vault': 0.85, 'caldera-lounge': 0.55, 'pinnacle-hall': 1.3 };
 
 export { resultUnlocks, markSeen };
 
@@ -54,43 +60,68 @@ function burst(n: number, delay: number, reach: number, seed: number): string {
   return out;
 }
 
+/** the rival row: portrait (a star marks the signature cue), name, role and the first style tag */
+function rivalRow(id: string): string {
+  const r = rival(id);
+  const t = rivalTags(r)[0];
+  const tag = t ? RIVAL_TAGS[t]?.label : '';
+  return `<li><span class="avatar${r.reward ? ' sig' : ''}" style="background-image:url('${art(r.portrait)}');--rc:${r.color ?? '#c9bde6'}" role="img" aria-label="${esc(r.name)}${r.reward ? ', signature cue' : ''}">${r.reward ? `<i>${icon('star')}</i>` : ''}</span><b>${esc(r.name)}</b><small class="vu-role" title="${esc(r.tag)}">${esc(r.tag)}</small>${tag ? `<span class="vu-tag">${esc(tag)}</span>` : ''}</li>`;
+}
+
+/** one shelf item: real artwork, a two-line name and the price (or Owned) */
+function shelfItem(s: SaveData, it: ReturnType<typeof shelf>[number]): string {
+  const own = s.owned.includes(it.id);
+  return `<li class="vu-it${own ? ' own' : ''}" title="${esc(it.name)}, ${slotName(it)}${own ? ', owned' : `, ${it.price.toLocaleString()} coins`}">${swatch(it)}<b>${esc(it.name)}</b><small class="tnum">${own ? `${icon('check')}Owned` : `<i class="coin sm" aria-hidden="true"></i>${it.price.toLocaleString()}`}</small></li>`;
+}
+
 function sceneHtml(s: SaveData, v: Venue, i: number, n: number): string {
   const c = v.cup ? cup(v.cup) : undefined;
   const sh = shelf(v.id);
-  const rivals = v.rivals
-    .map((id) => {
-      const r = rival(id);
-      return `<li><span class="avatar" style="background-image:url('${art(r.portrait)}')" role="img" aria-label="${esc(r.name)}"></span><b>${esc(r.name)}</b><small>${esc(r.tag)}${r.reward ? ' · signature cue' : ''}</small></li>`;
-    })
-    .join('');
-  const facts = [
-    c ? `<li class="vu-fact"><i class="trophy" aria-hidden="true"></i><span><b>${esc(c.name)}</b><small>The venue's cup</small></span></li>` : '',
-    sh.length
-      ? `<li class="vu-fact"><span class="vu-ico" aria-hidden="true">${icon('shelf')}</span><span><b>${sh.length} new on the shelf</b><small>${esc(sh.slice(0, 2).map((x) => x.name).join(', '))}${sh.length > 2 ? '…' : ''}</small></span></li>`
-      : '',
-  ].join('');
+  const nw = isNewVenue(v.id);
+  const vk = venueKey(v.id);
+  const rivals = v.rivals.map(rivalRow).join('');
+  const cupCue = c?.reward ? item(c.reward) : undefined;
+  const cupBalls = c ? item(CUP_BALLS[c.id] ?? '') : undefined;
+  const cupFact = c
+    ? `<li class="vu-fact"><i class="trophy" aria-hidden="true"></i><span><b>${esc(c.name)}</b><small>${cupCue ? `First title: ${esc(cupCue.name)} cue${cupBalls ? ` and ${esc(cupBalls.name)} balls` : ''}` : "The venue's cup"}</small></span></li>`
+    : '';
+  const shelfBlock = sh.length
+    ? `<div class="vu-shelf-wrap"><h3 class="vu-h">${icon('shelf')}On the shelf<small class="tnum">${sh.length} new</small></h3><ul class="vu-shelf" aria-label="Shelf items">${sh.map((it) => shelfItem(s, it)).join('')}</ul></div>`
+    : '';
   const last = i === n - 1;
-  return `<section class="vu-scene${i ? ' quick' : ''}" data-id="${v.id}" style="${roomStyle(v.id)}" aria-label="${esc(v.name)}${n > 1 ? `, ${i + 1} of ${n}` : ''}"${i ? ' hidden' : ''}>
+  const seal = nw
+    ? `<div class="vu-seal" aria-hidden="true"><i class="vs-h vs-l">${crest(v.id, 'v-crest')}</i><i class="vs-h vs-r">${crest(v.id, 'v-crest')}</i></div>`
+    : `<div class="vu-lock" aria-hidden="true"><div class="vu-lock-in"><i class="sh"></i><i class="bd"></i></div></div>`;
+  return `<section class="vu-scene${i ? ' quick' : ''}" data-id="${v.id}"${vk ? ` data-vk="${vk}"` : ''} style="${roomStyle(v.id)}" aria-label="${esc(v.name)}${n > 1 ? `, ${i + 1} of ${n}` : ''}"${i ? ' hidden' : ''}>
     <div class="vu-art" style="background:${bg(v.art)}"></div>
     <div class="vu-wash"></div>
+    ${vk === 'pinnacle' ? '<div class="vu-rays"></div>' : ''}
     <div class="vu-shade"></div>
+    ${nw ? `<div class="vfx vu-amb" aria-hidden="true">${ambientPieces(v.id)}</div>` : ''}
     <div class="vu-head">
+      ${nw ? `<span class="vu-crest" aria-hidden="true">${crest(v.id, 'v-crest')}</span>` : ''}
       <span class="vu-kicker"><span>Venue unlocked</span></span>
       <h2 class="vu-name" aria-label="${esc(v.name)}"><span aria-hidden="true">${letters(v.name)}</span></h2>
+      ${nw ? `<span class="vu-flav">${esc(FLAVOR[v.id] ?? '')}</span>` : ''}
       <span class="vu-xp tnum">${icon('check')}${v.xp.toLocaleString()} XP reached</span>
+      <p class="vu-sub">${esc(v.blurb)}</p>
     </div>
     <div class="vu-sweep"></div>
     <div class="vu-flash"></div>
     <div class="vu-door l"></div><div class="vu-door r"></div>
     <div class="vu-fx lock"><i class="vu-ring"></i><i class="vu-ring b"></i>${burst(12, T_BREAK + 0.02, 150, 3)}</div>
     <div class="vu-fx title">${burst(10, 1.85, 120, 8)}</div>
-    <div class="vu-lock" aria-hidden="true"><div class="vu-lock-in"><i class="sh"></i><i class="bd"></i></div></div>
+    ${seal}
     <div class="vu-panel">
       <p class="vu-blurb">${esc(v.blurb)}</p>
       <ul class="vu-rivals" aria-label="Rivals at ${esc(v.name)}">${rivals}</ul>
-      ${facts ? `<ul class="vu-facts">${facts}</ul>` : ''}
+      ${shelfBlock}
+      ${cupFact ? `<ul class="vu-facts">${cupFact}</ul>` : ''}
+      <div class="vu-cta">
       <button class="btn btn-primary vu-visit" data-act="wt-visit:${v.id}">Visit ${esc(v.name)} ${icon('right')}</button>
       <div class="vu-acts">${last ? '' : `<button class="btn btn-secondary btn-sm" data-act="vu-next">Next venue ${icon('right')}</button>`}<button class="btn btn-ghost btn-sm" data-act="vu-later">${n > 1 ? 'Later for all' : 'Later'}</button></div>
+      </div>
+      <span class="vu-more" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     </div>
   </section>`;
 }
@@ -103,6 +134,7 @@ export function unlockSheet(s: SaveData, list: Venue[], still: boolean): string 
     ${list.map((v, i) => sceneHtml(s, v, i, n)).join('')}
     ${pager}
     <button class="vu-skip" data-act="vu-skip" data-sweep-layered aria-label="Skip the animation"></button>
+    <span class="vu-hint" aria-hidden="true">Tap to skip</span>
   </div></div>`;
 }
 
@@ -132,15 +164,26 @@ function ready(app: PluginHost, wrap: HTMLElement, snap = false): void {
   const id = activeScene(wrap)?.dataset.id;
   if (id && markSeen(app.data, [id])) app.persist();
   focusVisit(wrap);
+  moreCue(wrap);
+}
+
+/** the panel scrolls on small screens: a chevron shows while there is more below */
+function moreCue(wrap: HTMLElement): void {
+  const p = activeScene(wrap)?.querySelector<HTMLElement>('.vu-panel');
+  if (p) p.classList.toggle('more', p.scrollHeight - p.scrollTop - p.clientHeight > 8);
 }
 
 function begin(app: PluginHost, wrap: HTMLElement, still: boolean): void {
   const scene = activeScene(wrap);
   if (!scene) return;
   const k = scene.classList.contains('quick') ? QUICK : 1;
+  const id = scene.dataset.id ?? '';
   clearTimers();
-  // the chime lands on the lock breaking (muted players hear nothing: the engine checks)
-  timers.push(window.setTimeout(() => wrap.isConnected && audio.chime(), still ? 60 : T_BREAK * k * 1000));
+  // the chime lands on the lock breaking (muted players hear nothing: the engine checks); the four newest
+  // rooms play their own synthesized stinger instead, timed so its peak meets the name landing
+  const own = id in STINGER_AT;
+  if (own) timers.push(window.setTimeout(() => wrap.isConnected && audio.stinger(id), still ? 120 : STINGER_AT[id] * k * 1000));
+  else timers.push(window.setTimeout(() => wrap.isConnected && audio.chime(), still ? 60 : T_BREAK * k * 1000));
   if (still) {
     ready(app, wrap);
     return;
@@ -157,6 +200,8 @@ export function showUnlocks(app: PluginHost, list: Venue[]): boolean {
   app.root.insertAdjacentHTML('beforeend', unlockSheet(app.data, list, still));
   const wrap = sheetEl(app);
   if (!wrap) return false;
+  paintBallSwatches(wrap);
+  wrap.querySelectorAll<HTMLElement>('.vu-panel').forEach((p) => p.addEventListener('scroll', () => moreCue(wrap), { passive: true }));
   begin(app, wrap, still);
   if (!still) (wrap.querySelector('.vu-skip') as HTMLElement | null)?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
   return true;

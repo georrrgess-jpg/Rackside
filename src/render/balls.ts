@@ -72,7 +72,7 @@ export function ballSpec(it?: Item | BallSetSpec | null): BallSetSpec {
 
 const specKey = (s: BallSetSpec) => `${s.finish}|${s.band ?? ''}|${s.edge ?? ''}|${s.pin ?? ''}|${s.spot ?? ''}|${s.cueBall ?? ''}|${s.numerals ?? ''}`;
 
-type Tex = '' | 'pearl' | 'marble' | 'crackle' | 'agate' | 'opal' | 'resin' | 'glass' | 'sunset' | 'tortoise' | 'ice' | 'speckle' | 'nebula' | 'abalone' | 'granite' | 'goldleaf' | 'etch' | 'galaxy' | 'hex' | 'pinline' | 'split' | 'glow' | 'checker' | 'carrara' | 'swirl' | 'weave' | 'camo' | 'halftone' | 'plaid';
+type Tex = '' | 'pearl' | 'marble' | 'crackle' | 'agate' | 'opal' | 'resin' | 'glass' | 'sunset' | 'tortoise' | 'ice' | 'speckle' | 'nebula' | 'abalone' | 'granite' | 'goldleaf' | 'etch' | 'galaxy' | 'hex' | 'pinline' | 'split' | 'glow' | 'checker' | 'carrara' | 'swirl' | 'weave' | 'camo' | 'halftone' | 'plaid' | 'stained' | 'magma' | 'zigzag' | 'tessera';
 
 /** Material description for one finish. Lighting terms are screen fixed; `tex` rolls with the ball. */
 interface Finish {
@@ -152,10 +152,17 @@ export const FINISHES: Record<string, Finish> = {
   camo: fin({ spec: 0.35, pow: 30, sheen: 0.3, sheenPow: 5, env: 0.15, soft: 1, wrap: 0.5, tex: 'camo', texK: 1 }),
   halftone: fin({ spec: 1, pow: 150, env: 0.8, soft: 0.4, wrap: 0.45, tex: 'halftone', texK: 1 }),
   plaid: fin({ spec: 0.8, pow: 70, sheen: 0.25, env: 0.45, soft: 0.7, wrap: 0.48, tex: 'plaid', texK: 1 }),
+  // ---- V13 (cube-map finishes, same rules: baked once per size, never per frame)
+  stained: fin({ spec: 1.45, pow: 290, env: 1.2, soft: 0.2, depth: 0.96, sat: 1.12, tex: 'stained', texK: 1, rim: [200, 220, 255], rimK: 0.7 }),
+  magma: fin({ spec: 1.05, pow: 150, sheen: 0.18, env: 0.7, soft: 0.45, depth: 0.95, tex: 'magma', texK: 1, rim: [255, 120, 60], rimK: 0.85, specTint: [1, 0.95, 0.88] }),
+  zigzag: fin({ spec: 1.3, pow: 220, env: 1, soft: 0.28, tex: 'zigzag', texK: 1, rim: [255, 210, 150], rimK: 0.5 }),
+  tessera: fin({ spec: 0.7, pow: 70, sheen: 0.24, sheenPow: 8, env: 0.4, soft: 0.8, wrap: 0.46, tex: 'tessera', texK: 1 }),
 };
+/** the V13 finish patterns (held to the same 8-ball and white-cap rules as V12) */
+export const V13_FINISHES = ['stained', 'magma', 'zigzag', 'tessera'] as const;
 /** the V12 finish patterns; on these the 8 ball is held near black (see buildTex) */
 export const V12_FINISHES = ['galaxy', 'hex', 'pinline', 'split', 'glow', 'checker', 'carrara', 'swirl', 'weave', 'camo', 'halftone', 'plaid'] as const;
-const V12_TEX = new Set<string>(V12_FINISHES);
+const V12_TEX = new Set<string>([...V12_FINISHES, ...V13_FINISHES]);
 
 /** truncated-icosahedron panel centres: 12 pentagons then 20 hexagons (unit vectors), built once on first use */
 let HEX_C: Float32Array | null = null;
@@ -426,6 +433,31 @@ function cell(x: number, y: number, z: number): { d: number; h: number } {
         }
       }
   return { d: best, h: bh };
+}
+
+/** like `cell`, plus the distance to the second-nearest point: d2 - d1 is small along cell borders */
+function cell2(x: number, y: number, z: number): { d1: number; d2: number; h: number } {
+  const i = Math.floor(x),
+    j = Math.floor(y),
+    k = Math.floor(z);
+  let d1 = 9,
+    d2 = 9,
+    bh = 0;
+  for (let a = -1; a <= 1; a++)
+    for (let b = -1; b <= 1; b++)
+      for (let c = -1; c <= 1; c++) {
+        const h = hash3(i + a, j + b, k + c);
+        const px = i + a + 0.5 + 0.7 * (hash3(i + a + 17, j + b, k + c) - 0.5);
+        const py = j + b + 0.5 + 0.7 * (hash3(i + a, j + b + 31, k + c) - 0.5);
+        const pz = k + c + 0.5 + 0.7 * (h - 0.5);
+        const d = Math.hypot(x - px, y - py, z - pz);
+        if (d < d1) {
+          d2 = d1;
+          d1 = d;
+          bh = hash3(i + a + 7, j + b + 3, k + c + 11);
+        } else if (d < d2) d2 = d;
+      }
+  return { d1, d2, h: bh };
 }
 
 const clamp255 = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
@@ -902,7 +934,11 @@ export class BallPainter {
     const n = s.n;
     const det = this.detail;
     const fq = 0.75 + 0.5 * det;
-    const tk = f.texK * (0.55 + 0.45 * det);
+    // V12/V13 patterns are tuned for the in-match ball (about 30 to 50 device px): stronger at small sizes,
+    // and `small` switches to coarser cell counts so the motif survives the cube map's few texels
+    const pat = V12_TEX.has(tex);
+    const small = det < 0.5;
+    const tk = f.texK * (pat ? 0.88 + 0.12 * det : 0.55 + 0.45 * det);
     const br = this.rgb[n * 3],
       bg = this.rgb[n * 3 + 1],
       bb = this.rgb[n * 3 + 2];
@@ -1148,9 +1184,11 @@ export class BallPainter {
               cr += (cr * 0.6 + 70 * cl + 20 - cr) * k2;
               cg += (cg * 0.5 + 40 * cl + 10 - cg) * k2;
               cb += (cb * 0.7 + 150 * cl + 20 - cb) * k2;
-              const star = hash3(Math.floor(qx * 44), Math.floor(qy * 44), Math.floor(qz * 44));
-              if (star > 0.972) {
-                const st = (0.55 + 0.45 * ((star - 0.972) / 0.028)) * Math.min(1, tk * 1.4);
+              const gs = small ? 22 : 44;
+              const gt = small ? 0.93 : 0.972;
+              const star = hash3(Math.floor(qx * gs), Math.floor(qy * gs), Math.floor(qz * gs));
+              if (star > gt) {
+                const st = (0.6 + 0.4 * ((star - gt) / (1 - gt))) * Math.min(1, tk * 1.4);
                 cr += (255 - cr) * st;
                 cg += (250 - cg) * st;
                 cb += (240 - cb) * st;
@@ -1187,7 +1225,7 @@ export class BallPainter {
                 cg += (255 - cg) * 0.07 * tk;
                 cb += (255 - cb) * 0.07 * tk;
               }
-              const sk = seam * 0.62 * tk;
+              const sk = seam * (small ? 0.78 : 0.62) * tk;
               cr -= cr * sk;
               cg -= cg * sk;
               cb -= cb * sk;
@@ -1198,10 +1236,11 @@ export class BallPainter {
             }
             case 'pinline': {
               // fine meridian pinstripes: 24 hair lines running pole to pole
-              const ln = 1 - smooth(0.03, 0.12 + 0.08 * (1 - det), Math.abs(Math.sin(12 * Math.atan2(qz, qx))));
+              // (12 lines at match size, 24 up close: hair lines would be sub-pixel on a 30 px ball)
+              const ln = 1 - smooth(0.03, small ? 0.34 : 0.12 + 0.08 * (1 - det), Math.abs(Math.sin((small ? 6 : 12) * Math.atan2(qz, qx))));
               const dark = cr * 0.3 + cg * 0.59 + cb * 0.11 > 110;
               const tr = dark ? 14 : 255;
-              const lk = ln * 0.5 * tk;
+              const lk = ln * (small ? 0.66 : 0.5) * tk;
               cr += (tr - cr) * lk;
               cg += (tr - cg) * lk;
               cb += (tr - cb) * lk;
@@ -1214,8 +1253,8 @@ export class BallPainter {
               // two-tone: a tilted plane splits a lit half from a deep half, with a bright seam
               const d = qy * 0.9 + qx * 0.35 + qz * 0.2;
               const sd = smooth(-0.02, 0.02, d) * 2 - 1;
-              const up = Math.max(0, sd) * 0.34 * tk;
-              const dn = Math.max(0, -sd) * 0.4 * tk;
+              const up = Math.max(0, sd) * (small ? 0.4 : 0.34) * tk;
+              const dn = Math.max(0, -sd) * (small ? 0.5 : 0.4) * tk;
               cr += (255 - cr) * up - cr * dn;
               cg += (255 - cg) * up - cg * dn;
               cb += (255 - cb) * up - cb * dn;
@@ -1247,18 +1286,23 @@ export class BallPainter {
             case 'checker': {
               // checkerboard cells: 12 around, 6 pole to pole
               const th = Math.atan2(qz, qx);
-              const par = (Math.floor((th / (2 * Math.PI)) * 12 + 6) + Math.floor((Math.asin(qy) / Math.PI) * 6 + 3)) & 1;
+              // (8 x 4 cells at match size so each one is a few pixels wide, 12 x 6 up close)
+              const nA = small ? 8 : 12;
+              const nP = small ? 4 : 6;
+              const par = (Math.floor((th / (2 * Math.PI)) * nA + nA / 2) + Math.floor((Math.asin(qy) / Math.PI) * nP + nP / 2)) & 1;
               if (par) {
-                cr -= cr * 0.26 * tk;
-                cg -= cg * 0.26 * tk;
-                cb -= cb * 0.26 * tk;
+                const dk = (small ? 0.36 : 0.26) * tk;
+                cr -= cr * dk;
+                cg -= cg * dk;
+                cb -= cb * dk;
                 hr -= 16 * tk;
                 hg -= 16 * tk;
                 hb -= 14 * tk;
               } else {
-                cr += (255 - cr) * 0.14 * tk;
-                cg += (255 - cg) * 0.14 * tk;
-                cb += (255 - cb) * 0.14 * tk;
+                const lt = (small ? 0.2 : 0.14) * tk;
+                cr += (255 - cr) * lt;
+                cg += (255 - cg) * lt;
+                cb += (255 - cb) * lt;
               }
               break;
             }
@@ -1267,7 +1311,8 @@ export class BallPainter {
               const w1 = fbm(qx * 1.9, qy * 1.9 + 4, qz * 1.9);
               const v1 = Math.sin(5.2 * fq * qx + 6 * w1 + 2 * qz);
               const v2 = Math.sin(11 * fq * qy + 9 * w1 - 3 * qx);
-              const vein = Math.min(1, Math.exp(-(v1 * v1) / 0.012) + 0.55 * Math.exp(-(v2 * v2) / 0.006));
+              // (veins are widened at match size: a 0.1 unit hair vein is under a pixel on a 30 px ball)
+              const vein = Math.min(1, Math.exp(-(v1 * v1) / (small ? 0.035 : 0.012)) + 0.55 * Math.exp(-(v2 * v2) / (small ? 0.016 : 0.006)));
               const cloud = smooth(0.4, 0.75, w1) * 0.22 * tk;
               cr += (255 - cr) * (cloud + vein * 0.5 * tk);
               cg += (255 - cg) * (cloud + vein * 0.5 * tk);
@@ -1280,9 +1325,10 @@ export class BallPainter {
             case 'swirl': {
               // twisted ribbons spiralling around the ball
               const rb = smooth(0.1, 0.5, Math.sin(3 * Math.atan2(qz, qx) + 5 * Math.asin(qy)));
-              cr += (255 - cr) * 0.4 * rb * tk - cr * 0.1 * (1 - rb) * tk;
-              cg += (255 - cg) * 0.4 * rb * tk - cg * 0.1 * (1 - rb) * tk;
-              cb += (255 - cb) * 0.4 * rb * tk - cb * 0.1 * (1 - rb) * tk;
+              const sw = small ? 0.52 : 0.4;
+              cr += (255 - cr) * sw * rb * tk - cr * 0.12 * (1 - rb) * tk;
+              cg += (255 - cg) * sw * rb * tk - cg * 0.12 * (1 - rb) * tk;
+              cb += (255 - cb) * sw * rb * tk - cb * 0.12 * (1 - rb) * tk;
               hr += (br - hr) * 0.16 * rb * tk;
               hg += (bg - hg) * 0.16 * rb * tk;
               hb += (bb - hb) * 0.16 * rb * tk;
@@ -1290,11 +1336,13 @@ export class BallPainter {
             }
             case 'weave': {
               // carbon twill: a diagonal over-under of small cells
-              const i = Math.floor((Math.atan2(qz, qx) / (2 * Math.PI)) * 32 + 16);
-              const j = Math.floor((Math.asin(qy) / Math.PI) * 16 + 8);
+              // (16 x 8 cells at match size, 32 x 16 up close)
+              const nW = small ? 16 : 32;
+              const i = Math.floor((Math.atan2(qz, qx) / (2 * Math.PI)) * nW + nW / 2);
+              const j = Math.floor((Math.asin(qy) / Math.PI) * (nW / 2) + nW / 4);
               const t = (i + j) & 3;
               const v = t < 2 ? 1 : -1;
-              const rr = ((i * 3 + j * 5) & 1 ? 0.04 : 0) + 0.12;
+              const rr = ((i * 3 + j * 5) & 1 ? 0.04 : 0) + (small ? 0.2 : 0.12);
               cr += v > 0 ? (255 - cr) * rr * tk : -cr * rr * 1.4 * tk;
               cg += v > 0 ? (255 - cg) * rr * tk : -cg * rr * 1.4 * tk;
               cb += v > 0 ? (255 - cb) * rr * tk : -cb * rr * 1.4 * tk;
@@ -1307,8 +1355,8 @@ export class BallPainter {
               // tonal camouflage: three big blotches of the ball's own colour
               const m1 = fbm(qx * 2.3, qy * 2.3, qz * 2.3);
               const m2 = fbm(qx * 2.3 + 9, qy * 2.3 + 4, qz * 2.3 + 1);
-              const dk = smooth(0.52, 0.6, m1) * 0.42 * tk;
-              const lt = smooth(0.56, 0.64, m2) * (1 - dk) * 0.3 * tk;
+              const dk = smooth(0.52, 0.6, m1) * (small ? 0.56 : 0.42) * tk;
+              const lt = smooth(0.56, 0.64, m2) * (1 - dk) * (small ? 0.4 : 0.3) * tk;
               cr += (cr * 0.45 + 130 - cr) * lt - cr * dk;
               cg += (cg * 0.45 + 125 - cg) * lt - cg * dk;
               cb += (cb * 0.35 + 90 - cb) * lt - cb * dk;
@@ -1319,15 +1367,18 @@ export class BallPainter {
             }
             case 'halftone': {
               // halftone dot grid, evenly spaced around the ball
-              const ph = (Math.asin(qy) / Math.PI) * 10 + 5;
+              // (7 rings of fatter dots at match size, 10 rings up close)
+              const rows = small ? 7 : 10;
+              const ph = (Math.asin(qy) / Math.PI) * rows + rows / 2;
               const j = Math.floor(ph);
-              const cols = Math.max(4, Math.round(22 * Math.cos(((j + 0.5 - 5) / 10) * Math.PI)));
+              const cols = Math.max(4, Math.round((small ? 13 : 22) * Math.cos(((j + 0.5 - rows / 2) / rows) * Math.PI)));
               const u = ((Math.atan2(qz, qx) / (2 * Math.PI) + 0.5) * cols + (j & 1) * 0.5) % 1;
               const dd = Math.hypot(u - 0.5, (ph - j - 0.5) * 0.9);
-              const dot = 1 - smooth(0.22, 0.32, dd);
-              cr += (255 - cr) * 0.32 * dot * tk;
-              cg += (255 - cg) * 0.32 * dot * tk;
-              cb += (255 - cb) * 0.32 * dot * tk;
+              const dot = 1 - smooth(small ? 0.3 : 0.22, small ? 0.4 : 0.32, dd);
+              const hk = small ? 0.44 : 0.32;
+              cr += (255 - cr) * hk * dot * tk;
+              cg += (255 - cg) * hk * dot * tk;
+              cb += (255 - cb) * hk * dot * tk;
               hr -= 15 * dot * tk;
               hg -= 14 * dot * tk;
               hb -= 8 * dot * tk;
@@ -1337,21 +1388,117 @@ export class BallPainter {
               // tartan: soft wide ribbons both ways, crossing darker, with a hair line down each
               const th = Math.atan2(qz, qx);
               const ph = Math.asin(qy);
-              const sa = Math.sin(5 * th);
-              const sb = Math.sin(7 * ph);
+              // (3 x 4 ribbons at match size, 5 x 7 up close)
+              const sa = Math.sin((small ? 3 : 5) * th);
+              const sb = Math.sin((small ? 4 : 7) * ph);
               const ra = smooth(0.35, 0.8, sa);
               const rb2 = smooth(0.35, 0.8, sb);
-              const dk = (ra * 0.2 + rb2 * 0.2 + ra * rb2 * 0.2) * tk;
+              const dk = (ra * 0.2 + rb2 * 0.2 + ra * rb2 * 0.2) * (small ? 2.4 : 1) * tk;
               cr -= cr * dk;
               cg -= cg * dk;
               cb -= cb * dk;
-              const hl = Math.max(1 - smooth(0.02, 0.08, Math.abs(sa)), 1 - smooth(0.02, 0.08, Math.abs(sb))) * 0.4 * tk;
+              const hl = Math.max(1 - smooth(0.02, 0.08, Math.abs(sa)), 1 - smooth(0.02, 0.08, Math.abs(sb))) * (small ? 0.55 : 0.4) * tk;
               cr += (255 - cr) * hl;
               cg += (255 - cg) * hl;
               cb += (255 - cb) * hl;
               hr -= 28 * (ra * 0.5 + rb2 * 0.5) * tk;
               hg -= 26 * (ra * 0.5 + rb2 * 0.5) * tk;
               hb -= 20 * (ra * 0.5 + rb2 * 0.5) * tk;
+              break;
+            }
+            case 'stained': {
+              // leadlight: jewel-tone panes (each its own brightness and a touch of hue) between dark lead lines
+              const cs = small ? 2.1 : 2.8;
+              const c2 = cell2(qx * cs + 3, qy * cs + 1, qz * cs + 7);
+              const lead = 1 - smooth(small ? 0.07 : 0.05, small ? 0.2 : 0.14, c2.d2 - c2.d1);
+              const pane = 0.84 + 0.4 * c2.h;
+              const hue = (c2.h - 0.5) * 36 * tk;
+              cr = cr * (1 + (pane - 1) * tk) + hue;
+              cg = cg * (1 + (pane - 1) * tk) - hue * 0.4;
+              cb = cb * (1 + (pane - 1) * tk) - hue;
+              const lk = lead * 0.88 * tk;
+              cr += (28 - cr) * lk;
+              cg += (26 - cg) * lk;
+              cb += (36 - cb) * lk;
+              // white caps keep their pane tint faint, but the lead runs straight through them
+              hr += (c2.h - 0.5) * 10 * tk;
+              hb += (0.5 - c2.h) * 10 * tk;
+              const hl = lead * 0.5 * tk;
+              hr += (70 - hr) * hl;
+              hg += (68 - hg) * hl;
+              hb += (82 - hb) * hl;
+              break;
+            }
+            case 'magma': {
+              // cooled basalt crust split by glowing cracks (hot orange with a yellow core)
+              const cs = small ? 1.9 : 2.5;
+              const c2 = cell2(qx * cs + 5, qy * cs + 2, qz * cs + 9);
+              const e = c2.d2 - c2.d1;
+              const crack = 1 - smooth(small ? 0.05 : 0.035, small ? 0.17 : 0.11, e);
+              const core = 1 - smooth(0, small ? 0.08 : 0.05, e);
+              const crust = 0.5 + 0.1 * c2.h;
+              const dk = (1 - crust) * tk;
+              cr -= cr * dk;
+              cg -= cg * dk;
+              cb -= cb * dk;
+              const gl = crack * 0.95 * tk;
+              cr += (255 - cr) * gl;
+              cg += (112 + 110 * core - cg) * gl;
+              cb += (28 + 60 * core - cb) * gl;
+              const hk = crack * 0.7 * tk;
+              hr += (255 - hr) * hk;
+              hg += (150 + 70 * core - hg) * hk;
+              hb += (60 + 40 * core - hb) * hk;
+              break;
+            }
+            case 'zigzag': {
+              // bold chevron bands wrapped around the ball: light and plain, with a dark edge line
+              const th = Math.atan2(qz, qx);
+              const ph = Math.asin(qy);
+              const nz = small ? 5 : 6;
+              const tri = Math.abs(((th / (2 * Math.PI)) * nz + nz) % 1 - 0.5) * 2; // 0..1 triangle wave
+              const w = ph * (small ? 2.2 : 3.2) + tri * (small ? 0.7 : 0.9);
+              const fr2 = w - Math.floor(w);
+              const lightBand = fr2 < 0.5 ? 1 : 0;
+              const edge = Math.max(1 - smooth(0.02, small ? 0.1 : 0.07, fr2), 1 - smooth(0.02, small ? 0.1 : 0.07, Math.abs(fr2 - 0.5)));
+              const lk = lightBand * (small ? 0.46 : 0.4) * tk;
+              cr += (255 - cr) * lk;
+              cg += (255 - cg) * lk;
+              cb += (255 - cb) * lk;
+              const ek = edge * 0.34 * tk;
+              cr -= cr * ek;
+              cg -= cg * ek;
+              cb -= cb * ek;
+              hr -= lightBand ? 0 : 18 * tk;
+              hg -= lightBand ? 0 : 16 * tk;
+              hb -= lightBand ? 0 : 12 * tk;
+              break;
+            }
+            case 'tessera': {
+              // mosaic tiles in a ring-and-row grid: each tile its own brightness, light grout between
+              const nU = small ? 12 : 18;
+              const nV = small ? 6 : 9;
+              const uu = (Math.atan2(qz, qx) / (2 * Math.PI) + 0.5) * nU;
+              const vv = (Math.asin(qy) / Math.PI + 0.5) * nV;
+              const iu = Math.floor(uu);
+              const iv = Math.floor(vv);
+              const fu = uu - iu;
+              const fv = vv - iv;
+              const gx = Math.min(fu, 1 - fu);
+              const gy = Math.min(fv, 1 - fv);
+              const grout = 1 - smooth(small ? 0.05 : 0.04, small ? 0.16 : 0.11, Math.min(gx, gy * 1.5));
+              const tile = hash3(iu, iv, 5);
+              const tv = 1 + (tile - 0.5) * 0.5 * tk;
+              cr *= tv;
+              cg *= tv;
+              cb *= tv;
+              const gk = grout * 0.82 * tk;
+              cr += (236 - cr) * gk;
+              cg += (232 - cg) * gk;
+              cb += (222 - cb) * gk;
+              hr -= (hr - 206) * grout * 0.5 * tk;
+              hg -= (hg - 202) * grout * 0.5 * tk;
+              hb -= (hb - 192) * grout * 0.5 * tk;
               break;
             }
             default:
@@ -1406,7 +1553,9 @@ export class BallPainter {
     const gw = glv ? glv.w : 0;
     const ga = glv ? glv.a : null;
     // disc edge (cos of the half-angle) and band half-width; Table Clarity widens the disc and the caps
-    const disc = clar ? 0.87 : 0.9;
+    // at match size (detail 0) the disc is a touch wider and the numeral a touch bolder, so the number reads on a 30 px ball
+    const small = this.detail < 0.5;
+    const disc = clar ? 0.87 : small ? 0.885 : 0.9;
     const discR = Math.sqrt(1 - disc * disc);
     const gk = (0.5 * gw) / discR;
     const gc = 0.5 * gw - 0.5;
@@ -1418,7 +1567,7 @@ export class BallPainter {
     const inkR = ink,
       inkG = ink * 0.85,
       inkB = ink * 1.35;
-    const inkK = clar ? 1.12 : 1;
+    const inkK = (clar ? 1.12 : 1) * (small ? 1.28 : 1);
     const cueMode = this.set.cueBall ?? 'measle';
     const spR = this.spotC[0],
       spG = this.spotC[1],

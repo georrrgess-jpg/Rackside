@@ -14,46 +14,25 @@
 import { registerScreen, registerAction, registerSlot, registerHook, type PluginHost } from '../ui/plugins';
 import type { SaveData, ResultSummary, RankedPending } from '../game/save';
 import { newRanked } from '../game/save';
-import { RATING, RANKS, MILESTONES, rankInfo, rankById, rankOrder, expected, difficultyLabel, stakes, kFactor, type Rank } from '../game/rating';
+import { RATING, RANKS, MILESTONES, rankInfo, rankById, rankOrder, expected, difficultyLabel, stakes, kFactor, type Rank, type RankInfo } from '../game/rating';
 import { pickOpponent, profile, PROFILES } from '../game/ranked';
 import { rival, item } from '../game/data';
 import { art } from '../art';
 import { icon } from '../ui/icons';
-import { esc, screenHeader, modeTile, bottomNav, swatch } from '../ui/screens';
-import { showLevelUp, levelUpSheet } from './levelup';
+import { esc, screenHeader, modeTile, bottomNav } from '../ui/screens';
 import { rankEmblem } from './rank-emblem';
-import { seasonBanner, trackStrip, trackCard, ladderV12, seasonResult, rollSeason } from './ranked-v12';
-import { seasonView, stepsDue, collectSteps, shieldedLoss, claimableCount, type V12Claim } from '../game/v12';
+import { seasonBanner, trackCard, ladderV12, seasonResult, rollSeason, focusRail } from './ranked-v12';
+import { spark, rewardThumb, paintRankBalls } from './ranked-art';
+import { rankedUnlocked, revealPending, ranksHidden, REVEAL_KEY } from './ranked-state';
+import { showReveal, revealSheet, promoSheet, revealHooks } from './ranked-reveal';
+import { seasonView, shieldedLoss, claimableCount } from '../game/v12';
 import './ranked.css';
 
 export { rankEmblem, rankInfo };
 
 export const RANKED_RULES = 'Standard 8-ball: call the 8, ball in hand on fouls, early 8 loses';
 
-/** ext keys: the placing rack whose reveal was seen, and the last result whose promotion toast ran */
-const REVEAL_KEY = 'rk-reveal';
-const TOAST_KEY = 'rk-toast';
-
-export function rankedUnlocked(s: SaveData): boolean {
-  return s.stats.racks >= 1 || s.ranked.games > 0;
-}
-
-function placed(s: SaveData): boolean {
-  return s.ranked.placement >= RATING.placementRacks;
-}
-
-/** placement is done but the player has not yet seen the reveal for it */
-export function revealPending(s: SaveData): boolean {
-  return placed(s) && !!s.ranked.placedId && s.ext[REVEAL_KEY] !== s.ranked.placedId;
-}
-
-/**
- * The rating, rank and every number tied to them stay hidden through placement and until the
- * reveal has been seen. Older ladders that were placed before the reveal existed are never hidden.
- */
-export function ranksHidden(s: SaveData): boolean {
-  return !placed(s) || revealPending(s);
-}
+export { rankedUnlocked, revealPending, ranksHidden, revealSheet, showReveal };
 
 /** the committed pairing, or null when it cannot be used (lost profile, unreadable data) */
 export function pendingOk(p: RankedPending | null): p is RankedPending {
@@ -103,7 +82,7 @@ function placementPips(s: SaveData): string {
   const wins = done.filter((h) => h.r === 'W').length;
   const dots = Array.from({ length: RATING.placementRacks }, (_, i) => {
     const h = done[i];
-    return `<i class="pd${h ? (h.r === 'W' ? ' w' : ' l') : ''}"></i>`;
+    return `<i class="pd${h ? (h.r === 'W' ? ' w' : ' l') : i === done.length ? ' now' : ''}">${h ? (h.r === 'W' ? 'W' : 'L') : i + 1}</i>`;
   }).join('');
   return `<span class="rk-dots" role="img" aria-label="Placement: ${done.length} of ${RATING.placementRacks} racks played, ${wins} won">${dots}</span>`;
 }
@@ -119,6 +98,15 @@ function formChips(s: SaveData): string {
   return `<span class="rk-form" role="img" aria-label="Last ${h.length} results: ${h.map((x) => (x.r === 'W' ? 'win' : 'loss')).join(', ')}">${h.map((x) => `<i class="r-${x.r}">${x.r === 'W' ? 'W' : 'L'}</i>`).join('')}</span>`;
 }
 
+/** the current run: "W3" for three wins in a row, "L2" for two losses */
+function runOf(s: SaveData): { n: number; win: boolean } {
+  const h = s.ranked.history;
+  let n = 0;
+  const win = h.length ? h[h.length - 1].r === 'W' : false;
+  for (let i = h.length - 1; i >= 0 && (h[i].r === 'W') === win; i--) n++;
+  return { n, win };
+}
+
 // ---------------------------------------------------------------- rank card
 function hiddenRankCard(s: SaveData): string {
   const rk = s.ranked;
@@ -130,11 +118,35 @@ function hiddenRankCard(s: SaveData): string {
       ? `Five racks decide your starting rank. Your rating stays hidden until then.`
       : `${n} of ${RATING.placementRacks} racks played, each against an opponent matched to even odds. Your rank, rating and rewards are revealed after rack ${RATING.placementRacks}.`;
   return `<section class="card rk-rank hid" style="${HIDDEN_RC}" aria-label="Your rank: hidden">
-    <span class="rk-emb">${rankEmblem('?', 104, { label: '' })}</span>
+    <span class="rk-emb"><span class="rk-halo" aria-hidden="true"></span>${rankEmblem('?', 112, { label: '' })}</span>
     <div class="rk-rank-txt"><span class="kicker">${ready ? 'Placement complete' : 'Placement'}</span><b class="rk-rank-name">${ready ? 'Rank ready' : 'Unranked'}</b>${placementPips(s)}</div>
     <p class="rk-note">${note}</p>
     ${ready ? `<button class="btn btn-primary rk-reveal-btn" data-act="rk-reveal">${icon('star')}Reveal my rank</button>` : ''}
   </section>`;
+}
+
+/** the division meter: three segments (III, II, I) that fill in turn, and the next rank's crest at the end */
+function meter(i: RankInfo): string {
+  if (i.div === 0 || !i.next) return '';
+  const nr = RANKS[i.index + 1];
+  const segs = ([3, 2, 1] as const)
+    .map((d) => {
+      const full = i.div < d;
+      const cur = i.div === d;
+      const p = full ? 1 : cur ? i.pct / 100 : 0;
+      return `<span class="rk-seg${full ? ' full' : cur ? ' cur' : ''}"><i style="--p:${p.toFixed(3)}"></i><b>${d === 3 ? 'III' : d === 2 ? 'II' : 'I'}</b></span>`;
+    })
+    .join('');
+  return `<div class="rk-meter" role="progressbar" aria-label="Progress to ${esc(i.next.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(i.pct)}">${segs}<span class="rk-seg-end" style="${rc(nr)}" aria-hidden="true">${rankEmblem(nr.id, 34, { locked: true, label: '' })}</span></div>`;
+}
+
+/** the rating trend over the last racks, with the net change */
+function trend(s: SaveData, wide = false): string {
+  const h = s.ranked.history.slice(-12);
+  if (h.length < 2) return '';
+  const vals = [h[0].before, ...h.map((x) => x.after)];
+  const net = vals[vals.length - 1] - vals[0];
+  return `<span class="rk-trend${wide ? ' wide' : ''} ${net >= 0 ? 'up' : 'down'}" role="img" aria-label="Rating over your last ${h.length} racks, ${net >= 0 ? 'up' : 'down'} ${Math.abs(net)}">${wide ? `<em class="rk-trend-l">Rating, last ${h.length}</em>` : ''}${spark(vals, 120, 34)}<small class="tnum">${net >= 0 ? '+' : '−'}${Math.abs(net)}</small></span>`;
 }
 
 function rankCard(s: SaveData): string {
@@ -145,14 +157,14 @@ function rankCard(s: SaveData): string {
   const top = i.div === 0;
   const body = top
     ? `<p class="rk-note tnum">Top rank. ${esc(i.rank.tag)}.</p>`
-    : `<span class="bar rk-bar" role="progressbar" aria-label="Progress to ${esc(i.next!.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(i.pct)}" style="--p:${(i.pct / 100).toFixed(3)}"><i></i></span>
+    : `${meter(i)}
        <p class="rk-note tnum"><b>${i.toNext}</b> to ${esc(i.next!.label)}${i.next!.isRank ? ' · rank up' : ''}</p>`;
   return `<section class="card rk-rank" style="${rc(i.rank)}" aria-label="Your rank: ${esc(i.label)}, rating ${rk.rating}">
-    <span class="rk-emb">${rankEmblem(i.rank.id, 104)}</span>
-    <div class="rk-rank-txt"><span class="kicker">${esc(i.rank.tag)}</span><b class="rk-rank-name">${esc(i.rank.name)}${i.divName ? ` <span class="rk-rn">${i.divName}</span>` : ''}</b>${top ? '' : divPips(4 - i.div)}<span class="rk-rating tnum"><b>${rk.rating}</b> rating</span></div>
+    <span class="rk-emb"><span class="rk-halo" aria-hidden="true"></span>${rankEmblem(i.rank.id, 112, { shine: true, pips: top ? undefined : 4 - i.div })}</span>
+    <div class="rk-rank-txt"><span class="kicker">${esc(i.rank.tag)}</span><b class="rk-rank-name">${esc(i.rank.name)}${i.divName ? ` <span class="rk-rn">${i.divName}</span>` : ''}</b><span class="rk-rating tnum"><b>${rk.rating}</b> rating</span></div>
     ${body}
     ${calibration(s)}
-    <div class="rk-foot">${formChips(s)}${shieldChip(s)}<span class="small muted tnum">Peak ${esc(peak.label)}${peak.div === 0 ? ` ${rk.peak}` : ''}</span></div>
+    <div class="rk-foot">${formChips(s)}${trend(s)}${shieldChip(s)}<span class="small muted tnum rk-peak">Peak ${esc(peak.label)}${peak.div === 0 ? ` ${rk.peak}` : ''}</span></div>
   </section>`;
 }
 
@@ -218,7 +230,8 @@ function milestoneTrack(s: SaveData): string {
   const nodes = MILESTONES.map((m) => {
     const it = item(m.item);
     const got = s.ranked.stepRewards.includes(m.steps);
-    return `<li class="${got ? 'got' : ''}"><b class="tnum">${m.steps}</b><span>${esc(it?.name ?? m.item)}</span>${got ? icon('check') : ''}</li>`;
+    const next = !got && nm?.steps === m.steps;
+    return `<li class="${got ? 'got' : next ? 'next' : ''}"><span class="rk-ms-pv">${rewardThumb(m.item, 'mini')}</span><b class="tnum">${m.steps}</b><span>${esc(it?.name ?? m.item)}</span>${got ? icon('check') : ''}</li>`;
   }).join('');
   return `<section class="card rk-mile" aria-label="Ranked Milestones"><div class="rk-h"><span class="kicker">Ranked Milestones</span><span class="tnum small">${st} steps</span></div>
     <div class="rk-track"><span class="bar rk-bar" style="--p:${Math.min(1, st / max).toFixed(3)}"><i></i></span><ol>${nodes}</ol></div>
@@ -237,13 +250,18 @@ function history(s: SaveData): string {
       const pr = profile(x.opp);
       const name = pr ? rival(pr.rival).name : 'Opponent';
       const d = x.after - x.before;
-      const end = hide || isPlacement ? `<span class="muted small">${isPlacement ? 'Placement' : ''}</span>` : `<span class="tnum ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}</span>`;
+      const end = hide || isPlacement ? `<span class="muted small">${isPlacement ? 'Placement' : ''}</span>` : `<span class="rk-d tnum ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${Math.abs(d)}</span>`;
       const lg = s.v12?.log.find((l) => l.id === x.id);
       const pts = lg && lg.pts ? `<span class="rk-hp tnum${lg.tags.some((t) => t === 'comeback' || t === 'runout') ? ' clutch' : ''}">+${lg.pts}</span>` : '<span></span>';
-      return `<li><span class="rk-r r-${x.r}">${x.r === 'W' ? 'W' : x.r === 'C' ? 'C' : 'L'}</span><span class="rk-hn">${esc(name)}${hide || isPlacement ? '' : ` <small class="muted tnum">${x.oppRating}</small>`}</span>${pts}${end}</li>`;
+      return `<li class="r-${x.r}"><span class="rk-r r-${x.r}">${x.r === 'W' ? 'W' : x.r === 'C' ? 'C' : 'L'}</span><span class="rk-hn">${esc(name)}${hide || isPlacement ? '' : ` <small class="muted tnum">${x.oppRating}</small>`}</span>${pts}${end}</li>`;
     })
     .join('');
-  return `<section class="card rk-hist" aria-label="Recent results"><div class="rk-h"><span class="kicker">Recent racks</span>${formChips(s)}</div><div class="rk-hh" aria-hidden="true"><span></span><span>Opponent</span><span>Season</span><span>${hide ? '' : 'Rating'}</span></div><ul>${rows}</ul></section>`;
+  const all = rk.history.slice(-12);
+  const wins = all.filter((x) => x.r === 'W').length;
+  const run = runOf(s);
+  const best = Math.max(s.v12?.best ?? 0, run.win ? run.n : 0);
+  const chips = `<div class="rk-chips"><span class="rk-chip ${run.win ? 'w' : 'l'}">${run.win ? icon('flame') : ''}<b class="tnum">${run.win ? 'W' : 'L'}${run.n}</b> ${run.win ? 'win streak' : 'loss run'}</span><span class="rk-chip"><b class="tnum">${wins}W · ${all.length - wins}L</b> last ${all.length}</span>${best >= 2 ? `<span class="rk-chip"><b class="tnum">W${best}</b> best streak</span>` : ''}</div>`;
+  return `<section class="card rk-hist" aria-label="Recent results"><div class="rk-h"><span class="kicker">Recent racks</span>${formChips(s)}</div>${chips}${hide ? '' : trend(s, true)}<div class="rk-hh" aria-hidden="true"><span></span><span>Opponent</span><span>Season</span><span>${hide ? '' : 'Rating'}</span></div><ul>${rows}</ul></section>`;
 }
 
 function playLabel(s: SaveData): string {
@@ -262,13 +280,14 @@ function rankedScreen(app: PluginHost): string {
     return `<div class="screen ranked has-nav">${top}<div class="column"><section class="card rk-lock"><span class="kicker">Locked</span><p>Finish one Career or Quick rack to open the Ranked ladder.</p><button class="btn btn-primary" data-act="quick">${icon('play')}Quick rack</button></section></div>${bottomNav('play')}</div>`;
   }
   const broken = !!s.ranked.pending && !pendingOk(s.ranked.pending);
-  const cta = s.ranked.pending && !broken ? `<div class="sticky-cta rk-cta">${trackStrip(s)}<button class="btn btn-primary rk-play" data-act="rk-play">${icon('play')}${playLabel(s)}</button></div>` : '';
+  // the only fixed control is the Play button; the next reward lives inside the Season Track card
+  const cta = s.ranked.pending && !broken ? `<div class="sticky-cta rk-cta"><button class="btn btn-primary rk-play" data-act="rk-play">${icon('play')}<span>${playLabel(s)}</span></button></div>` : '';
   const sv = seasonView(s);
   return `<div class="screen ranked has-nav${cta ? ' has-cta' : ''}">${top}<div class="column">
-    ${seasonBanner(s, sv)}
     ${rankCard(s)}
     ${warmup(s)}
     ${pairingCard(s)}
+    ${seasonBanner(s, sv)}
     ${trackCard(s, sv)}
     ${ladderV12(s, ranksHidden(s))}
     ${milestoneTrack(s)}
@@ -335,7 +354,10 @@ registerScreen('ranked', {
       ensurePending(s);
       app.persist();
       app.render();
+      return;
     }
+    // open the Season Track on the reward being earned
+    focusRail(app.root);
   },
 });
 
@@ -363,117 +385,67 @@ registerAction('rk-recover', (app) => {
   app.render();
 });
 
-// ---------------------------------------------------------------- the reveal
-/** reward lines for every rank up to and including the placed one */
-function revealRewards(rating: number): string {
-  const lines: string[] = [];
-  for (const r of RANKS) {
-    if (r.min > rating) continue;
-    for (const id of r.rewards) {
-      if (id.startsWith('trophy-')) {
-        lines.push(`<li class="rk-rv-it"><span class="rk-sw">${icon('trophy')}</span><span><b>Club display trophy</b><small>${esc(r.name)}</small></span></li>`);
-        continue;
-      }
-      const it = item(id);
-      if (it) lines.push(`<li class="rk-rv-it"><span class="rk-sw">${swatch(it)}</span><span><b>${esc(it.name)}</b><small>${esc(r.name)}</small></span></li>`);
-    }
-  }
-  return lines.join('');
-}
-
-/** the reveal sheet for a finished placement (hidden numbers appear here, and only here, first) */
-export function revealSheet(s: SaveData, still: boolean): string {
-  const rating = s.ranked.rating;
-  const i = rankInfo(rating);
-  const label = `Placement complete: ${i.label}, rating ${rating}`;
-  const sparks = [1, 2, 3, 4, 5, 6].map((n) => `<i class="rk-spark s${n}"></i>`).join('');
-  return `<div class="sheet-wrap rk-rev-wrap" data-sheet="rk-reveal"><div class="card sheet rk-rev${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}" style="${rc(i.rank)}">
-    <span class="kicker rk-rv-k">Placement complete</span>
-    <div class="rk-stage">
-      <span class="rk-rays" aria-hidden="true"></span><span class="rk-ring a" aria-hidden="true"></span><span class="rk-ring b" aria-hidden="true"></span>
-      <span class="rk-emb q" aria-hidden="true">${rankEmblem('?', 148, { label: '' })}</span>
-      <span class="rk-emb real">${rankEmblem(i.rank.id, 148)}</span>${sparks}
-    </div>
-    <h2 class="rk-rv-name">${esc(i.rank.name)}${i.divName ? ` <span>${i.divName}</span>` : ''}</h2>
-    <p class="rk-rv-tag">${esc(i.rank.tag)}</p>
-    <p class="rk-rv-rating"><b class="tnum">${rating}</b> rating</p>
-    <ul class="rk-rv-list">${revealRewards(rating)}${revealSteps(s)}</ul>
-    <p class="muted small rk-rv-note">Your rank comes from five racks against opponents matched to you. From here, every rack moves it.</p>
-    <button class="btn btn-primary" data-act="rk-reveal-close">${stepsDue(s).length ? 'Collect and continue' : 'Continue'}</button>
-  </div></div>`;
-}
-
-/** the coins, XP and cosmetics the saved peak has earned on the ladder, paid when the reveal is collected */
-function revealSteps(s: SaveData): string {
-  const due = stepsDue(s);
-  if (!due.length) return '';
-  const coins = due.reduce((a, x) => a + x.coins, 0);
-  const xp = due.reduce((a, x) => a + x.xp, 0);
-  const items = due.flatMap((x) => x.items.map((id) => ({ id, from: x.label })));
-  const sw = (id: string) => item(id);
-  return `<li class="rk-rv-it"><span class="rk-sw"><i class="coin" aria-hidden="true"></i></span><span><b>${coins} coins · ${xp} XP</b><small style="text-transform:none">Ladder steps up to ${esc(rankInfo(s.ranked.rating).label)}</small></span></li>${items.map((x) => (sw(x.id) ? `<li class="rk-rv-it"><span class="rk-sw">${swatch(sw(x.id)!)}</span><span><b>${esc(sw(x.id)!.name)}</b><small>${esc(x.from)}</small></span></li>` : '')).join('')}`;
-}
-
-/** show the reveal once (until it is dismissed); other sheets wait their turn */
-export function showReveal(app: PluginHost): boolean {
-  const s = app.data;
-  if (!revealPending(s) || !rankedUnlocked(s)) return false;
-  if (app.root.querySelector('.sheet-wrap')) return false;
-  app.root.insertAdjacentHTML('beforeend', revealSheet(s, app.reducedMotion()));
-  (app.root.querySelector('[data-sheet="rk-reveal"] .btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
-  return true;
-}
-
-registerAction('rk-reveal', (app) => {
-  showReveal(app);
-});
-registerAction('rk-reveal-close', (app) => {
-  const s = app.data;
-  // the ladder steps the placing rack's peak earned are paid here, once, when the rank becomes visible
-  const paid: V12Claim | null = stepsDue(s).length ? collectSteps(s) : null;
-  if (s.ranked.placedId) s.ext[REVEAL_KEY] = s.ranked.placedId;
-  app.persist();
-  app.root.querySelector('[data-sheet="rk-reveal"]')?.remove();
-  if (paid && paid.levelUp && (paid.levelUp.levels.length || paid.levelUp.stars) && app.screen !== 'results') {
-    app.root.insertAdjacentHTML('beforeend', levelUpSheet({ levelUp: paid.levelUp } as ResultSummary, s.xp));
-  }
-  const r = s.lastResult;
-  const card = app.root.querySelector('.rk-res');
-  if (app.screen === 'results' && r && card) {
-    app.root.querySelector('.rk-sres')?.remove();
-    card.outerHTML = rankedResult(s, r);
-  }
-  else app.render();
-  // anything held back behind the reveal (a level-up) shows now
-  if (app.screen === 'results') showLevelUp(app);
-});
+// ---------------------------------------------------------------- the reveal (sheets live in ranked-reveal.ts)
+revealHooks.result = (s, r) => rankedResult(s, r);
 
 registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
   const { screen, app } = p;
   const s = app.data;
   if (screen === 'ranked') {
     showReveal(app);
+    paintRankBalls(app.root);
     return;
   }
   if (screen !== 'results') return;
   const r = s.lastResult;
   const k = r?.ranked;
   if (!r || !k) return;
-  if (revealPending(s) && k.matchId === s.ranked.placedId) {
-    showReveal(app);
-    return;
-  }
-  // division and rank promotions get a small toast, once per result
-  if (k.rated && !k.placement && s.ext[TOAST_KEY] !== r.id) {
-    const a = rankInfo(k.after);
-    const b = rankInfo(k.before);
-    if (rankOrder(k.after) > rankOrder(k.before)) {
-      s.ext[TOAST_KEY] = r.id;
-      app.persist();
-      app.toast(a.index > b.index ? `Rank up: ${a.label}` : `Division up: ${a.label}`);
-    }
-  }
+  paintRankBalls(app.root);
+  decorateResults(app, r);
+  if (revealPending(s) && k.matchId === s.ranked.placedId) showReveal(app);
 });
+
+/**
+ * Results polish that needs the live layout: reserve room for the fixed footer so no card is ever
+ * covered by it, add the rank crest to the hero, and count the rating change and season points up.
+ */
+function decorateResults(app: PluginHost, r: ResultSummary): void {
+  const k = r.ranked;
+  const el = app.root.querySelector<HTMLElement>('.screen.results');
+  if (!el || !k) return;
+  el.classList.add('rk-results');
+  const foot = el.querySelector<HTMLElement>('.res-foot');
+  const reserve = () => {
+    if (foot) el.style.setProperty('--rk-foot', `${Math.ceil(foot.getBoundingClientRect().height)}px`);
+  };
+  reserve();
+  requestAnimationFrame(reserve);
+  if (foot && typeof ResizeObserver !== 'undefined') new ResizeObserver(reserve).observe(foot);
+  const s = app.data;
+  const hero = el.querySelector('.hero');
+  if (hero && !hero.querySelector('.rk-hero-crest')) {
+    const unseen = k.placed && s.ext[REVEAL_KEY] !== k.matchId && s.ranked.placedId === k.matchId;
+    const hid = k.placement && (!k.placed || unseen);
+    const a = rankInfo(k.after);
+    hero.insertAdjacentHTML('afterbegin', hid ? `<span class="rk-hero-crest hid" style="${HIDDEN_RC}">${rankEmblem('?', 64, { label: '' })}</span>` : `<span class="rk-hero-crest" style="${rc(a.rank)}">${rankEmblem(a.rank.id, 64, { label: '', shine: true, pips: a.div === 0 ? undefined : 4 - a.div })}<b>${esc(a.label)}</b></span>`);
+  }
+  if (app.reducedMotion()) return;
+  el.querySelectorAll<HTMLElement>('[data-count]').forEach((n) => {
+    const to = Number(n.dataset.count);
+    if (!Number.isFinite(to) || to <= 0 || n.dataset.ticked) return;
+    n.dataset.ticked = '1';
+    const pre = n.dataset.pre ?? '';
+    const t0 = performance.now() + 380;
+    n.textContent = `${pre}0`;
+    const tick = (t: number) => {
+      if (!n.isConnected) return;
+      const p = Math.max(0, Math.min(1, (t - t0) / 700));
+      n.textContent = `${pre}${Math.round(to * (1 - Math.pow(1 - p, 3)))}`;
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
 
 // ---------------------------------------------------------------- home + results slots
 /** what Home can show for the Ranked tile: a rank emblem, a label and whether the rank is hidden */
@@ -532,13 +504,13 @@ function rankedResult(s: SaveData, r: ResultSummary): string {
   else lines.push(a.toNext === null ? 'Top rank' : `${a.toNext} to ${esc(a.next!.label)}`);
   lines.push(mile);
   if (k.promoted.length && !k.placement) lines.push(`Rewards: ${k.promoted.map((id) => rewardNames(rankById(id)).join(' + ')).join(', ')}`);
-  const delta = k.placement ? '' : `<span class="rk-delta tnum ${up ? 'up' : 'down'}" aria-label="Rating ${up ? 'up' : 'down'} ${Math.abs(k.delta)}">${up ? '+' : '−'}${Math.abs(k.delta)}</span>`;
+  const delta = k.placement ? '' : `<span class="rk-delta tnum ${up ? 'up' : 'down'}" aria-label="Rating ${up ? 'up' : 'down'} ${Math.abs(k.delta)}" data-count="${Math.abs(k.delta)}" data-pre="${up ? '+' : '−'}">${up ? '+' : '−'}${Math.abs(k.delta)}</span>`;
   const range = k.placement ? '' : `<span class="tnum rk-after">${k.before} → <b>${k.after}</b></span>`;
   const bar = a.div === 0 ? '' : `<span class="bar rk-bar" aria-hidden="true" style="--p:${(a.pct / 100).toFixed(3)}"><i></i></span>`;
   return `<section class="card rk-res${rankUp ? ' promo' : divUp ? ' dpromo' : ''}" style="${rc(a.rank)}" aria-label="Ranked result">
     ${rankUp ? `<span class="rk-ribbon">Rank up</span>` : ''}
-    <div class="rk-res-top"><span class="rk-emb${rankUp ? ' pop' : ''}">${rankEmblem(a.rank.id, rankUp ? 72 : 56)}</span><div class="rk-res-id"><span class="kicker">${k.placement ? 'Placed' : 'Rank'}</span><b class="rk-res-big">${esc(a.rank.name)}${a.divName ? ` <span class="rk-rn">${a.divName}</span>` : ''}</b>${a.div === 0 ? '' : divPips(4 - a.div)}</div>${delta}</div>
-    ${range ? `<div class="rk-res-rng">${range}</div>` : `<div class="rk-res-rng"><span class="tnum rk-after"><b>${k.after}</b> rating</span></div>`}
+    <div class="rk-res-top"><span class="rk-emb${rankUp ? ' pop' : ''}">${rankEmblem(a.rank.id, rankUp ? 84 : 68, { shine: rankUp || divUp, pips: a.div === 0 ? undefined : 4 - a.div })}</span><div class="rk-res-id"><span class="kicker">${k.placement ? 'Placed' : 'Rank'}</span><b class="rk-res-big">${esc(a.rank.name)}${a.divName ? ` <span class="rk-rn">${a.divName}</span>` : ''}</b>${a.div === 0 ? '' : divPips(4 - a.div)}</div>${delta}</div>
+    ${range ? `<div class="rk-res-rng">${range}${k.placement ? '' : trend(s)}</div>` : `<div class="rk-res-rng"><span class="tnum rk-after"><b>${k.after}</b> rating</span></div>`}
     ${bar}
     <ul class="rk-res-lines">${lines.map((l) => `<li>${l}</li>`).join('')}${milestone}</ul>
   </section>${seasonBlock}`;
@@ -550,4 +522,4 @@ registerSlot('results-primary', (s, r) => (r && r.mode === 'ranked' && rankedUnl
 registerSlot('results-links', (_s, r) => (r && r.mode === 'ranked' ? `<button class="btn btn-ghost btn-sm" data-act="nav:ranked">${icon('star')}Ladder</button>` : ''));
 
 // test + debug surface
-export const __ranked = { ensurePending, pendingOk, rankedUnlocked, newRanked, PROFILES, rankedResult, rankedScreen, revealSheet };
+export const __ranked = { ensurePending, pendingOk, rankedUnlocked, newRanked, PROFILES, rankedResult, rankedScreen, revealSheet, promoSheet };

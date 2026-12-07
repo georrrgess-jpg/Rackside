@@ -6,6 +6,7 @@ import './cast';
 import './arrival';
 import './unlock';
 import './venues';
+import './venue-fx';
 import './tours';
 import './shop';
 import './studio';
