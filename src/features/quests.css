@@ -308,6 +308,10 @@
 @media (min-width: 640px) and (max-height: 520px) {
   .quests-screen .column { max-width: 900px; }
   .qs-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 14px; }
+  .qs-chest { grid-template-columns: 84px minmax(0, 1fr); }
+  .qs-chest-art, .qs-chest-big { width: 84px; height: 73px; }
+  .qs-chest-t { padding-right: 0; }
+  .qs-chest > .qs-pips, .qs-bonus-note { display: none; }
   .qs-cta { padding-top: 16px; }
   .qs-cta > * { width: min(100%, 420px); }
   .qs-cta-btn { min-height: 52px; }
