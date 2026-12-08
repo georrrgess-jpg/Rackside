@@ -2600,7 +2600,7 @@ textarea {
 .match.portrait .scoreboard {
   gap: 4px;
 }
-@media (max-width: 400px) {
+@media (max-width: 460px) {
   .match.portrait .sb-side .nm small {
     display: none;
   }
