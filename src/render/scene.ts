@@ -4,6 +4,8 @@ import type { GuideGeom } from '../core/geometry';
 import { View, RAIL, Rect } from './view';
 import { BallPainter, BALL_COLORS } from './balls';
 import { bakeTable, TableLook } from './table';
+import { venueTheme } from './venue-theme';
+import { drawVenueHalo } from './venue-light';
 import { cueSvgString, cueTier, cueBuildOf, type CueTier, type CueBuild } from './cuemodel';
 import { ITEMS } from '../game/data';
 
@@ -248,6 +250,8 @@ export class Scene {
     const o = this.view.outer();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, bg.width, bg.height);
+    const vth = this.venue ? venueTheme(this.venue) : null;
+    if (vth) drawVenueHalo(g, vth, o.x * dpr, o.y * dpr, o.w * dpr, o.h * dpr, 22 * dpr, dpr);
     g.fillStyle = 'rgba(8,4,16,0.45)';
     roundRectPath(g, (o.x + 4) * dpr, (o.y + 10) * dpr, o.w * dpr, o.h * dpr, 22 * dpr);
     g.fill();

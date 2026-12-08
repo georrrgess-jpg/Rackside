@@ -18,6 +18,7 @@ import { art } from '../art';
 import { tableLook } from '../render/look';
 import { rackEquipped } from '../features/studio';
 import { icon } from '../ui/icons';
+import { powerStep, powerColor, traySlots } from '../ui/hud-math';
 import { esc } from '../ui/screens';
 
 const { R, W, H } = PHY;
@@ -464,14 +465,14 @@ export class MatchController {
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="skip-encounter">Skip</button>`
         : isLesson
         ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="hint">Hint</button><button class="tg" data-act="retry">Retry</button>`
-        : `<button class="tg" data-act="safety" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><span>Safety</span></button><button class="tg" data-act="bank" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l8-12 8 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 20h20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Bank</span></button><button class="tg" data-act="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg><span>Guide</span></button>`;
+        : `<button class="tg" data-act="safety" aria-pressed="false">${icon('hud-safety')}<span>Safety</span></button><button class="tg" data-act="bank" aria-pressed="false">${icon('hud-bank')}<span>Bank</span></button><button class="tg" data-act="guide">${icon('hud-guide')}<span>Guide</span></button>`;
     return `
       <canvas class="table-canvas" aria-hidden="true"></canvas>
       <canvas class="match-canvas" aria-label="Pool table. Drag on the table to aim."></canvas>
       <header class="mt-top hud">
-        <button class="icon-btn" data-act="pause" aria-label="Pause">${icon('pause')}</button>
+        <button class="icon-btn" data-act="pause" aria-label="Pause">${icon('hud-pause')}</button>
         ${this.local ? this.localTop() : top}
-        <button class="icon-btn" data-act="rules" aria-label="Rules">${icon('info')}</button>
+        <button class="icon-btn" data-act="rules" aria-label="Rules">${icon('hud-info')}</button>
       </header>
       ${lessonCard}
       <div class="mt-status hud"><div class="status-chip">Your turn</div></div>
@@ -479,22 +480,22 @@ export class MatchController {
       <aside class="side hud">
         <div class="power" aria-label="Power">
           <span class="plabel">Power</span>
-          <div class="strip" role="slider" aria-label="Power strip: pull down and release to shoot" aria-valuemin="0" aria-valuemax="100" tabindex="0"><div class="fill"></div><div class="ticks"></div><div class="handle"><i></i></div></div>
+          <div class="strip" role="slider" aria-label="Power strip: pull down and release to shoot" aria-valuemin="0" aria-valuemax="100" tabindex="0"><div class="fill"></div><div class="echo"></div><div class="ticks"></div><div class="handle"><i></i><b class="hp tnum"></b></div></div>
           <span class="pval tnum"></span>
         </div>
-        <div class="spin" role="group" aria-label="Spin: drag to set where the cue hits; double tap to reset"><div class="cb"><div class="dot"></div></div><span class="slbl">Spin</span></div>
+        <div class="spin" role="group" aria-label="Spin: drag to set where the cue hits; double tap to reset"><div class="cb"><i class="zone"></i><i class="hl"></i><div class="dot"></div></div><span class="slbl">Spin</span></div>
       </aside>
       <div class="ctrl hud">
         <div class="ctrl-row">
-          <button class="fine" data-fine="-1" aria-label="Fine aim left">${icon('left')}</button>
+          <button class="fine" data-fine="-1" aria-label="Fine aim left">${icon('hud-left')}</button>
           <div class="aimwheel" role="slider" aria-label="Fine aim wheel: drag sideways to rotate the cue a little" tabindex="0"><div class="aw-ridges"></div><span class="aw-label">Fine aim</span></div>
-          <button class="fine" data-fine="1" aria-label="Fine aim right">${icon('right')}</button>
+          <button class="fine" data-fine="1" aria-label="Fine aim right">${icon('hud-right')}</button>
         </div>
         <div class="toggles">${toggles}</div>
         ${shootBtn}
       </div>
       <i class="ff-fx" aria-hidden="true"><b></b><b></b><b></b><b></b><u></u></i>
-      <button class="ff hud" aria-label="Hold to speed up" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="c1" d="M3 6l8 6-8 6z" fill="currentColor"/><path class="c2" d="M12 6l8 6-8 6z" fill="currentColor"/></svg><span>Hold to speed up</span><em aria-hidden="true">3&times;</em></button>
+      <button class="ff hud" aria-label="Hold to speed up" aria-pressed="false">${icon('hud-ff')}<span>Hold to speed up</span><em aria-hidden="true">3&times;</em></button>
       <div class="toast" role="status" aria-live="polite"></div>
       <div class="stats-overlay" style="display:${s.settings.showStats ? 'block' : 'none'}"></div>
     `.replace('<div class="ctrl hud">', `<div class="ctrl hud ${hand}">`);
@@ -517,7 +518,7 @@ export class MatchController {
     this.root.classList.toggle('portrait', portrait);
     this.root.classList.toggle('landscape', !portrait);
     this.root.classList.toggle('left', hand === 'left');
-    this.root.classList.add('v5');
+    this.root.classList.add('v5', 'hp');
     // the status line lives under the scoreboard in portrait and in the controls column in landscape
     const st = this.root.querySelector('.mt-status') as HTMLElement | null;
     const ctrlEl = this.root.querySelector('.ctrl') as HTMLElement | null;
@@ -675,7 +676,23 @@ export class MatchController {
     this.clock = -1;
     this.playerShots++;
     this.host.coach?.({ t: 'shot' });
+    this.flare(pow);
     this.updateHud();
+  }
+
+  /** release flare on the power meter: an echo of the pulled fill and a handle ring fade out (opacity/transform only) */
+  private flareTimer = 0;
+  private flare(p: number): void {
+    const st = this.els.strip;
+    if (!st || this.host.reducedMotion()) return;
+    const echo = st.querySelector<HTMLElement>('.echo');
+    if (echo) echo.style.height = `${Math.round(p * this.stripLen())}px`;
+    st.style.setProperty('--fc', powerColor(powerStep(p)));
+    st.classList.remove('fire');
+    void st.offsetWidth;
+    st.classList.add('fire');
+    clearTimeout(this.flareTimer);
+    this.flareTimer = window.setTimeout(() => st.classList.remove('fire'), 640);
   }
 
   /**
@@ -2230,6 +2247,17 @@ export class MatchController {
       text = this.phase === 'aim' ? 'Practice · drag the cue ball anywhere' : 'Rolling…';
     }
     if (this.local?.kind === 'breaklab' && this.phase === 'lesson-end') text = 'Break settled · see the read-out';
+    // accent per state (your turn / ball in hand / rival / shot rolling): presentation only, read by hud-polish.css
+    const kind = this.phase === 'done' || this.phase === 'lesson-end'
+      ? 'done'
+      : this.phase === 'ai' || this.phase === 'ai-move' || (this.phase === 'stroke' && this.stroke?.ai) || (c && !this.versus && (this.phase === 'roll' || this.phase === 'pace') && c.rules.turn !== 0)
+      ? 'opp'
+      : this.phase === 'roll' || this.phase === 'pace' || this.phase === 'stroke'
+      ? 'roll'
+      : playerAim && ((c && c.rules.bih !== 'none') || (!c && this.bihActive()))
+      ? 'bih'
+      : 'you';
+    if (st.dataset.k !== kind) st.dataset.k = kind;
     if (!this.announcing) {
       st.textContent = text;
       st.classList.toggle('foul', foul);
@@ -2260,6 +2288,8 @@ export class MatchController {
     if (gb) {
       // the label names the control and its state ("Guide: Full"), so it never reads like an action
       const label = `Guide: ${cap(this.guideMode())}`;
+      const gm = this.guideMode();
+      if ((gb as HTMLElement).dataset.g !== gm) (gb as HTMLElement).dataset.g = gm;
       const sp = gb.querySelector('span');
       if (sp) {
         if (sp.textContent !== label) sp.textContent = label;
@@ -2285,25 +2315,36 @@ export class MatchController {
     if (this.isOn8() || this.bankOn) this.updateHud();
   }
 
+  /** balls already shown in each tray (so only a freshly pocketed ball plays its drop-in) */
+  private trayShown: [Set<number>, Set<number>] = [new Set(), new Set()];
   private renderMiniBalls(): void {
     const c = this.core;
     if (!c || !this.els.myBalls) return;
     const draw = (el: HTMLElement, side: 0 | 1) => {
       const g = c.rules.groups[side];
       let html = '';
-      if (!g) for (let i = 0; i < 7; i++) html += `<i class="mb"></i>`;
-      else {
-        const nums = g === 'solid' ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15];
-        for (const n of nums) html += `<i class="mb${this.balls[n].on ? '' : ' down'}" style="${ballCss(n)}"></i>`;
-        const left = nums.filter((n) => this.balls[n].on).length;
+      if (!g) {
+        for (let i = 0; i < 7; i++) html += `<i class="mb slot"></i>`;
+        this.trayShown[side] = new Set();
+      } else {
+        const slots = traySlots(g, (n) => this.balls[n].on, this.trayShown[side]);
+        for (const t of slots) html += `<i class="mb slot${t.filled ? ` in${t.striped ? ' st' : ''}${t.fresh ? ' fresh' : ''}` : ''}" style="--bc:${t.color}"></i>`;
+        const left = slots.filter((t) => !t.filled).length;
         html += `<b class="left tnum" aria-label="${left} ${g === 'solid' ? 'solids' : 'stripes'} left">${left === 0 ? '8' : left}</b>`;
+        this.trayShown[side] = new Set(slots.filter((t) => t.filled).map((t) => t.n));
       }
-      if (el.innerHTML !== html) el.innerHTML = html;
+      // 'fresh' only differs on the render that follows a pocket, so it never rewrites a tray that is mid drop-in
+      const key = html.split(' fresh').join('');
+      if (el.dataset.k !== key) {
+        el.dataset.k = key;
+        el.innerHTML = html;
+      }
     };
     draw(this.els.myBalls, 0);
     draw(this.els.theirBalls, 1);
   }
 
+  private pStep = -1;
   private updatePower(): void {
     const fill = this.els.fill;
     if (!fill) return;
@@ -2311,22 +2352,43 @@ export class MatchController {
     const d = this.drag?.kind === 'power' ? this.drag : null;
     const p = pull ? (d ? this.dragPower() : 0) : this.power;
     const len = this.stripLen();
+    const strip = this.els.strip;
     fill.style.height = `${Math.round(p * len)}px`;
     this.els.handle.style.transform = `translateY(${Math.round(p * len)}px)`;
-    this.els.strip.style.setProperty('--p', p.toFixed(3));
-    this.els.strip.classList.toggle('hot', p > 0.8);
-    this.els.strip.classList.toggle('cancel', !!d?.cancel && pull);
-    this.els.strip.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+    strip.style.setProperty('--p', p.toFixed(3));
+    // the fill is painted against the whole strip, so each colour always means the same power
+    if (this.pStepLen !== len) {
+      this.pStepLen = len;
+      strip.style.setProperty('--len', `${len}px`);
+    }
+    const step = powerStep(p);
+    if (step !== this.pStep) {
+      this.pStep = step;
+      strip.style.setProperty('--pc', powerColor(step));
+    }
+    strip.classList.toggle('hot', p > 0.8);
+    strip.classList.toggle('act', p > 0.005);
+    strip.classList.toggle('cancel', !!d?.cancel && pull);
+    strip.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+    if (!this.hpEl?.isConnected) this.hpEl = this.els.handle.querySelector<HTMLElement>('.hp');
+    const hp = this.hpEl;
+    const ht = d?.cancel && pull ? '\u00d7' : String(Math.round(p * 100));
+    if (hp && hp.textContent !== ht) hp.textContent = ht;
     // one power label: the strip says "Power"; the value only shows while pulling (no extra "Pull" word)
     const pv = d && pull ? (d.cancel ? 'Cancel' : `${Math.round(p * 100)}%`) : pull ? '' : `${Math.round(this.power * 100)}%`;
     if (this.els.pval.textContent !== pv) this.els.pval.textContent = pv;
   }
+  private pStepLen = 0;
+  private hpEl: HTMLElement | null = null;
 
   private updateSpinHud(): void {
     const dot = this.els.dot;
     if (!dot) return;
-    const r = 26;
+    // the contact dot travels inside the zone ring: the unit disc the spin is clamped to (|a,b| <= 1)
+    const r = 15;
     dot.style.transform = `translate(${this.spinA * r}px, ${-this.spinB * r}px)`;
+    const off = Math.abs(this.spinA) + Math.abs(this.spinB) > 0.05;
+    if (this.els.spin.classList.contains('set') !== off) this.els.spin.classList.toggle('set', off);
     const lbl = this.root.querySelector('.slbl');
     if (lbl) {
       const parts: string[] = [];

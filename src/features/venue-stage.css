@@ -1,0 +1,58 @@
+/* V15 venue stage: the room behind the match table. Everything here sits at z-index 0, under the table canvases and
+   the HUD. Only transform and opacity animate; nothing uses blur or backdrop-filter. Reduced motion (class,
+   setting or OS) leaves the baked room and still pieces. */
+.vstage { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict; }
+.vstage > * { position: absolute; display: block; pointer-events: none; }
+.vs-room { inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 1; transform: scale(1); transition: opacity 0.6s ease; animation: vs-settle 3.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.vs-room[data-pending] { opacity: 0; }
+.vs-room.l, .match.landscape .vs-room.p { display: none; }
+.match.landscape .vs-room.l { display: block; }
+@keyframes vs-settle { from { transform: scale(1.07); } to { transform: scale(1); } }
+
+/* motes: dust, fireflies and sparks drift up slowly */
+.vs-mote { left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%; opacity: 0.4; background: radial-gradient(circle, var(--c), transparent 70%); will-change: transform, opacity; animation: vs-float var(--d) ease-in-out var(--dl) infinite; }
+.vs-mote.fireflies { box-shadow: 0 0 6px var(--c); animation-name: vs-firefly; }
+.vs-mote.sparks { animation-name: vs-spark; box-shadow: 0 0 4px #ff8a3a; }
+@keyframes vs-float { 0%, 100% { opacity: 0.1; transform: translate3d(0, 0, 0); } 50% { opacity: 0.6; transform: translate3d(var(--dx), -26px, 0); } }
+@keyframes vs-firefly { 0%, 100% { opacity: 0.05; transform: translate3d(0, 0, 0); } 30% { opacity: 0.95; } 60% { opacity: 0.2; transform: translate3d(var(--dx), -18px, 0); } 80% { opacity: 0.85; } }
+@keyframes vs-spark { 0% { opacity: 0; transform: translate3d(0, 0, 0); } 15% { opacity: 0.95; } 100% { opacity: 0; transform: translate3d(var(--dx), -70px, 0); } }
+
+/* string lights along the top edge */
+.vs-bulb { left: var(--x); top: var(--y); width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--c); box-shadow: 0 0 7px 1px var(--c); opacity: 0.8; will-change: opacity; animation: vs-twinkle var(--d) ease-in-out var(--dl) infinite; }
+@keyframes vs-twinkle { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+/* stars */
+.vs-star { left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%; background: #fff; box-shadow: 0 0 4px #cfe0ff; opacity: 0.7; will-change: opacity; animation: vs-twinkle var(--d) ease-in-out var(--dl) infinite; }
+
+/* neon: edges of coloured light that flicker */
+.vs-neon { background: var(--c); opacity: 0.55; will-change: opacity; animation: vs-flicker var(--d) linear var(--dl) infinite; }
+.vs-neon.l { left: 0; top: 4%; bottom: 4%; width: 2px; box-shadow: 0 0 10px 2px var(--c); }
+.vs-neon.r { right: 0; top: 4%; bottom: 4%; width: 2px; box-shadow: 0 0 10px 2px var(--c); }
+.vs-neon.b { left: 6%; right: 6%; bottom: 0; height: 2px; box-shadow: 0 0 10px 2px var(--c); }
+@keyframes vs-flicker { 0%, 100% { opacity: 0.6; } 6% { opacity: 0.2; } 9% { opacity: 0.7; } 12% { opacity: 0.35; } 15%, 70% { opacity: 0.65; } 74% { opacity: 0.3; } 78% { opacity: 0.6; } }
+
+/* rain on the windows: thin streaks falling at a slant */
+.vs-rain { left: var(--x); top: -40px; width: 1px; height: var(--l); opacity: var(--o); background: linear-gradient(180deg, transparent, rgba(190, 220, 255, 0.9)); transform: translate3d(0, 0, 0) rotate(12deg); will-change: transform; animation: vs-fall var(--d) linear var(--dl) infinite; }
+@keyframes vs-fall { from { transform: translate3d(0, 0, 0) rotate(12deg); } to { transform: translate3d(-36px, 112vh, 0) rotate(12deg); } }
+
+/* light beams: a slow breathing slant of light from the top corner */
+.vs-beam { top: -10%; left: 6%; width: 22%; height: 62%; opacity: 0.14; background: linear-gradient(180deg, var(--c), transparent 85%); transform: skewX(-22deg); transform-origin: 50% 0; will-change: opacity; animation: vs-breathe 9s ease-in-out infinite; }
+.vs-beam.b { left: auto; right: 8%; width: 14%; animation-delay: -4s; opacity: 0.1; }
+@keyframes vs-breathe { 0%, 100% { opacity: 0.06; } 50% { opacity: 0.22; } }
+
+/* resting state when motion is reduced */
+.vstage.vs-still *, .reduced .vstage * { animation: none !important; will-change: auto !important; }
+.vs-still .vs-room, .reduced .vs-room { transform: none; transition: none; }
+.vs-still .vs-rain, .reduced .vs-rain { display: none; }
+.vs-still .vs-mote.sparks, .reduced .vs-mote.sparks { opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) {
+  .vstage * { animation: none !important; will-change: auto !important; }
+  .vs-room { transform: none; transition: none; }
+  .vs-rain { display: none; }
+}
+
+/* venue hero (picker detail): a slow Ken-Burns drift on the painted art, transform only, once per visit direction */
+.vb-art { transform-origin: 60% 40%; will-change: transform; animation: vs-kenburns 24s ease-in-out infinite alternate; }
+@keyframes vs-kenburns { from { transform: scale(1) translate3d(0, 0, 0); } to { transform: scale(1.08) translate3d(-1.5%, 1%, 0); } }
+.reduced .vb-art { animation: none; will-change: auto; }
+@media (prefers-reduced-motion: reduce) { .vb-art { animation: none; will-change: auto; } }

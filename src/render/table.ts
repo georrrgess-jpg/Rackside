@@ -1,6 +1,8 @@
 import { PHY, POCKETS } from '../core/table';
 import { RAIL } from './view';
 import { drawVenueTrim } from './venue-trim';
+import { drawVenueLight } from './venue-light';
+import { venueTheme } from './venue-theme';
 
 export interface TableLook {
   felt: string;
@@ -741,6 +743,9 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
 
   // ---------------------------------------------------------------- V13 venue inlays on the rail (none for other rooms)
   if (look.venue) drawVenueTrim(g, look.venue);
+  // V15: the room's light on rail and cloth (soft overlays on the equipped felt and trim)
+  const vth = look.venue ? venueTheme(look.venue) : null;
+  if (vth) drawVenueLight(g, vth, W, H, RAIL, CUSH, !!look.clarity);
 
   // ---------------------------------------------------------------- markings: faint head string, spots
   g.strokeStyle = 'rgba(255,255,255,0.075)';
