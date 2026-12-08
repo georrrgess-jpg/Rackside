@@ -11,15 +11,20 @@ export const RATING = {
   start: 800,
   floor: 450,
   placementRacks: 5,
-  /** step size of a settled player */
-  kBase: 20,
+  /** step size of a settled player (V13.1: 20 → 24, so every rack moves the bar a little further) */
+  kBase: 24,
   /** extra step size for a brand-new player; decays with games played */
   kBoost: 70,
-  /** games over which the extra step size fades (e-folding) */
-  kTau: 8,
-  /** per-streak-step momentum, and its cap */
+  /** games over which the extra step size fades (e-folding; V13.1: 8 → 10, settling in lasts a little longer) */
+  kTau: 10,
+  /** per-streak-step momentum, and its cap (win streaks) */
   streakStep: 0.2,
   streakCap: 0.6,
+  /** V13.1: a losing run gets far less momentum than a winning one (+10% per extra loss, at most +20%) */
+  lossStreakStep: 0.1,
+  lossStreakCap: 0.2,
+  /** V13.1: climb bonus on rated wins after placement (×1.12); placement stays an honest measurement */
+  climb: 1.06,
 } as const;
 
 /** expected score of the player against an opponent */
@@ -55,19 +60,22 @@ export function streakOf(form: Form, win: boolean): number {
 
 /**
  * Dynamic step size for the next rated rack: `base` decays smoothly with games played; two or more
- * matching results in a row add a momentum boost (+20% per extra result, capped at +60%).
+ * matching results in a row add a momentum boost: +20% per extra win (capped at +60%), but only
+ * +10% per extra loss (capped at +20%), so a hot run carries you up and a cold one does not bury you.
  */
 export function kFactor(games: number, form: Form, win: boolean): { k: number; base: number; boost: number; streak: number } {
   const g = Math.max(0, games);
   const base = RATING.kBase + RATING.kBoost * Math.exp(-g / RATING.kTau);
   const streak = streakOf(form, win);
-  const boost = streak >= 2 ? 1 + Math.min(RATING.streakCap, RATING.streakStep * (streak - 1)) : 1;
+  const step = win ? RATING.streakStep : RATING.lossStreakStep;
+  const cap = win ? RATING.streakCap : RATING.lossStreakCap;
+  const boost = streak >= 2 ? 1 + Math.min(cap, step * (streak - 1)) : 1;
   return { k: base * boost, base, boost, streak };
 }
 
-/** the settled rating change for one result (what settlement applies) */
+/** the settled rating change for one result (what settlement applies); rated wins after placement get the climb bonus */
 export function rate(player: number, opponent: number, win: boolean, games: number, form: Form): { rating: number; delta: number; expected: number; k: number } {
-  const k = kFactor(games, form, win).k;
+  const k = kFactor(games, form, win).k * (win && games >= RATING.placementRacks ? RATING.climb : 1);
   return { ...updateRating(player, opponent, win ? 1 : 0, k), k };
 }
 

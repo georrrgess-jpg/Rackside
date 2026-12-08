@@ -84,6 +84,29 @@ describe('rating service', () => {
     // bounded for any inputs
     for (let g = 0; g < 200; g += 7) expect(kFactor(g, Array(12).fill('L'), false).k).toBeLessThanOrEqual((RATING.kBase + RATING.kBoost * Math.exp(-g / RATING.kTau)) * (1 + RATING.streakCap) + 1e-9);
   });
+  it('V13.1: a losing run gets much less momentum than a winning run', () => {
+    const L = Array(8).fill('L');
+    const W = Array(8).fill('W');
+    expect(kFactor(30, ['L', 'L'], false).boost).toBeCloseTo(1 + RATING.lossStreakStep, 9);
+    expect(kFactor(30, L, false).boost).toBeCloseTo(1 + RATING.lossStreakCap, 9);
+    expect(kFactor(30, W, true).boost).toBeCloseTo(1 + RATING.streakCap, 9);
+    expect(RATING.lossStreakCap).toBeLessThan(RATING.streakCap);
+  });
+  it('V13.1: rated wins after placement carry the climb bonus; placement and losses do not', () => {
+    // placement: plain Elo step
+    const p = rate(800, 800, true, 2, []);
+    expect(p.k).toBeCloseTo(kFactor(2, [], true).k, 9);
+    // after placement: wins are scaled, losses are not
+    const w = rate(900, 900, true, 40, ['L']);
+    const l = rate(900, 900, false, 40, ['W']);
+    expect(w.k).toBeCloseTo(kFactor(40, ['L'], true).k * RATING.climb, 9);
+    expect(l.k).toBeCloseTo(kFactor(40, ['W'], false).k, 9);
+    // whole points round, so compare the step sizes: an even win is worth a little more than an even loss costs
+    expect(w.delta).toBeGreaterThanOrEqual(Math.abs(l.delta));
+    expect(w.k / l.k).toBeGreaterThan(1);
+    // the bonus stays marginal
+    expect(w.k / l.k).toBeLessThanOrEqual(1.1);
+  });
   it('is deterministic and settles whole points', () => {
     const a = rate(900, 1000, true, 7, ['L', 'W', 'W']);
     const b = rate(900, 1000, true, 7, ['L', 'W', 'W']);
