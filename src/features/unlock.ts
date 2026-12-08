@@ -15,7 +15,7 @@ import { registerAction, registerHook, emit, type PluginHost } from '../ui/plugi
 import type { SaveData } from '../game/save';
 import { rival, cup, item, CUP_BALLS, type Venue } from '../game/data';
 import { isVenueOpen } from '../game/economy';
-import { art, bg } from '../art';
+import { art } from '../art';
 import { icon } from '../ui/icons';
 import { esc } from '../ui/screens';
 import { audio } from '../audio/engine';
@@ -23,12 +23,15 @@ import { pendingArrivals, resultUnlocks, markSeen, shownThisSession, shelf, room
 import { rivalTags, RIVAL_TAGS } from './rivalfiles';
 import { crest, isNewVenue, venueKey, FLAVOR } from './venue-art';
 import { ambientPieces } from './venue-fx';
+import { heroBg, preloadHero } from './venue-hero';
 import { paintBallSwatches } from './studio';
 import './unlock.css';
 
-/** timeline (seconds at full speed): lock breaks, panel is ready */
-const T_BREAK = 0.85;
-const T_READY = 2.4;
+/** timeline (seconds at full speed): lock breaks, the card is live (about 3.4 s with the staggered rivals and shelf) */
+const T_BREAK = 0.75;
+const T_READY = 2.5;
+/** longest the reveal waits for the hero to decode before it plays anyway (ms) */
+const HOLD_MS = 700;
 /** scenes after the first in a pager play a shorter version */
 const QUICK = 0.45;
 /** when each new room's synthesized stinger starts (seconds at full speed), so its peak meets the name landing */
@@ -58,6 +61,49 @@ function burst(n: number, delay: number, reach: number, seed: number): string {
     out += `<i class="vu-p c${(i + seed) % 4}${conf ? ' conf' : ''}" style="--x:${x}px;--y:${y}px;--r:${(i * 83 + seed * 29) % 360}deg;--s:${size.toFixed(1)}px;--d:${(delay + (i % 4) * 0.05).toFixed(2)}s"></i>`;
   }
   return out;
+}
+
+
+/** what drifts through each room during the reveal (and loops softly behind the card) */
+type Fx = 'embers' | 'snow' | 'neon' | 'dust' | 'rain' | 'stars' | 'fireflies' | 'glints' | 'streaks';
+const FX: Record<string, Fx> = {
+  'caldera-lounge': 'embers', 'ember-theater': 'embers', 'cedar-lodge': 'embers', 'clocktower-loft': 'embers',
+  'pinnacle-hall': 'snow', 'rinkside-lounge': 'snow', 'aurora-club': 'snow',
+  'skyline-arcade': 'neon', 'bowling-annex': 'neon', rooftop: 'fireflies',
+  rainline: 'rain', harbor: 'rain', 'seabreak-ferry': 'rain',
+  observatory: 'stars', meridian: 'stars', 'lighthouse-keep': 'stars', championship: 'stars',
+  glasshouse: 'fireflies', 'night-market': 'fireflies', neighborhood: 'fireflies',
+  'sapphire-vault': 'glints', 'gilded-hotel': 'glints', 'crown-room': 'glints', 'marble-gallery': 'glints',
+  'monorail-lounge': 'streaks',
+};
+const fxOf = (id: string): Fx => FX[id] ?? 'dust';
+
+/** 16 themed pieces over the art area: positions and timings are deterministic per room */
+function particles(id: string): string {
+  const kind = fxOf(id);
+  let h = 2166136261;
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const r = () => {
+    h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
+    return h / 4294967296;
+  };
+  let out = '';
+  for (let i = 0; i < 16; i++) {
+    const d = kind === 'rain' ? 0.8 + r() * 0.8 : kind === 'embers' ? 3 + r() * 3 : kind === 'neon' || kind === 'streaks' ? 1.6 + r() * 2.4 : 4 + r() * 5;
+    const sz = kind === 'snow' ? 3 + r() * 4 : kind === 'rain' ? 1 : kind === 'streaks' ? 2 : 2 + r() * 3;
+    out += `<i class="vu-q q-${kind}" style="--x:${(r() * 100).toFixed(1)}%;--y:${(4 + r() * 40).toFixed(1)}%;--s:${sz.toFixed(1)}px;--d:${d.toFixed(2)}s;--dl:${(0.5 + r() * 2.2).toFixed(2)}s;--dx:${((r() - 0.5) * 70).toFixed(0)}px"></i>`;
+  }
+  return `<div class="vu-ptc k-${kind}" aria-hidden="true">${out}</div>`;
+}
+
+/** a crest for every room: the four World Tour rooms keep their own glyph, the rest get a laurel and star emblem */
+const EMBLEM =
+  '<circle cx="24" cy="24" r="18" fill="currentColor" opacity=".18"/><circle cx="24" cy="24" r="18" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M13 31c-4-6-3-13 2-18M35 31c4-6 3-13-2-18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="24" cy="25" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M24 18.6l1.8 4 4.4.5-3.3 3 .9 4.3-3.8-2.2-3.8 2.2.9-4.3-3.3-3 4.4-.5z" fill="currentColor"/>';
+function crestOf(id: string): string {
+  const body = crest(id, 'v-crest');
+  const svg = body || `<svg class="v-crest" viewBox="0 0 48 48" aria-hidden="true" focusable="false">${EMBLEM}</svg>`;
+  // pathLength 1 lets the stroke draw itself with one dash animation
+  return svg.replace(/<(path|circle) /g, '<$1 pathLength="1" ');
 }
 
 /** the rival row: portrait (a star marks the signature cue), name, role and the first style tag */
@@ -92,15 +138,19 @@ function sceneHtml(s: SaveData, v: Venue, i: number, n: number): string {
   const seal = nw
     ? `<div class="vu-seal" aria-hidden="true"><i class="vs-h vs-l">${crest(v.id, 'v-crest')}</i><i class="vs-h vs-r">${crest(v.id, 'v-crest')}</i></div>`
     : `<div class="vu-lock" aria-hidden="true"><div class="vu-lock-in"><i class="sh"></i><i class="bd"></i></div></div>`;
+  const fx = fxOf(v.id);
   return `<section class="vu-scene${i ? ' quick' : ''}" data-id="${v.id}"${vk ? ` data-vk="${vk}"` : ''} style="${roomStyle(v.id)}" aria-label="${esc(v.name)}${n > 1 ? `, ${i + 1} of ${n}` : ''}"${i ? ' hidden' : ''}>
-    <div class="vu-art" style="background:${bg(v.art)}"></div>
+    <div class="vu-art" style="background:${heroBg(v.id, '50% 30%/cover no-repeat')}"></div>
+    <div class="vu-art vu-refl" style="background:${heroBg(v.id, '50% 30%/cover no-repeat')}"></div>
     <div class="vu-wash"></div>
     ${vk === 'pinnacle' ? '<div class="vu-rays"></div>' : ''}
+    ${fx === 'dust' || fx === 'stars' ? '<div class="vu-beams" aria-hidden="true"><i></i><i></i></div>' : ''}
     <div class="vu-shade"></div>
     ${nw ? `<div class="vfx vu-amb" aria-hidden="true">${ambientPieces(v.id)}</div>` : ''}
+    ${particles(v.id)}
     <div class="vu-head">
-      ${nw ? `<span class="vu-crest" aria-hidden="true">${crest(v.id, 'v-crest')}</span>` : ''}
-      <span class="vu-kicker"><span>Venue unlocked</span></span>
+      <span class="vu-crest" aria-hidden="true">${crestOf(v.id)}</span>
+      <span class="vu-kicker"><span>New venue</span></span>
       <h2 class="vu-name" aria-label="${esc(v.name)}"><span aria-hidden="true">${letters(v.name)}</span></h2>
       ${nw ? `<span class="vu-flav">${esc(FLAVOR[v.id] ?? '')}</span>` : ''}
       <span class="vu-xp tnum">${icon('check')}${v.xp.toLocaleString()} XP reached</span>
@@ -109,6 +159,7 @@ function sceneHtml(s: SaveData, v: Venue, i: number, n: number): string {
     <div class="vu-sweep"></div>
     <div class="vu-flash"></div>
     <div class="vu-door l"></div><div class="vu-door r"></div>
+    <div class="vu-seam"></div><div class="vu-flare"></div>
     <div class="vu-fx lock"><i class="vu-ring"></i><i class="vu-ring b"></i>${burst(12, T_BREAK + 0.02, 150, 3)}</div>
     <div class="vu-fx title">${burst(10, 1.85, 120, 8)}</div>
     ${seal}
@@ -205,10 +256,26 @@ export function showUnlocks(app: PluginHost, list: Venue[]): boolean {
   if (!wrap) return false;
   paintBallSwatches(wrap);
   wrap.querySelectorAll<HTMLElement>('.vu-body').forEach((p) => p.addEventListener('scroll', () => moreCue(wrap), { passive: true }));
-  begin(app, wrap, still);
-  if (!still) (wrap.querySelector('.vu-skip') as HTMLElement | null)?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+  if (still) {
+    begin(app, wrap, still);
+    return true;
+  }
+  // the reveal waits (dark, nothing shown) until the room's hero is decoded, so it never pops in mid-sequence
+  const vu = wrap.querySelector<HTMLElement>('.vu');
+  vu?.classList.add('pre');
+  let started = false;
+  const go = () => {
+    if (started || !wrap.isConnected || !vu || vu.classList.contains('ready')) return;
+    started = true;
+    vu.classList.remove('pre');
+    begin(app, wrap, false);
+  };
+  void Promise.race([preloadHero(list[0].id), new Promise<boolean>((r) => window.setTimeout(() => r(false), HOLD_MS))]).then(go);
+  list.slice(1).forEach((v) => void preloadHero(v.id));
+  (wrap.querySelector('.vu-skip') as HTMLElement | null)?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
   return true;
 }
+
 
 function close(app: PluginHost, wrap: HTMLElement, thenLevelUp = true): void {
   clearTimers();
@@ -235,7 +302,9 @@ registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
 
 registerAction('vu-skip', (app) => {
   const wrap = sheetEl(app);
-  if (wrap) ready(app, wrap, true);
+  if (!wrap) return;
+  wrap.querySelector('.vu')?.classList.remove('pre');
+  ready(app, wrap, true);
 });
 
 /** pager: the next venue plays its (shorter) sequence */

@@ -32,6 +32,33 @@ No new image assets. New code: about 28.7 KB of source (theme 5.3, light 8.2, st
 
 ## Open items
 - Landscape shows little room by nature (the table fills the width); the halo and lit felt carry it there.
-- Not done: coloured rim light on balls (would need per-room ball sprite bakes), upscaling the four 400x300 V13 images, generating new art, Career banner and Results header treatments.
-- First-visit venues show the arrival hero first; its Ken-Burns was not changed.
+- Not done: coloured rim light on balls (would need per-room ball sprite bakes), Career banner and Results header treatments.
 - Light strengths are tuned by eye; `k` in a theme record dials a room up or down.
+
+## Unlock reveal: sharper image and a new unveil
+
+### Why it looked pixelated
+The reveal drew the 560x420 (400x300 for four rooms) painting `cover` over a whole phone screen and pushed in to 1.34x on top of that. On a 390x844 phone at 2 to 3x DPR that is a 4 to 6x upscale of a corner of the picture.
+
+### Image quality
+- The full-size originals (1168x880) were recovered from the Higgsfield history using the job ids already in `ASSETS.md`. No credits were spent and nothing was regenerated.
+- New hero set: `src/assets/hero/hero_<room>.avif`, 672x504, 32 files, 286,418 bytes raw (about 382 KB as base64 in the single file). Loaded by `src/features/venue-hero.ts` for the unlock reveal, the venue detail card and the match backdrop; the small WebP thumbnails are unchanged and are the fallback layer under each AVIF, so a browser without AVIF shows the WebP. AVIF decodes in Chromium and in Safari 16.4 and later.
+- Layout: the hero is fitted to the screen width at the top (it fills the visible band above the card) instead of cover-fitted to the whole screen, with a calm dolly from 1.16x to 1.04x instead of 1.34x. The area under it is a darkened floor reflection of the same image (no extra bytes). Net effect at DPR 3 is about 1.3 source pixels per CSS pixel instead of about 0.17.
+- The reveal waits (dark, nothing shown) until the hero is decoded, at most 0.7 s, so the image never pops in; heroes of later pager scenes are preloaded.
+- Before and after crops (rooftop, 390x844 at DPR 3 and 430x932 at DPR 2): `q390.png`, `q430.png` in the scratchpad folder below.
+
+### The reveal (about 3.4 s, tap anywhere to skip, shorter for later scenes of a pager via the existing quick factor)
+0.0 s a seam of light where the doors meet and the lock appears. 0.75 s the lock breaks: flash, rings, an anamorphic flare, the doors part (0.8 to 1.6 s) onto the room, which dollies back. 1.0 s a NEW VENUE ribbon sweeps in with a shine pass, the crest pops in and draws its strokes. 1.3 to 2.3 s the name rises letter by letter. 1.5 s a light sweep passes over the art. 2.5 s the card is live; the rivals and then the shelf items pop in one after another.
+Each room has its own particles and light from its theme: embers (Caldera, Ember Theater, Cedar Lodge, Clocktower), snow (Pinnacle, Rinkside, Aurora), neon dashes (Arcade, Annex), rain (Rainline, Harbor, Ferry), stars (Observatory, Meridian, Lighthouse, Championship), fireflies (Glasshouse, Night Market, Neighborhood, Rooftop), gold glints (Vault, Gilded, Crown, Gallery), streaks (Monorail) and dust with light shafts for the rest. Every room now gets a crest (the four World Tour rooms keep their own glyph; the others a laurel and star emblem), and palette and glow come from the room colours already in `roomStyle`.
+Only transform and opacity animate, except the crest strokes (a 36 px SVG dash draw). No blur, filter or blend mode on moving layers. Reduced motion (setting or OS) shows the settled card at once. The settle card, pager, Visit and Later buttons and the `.vu-body` scroll fix are unchanged. Audio timing is unchanged (the chime now lands at 0.75 s and the four World Tour stingers keep their offsets).
+
+### Performance at 4x CPU throttle (390x844, DPR 2)
+Frame time during the sequence: p50 16.7 ms, p95 33 to 50 ms, with a single worst frame of about 180 to 200 ms right as the reveal starts (the previous reveal measured p95 33 to 50 ms and a worst frame of about 150 to 170 ms). Long tasks during the animation are 50 to 80 ms, the same as before. The sheet markup and the AVIF decode happen in the held (dark) period before the sequence plays.
+
+### Screenshots (scratchpad `.../stage/`)
+- Before and after crops: `q390.png`, `q430.png`; before settled card: `ub-m.png` (old hero, Corner Diner)
+- Mid-sequence frames: `uc-m.png` (Corner Diner, 0.4 to 3.4 s), `uc-m2.png` (Caldera Lounge and The Pinnacle)
+- Settled states: `ud-m.png` (Vault, Rainline, Observatory, Glasshouse, Caldera), `ur-m.png` (reduced motion, landscape 844x390, 320x568, 430x932)
+
+### Size
+Heroes 286,418 raw (about 382 KB as base64 in the single file) plus about 13 KB of JS and CSS (hosted build delta of all current work, including other agents) gives about 395 KB, inside the 450 KB budget.

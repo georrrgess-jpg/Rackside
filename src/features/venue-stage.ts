@@ -10,8 +10,7 @@
  * gets this stage. Nothing here runs per frame, and nothing reads or changes the save or the gameplay.
  */
 import { registerHook, type PluginHost } from '../ui/plugins';
-import { art } from '../art';
-import { venue } from '../game/data';
+import { loadHeroImage } from './venue-hero';
 import { venueTheme, type Accent, type VenueTheme } from '../render/venue-theme';
 import { isNewVenue } from './venue-art';
 import './venue-stage.css';
@@ -38,24 +37,6 @@ const hash = (t: string): number => {
 };
 
 // ---------------------------------------------------------------- the room backdrop
-const IMGS = new Map<string, Promise<HTMLImageElement | null>>();
-function loadArt(name: string): Promise<HTMLImageElement | null> {
-  let p = IMGS.get(name);
-  if (!p) {
-    p = new Promise((resolve) => {
-      const u = art(name);
-      if (!u) return resolve(null);
-      const im = new Image();
-      im.decoding = 'async';
-      im.onload = () => resolve(im);
-      im.onerror = () => resolve(null);
-      im.src = u;
-    });
-    IMGS.set(name, p);
-  }
-  return p;
-}
-
 const ROOMS = new Map<string, HTMLCanvasElement>();
 
 /** compose a room onto a canvas; the table covers the middle, so the work is in the top and bottom bands and the sides */
@@ -137,7 +118,7 @@ async function roomFor(id: string, portrait: boolean, th: VenueTheme): Promise<H
   const k = key(id, portrait);
   const hit = ROOMS.get(k);
   if (hit) return hit;
-  const im = await loadArt(venue(id).art);
+  const im = await loadHeroImage(id);
   if (!im) return null;
   const c = composeRoom(im, th, portrait);
   ROOMS.set(k, c);

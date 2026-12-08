@@ -262,3 +262,44 @@ Four venues past The Grand Arena (levels 31-37) and their twelve rivals. Generat
 | rival_octavia.webp | 192×192 | 6,652 | nano_banana_2 | f09964bf-aded-4ba8-9088-4a84e98541ae | Rival portrait: Octavia |
 
 V12 venue art total: 129,830 bytes.
+
+## V15 venue hero images (cut 2026-12-08)
+
+Sharper copies of the 32 venue paintings for the places a room is shown big (the unlock reveal, the venue detail card, the match backdrop). Each is the full-size original of the job already listed above (1168×880, recovered from the project's Higgsfield history), resized to 672×504 with a light unsharp mask and encoded as AVIF with a per-image quality chosen to stay under about 9.3 KB. They live in `src/assets/hero/` and are loaded by `src/features/venue-hero.ts`; the 560×420 WebP files above stay as thumbnails and as the fallback layer where AVIF cannot decode. No new generations were made.
+
+| File | Size (px) | Bytes | Source job (same as the WebP) |
+| --- | --- | ---: | --- |
+| hero_annex.avif | 672×504 | 8,766 | 07a71cb3-6a02-4a80-9227-9348520c78cf |
+| hero_arcade.avif | 672×504 | 8,771 | e27846b6-084c-4af0-a4f0-38eab6b206d5 |
+| hero_arena.avif | 672×504 | 8,803 | 1d2b99e8-61eb-4ac9-82e7-8c9fd607aa30 |
+| hero_aurora.avif | 672×504 | 8,852 | 8d4a3b84-1acd-4c72-9d47-0cbd84ce41d9 |
+| hero_brickworks.avif | 672×504 | 9,024 | 382900f8-993f-4dcc-b545-8c0339de9cf0 |
+| hero_caldera.avif | 672×504 | 8,573 | 13883b62-caae-4d2b-935e-3bdba3de0ba2 |
+| hero_cedar.avif | 672×504 | 8,950 | e44e0ced-727b-4cb1-ac45-25a4cb9145aa |
+| hero_championship.avif | 672×504 | 8,823 | 8f19236d-8d60-4f0d-adc8-acd0a05e4e51 |
+| hero_clocktower.avif | 672×504 | 8,949 | 8a7fe10e-aacf-4107-9543-a7b5147e1ff7 |
+| hero_crown.avif | 672×504 | 8,855 | cebe5f91-e87a-4e50-9133-5a05420dda51 |
+| hero_diner.avif | 672×504 | 8,755 | 4d0b48a4-00b9-438b-941b-43d53bc303fb |
+| hero_ember.avif | 672×504 | 8,349 | 91377830-b419-4e62-b3b4-13b2121c3c8d |
+| hero_ferry.avif | 672×504 | 9,287 | 9ef65a4c-efb4-4532-9412-ada9983c0554 |
+| hero_gallery.avif | 672×504 | 8,802 | 72d1f310-e2f3-423e-a0fd-94654f2f3f3b |
+| hero_gilded.avif | 672×504 | 9,288 | 5ffcfdb6-6f5a-4158-b438-7efe97e85c8c |
+| hero_glasshouse.avif | 672×504 | 11,521 | 8110ad8b-747f-4190-abce-03d81ef46c5b |
+| hero_harbor.avif | 672×504 | 9,016 | 6760b4c7-0322-4201-9c6f-14154c1fc6c6 |
+| hero_library.avif | 672×504 | 8,649 | 703043d6-2b36-489f-8e2b-761b8614a20d |
+| hero_lighthouse.avif | 672×504 | 9,040 | f8eea9d0-78b8-44cc-9e68-2d895cf3de7d |
+| hero_maple.avif | 672×504 | 8,589 | c9dc3d92-b16a-463f-b073-2fab0b5a854c |
+| hero_market.avif | 672×504 | 8,830 | b32c81bd-0018-4742-89dd-896d462ebd45 |
+| hero_meridian.avif | 672×504 | 8,613 | f3b36e71-c2aa-4aba-a0f4-75d266612130 |
+| hero_monorail.avif | 672×504 | 8,424 | abad96b2-9ee0-4051-909f-d30bbf19ed89 |
+| hero_motel.avif | 672×504 | 9,044 | dfdc6c9d-703a-403b-81d6-6f67ae734687 |
+| hero_neighborhood.avif | 672×504 | 9,117 | 006ecaad-caa2-44f7-bdc0-8de1538ac8db |
+| hero_observatory.avif | 672×504 | 9,243 | 3b3fc646-8158-4256-8ff4-9fdc667ee352 |
+| hero_pinnacle.avif | 672×504 | 8,818 | b984e18e-25c4-4fa3-9590-3ca39d5a7983 |
+| hero_rainline.avif | 672×504 | 8,967 | 6465ef9a-b546-454e-831b-aa3fa7f4e264 |
+| hero_rink.avif | 672×504 | 8,736 | d3de4edb-b357-4c19-8330-d203f2e3698e |
+| hero_rooftop.avif | 672×504 | 9,091 | ab05522b-2566-4d89-b7f0-69deec1f0e01 |
+| hero_vault.avif | 672×504 | 8,840 | fffa060d-a96b-48bf-b6a0-6ecc5ff76b86 |
+| hero_vinyl.avif | 672×504 | 9,033 | 0beadad8-14db-404f-86aa-6f43015173c2 |
+
+Hero total: 286,418 bytes across 32 files.

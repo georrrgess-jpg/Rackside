@@ -14,6 +14,7 @@ import { icon } from '../ui/icons';
 import { esc, careerVenueId, careerAllOpen } from '../ui/screens';
 import { roomStyle, shelf, swatch } from './arrival';
 import { crest, isNewVenue, venueKey, FLAVOR } from './venue-art';
+import { heroBg } from './venue-hero';
 import './venues.css';
 
 export type CupState = 'none' | 'open' | 'run' | 'won';
@@ -179,7 +180,7 @@ export function detailHtml(s: SaveData, id: string): string {
   const r = led.complete ? icon('check') : `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${((94.2 * led.done) / Math.max(1, led.total)).toFixed(1)} 94.2"/></svg>`;
   const vk = venueKey(id);
   const kick = FLAVOR[id] ?? `Level gate · ${v.xp.toLocaleString()} XP`;
-  return `<div class="vp-detail${vk ? ` v-${vk}` : ''}" style="${roomStyle(id)}"><span class="vb-art" style="background:${bg(v.art)}" aria-hidden="true"></span><span class="vb-wash" aria-hidden="true"></span>
+  return `<div class="vp-detail${vk ? ` v-${vk}` : ''}" style="${roomStyle(id)}"><span class="vb-art" style="background:${heroBg(v.id)}" aria-hidden="true"></span><span class="vb-wash" aria-hidden="true"></span>
     <span class="vb-body">${isNewVenue(id) ? `<span class="vb-crest" aria-hidden="true">${crest(id, 'v-crest')}</span>` : ''}<span class="vb-txt"><small class="vb-kick">${esc(kick)}</small><b class="vb-name">${esc(v.name)}</b><p class="vp-blurb" title="${esc(v.blurb)}">${esc(v.blurb)}</p></span></span>
     <button class="ledger-pill${led.complete ? ' complete' : ''}" data-act="ledger:${id}" aria-label="Venue completion ${led.done} of ${led.total}">${r}<span class="tnum">${led.done} of ${led.total}</span></button></div>`;
 }
