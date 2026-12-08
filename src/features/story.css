@@ -35,6 +35,7 @@
 }
 .st-bg.in { opacity: 1; transform: scale(1); }
 .st-bg-a { position: absolute; left: 0; right: 0; top: 0; height: max(75vw, 46%); background-size: cover !important; background-position: 50% 30% !important; }
+.st-bg-a:not(.st-bg-r)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 72%, rgba(12, 8, 22, 0.55)); }
 .st-bg-r { top: max(75vw, 46%); transform: scaleY(-1); opacity: 0.4; -webkit-mask-image: linear-gradient(0deg, #000, transparent 85%); mask-image: linear-gradient(0deg, #000, transparent 85%); }
 @media (orientation: landscape) { .st-bg-a { height: 100%; } .st-bg-r { display: none; } }
 .st-shade {

@@ -32,8 +32,10 @@ function tone(v: Voice, freq: number, at: number, dur: number, type: OscillatorT
   const t = t0 + at;
   const osc = c.createOscillator();
   osc.type = type;
-  osc.frequency.setValueAtTime(freq, t);
-  if (o.bend) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq * o.bend), t + dur);
+  // a partial above Nyquist (the top shimmer of a detuned stack) is clamped here, so the browser logs no range warning
+  const top = c.sampleRate / 2 - 1;
+  osc.frequency.setValueAtTime(Math.min(top, freq), t);
+  if (o.bend) osc.frequency.exponentialRampToValueAtTime(Math.min(top, Math.max(20, freq * o.bend)), t + dur);
   if (o.detune) osc.detune.value = o.detune;
   const g = c.createGain();
   const a = o.attack ?? 0.01;
