@@ -26,15 +26,17 @@
 .st-bgs, .st-shade { position: absolute; inset: 0; pointer-events: none; }
 .st-bg {
   position: absolute;
-  inset: -4%;
-  background-size: cover !important;
-  background-position: center !important;
+  inset: 0;
+  background: #0c0816;
   opacity: 0;
   transform: scale(1.04);
   transition: opacity 0.6s ease, transform 8s ease-out;
   filter: saturate(0.9);
 }
 .st-bg.in { opacity: 1; transform: scale(1); }
+.st-bg-a { position: absolute; left: 0; right: 0; top: 0; height: max(75vw, 46%); background-size: cover !important; background-position: 50% 30% !important; }
+.st-bg-r { top: max(75vw, 46%); transform: scaleY(-1); opacity: 0.4; -webkit-mask-image: linear-gradient(0deg, #000, transparent 85%); mask-image: linear-gradient(0deg, #000, transparent 85%); }
+@media (orientation: landscape) { .st-bg-a { height: 100%; } .st-bg-r { display: none; } }
 .st-shade {
   background:
     radial-gradient(120% 70% at 50% 30%, transparent 0 40%, rgba(8, 5, 16, 0.55) 75%),

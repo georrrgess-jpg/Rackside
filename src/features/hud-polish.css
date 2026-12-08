@@ -149,8 +149,10 @@
   color: #f3e9ff;
   letter-spacing: 0.6px;
 }
-.match.v5.hp .strip {
+.match.v5.hp .side .power {
   --pc: 43, 210, 192;
+}
+.match.v5.hp .strip {
   border: 2px solid rgba(201, 189, 230, 0.4);
   background:
     linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0, rgba(255, 255, 255, 0) 24%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.06) 100%),
@@ -158,14 +160,30 @@
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 10px 14px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04), 0 6px 16px rgba(0, 0, 0, 0.4);
 }
 .match.v5.hp .strip .fill {
-  background: linear-gradient(180deg, #27d3c1 0%, #49e4d2 30%, #8fe8a8 40%, #ffd36a 54%, #ff9a3d 76%, #ff3d5a 100%);
-  background-size: 100% var(--len, 100%);
+  /* a stepped LED ramp (teal, amber, orange, red) cut at 50 / 75 / 90 %, the same zones as powerZone() in hud-math.ts;
+     painted against the whole strip so a colour always means the same power. No glow here: the fill's height moves
+     on every pointermove, so a blurred shadow on it would repaint a large area each time. */
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0, rgba(255, 255, 255, 0) 38%, rgba(0, 0, 0, 0.14) 100%),
+    linear-gradient(180deg, #2bd2c0 0 50%, #ffd36a 50% 75%, #ff9a3d 75% 90%, #ff3d5a 90% 100%);
+  background-size: 100% 100%, 100% var(--len, 100%);
   background-repeat: no-repeat;
-  box-shadow: 0 0 12px rgba(var(--pc), 0.45);
+  box-shadow: none;
   transition: none;
 }
+.match.v5.hp .strip.hot {
+  border-color: rgba(255, 61, 90, 0.75);
+}
 .match.v5.hp .strip.hot .fill {
-  box-shadow: 0 0 16px rgba(255, 61, 90, 0.7);
+  box-shadow: none;
+}
+/* a pull that will cancel (backed off to the top, or dragged sideways): grey hatch and a red cross in the handle */
+.match.v5.hp .strip.cancel .fill {
+  background: repeating-linear-gradient(135deg, #8d8399 0 5px, #5a5070 5px 10px);
+  opacity: 0.6;
+}
+.match.v5.hp .strip.cancel {
+  border-color: rgba(255, 107, 107, 0.7);
 }
 /* segment gaps and tick marks over the fill: twenty LED cells, a notch every 10%, a long notch at 50% */
 .match.v5.hp .strip .ticks {
@@ -214,7 +232,7 @@
   font-family: var(--display);
   font-style: italic;
   font-weight: 800;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
   color: #2a1a4a;
   opacity: 0;
@@ -229,8 +247,26 @@
 .match.v5.hp .strip.cancel .hp {
   color: #b3262f;
 }
+.match.v5.hp .strip .handle {
+  will-change: transform;
+}
+/* the readout that stays visible while the thumb covers the handle: large, in the power colour, under the tube */
 .match.v5.hp .side .pval {
   color: rgb(var(--pc, 255, 196, 95));
+  font-size: 17px;
+  letter-spacing: 0.3px;
+  text-shadow: 0 1px 0 rgba(10, 6, 22, 0.9), 0 0 6px rgba(10, 6, 22, 0.8);
+}
+.match.v5.hp .strip.cancel ~ .pval {
+  color: #ff9a9a;
+}
+/* cancelled or slipped pull: the pulled fill drops back quickly as a grey hatch */
+.match.v5.hp .strip.flick .echo {
+  background: repeating-linear-gradient(135deg, #a99fb8 0 5px, #6b6082 5px 10px);
+  animation: hp-echo 0.24s ease-in both;
+}
+.match.v5.hp .strip.flick[data-flick='slip'] .echo {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 196, 95, 0.9));
 }
 
 /* release: the pulled fill snaps back to the top as it fades, a ring leaves the handle, the handle settles */
@@ -327,6 +363,56 @@
   box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.92), 0 0 0 2.5px rgba(224, 48, 58, 0.4);
 }
 
+/* spin hint: the strike point in words, only while it is off centre */
+.match.v5.hp .side .spin .slbl {
+  display: block;
+  bottom: -10px;
+  padding: 0 6px;
+  font-size: 10px;
+  line-height: 15px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  background: #1c1331;
+  border: 1px solid var(--hp-rim);
+  color: #cfc4e8;
+  pointer-events: none;
+}
+.match.v5.hp .side .spin.set .slbl {
+  background: #4a3213;
+  border-color: var(--amber);
+  color: #ffe2a6;
+}
+/* double tap to centre: the ring blinks once */
+.match.v5.hp .side .spin.reset::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid var(--teal, #49e4d2);
+  animation: hp-reset 0.4s ease-out both;
+  pointer-events: none;
+}
+@keyframes hp-reset {
+  0% { opacity: 1; transform: scale(0.9); }
+  100% { opacity: 0; transform: scale(1.3); }
+}
+
+/* ---------- resting HUD: while a shot plays or the rival is at the table the strip, spin and fine-aim row rest.
+   Opacity only; the dim waits for the release flare, and coming back is instant. */
+.match.v5.hp[data-hud='wait'] .side .power,
+.match.v5.hp[data-hud='wait'] .side .spin,
+.match.v5.hp[data-hud='wait'] .ctrl-row {
+  opacity: 0.45;
+  transition: opacity 0.2s ease-out 0.55s;
+}
+.match.v5.hp[data-hud='aim'] .side .power,
+.match.v5.hp[data-hud='aim'] .side .spin,
+.match.v5.hp[data-hud='aim'] .ctrl-row {
+  opacity: 1;
+  transition: none;
+}
+
 /* ---------- status chip: a quiet icon and an accent per state */
 .match.v5.hp .status-chip {
   --ac: 255, 196, 95;
@@ -421,6 +507,7 @@
 
 /* ---------- reduced motion: states stay, movement goes */
 .reduced .match.v5.hp .strip .echo,
+.reduced .match.v5.hp .side .spin.reset::after,
 .reduced .match.v5.hp .strip.fire .handle::after,
 .reduced .match.v5.hp .mb.slot.fresh::before {
   animation: none;
@@ -430,6 +517,7 @@
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
+  .match.v5.hp .side .spin.reset::after,
   .match.v5.hp .strip .echo,
   .match.v5.hp .strip.fire .handle::after,
   .match.v5.hp .mb.slot.fresh::before {
@@ -439,4 +527,23 @@
   .match.v5.hp .strip .handle::before {
     transition: none;
   }
+}
+
+/* narrow phones: a two-line foul or rule message must stay clear of the table's top rail */
+@media (max-width: 340px) {
+  .match.v5.hp.portrait .status-chip,
+  .match.v5.hp.portrait .status-chip.announce {
+    font-size: 13px;
+    line-height: 1.18;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+}
+
+/* single-card scoreboards (Break Lab, Practice, lessons): the subtitle stays on one line inside the card */
+.match.v5.hp .scoreboard .sb-info .muted.small {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

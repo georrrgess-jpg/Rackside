@@ -18,7 +18,7 @@ import { art } from '../art';
 import { tableLook } from '../render/look';
 import { rackEquipped } from '../features/studio';
 import { icon } from '../ui/icons';
-import { powerStep, powerColor, traySlots } from '../ui/hud-math';
+import { powerStep, powerColor, powerMilestone, pullIntent, spinLabel, spinStrength, traySlots } from '../ui/hud-math';
 import { esc } from '../ui/screens';
 
 const { R, W, H } = PHY;
@@ -45,7 +45,7 @@ export interface Host {
   reducedMotion(): boolean;
 }
 
-export type CoachEvent = { t: 'turn'; bih: boolean; brk?: boolean; on8: boolean; shots: number } | { t: 'aimed' } | { t: 'shot' } | { t: 'group' };
+export type CoachEvent = { t: 'turn'; bih: boolean; brk?: boolean; on8: boolean; shots: number } | { t: 'aimed' } | { t: 'shot' } | { t: 'group' } | { t: 'spin' };
 
 /** a settled player shot in a rack, for features that learn from the player's own decisions */
 export interface TurnShot {
@@ -174,6 +174,8 @@ const FOUL_TEXT: Record<string, string> = {
 };
 
 const GUIDE_ORDER: GuideMode[] = ['full', 'short', 'pro'];
+/** what each guide strength draws, for the toast when the Guide key changes (3, 2 or 1 bars) */
+const GUIDE_NOTE: Record<GuideMode, string> = { full: 'long lines and bounces', short: 'shorter lines', pro: 'aim line only' };
 
 /** a stroke in flight: presentation timeline around the unchanged strike (see MatchController.newStroke) */
 interface StrokeAnim {
@@ -504,7 +506,7 @@ export class MatchController {
   /** scoreboard for a local rack: a titled single card (Break Lab) or two named players (Local Versus) */
   private localTop(): string {
     const l = this.local!;
-    if (l.kind === 'breaklab') return `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${esc(l.title ?? 'Break Lab')}</div><div class="muted small">${esc(l.subtitle ?? 'Practice · no awards')}</div></div></div></div>`;
+    if (l.kind === 'breaklab') return `<div class="scoreboard" style="grid-template-columns:1fr"><div class="sb-side me active" style="justify-content:center"><div class="sb-info" style="align-items:center"><div class="nm">${esc(l.title ?? 'Break Lab')}</div><div class="muted small" title="${esc(l.subtitle ?? 'Practice · no awards')}" data-ellipsis-ok>${esc(l.subtitle ?? 'Practice · no awards')}</div></div></div></div>`;
     const side = (i: 0 | 1) => `<div class="sb-side ${i ? 'r them' : 'me'}"><div class="avatar vs-av${l.kind === 'afterhours' ? ' pic' : ''}" aria-hidden="true"${l.kind === 'afterhours' ? ` style="background-image:url('${art(i ? 'coach_velvet' : 'avatar_player')}');background-size:cover;background-position:center 15%"` : ''}>${l.kind === 'afterhours' ? '' : `P${i + 1}`}</div><div class="sb-info"><div class="nm">${esc(this.nameOf(i))}</div><div class="mini-balls ${i ? 'theirs' : 'mine'}"></div></div></div>`;
     return `<div class="scoreboard vs-board">${side(0)}<div class="sb-mid"><span class="turn-badge"></span><span class="cupscore tnum"></span><span class="clock tnum"></span></div>${side(1)}</div>`;
   }
@@ -1492,6 +1494,9 @@ export class MatchController {
       if (now - lastTap < 300) {
         this.setSpin(0, 0);
         lastTap = 0;
+        spin.classList.remove('reset');
+        void spin.offsetWidth;
+        spin.classList.add('reset');
         return;
       }
       lastTap = now;
@@ -1503,7 +1508,11 @@ export class MatchController {
       if (this.drag?.kind === 'spin' && this.drag.id === e.pointerId) this.spinFromEvent(e);
     });
     const endSpin = (e: PointerEvent) => {
-      if (this.drag?.kind === 'spin' && this.drag.id === e.pointerId) this.drag = null;
+      if (this.drag?.kind === 'spin' && this.drag.id === e.pointerId) {
+        this.drag = null;
+        // the first time spin is set off-centre, the tips system says how to undo it
+        if (this.spinA !== 0 || this.spinB !== 0) this.host.coach?.({ t: 'spin' });
+      }
     };
     spin.addEventListener('pointerup', endSpin);
     spin.addEventListener('pointercancel', endSpin);
@@ -1547,6 +1556,7 @@ export class MatchController {
         sfx.unlock();
         this.nudge(dir * 0.0017);
         this.fineDir = dir;
+        this.fineHeld = 0;
         this.fineDelay = 0.35;
         this.fineTimer = 0;
       });
@@ -1587,14 +1597,18 @@ export class MatchController {
     ff.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  private fineHeld = 0;
   tickFine(dt: number): void {
     if (!this.fineDir) return;
     this.fineDelay -= dt;
     if (this.fineDelay > 0) return;
     this.fineTimer += dt;
+    this.fineHeld += dt;
+    // holding an arrow speeds up: x1 for the first second, x2 to 2.2 s, then x3
+    const gain = this.fineHeld < 1 ? 1 : this.fineHeld < 2.2 ? 2 : 3;
     while (this.fineTimer >= 0.06) {
       this.fineTimer -= 0.06;
-      this.nudge(this.fineDir * 0.0017);
+      this.nudge(this.fineDir * 0.0017 * gain);
     }
   }
 
@@ -1613,7 +1627,7 @@ export class MatchController {
       case 'safety':
         if (this.phase === 'aim' && this.playerTurn() && !this.core?.rules.isBreak) {
           this.safety = !this.safety;
-          this.toast(this.safety ? 'Safety called: your turn ends after this shot, even if you pot.' : 'Safety cancelled.', 'good');
+          this.toast(this.safety ? 'Safety on · your turn ends after this shot, even if you pot' : 'Safety off', 'good');
           this.updateHud();
         }
         break;
@@ -1622,7 +1636,7 @@ export class MatchController {
           this.bankOn = !this.bankOn;
           this.bankManual = false;
           this.updateCall();
-          this.toast(this.bankOn ? 'Bank called. Tap a pocket to change it. The ball must hit a rail before it drops.' : 'Bank call off.', 'good');
+          this.toast(this.bankOn ? 'Bank on · tap a pocket · the ball must hit a rail first' : 'Bank off', 'good');
           this.updateHud();
         }
         break;
@@ -1631,7 +1645,7 @@ export class MatchController {
           // Local Versus: one guide shared by both players
           const nx = GUIDE_ORDER[(GUIDE_ORDER.indexOf(this.local.guide()) + 1) % 3];
           this.local.setGuide(nx);
-          this.toast(`Guide for both players: ${cap(nx)}`, 'good');
+          this.toast(`Guide for both players: ${cap(nx)} · ${GUIDE_NOTE[nx]}`, 'good');
           this.updateHud();
           break;
         }
@@ -1639,7 +1653,7 @@ export class MatchController {
         const next = GUIDE_ORDER[(i + 1) % 3];
         this.host.setSetting('guide', next);
         const eff = this.guideMode();
-        this.toast(eff !== next ? `Guide: ${cap(next)}. This cup allows ${cap(eff)} at most.` : `Guide: ${cap(next)}`, 'good');
+        this.toast(eff !== next ? `Guide: ${cap(next)}. This cup allows ${cap(eff)} at most.` : `Guide: ${cap(next)} · ${GUIDE_NOTE[next]}`, 'good');
         this.updateHud();
         break;
       }
@@ -1999,7 +2013,8 @@ export class MatchController {
     if (this.phase !== 'aim' || !this.playerTurn() || this.paused || this.drag) return;
     this.els.strip.setPointerCapture(e.pointerId);
     this.stripLenCache = 0;
-    this.drag = { kind: 'power', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: e.clientY };
+    this.drag = { kind: 'power', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: e.clientY, t0: performance.now(), moved: 0 };
+    this.milestone = 0;
     if (this.settings().input === 'shoot') this.setPowerFromY(e.clientY);
     this.updatePower();
   }
@@ -2014,6 +2029,13 @@ export class MatchController {
       // wrong-axis gestures and backing off to the top cancel the pull
       const side = Math.abs(e.clientX - d.x0);
       d.cancel = side > 70 || this.dragPower() < 0.03;
+      d.moved = Math.max(d.moved ?? 0, this.dragPower());
+      // a short tick as the pull crosses 25, 50, 75 and 100 % (a longer one at the top)
+      const ms = d.cancel ? 0 : powerMilestone(this.dragPower());
+      if (ms !== this.milestone) {
+        if (ms > this.milestone) this.haptic(ms === 4 ? 14 : 6);
+        this.milestone = ms;
+      }
     }
     this.updatePower();
   }
@@ -2025,17 +2047,40 @@ export class MatchController {
     if (this.settings().input === 'pull') {
       const p = this.pullPower(e.clientY, d);
       const side = Math.abs(e.clientX - d.x0);
-      if (!d.cancel && side <= 70 && p >= 0.03) {
+      const intent = pullIntent(p, performance.now() - (d.t0 ?? 0), d.moved ?? 0, !!d.cancel || side > 70);
+      if (intent === 'slip') {
+        // a brief graze of the strip is not a shot: say so, and keep the aim
+        this.toast('Pull down further to shoot', 'good');
+        this.flick('slip', p);
+      } else if (intent === 'shoot') {
         this.power = p;
         // stroke forward from the pull the player sees (never a jump back on release)
         this.releasePull = this.scene.shownPull > 0 ? this.scene.shownPull : 6 + 70 * p;
         this.shoot(p);
         this.releasePull = -1;
-      } else if (p > 0.005) this.toast('Pull cancelled. Pull down and release to shoot.', 'good');
+      } else if (p > 0.005) {
+        this.toast('Pull cancelled · pull down, then let go to shoot', 'good');
+        this.flick('cancel', p);
+      }
     }
     this.updatePower();
   }
 
+  private milestone = 0;
+  /** one-shot strip cue for a cancelled or slipped pull: the fill drops back with a short red/grey wipe */
+  private flick(kind: 'cancel' | 'slip', p: number): void {
+    const st = this.els.strip;
+    if (!st || this.host.reducedMotion()) return;
+    const echo = st.querySelector<HTMLElement>('.echo');
+    if (echo) echo.style.height = `${Math.round(Math.max(0.04, p) * this.stripLen())}px`;
+    st.dataset.flick = kind;
+    st.classList.remove('flick');
+    void st.offsetWidth;
+    st.classList.add('flick');
+    clearTimeout(this.flickTimer);
+    this.flickTimer = window.setTimeout(() => st.classList.remove('flick'), 360);
+  }
+  private flickTimer = 0;
   /** strip length in CSS px, measured once per layout / gesture (a rect read every frame forced a layout after each HUD write) */
   private stripLenCache = 0;
   private stripLen(): number {
@@ -2198,11 +2243,11 @@ export class MatchController {
       if (this.held) text = `Pass to ${nm}`;
       else if (this.phase === 'roll' || this.phase === 'pace' || this.phase === 'stroke') text = `${nm} · shot in play`;
       else if (playerAim) {
-        if (c.rules.isBreak) text = `${nm} to break · drag the cue ball behind the line`;
-        else if (c.rules.bih !== 'none') text = `${nm} · ${grp} · ball in hand: drag the cue ball`;
-        else if (this.isOn8()) text = this.pocket8 >= 0 ? `${nm} on the 8 · ${this.pocketName(this.pocket8)} called · tap a pocket to change` : `${nm} on the 8 · tap a pocket to call it`;
-        else if (this.bankOn) text = this.bankPocket >= 0 ? `${nm} · bank called to the ${this.pocketName(this.bankPocket)}` : `${nm} · tap a pocket to call the bank`;
-        else if (this.safety) text = `${nm} · ${grp} · safety called`;
+        if (c.rules.isBreak) text = `${nm} breaks · place the cue ball`;
+        else if (c.rules.bih !== 'none') text = `${nm} · ball in hand`;
+        else if (this.isOn8()) text = this.pocket8 >= 0 ? `${nm} on the 8 · ${this.pocketName(this.pocket8)} called` : `${nm} on the 8 · tap a pocket`;
+        else if (this.bankOn) text = this.bankPocket >= 0 ? `${nm} · bank, ${this.pocketName(this.bankPocket)} pocket` : `${nm} · bank: tap a pocket`;
+        else if (this.safety) text = `${nm} · ${grp} · safety on`;
         else text = `${nm} · ${grp}`;
       }
       if (this.phase === 'done') text = c.result ? `${this.nameOf(c.result.winner)} wins the rack` : 'Rack over';
@@ -2218,12 +2263,12 @@ export class MatchController {
       if (this.phase === 'ai' || this.phase === 'ai-move' || (this.phase === 'stroke' && this.stroke?.ai)) text = `${this.rivalName} is thinking · tap to skip`;
       else if (this.phase === 'roll' || this.phase === 'pace') text = c.rules.turn === 0 ? `${grp} · your shot` : `${this.rivalName}'s shot`;
       else if (playerAim) {
-        if (c.rules.isBreak) text = 'Your break · drag the cue ball behind the line';
-        else if (c.rules.bih !== 'none') text = `${grp} · ball in hand: drag the cue ball`;
-        else if (this.isOn8()) text = this.pocket8 >= 0 ? `On the 8 · ${this.pocketName(this.pocket8)} called · tap a pocket to change` : 'On the 8 · tap a pocket to call it';
-        else if (this.bankOn) text = this.bankPocket >= 0 ? `${grp} · bank called to the ${this.pocketName(this.bankPocket)}` : `${grp} · tap a pocket to call the bank`;
-        else if (this.safety) text = `${grp} · safety called`;
-        else text = `${grp} · find your next shot`;
+        if (c.rules.isBreak) text = 'Your break · place the cue ball';
+        else if (c.rules.bih !== 'none') text = c.rules.bih === 'kitchen' ? 'Ball in hand · behind the line' : 'Ball in hand · place the cue ball';
+        else if (this.isOn8()) text = this.pocket8 >= 0 ? `On the 8 · ${this.pocketName(this.pocket8)} called` : 'On the 8 · tap a pocket to call it';
+        else if (this.bankOn) text = this.bankPocket >= 0 ? `Bank · ${this.pocketName(this.bankPocket)} pocket` : 'Bank · tap a pocket to call it';
+        else if (this.safety) text = `${grp} · safety on`;
+        else text = `${grp} · your shot`;
       }
       if (this.phase === 'done') text = c.result?.winner === 0 ? 'Rack won!' : `${this.rivalName} wins the rack`;
       this.els.me?.classList.toggle('active', c.rules.turn === 0 && this.phase !== 'done');
@@ -2305,6 +2350,9 @@ export class MatchController {
     // a hidden button can no longer be released by the finger: let go for it
     if (!ffShow && !this.ffHeld) this.ff = false;
     else if (!this.ffHeld && this.ff && humanAim) this.ff = false;
+    // the power strip, spin ball and fine-aim row rest (dimmed in CSS) while a shot plays or the rival is at the table
+    const hudState = playerAim && !this.held ? 'aim' : 'wait';
+    if (this.root.dataset.hud !== hudState) this.root.dataset.hud = hudState;
     const shootBtn = this.root.querySelector('[data-act="shoot"]') as HTMLButtonElement | null;
     if (shootBtn) shootBtn.disabled = !playerAim;
     this.updatePower();
@@ -2345,6 +2393,7 @@ export class MatchController {
   }
 
   private pStep = -1;
+  private pPx = -1;
   private updatePower(): void {
     const fill = this.els.fill;
     if (!fill) return;
@@ -2353,9 +2402,13 @@ export class MatchController {
     const p = pull ? (d ? this.dragPower() : 0) : this.power;
     const len = this.stripLen();
     const strip = this.els.strip;
-    fill.style.height = `${Math.round(p * len)}px`;
-    this.els.handle.style.transform = `translateY(${Math.round(p * len)}px)`;
-    strip.style.setProperty('--p', p.toFixed(3));
+    // writes only when the pixel position changes: pointermove runs faster than the screen refreshes
+    const px = Math.round(p * len);
+    if (px !== this.pPx) {
+      this.pPx = px;
+      fill.style.height = `${px}px`;
+      this.els.handle.style.transform = `translateY(${px}px)`;
+    }
     // the fill is painted against the whole strip, so each colour always means the same power
     if (this.pStepLen !== len) {
       this.pStepLen = len;
@@ -2364,12 +2417,14 @@ export class MatchController {
     const step = powerStep(p);
     if (step !== this.pStep) {
       this.pStep = step;
-      strip.style.setProperty('--pc', powerColor(step));
+      // on the .power wrapper so the strip's handle glow and the % readout below it share one colour
+      (strip.parentElement ?? strip).style.setProperty('--pc', powerColor(step));
     }
     strip.classList.toggle('hot', p > 0.8);
     strip.classList.toggle('act', p > 0.005);
     strip.classList.toggle('cancel', !!d?.cancel && pull);
-    strip.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+    const vn = String(Math.round(p * 100));
+    if (strip.getAttribute('aria-valuenow') !== vn) strip.setAttribute('aria-valuenow', vn);
     if (!this.hpEl?.isConnected) this.hpEl = this.els.handle.querySelector<HTMLElement>('.hp');
     const hp = this.hpEl;
     const ht = d?.cancel && pull ? '\u00d7' : String(Math.round(p * 100));
@@ -2389,14 +2444,12 @@ export class MatchController {
     dot.style.transform = `translate(${this.spinA * r}px, ${-this.spinB * r}px)`;
     const off = Math.abs(this.spinA) + Math.abs(this.spinB) > 0.05;
     if (this.els.spin.classList.contains('set') !== off) this.els.spin.classList.toggle('set', off);
-    const lbl = this.root.querySelector('.slbl');
-    if (lbl) {
-      const parts: string[] = [];
-      if (this.spinB > 0.05) parts.push('Follow');
-      if (this.spinB < -0.05) parts.push('Draw');
-      if (this.spinA > 0.05) parts.push('Right');
-      if (this.spinA < -0.05) parts.push('Left');
-      lbl.textContent = parts.length ? parts.join(' + ') : 'Spin';
+    const lbl = this.els.spin.querySelector('.slbl');
+    const name = spinLabel(this.spinA, this.spinB);
+    if (lbl && lbl.textContent !== (name || 'Spin')) {
+      lbl.textContent = name || 'Spin';
+      // the strike point in words for screen readers: "Spin: top-left, medium. Double tap to reset"
+      this.els.spin.setAttribute('aria-label', name ? `Spin: ${name.toLowerCase()}, ${spinStrength(this.spinA, this.spinB)}. Drag to change, double tap to reset` : 'Spin: centre. Drag to set where the cue hits; double tap to reset');
     }
   }
 

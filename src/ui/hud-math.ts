@@ -4,11 +4,16 @@
  */
 import { BALL_COLORS } from '../render/balls';
 
-/** power ramp stops: cool teal, amber, hot red (the same hues the strip fill uses) */
-const RAMP: ReadonlyArray<readonly [number, number, number]> = [
-  [43, 210, 192],
-  [255, 211, 106],
-  [255, 61, 90],
+/**
+ * Power colour zones: a crisp stepped ramp (teal, amber, orange, red) instead of a blend, so the colour names
+ * the power band at a glance and never passes through a muddy green. `from` is the first power step (0..20)
+ * of each zone; the LED fill in hud-polish.css uses the same cut points (50 %, 75 %, 90 %).
+ */
+const ZONES: ReadonlyArray<{ from: number; rgb: readonly [number, number, number] }> = [
+  { from: 0, rgb: [43, 210, 192] },
+  { from: 10, rgb: [255, 211, 106] },
+  { from: 15, rgb: [255, 154, 61] },
+  { from: 18, rgb: [255, 61, 90] },
 ];
 /** number of colour buckets the live handle glow steps through (keeps style writes rare) */
 export const POWER_STEPS = 20;
@@ -19,19 +24,57 @@ export function powerStep(p: number): number {
   return Math.round(c * POWER_STEPS);
 }
 
-/** rgb triple for a power bucket: teal at 0, amber at the middle, red at the top */
+/** zone index 0..3 for a power bucket */
+export function powerZone(step: number): number {
+  const s = Math.max(0, Math.min(POWER_STEPS, step));
+  let z = 0;
+  for (let i = 0; i < ZONES.length; i++) if (s >= ZONES[i].from) z = i;
+  return z;
+}
+
+/** rgb triple for a power bucket: teal, amber, orange, then red */
 export function powerRgb(step: number): [number, number, number] {
-  const t = Math.max(0, Math.min(POWER_STEPS, step)) / POWER_STEPS;
-  const seg = t < 0.5 ? 0 : 1;
-  const u = t < 0.5 ? t * 2 : (t - 0.5) * 2;
-  const a = RAMP[seg];
-  const b = RAMP[seg + 1];
-  return [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * u)) as [number, number, number];
+  return [...ZONES[powerZone(step)].rgb] as [number, number, number];
 }
 
 export function powerColor(step: number): string {
   const [r, g, b] = powerRgb(step);
   return `${r},${g},${b}`;
+}
+
+/** milestone (0 none, 1..4) a pull has reached: 25, 50, 75, 100 %. Used for the haptic ticks. */
+export function powerMilestone(p: number): number {
+  const c = Number.isFinite(p) ? p : 0;
+  return c >= 0.995 ? 4 : c >= 0.75 ? 3 : c >= 0.5 ? 2 : c >= 0.25 ? 1 : 0;
+}
+
+/**
+ * Plain-language name of the cue-ball strike point from the real spin vector (a: right +, b: top +).
+ * Empty string when centred. Matches the dead zone the HUD uses for the lit state.
+ */
+export function spinLabel(a: number, b: number): string {
+  const dz = 0.12;
+  const v = b > dz ? 'Top' : b < -dz ? 'Draw' : '';
+  const h = a > dz ? 'right' : a < -dz ? 'left' : '';
+  if (v && h) return `${v}-${h}`;
+  if (v) return v;
+  return h ? h[0].toUpperCase() + h.slice(1) : '';
+}
+
+/** spin strength as a word for screen readers: how far off centre the strike is (0..1) */
+export function spinStrength(a: number, b: number): 'light' | 'medium' | 'full' {
+  const m = Math.min(1, Math.hypot(a, b));
+  return m < 0.4 ? 'light' : m < 0.75 ? 'medium' : 'full';
+}
+
+/**
+ * What a released pull means. `p` is the pull (0..1), `ms` how long the finger was down, `peak` the deepest
+ * pull seen. A very short, very shallow touch is a slip, not a shot.
+ */
+export function pullIntent(p: number, ms: number, peak: number, cancelled: boolean): 'shoot' | 'slip' | 'cancel' {
+  if (cancelled || p < 0.03) return 'cancel';
+  if (peak < 0.06 && ms < 220) return 'slip';
+  return 'shoot';
 }
 
 export const SOLIDS = [1, 2, 3, 4, 5, 6, 7];

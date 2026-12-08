@@ -154,6 +154,7 @@ export class Coach {
     else if (ev.t === 'turn' && ev.bih) tip('bih', { text: '<b>Ball in hand!</b> Your rival fouled, so drag the cue ball anywhere you like first.' });
     else if (ev.t === 'turn' && ev.on8) tip('on8', { text: "You're on the 8! <b>Tap a pocket</b> to call it, then sink it there." });
     else if (ev.t === 'turn' && ev.shots >= 3) tip('spin', { text: '<b>Pro move:</b> tap the white spin ball to add draw (bottom) or follow (top). It changes where the cue ball ends up.' });
+    else if (ev.t === 'spin') tip('spinreset', { text: '<b>Spin set.</b> The red dot is where the cue hits. <b>Double-tap</b> the spin ball to centre it again.', hideMs: 5000 });
     else if (ev.t === 'shot') this.clear();
   }
 

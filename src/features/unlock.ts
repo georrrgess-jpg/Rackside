@@ -328,6 +328,11 @@ registerAction('vu-next', (app) => {
   if (!still) vu.classList.add('play');
   else vu.classList.add('ready');
   begin(app, wrap, still);
+  // reduced motion: the scene is ready at once (begin finds the sheet already ready), so refresh its cues here
+  if (still) {
+    moreCue(wrap);
+    focusVisit(wrap);
+  }
 });
 
 registerAction('vu-later', (app) => {

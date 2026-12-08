@@ -243,6 +243,9 @@
   .vu-visit { min-height: 50px; padding-top: 9px; padding-bottom: 9px; }
   .vu-cta { gap: 8px; padding-top: 8px; }
   .vu-flav { display: none; }
+  /* a two-line title (Starlight Observatory) plus the XP pill must end above the card */
+  .vu-head { top: calc(var(--sat, 0px) + 5%); gap: 6px; }
+  .vu-name { font-size: clamp(34px, 11.5vw, 64px); }
 }
 
 /* landscape phones: title and blurb on the left, card on the right */

@@ -11,6 +11,7 @@ import { registerScreen, registerAction, registerSlot, registerHook, type Plugin
 import type { SaveData } from '../game/save';
 import { rival, venue } from '../game/data';
 import { art, bg } from '../art';
+import { heroBg } from './venue-hero';
 import { icon } from '../ui/icons';
 import { esc, screenHeader, bottomNav } from '../ui/screens';
 import { CHAPTERS, ensureStory, markSeen, clearRecap, nextScene, replayScene, chapterProgress, currentChapter, nextObjective, stateOf, type Scene, type Line } from '../game/story';
@@ -72,7 +73,8 @@ function setLine(app: PluginHost, p: Player): void {
   if (vid !== p.bgVenue) {
     const layer = document.createElement('div');
     layer.className = 'st-bg';
-    layer.style.background = bg(venue(vid).art);
+    // the sharp hero fitted to the width at the top, its reflection below (not the 560 px thumbnail stretched over the screen)
+    layer.innerHTML = `<i class="st-bg-a" style="background:${heroBg(vid, '50% 30%/cover no-repeat')}"></i><i class="st-bg-a st-bg-r" style="background:${heroBg(vid, '50% 30%/cover no-repeat')}"></i>`;
     el.querySelector('.st-bgs')!.appendChild(layer);
     const olds = [...el.querySelectorAll('.st-bg')].slice(0, -1);
     if (still) olds.forEach((o) => o.remove());

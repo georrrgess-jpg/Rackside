@@ -112,16 +112,27 @@ function composeRoom(im: HTMLImageElement, th: VenueTheme, portrait: boolean): H
   return c;
 }
 
+/** each baked room is about 0.9 MB of pixels: keep the few most recent (4 rooms, both orientations), not all 32 */
+export const ROOM_CAP = 8;
+export function trimRooms(cap = ROOM_CAP): void {
+  while (ROOMS.size > cap) ROOMS.delete(ROOMS.keys().next().value as string);
+}
+
 const key = (id: string, portrait: boolean): string => `${id}|${portrait ? 'p' : 'l'}`;
 
 async function roomFor(id: string, portrait: boolean, th: VenueTheme): Promise<HTMLCanvasElement | null> {
   const k = key(id, portrait);
   const hit = ROOMS.get(k);
-  if (hit) return hit;
+  if (hit) {
+    ROOMS.delete(k);
+    ROOMS.set(k, hit); // most recent last
+    return hit;
+  }
   const im = await loadHeroImage(id);
   if (!im) return null;
   const c = composeRoom(im, th, portrait);
   ROOMS.set(k, c);
+  trimRooms();
   return c;
 }
 
