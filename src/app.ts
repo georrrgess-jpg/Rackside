@@ -15,6 +15,7 @@ import { tableLook } from './render/look';
 import { prewarmCueArt } from './ui/cue';
 import { CloudSave, type CloudState } from './game/cloud';
 import { repair } from './game/save';
+import { placeToast } from './ui/popups';
 import { rackEquipped } from './features/studio';
 import { recommendation } from './game/economy';
 import { ensureDaily, claimQuest, openChest } from './game/daily';
@@ -505,6 +506,7 @@ export class App implements Host {
     const t = this.root.querySelector('.app-toast') as HTMLElement | null;
     if (!t) return;
     t.textContent = msg;
+    placeToast(this.root, t);
     t.classList.add('show', 'good');
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => t.classList.remove('show'), 2600);

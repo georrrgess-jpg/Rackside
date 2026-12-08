@@ -15,5 +15,6 @@ import './breaklab';
 import './versus';
 import './story';
 import './levelup';
+import './sheet-queue';
 import './afterhours';
 import './quests';

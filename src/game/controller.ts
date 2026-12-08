@@ -2351,6 +2351,9 @@ export class MatchController {
     st.classList.toggle('foul', kind === 'foul');
     st.classList.toggle('good', kind === 'good');
     st.classList.add('announce');
+    // a real-rack coach tip floats over the top of the table: a rule or foul line outranks it
+    const tip = this.root.querySelector<HTMLElement>('.coach-bubble');
+    if (tip && tip.offsetTop + tip.offsetHeight > st.getBoundingClientRect().top - this.root.getBoundingClientRect().top + 1) tip.remove();
     clearTimeout(this.announceTimer);
     this.announceTimer = window.setTimeout(() => {
       this.announcing = false;

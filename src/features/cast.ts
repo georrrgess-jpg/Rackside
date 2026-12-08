@@ -104,6 +104,9 @@ function react(kind: 'good' | 'bad', line: string): void {
   el.style.setProperty('--rc', rv.color);
   el.innerHTML = `<span class="cr-pic" style="background-image:url('${pic}')"></span><span class="cr-line"><b>${esc(rv.name)}</b>${esc(line)}</span>`;
   m.appendChild(el);
+  // below the status line and the streak badge: both live at the top of the felt slot
+  const slot = m.querySelector('.table-slot') as HTMLElement | null;
+  if (slot) el.style.top = `${Math.round(slot.getBoundingClientRect().top - m.getBoundingClientRect().top + 48)}px`;
   window.setTimeout(() => el.classList.add('out'), 1900);
   window.setTimeout(() => el.remove(), 2400);
   cur.count++;

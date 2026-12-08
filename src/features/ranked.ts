@@ -303,7 +303,7 @@ function rulesSheet(): string {
       <li><b>Fair opponents.</b> Every Ranked rival plays at a fixed, measured skill in their own style. Nobody misses on purpose or gets lucky on purpose.</li>
       <li><b>Placement.</b> Your first ${RATING.placementRacks} racks are matched to you at even odds. Your rating stays hidden until the fifth, then your rank is revealed with every rank reward up to it.</li>
       <li><b>Ranks.</b> Chalk, Hustler, Shark, Phantom and Legend. Each rank except Legend has three divisions (III, II, I).</li>
-      <li><b>Rating.</b> It starts at ${RATING.start}. New ratings move fast and settle with every rack; a streak adds a small boost so a misplaced rank corrects itself. Beating a stronger player earns more. It never drops below ${RATING.floor}.</li>
+      <li><b>Rating.</b> It starts at ${RATING.start}. New ratings move fast and settle with every rack. A win streak adds a boost so a misplaced rank corrects itself; a losing run adds far less. After placement every rated win carries a small climb bonus. Beating a stronger player earns more. It never drops below ${RATING.floor}.</li>
       <li><b>Pairing.</b> The next opponent is set before you play and shown with an honest difficulty. Leaving before anyone shoots costs nothing and keeps the pairing.</li>
       <li><b>Conceding.</b> A confirmed concession is a rated loss with no Milestone step.</li>
       <li><b>Milestones.</b> +2 per win, +1 per completed loss. They never go down.</li>

@@ -391,6 +391,10 @@ select:focus-visible {
 .toast.show {
   opacity: 1;
 }
+/* raised while a sheet is open: above the sheet layer, in the free band beside the card (see ui/popups.ts) */
+.toast.over-sheet {
+  z-index: 95;
+}
 .toast.foul {
   border-color: var(--red);
 }
