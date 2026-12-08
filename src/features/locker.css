@@ -1,0 +1,936 @@
+/*
+ * V14 Club Locker picker (docs/V14_LOCKER.md).
+ *
+ * The Locker is a pane: the showcase and the slot tabs stay put at the top and only the grid below them scrolls
+ * (its own scroll container). That keeps both always visible without a sticky bar covering the content.
+ * Motion is transform and opacity only, and none of it runs under .reduced.
+ */
+
+/* ---- the pane: the Club screen stops scrolling, the grid scrolls inside it */
+.screen.club.lk-on {
+  overflow: hidden;
+}
+.screen.club.lk-on > .column {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.lk {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lk-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 -6px;
+  padding: 2px 6px 14px;
+  /* (no mask-image fade here: a mask on a scroller costs a main-thread repaint every scrolled frame) */
+}
+.lk-scroll > * {
+  flex: 0 0 auto;
+}
+
+/* ---- showcase */
+.lk-show {
+  --lk-show-h: 112px;
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 47%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  height: var(--lk-show-h);
+  padding: 8px 8px 8px 8px;
+  border-radius: var(--r-card, 18px);
+  background: radial-gradient(90% 140% at 18% 30%, color-mix(in srgb, var(--tc, #49e4d2) 22%, rgba(58, 42, 92, 0.95)), rgba(30, 21, 52, 0.96) 62%), rgba(30, 21, 52, 0.96);
+  border: 1.5px solid color-mix(in srgb, var(--tc, #49e4d2) 45%, var(--line));
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+.lk-show.t-legend {
+  --tc: #ffc45f;
+}
+.lk-show.t-epic {
+  --tc: #b68cff;
+}
+.lk-show.t-rare {
+  --tc: #6aa8ff;
+}
+.lk-show.t-earned {
+  --tc: #ffd680;
+}
+.lk-show-art {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  overflow: hidden;
+  background: radial-gradient(120% 100% at 40% 40%, color-mix(in srgb, var(--felt, #137d73) 100%, #fff 12%), var(--felt, #137d73) 50%, color-mix(in srgb, var(--felt, #137d73) 62%, #000));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 -10px 18px rgba(0, 0, 0, 0.25);
+}
+.lk-show-art > * {
+  max-width: 100%;
+}
+/* cue: the whole cue across the card, its name underneath */
+.lk-show.s-cue {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: 4px;
+  column-gap: 8px;
+}
+.lk-show.s-cue .lk-show-art {
+  grid-column: 1 / -1;
+  background: radial-gradient(80% 140% at 50% 50%, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0) 70%);
+  box-shadow: none;
+  overflow: visible;
+}
+.lk-show.s-cue .lk-show-art .cue-art {
+  display: block;
+  width: calc(100% - 56px);
+  height: auto;
+  margin-right: 50px;
+  filter: drop-shadow(0 5px 6px rgba(6, 2, 16, 0.55));
+}
+.lk-show.s-cue .lk-show-art .sp-lp {
+  right: 0;
+  top: 50%;
+  bottom: auto;
+  translate: 0 -50%;
+  width: 46px;
+  height: 46px;
+}
+.lk-show.s-cue .lk-show-t {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  grid-template-areas: 'nm nm nm' 'k eq .';
+  align-items: center;
+  column-gap: 5px;
+  row-gap: 3px;
+}
+.lk-show.s-cue .lk-show-nm {
+  grid-area: nm;
+}
+.lk-show.s-cue .lk-k {
+  grid-area: k;
+}
+.lk-show.s-cue .lk-noun {
+  display: none;
+}
+.lk-show.s-cue .lk-eqb {
+  grid-area: eq;
+}
+.lk-show canvas.lk-sc-cv {
+  display: block;
+}
+.lk-show .sp-show-felt {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.lk-show .sp-show-felt .sp-patch {
+  position: absolute;
+}
+.lk-show .trim-sw.full,
+.lk-show .felt-sw,
+.lk-show .sw-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+  background-size: cover;
+  background-position: center;
+}
+.lk-show.s-emblem .lk-show-art,
+.lk-show.s-frame .lk-show-art,
+.lk-show.s-prop .lk-show-art,
+.lk-show.s-sign .lk-show-art,
+.lk-show.s-shelf .lk-show-art,
+.lk-show.s-chalk .lk-show-art,
+.lk-show.s-ferrule .lk-show-art,
+.lk-show.s-rail .lk-show-art,
+.lk-show.none .lk-show-art {
+  background: radial-gradient(90% 100% at 50% 40%, rgba(255, 255, 255, 0.1), rgba(10, 6, 18, 0.4));
+}
+.lk-show .card-sw {
+  transform: scale(1.35);
+}
+.lk-show-ph svg {
+  width: 30px;
+  height: 30px;
+  color: var(--lav-2);
+  opacity: 0.6;
+}
+.lk-show-t {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-self: center;
+}
+.lk-k {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--lav);
+}
+.lk-noun {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lk-show-t > .lk-eqb {
+  align-self: flex-start;
+}
+.lk-show-nm {
+  font-family: var(--display);
+  font-size: 21px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1.02;
+  text-transform: uppercase;
+  color: var(--cream);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lk-show.s-cue .lk-show-nm {
+  -webkit-line-clamp: 1;
+}
+.lk-show-sub {
+  font-size: 12px;
+  color: var(--lav);
+}
+.lk-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lk-tier,
+.lk-eqb {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.lk-tier {
+  color: var(--tc, #49e4d2);
+  background: color-mix(in srgb, var(--tc, #49e4d2) 16%, rgba(10, 6, 18, 0.6));
+  border: 1px solid color-mix(in srgb, var(--tc, #49e4d2) 55%, transparent);
+}
+.lk-tier.t-legend {
+  --tc: #ffc45f;
+}
+.lk-tier.t-epic {
+  --tc: #b68cff;
+}
+.lk-tier.t-rare {
+  --tc: #6aa8ff;
+}
+.lk-tier.t-common {
+  --tc: #49e4d2;
+}
+.lk-tier.t-earned {
+  --tc: #ffd680;
+}
+.lk-eqb {
+  color: #08241f;
+  background: linear-gradient(180deg, #5cf0dd, #2fcfbc);
+}
+.lk-eqb svg {
+  width: 12px;
+  height: 12px;
+}
+/* the secondary way into the Studio: small, but a full 44px target */
+.lk-cmp {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--lav);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lk-cmp svg {
+  width: 15px;
+  height: 15px;
+}
+.lk-cmp:active {
+  transform: scale(0.95);
+}
+
+/* ---- slot tabs: four big ones and More, no horizontal scroll at 320 */
+.lk-tabs {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.lk-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 5px 2px 4px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: rgba(23, 17, 39, 0.7);
+  color: var(--lav);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.lk-tab:active {
+  transform: scale(0.95);
+}
+.lk-ti {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+.lk-ti svg {
+  width: 22px;
+  height: 22px;
+}
+.lk-tab b {
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  line-height: 1;
+}
+.lk-tab.on {
+  --lk-ico-hole: #2fcfbc;
+  background: linear-gradient(180deg, #5cf0dd, #2fcfbc);
+  border-color: #b8fff3;
+  color: #08241f;
+  box-shadow: 0 5px 14px rgba(73, 228, 210, 0.3);
+}
+.lk-tab:focus-visible,
+.lk-subt:focus-visible,
+.lk-seg button:focus-visible,
+.lk-tile:focus-visible,
+.lk-cmp:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* ---- More's sub-choice, the Owned/All switch */
+.lk-sub {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 3px;
+  border-radius: 16px;
+  background: rgba(10, 6, 18, 0.45);
+  border: 1.5px solid var(--line);
+}
+.lk-subt,
+.lk-seg button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--lav);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lk-subt.on,
+.lk-seg button.on {
+  background: rgba(73, 228, 210, 0.16);
+  color: var(--turq);
+  box-shadow: inset 0 0 0 1.5px rgba(73, 228, 210, 0.6);
+}
+.lk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.lk-seg {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 15px;
+  background: rgba(10, 6, 18, 0.45);
+  border: 1.5px solid var(--line);
+}
+.lk-seg button span {
+  margin-left: 3px;
+  opacity: 0.75;
+  font-weight: 600;
+}
+.lk-hint {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+/* ---- sections */
+.lk-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/*
+ * Off-screen tiles skip rendering (All has up to 200 cues). Every tile of a grid has the same height (two lines
+ * reserved for the name and for the state), and features/locker measures one into --lk-th, so the placeholder
+ * size is exact and a restored scroll position lands on the same row.
+ */
+.lk-sec:not(.lead) .lk-tile {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--lk-th, 136px);
+}
+/* what is equipped, first, as one compact row (the showcase above already shows it big) */
+.lk-sec.lead .lk-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lk-sec.lead .lk-tile {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px 5px 5px;
+}
+.lk-sec.lead .lk-art {
+  flex: 0 0 34%;
+  height: 46px;
+}
+.lk-sec.lead .lk-tile.s-cue .lk-art {
+  flex-basis: 42%;
+}
+.lk-sec.lead .lk-tile.s-cue .lk-art .cue-art {
+  rotate: none;
+  width: 86%;
+  margin-right: 14%;
+}
+.lk-sec.lead .lk-tile.s-cue .lk-art .sp-lp {
+  top: 50%;
+  bottom: auto;
+  translate: 0 -50%;
+}
+.lk-sec.lead .lk-nm {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.lk-sec.lead .lk-st {
+  flex: 0 0 auto;
+  min-height: 0;
+  margin: 0;
+}
+.lk-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 2px 0;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--cream);
+}
+.lk-h::before {
+  content: '';
+  align-self: center;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--tc, var(--lav-2));
+}
+.lk-h.t-legend {
+  --tc: #ffc45f;
+}
+.lk-h.t-epic {
+  --tc: #b68cff;
+}
+.lk-h.t-rare {
+  --tc: #6aa8ff;
+}
+.lk-h.t-common {
+  --tc: #49e4d2;
+}
+.lk-h.t-earned {
+  --tc: #ffd680;
+}
+.lk-h small {
+  margin-left: auto;
+  font-family: var(--ui);
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--lav-2);
+}
+
+/* ---- tiles */
+.lk-grid {
+  display: grid;
+  gap: 8px;
+}
+.lk-grid.c2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lk-grid.c3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lk-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 6px 8px;
+  border-radius: 16px;
+  border: 1.5px solid var(--line);
+  background: linear-gradient(180deg, rgba(48, 34, 80, 0.92), rgba(26, 18, 44, 0.95));
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+.lk-tile:active {
+  transform: scale(0.97);
+}
+.lk-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 58px;
+  border-radius: 11px;
+  overflow: hidden;
+  background: rgba(10, 6, 18, 0.45);
+}
+.lk-tile.s-cue .lk-art {
+  overflow: visible;
+  background: radial-gradient(70% 120% at 50% 50%, rgba(255, 255, 255, 0.06), rgba(10, 6, 18, 0.4));
+}
+.lk-tile.s-cue .lk-art .cue-art {
+  display: block;
+  width: 112%;
+  height: auto;
+  rotate: -11deg;
+  filter: drop-shadow(0 4px 4px rgba(6, 2, 16, 0.5));
+}
+.lk-tile.s-cue .lk-art .sp-lp {
+  right: 2px;
+  bottom: 2px;
+  width: 30px;
+  height: 30px;
+}
+.lk-art > .felt-sw,
+.lk-art > .trim-sw,
+.lk-art > .sw-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+  background-size: cover;
+  background-position: center;
+}
+.lk-balls {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(120% 100% at 40% 40%, #1d7a70, #0f4f49);
+}
+.lk-balls .sp-ball-cv {
+  width: min(94%, 150px);
+  filter: drop-shadow(0 4px 3px rgba(6, 2, 16, 0.5));
+}
+.lk-nm {
+  min-height: 2.3em;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--cream);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lk-grid.c3 .lk-nm {
+  font-size: 13px;
+}
+.lk-st {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 29px;
+  margin-top: auto;
+}
+.lk-st em {
+  font-style: normal;
+}
+.lk-go {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(73, 228, 210, 0.55);
+  color: var(--turq);
+  font-size: 12px;
+  font-weight: 700;
+}
+.lk-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--amber);
+  font-size: 13px;
+  font-weight: 700;
+}
+.lk-lockt,
+.lk-earn {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  color: var(--lav);
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+.lk-lockt svg,
+.lk-earn svg {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  margin-top: 1px;
+}
+.lk-earn svg {
+  color: #ffd680;
+}
+.lk-lockt span,
+.lk-earn span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lk-tile.eq {
+  border-color: var(--turq);
+  background: linear-gradient(180deg, rgba(31, 92, 92, 0.85), rgba(22, 30, 48, 0.95));
+  box-shadow: 0 0 0 1px rgba(73, 228, 210, 0.35), 0 6px 18px rgba(73, 228, 210, 0.18);
+}
+.lk-tile.dim .lk-art > :not(.lk-lock) {
+  opacity: 0.5;
+}
+.lk-tile.dim .lk-nm {
+  color: var(--lav);
+}
+.lk-tile.dim {
+  background: rgba(23, 17, 39, 0.6);
+  border-style: dashed;
+}
+.lk-lock {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(10, 6, 18, 0.75);
+  color: var(--lav);
+}
+.lk-lock svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* ---- the end of the grid */
+.lk-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+}
+.lk-empty small {
+  color: var(--lav);
+}
+.lk-looks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(157, 140, 196, 0.2);
+}
+.lk-looks .chip-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.lk-looks .chip-btn.add {
+  border-style: dashed;
+}
+
+/* ---- earned item sheet */
+.lk-earn-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lk-earn-sheet h2 {
+  margin: 0;
+}
+.lk-earn-art {
+  display: grid;
+  place-items: center;
+  height: 96px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(90% 100% at 50% 40%, rgba(255, 214, 128, 0.16), rgba(10, 6, 18, 0.45));
+}
+.lk-earn-art > .felt-sw,
+.lk-earn-art > .trim-sw,
+.lk-earn-art > .sw-img,
+.lk-earn-art > .lk-balls {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+  background-size: cover;
+}
+.lk-earn-art .cue-art {
+  width: 92%;
+  height: auto;
+}
+.lk-earn-how {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.lk-earn-how span {
+  color: var(--lav);
+}
+
+/* ---- motion: transform and opacity only */
+@keyframes lk-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lk-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lk-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes lk-press {
+  0% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: none;
+  }
+}
+.lk-show.swap .lk-show-art,
+.lk-show.swap .lk-show-t {
+  animation: lk-swap 0.24s var(--ease-out, ease-out) both;
+}
+.lk-show.swap .lk-show-t {
+  animation-delay: 0.04s;
+}
+.lk-scroll.lk-in > * {
+  animation: lk-in 0.2s var(--ease-out, ease-out) both;
+}
+.lk-tile.pop {
+  animation: lk-press 0.22s var(--ease-out, ease-out);
+}
+.lk-tile.pop .lk-eqb {
+  animation: lk-pop 0.28s var(--ease-spring, ease-out) both;
+}
+.reduced .lk-show.swap .lk-show-art,
+.reduced .lk-show.swap .lk-show-t,
+.reduced .lk-scroll.lk-in > *,
+.reduced .lk-tile.pop,
+.reduced .lk-tile.pop .lk-eqb {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-show.swap .lk-show-art,
+  .lk-show.swap .lk-show-t,
+  .lk-scroll.lk-in > *,
+  .lk-tile.pop,
+  .lk-tile.pop .lk-eqb {
+    animation: none;
+  }
+}
+
+/* ---- short phones (360x640, 320x568): a tighter showcase so the grid keeps room */
+@media (max-height: 720px) and (orientation: portrait) {
+  .lk {
+    gap: 6px;
+  }
+  .lk-show {
+    --lk-show-h: 86px;
+    padding: 6px;
+    gap: 10px;
+  }
+  .lk-show-nm {
+    font-size: 16.5px;
+  }
+  .lk-show-t {
+    gap: 2px;
+  }
+  .lk-show.s-cue .lk-show-art .sp-lp {
+    width: 36px;
+    height: 36px;
+  }
+  .lk-show.s-cue .lk-show-art .cue-art {
+    width: calc(100% - 44px);
+    margin-right: 40px;
+  }
+  .lk-tab {
+    min-height: 48px;
+  }
+  .lk-ti {
+    width: 22px;
+    height: 20px;
+  }
+  .lk-ti svg {
+    width: 19px;
+    height: 19px;
+  }
+  .lk-art {
+    height: 50px;
+  }
+}
+@media (max-width: 340px) {
+  .lk-noun {
+    display: none;
+  }
+  .lk-tab b {
+    font-size: 13px;
+  }
+  .lk-grid.c3 .lk-nm {
+    font-size: 12.5px;
+  }
+}
+
+/* ---- landscape phones: showcase and tabs on the left, the grid on the right */
+@media (orientation: landscape) and (max-height: 500px) {
+  .lk {
+    display: grid;
+    grid-template-columns: minmax(220px, 40%) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 8px;
+  }
+  .lk-show {
+    --lk-show-h: auto;
+    grid-column: 1;
+    grid-row: 1;
+    height: auto;
+    min-height: 96px;
+    max-height: 132px;
+  }
+  .lk-show:not(.s-cue) {
+    grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+  }
+  .lk-tabs {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+  }
+  .lk-tab {
+    min-height: 48px;
+  }
+  .lk-tab b {
+    font-size: 12px;
+  }
+  .lk-scroll {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    min-height: 0;
+  }
+  .lk-grid.c2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lk-grid.c3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* trim is the rail, the pockets and the sights: show a corner close-up, not the whole (mostly cloth) table */
+.lk-art > .trim-sw.full {
+  background-size: 185% auto;
+  background-position: 0 0;
+}
+.lk-show .lk-show-art > .trim-sw.full {
+  background-size: 165% auto;
+  background-position: 0 0;
+}

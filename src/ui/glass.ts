@@ -1,9 +1,10 @@
 /**
  * Liquid Glass for the bottom nav (and the shared glass material in glass.css).
  *
- * The nav is re-rendered with every screen (innerHTML replace), so the lens state lives here,
- * in module scope: a spring that carries the lens from wherever it was to the new active tab.
- * A MutationObserver on #app picks up each new nav before it is painted, so there is no flash.
+ * ONE nav element lives across menu renders: App.render() carries the bound nav into each new screen and
+ * adoptNav() diff-updates it (active tab, labels, badges), so the lens glides from tab to tab, the icons never
+ * re-mount and the glass is not rebuilt. A MutationObserver on #app re-attaches it to the new screen (scroll
+ * condensing, lens target) before it is painted; a brand-new nav (first render) is bound the same way.
  *
  * Cost: one rAF loop that runs only while the lens or the press swell is moving, and writes
  * transform only. Layout is read once per new nav (and on resize), never per frame.
@@ -233,6 +234,10 @@ function onUp(e: PointerEvent): void {
 function onScroll(): void {
   if (!screenEl || !nav) return;
   const y = screenEl.scrollTop;
+  if (Number.isNaN(lastScroll)) {
+    lastScroll = y;
+    return;
+  }
   const d = y - lastScroll;
   if (Math.abs(d) < 6) return;
   lastScroll = y;
@@ -365,9 +370,9 @@ function syncMaps(): void {
   sizeFilter('lg-f-lens-move', lw, lh, lr, Math.min(20, lh / 2));
 }
 
-// ---------------------------------------------------------------- binding each rendered nav
+// ---------------------------------------------------------------- binding the nav
+/** first sight of a nav element: listeners, resize watch, lens snapped to the active tab */
 function bind(n: HTMLElement): void {
-  if (n.dataset.lg) return;
   n.dataset.lg = '1';
   nav = n;
   lens = n.querySelector<HTMLElement>('.lg-lens');
@@ -378,20 +383,7 @@ function bind(n: HTMLElement): void {
   hot = -1;
   moving = false;
   n.classList.add('lg-live');
-  n.classList.toggle('lg-mini', mini);
   measure();
-  const i = activeIndex();
-  setTarget(i);
-  if (!st.ready) {
-    st.x = st.tx;
-    st.y = st.ty;
-    st.vx = st.vy = 0;
-    st.ready = true;
-  }
-  // a release mid-press (the click that rendered this nav) lets the swell settle
-  if (!press) st.tp = 0;
-  paint();
-  kick();
   n.addEventListener('pointerdown', onDown);
   n.addEventListener('pointermove', onMove);
   n.addEventListener('pointerup', onUp);
@@ -399,7 +391,7 @@ function bind(n: HTMLElement): void {
   ro?.disconnect();
   if (typeof ResizeObserver !== 'undefined') {
     ro = new ResizeObserver(() => {
-      if (nav !== n) return;
+      if (nav !== n || !n.isConnected) return;
       measure();
       setTarget(activeIndex());
       if (!st.ready) {
@@ -411,25 +403,83 @@ function bind(n: HTMLElement): void {
     });
     ro.observe(n);
   }
+}
+
+/** the nav (new or carried over) now sits in this screen: aim the lens at its active tab and follow this screen's scroll */
+function attach(n: HTMLElement): void {
+  if (nav !== n) {
+    nav = n;
+    lens = n.querySelector<HTMLElement>('.lg-lens');
+    btns = [...n.querySelectorAll<HTMLElement>('.nav-btn')];
+    if (!boxes.length) measure();
+  }
+  setTarget(activeIndex());
+  if (!st.ready) {
+    st.x = st.tx;
+    st.y = st.ty;
+    st.vx = st.vy = 0;
+    st.ready = true;
+  }
+  // a release mid-press (the click that rendered this screen) lets the swell settle
+  if (!press) st.tp = 0;
+  paint();
+  kick();
   const sc = n.closest('.screen') as HTMLElement | null;
   if (sc !== screenEl) {
     screenEl?.removeEventListener('scroll', onScroll);
     screenEl = sc;
-    lastScroll = sc?.scrollTop ?? 0;
+    // no scrollTop read here: that forced a layout of the new screen inside the swap. The first scroll event
+    // takes the baseline, and a new screen always starts with the full bar.
+    lastScroll = NaN;
     sc?.addEventListener('scroll', onScroll, { passive: true });
-    if (sc && sc.scrollTop < 48 && mini) {
+    if (mini) {
       mini = false;
       n.classList.remove('lg-mini');
     }
   }
 }
 
+/**
+ * Carry the live nav into a freshly rendered screen: copy what the new markup says (active tab, aria-current,
+ * labels, badge markup, the --i lens guess) onto the live element in place. Glass state classes (lg-*) stay.
+ * Returns false when the two do not line up (different tabs), and the caller keeps the fresh nav instead.
+ */
+export function adoptNav(live: HTMLElement, fresh: HTMLElement): boolean {
+  const lb = live.querySelectorAll<HTMLElement>('.nav-btn');
+  const fb = fresh.querySelectorAll<HTMLElement>('.nav-btn');
+  if (lb.length !== fb.length || !lb.length) return false;
+  const i = fresh.style.getPropertyValue('--i');
+  if (live.style.getPropertyValue('--i') !== i) live.style.setProperty('--i', i);
+  for (const a of ['aria-label', 'class']) {
+    if (a === 'class') {
+      // keep the glass state classes, take everything else from the fresh markup
+      const want = [...fresh.classList, ...[...live.classList].filter((c) => c.startsWith('lg-'))];
+      if (want.join(' ') !== [...live.classList].join(' ')) live.className = want.join(' ');
+    } else syncAttr(live, fresh, a);
+  }
+  lb.forEach((l, k) => {
+    const f = fb[k];
+    const hotNow = l.classList.contains('lg-hot');
+    const cls = f.className + (hotNow ? ' lg-hot' : '');
+    if (l.className !== cls) l.className = cls;
+    for (const a of ['data-act', 'aria-current', 'aria-label', 'aria-disabled']) syncAttr(l, f, a);
+    if (l.innerHTML !== f.innerHTML) l.innerHTML = f.innerHTML;
+  });
+  return true;
+}
+function syncAttr(l: Element, f: Element, a: string): void {
+  const v = f.getAttribute(a);
+  if (v === null) {
+    if (l.hasAttribute(a)) l.removeAttribute(a);
+  } else if (l.getAttribute(a) !== v) l.setAttribute(a, v);
+}
+
 function scan(root: HTMLElement): void {
-  const n = root.querySelector<HTMLElement>('.screen:not(.leaving) .bottom-nav:not([data-lg])');
-  if (n) bind(n);
-  else if (nav && !nav.isConnected) {
-    nav = null;
-    lens = null;
+  const n = root.querySelector<HTMLElement>('.screen:not(.leaving) > .bottom-nav, .screen:not(.leaving) .bottom-nav');
+  if (n) {
+    if (!n.dataset.lg) bind(n);
+    attach(n);
+  } else if (nav && !nav.isConnected) {
     press = null;
   }
 }

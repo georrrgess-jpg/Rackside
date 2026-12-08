@@ -425,7 +425,7 @@ function paintPatch(wrap: HTMLElement, it: Item, s: SaveData): void {
   const stage = wrap.querySelector('.sp-show-felt') as HTMLElement | null;
   const cv = wrap.querySelector('canvas.sp-patch') as HTMLCanvasElement | null;
   if (!stage || !cv) return;
-  const W = Math.max(200, stage.clientWidth);
+  const W = Math.max(120, stage.clientWidth);
   const H = Math.round(stage.clientHeight || (W * 9) / 16);
   const g = sizeCanvas(cv, W, H);
   const f = it.colors?.felt ?? '#137d73';

@@ -3693,90 +3693,47 @@ body {
 
 /* =====================================================================
  * V6 menus: directional transitions, sheets, buttons
- * Content slides by direction (tabs sideways, drill-ins push, Results rises) while fixed bars
- * (bottom nav, the Career play button) stay put; the old screen dissolves out underneath.
+ * V14: screen swaps are Web Animations (src/ui/fx.ts enterScreen/leaveScreen), transform and opacity only:
+ * the incoming column (or Home band) slides in as one layer and fades in just after the outgoing screen has
+ * faded out (fade-through, so text never doubles). Fixed bars stay put: the ONE bottom nav is carried from
+ * screen to screen and never animates; the floating CTA only fades. Drill-ins keep the list cascade (.enter).
  * ===================================================================== */
 .screen.enter {
   animation: none;
 }
-.screen.enter > .column > :not(.sticky-cta),
-.screen.enter > .home-band {
-  animation: scr-fade var(--t-screen) var(--ease-spring-soft) both;
+/* a gentle cascade down a drilled-in screen (the column itself slides as one layer) */
+.screen.enter-fwd > .column > :nth-child(-n + 6):not(.sticky-cta),
+.screen.enter-fade > .column > :nth-child(-n + 6):not(.sticky-cta) {
+  animation: scr-cascade 0.24s var(--ease-spring-soft) both;
 }
-.screen.enter-fwd > .column > :not(.sticky-cta),
-.screen.enter-fwd > .home-band {
-  animation-name: scr-fwd;
-}
-.screen.enter-back > .column > :not(.sticky-cta),
-.screen.enter-back > .home-band {
-  animation-name: scr-back;
-}
-.screen.enter-left > .column > :not(.sticky-cta),
-.screen.enter-left > .home-band {
-  animation-name: scr-left;
-}
-.screen.enter-right > .column > :not(.sticky-cta),
-.screen.enter-right > .home-band {
-  animation-name: scr-right;
-}
-.screen.enter-rise > .column > :not(.sticky-cta) {
-  animation-name: scr-rise;
-  animation-duration: 0.32s;
-}
-/* a gentle cascade down the screen */
 .screen.enter > .column > :nth-child(2) { animation-delay: 0.02s; }
 .screen.enter > .column > :nth-child(3) { animation-delay: 0.04s; }
 .screen.enter > .column > :nth-child(4) { animation-delay: 0.06s; }
 .screen.enter > .column > :nth-child(5) { animation-delay: 0.08s; }
-.screen.enter > .column > :nth-child(n + 6) { animation-delay: 0.1s; }
-.screen.enter .sticky-cta {
-  animation: scr-cta 0.3s cubic-bezier(0.2, 1.2, 0.35, 1) 0.08s both;
-}
+.screen.enter > .column > :nth-child(6) { animation-delay: 0.1s; }
 @keyframes scr-fade {
   0% { opacity: 0; transform: translateY(8px); }
   100% { opacity: 1; transform: none; }
 }
-@keyframes scr-fwd {
-  0% { opacity: 0; transform: translateX(32px); }
-  100% { opacity: 1; transform: none; }
+@keyframes scr-cascade {
+  0% { transform: translateY(6px); }
+  100% { transform: none; }
 }
-@keyframes scr-back {
-  0% { opacity: 0; transform: translateX(-32px); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes scr-left {
-  0% { opacity: 0; transform: translateX(40px); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes scr-right {
-  0% { opacity: 0; transform: translateX(-40px); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes scr-rise {
-  0% { opacity: 0; transform: translateY(28px) scale(0.98); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes scr-cta {
-  0% { opacity: 0; transform: translate(-50%, 16px); }
-  100% { opacity: 1; transform: translate(-50%, 0); }
-}
+/* the outgoing layer: inert, faded as one layer by leaveScreen (opacity only). No paint-affecting changes here
+ * (z-index, contain): those made Chrome re-record the whole old screen in the tap's frame. */
 .screen.leaving {
-  z-index: 0;
   pointer-events: none;
-  animation: scr-leave 0.2s ease-in forwards;
 }
 .screen.leaving .bottom-nav,
 .screen.leaving .sticky-cta,
 .screen.leaving .rotate-card {
   display: none;
 }
-.screen.leave-fwd { --lx: -20px; }
-.screen.leave-back { --lx: 20px; }
-.screen.leave-left { --lx: -28px; }
-.screen.leave-right { --lx: 28px; }
-@keyframes scr-leave {
-  0% { opacity: 1; transform: none; }
-  100% { opacity: 0; transform: translateX(var(--lx, 0)) scale(0.985); }
+.screen.leaving .top-bar .icon-btn,
+.screen.leaving .icon-btn.sound-btn,
+.screen.leaving .home-band .icon-btn {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* sheets: backdrop fades, card slides up with a little spring; reverse on close */
@@ -4572,16 +4529,6 @@ body {
   padding-top: 6px;
   padding-bottom: 6px;
   text-wrap: balance;
-}
-/* Club: the equipped card's detail line wraps (two lines) instead of ending in an ellipsis */
-.screen .lk-preview .lk-look small {
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  line-height: 1.25;
-  text-wrap: pretty;
 }
 /* results links: three or four buttons share one row on 320-380 px phones without clipping a label */
 @media (max-width: 380px) {

@@ -19,7 +19,7 @@ import { bottomNav, esc, swatch, screenHeader } from '../ui/screens';
 import { icon } from '../ui/icons';
 import { paintBallSwatches, paintLook } from './studio';
 import { showcaseHtml, cardBallsHtml, paintCardBalls, paintShowcase, cueLoupe } from './shop-show';
-import { closeSheetAnimated } from '../ui/fx';
+import { closeSheetAnimated, deferPastSwap } from '../ui/fx';
 import { sfx } from '../audio/engine';
 import './shop.css';
 
@@ -528,7 +528,8 @@ registerScreen('shop', {
   tab: 'shop',
   after: (app) => {
     markSeen(app);
-    paintCardBalls(app.root);
+    // the cached card stills are ~100 ms of canvas draws at 4x throttle: let the tab's first frame out first
+    deferPastSwap(() => paintCardBalls(app.root));
   },
 });
 

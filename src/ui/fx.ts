@@ -30,19 +30,180 @@ export function screenDir(from: string, to: string): Dir {
 let lastNav = -1e9;
 export const menuBusy = (): boolean => performance.now() - lastNav < 900;
 
-/** slide/fade a freshly rendered menu screen in (≈220 ms, CSS-driven); fixed bars stay put */
+/** bottom-nav tab order of a nav action ('nav:career' -> 1); -1 for anything that is not a tab */
+export function navTab(act: string): number {
+  const [a, b] = act.split(':');
+  return a === 'nav' && b in TAB ? TAB[b] : -1;
+}
+
+/**
+ * A press on a bottom-nav tab navigates on touch-down (pointerdown) instead of waiting for the click:
+ * only a primary press, only on a tab that is not already the current one, never during a match.
+ * The click that follows the same press is then swallowed (see `navPressSwallows`).
+ */
+export function navOnPress(act: string, isOn: boolean, screen: string, button = 0): boolean {
+  return button === 0 && !isOn && screen !== 'match' && navTab(act) >= 0;
+}
+/** the click that ends a press which already navigated on pointerdown must not run the action again */
+export function navPressSwallows(pressed: { act: string; t: number } | null, act: string, now: number): boolean {
+  return !!pressed && pressed.act === act && now - pressed.t < 1500;
+}
+
+/** one screen change: the incoming layer slides and fades in, the outgoing layer fades out a little faster */
+export interface ScreenMotion {
+  /** incoming offset (px) and scale */
+  x: number;
+  y: number;
+  s: number;
+  enterMs: number;
+  /** the incoming layer stays clear until the outgoing one is nearly gone (fade-through: no doubled text) */
+  fadeDelayMs: number;
+  fadeMs: number;
+  leaveMs: number;
+  /** drill-ins and Results keep the list cascade (.enter); tab switches are one layer, no cascade */
+  cascade: boolean;
+}
+export function screenMotion(dir: Dir): ScreenMotion {
+  const base = { y: 0, s: 1, enterMs: 220, fadeDelayMs: 60, fadeMs: 150, leaveMs: 120, cascade: false };
+  switch (dir) {
+    case 'left':
+      return { ...base, x: 28 };
+    case 'right':
+      return { ...base, x: -28 };
+    case 'fwd':
+      return { ...base, x: 32, cascade: true };
+    case 'back':
+      return { ...base, x: -32 };
+    case 'rise':
+      return { ...base, x: 0, y: 28, s: 0.98, enterMs: 320, fadeMs: 200, cascade: true };
+    default:
+      return { ...base, x: 0, y: 8, cascade: true };
+  }
+}
+
+const EASE_SLIDE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+/** a screen that is sliding in: its running animations, so a fast second tap or a re-render can take over mid-way */
+interface Entering {
+  anims: Animation[];
+  dir: Dir;
+}
+const entering = new WeakMap<HTMLElement, Entering>();
+/** when the last animated screen swap started (deferPastSwap) */
+let swapAt = -1e9;
+
+/**
+ * Run non-critical work (canvas fills from cache, bakes) after the first frame of a screen swap has been
+ * produced, so the tap paints at once; outside a swap it runs now. The incoming layer is still clear for its
+ * first ~60 ms (fade-through), so work done here lands before it shows.
+ */
+export function deferPastSwap(fn: () => void): void {
+  if (performance.now() - swapAt > 260 || typeof requestAnimationFrame !== 'function') return fn();
+  requestAnimationFrame(() => window.setTimeout(fn, 0));
+}
+
+/**
+ * The parts of a screen that slide: its flow children as whole layers (the column, the Home band, a top bar).
+ * A column that holds a fixed floating CTA cannot take a transform (the CTA would ride along and jump), so its
+ * own children slide instead and the CTA only fades. Fixed bars (the nav) are never touched.
+ */
+function slidingParts(sc: HTMLElement): { parts: HTMLElement[]; fixed: HTMLElement[] } {
+  const parts: HTMLElement[] = [];
+  const fixed: HTMLElement[] = [];
+  for (const el of [...sc.children] as HTMLElement[]) {
+    if (el.classList.contains('bottom-nav') || el.classList.contains('rotate-card')) continue;
+    if (el.classList.contains('sticky-cta')) fixed.push(el);
+    else if (el.querySelector(':scope > .sticky-cta')) {
+      for (const k of [...el.children] as HTMLElement[]) (k.classList.contains('sticky-cta') ? fixed : parts).push(k);
+    } else parts.push(el);
+  }
+  return { parts, fixed };
+}
+
+/**
+ * Slide/fade a freshly rendered menu screen in (~220 ms). Web Animations on one layer per part (the column,
+ * the Home band), transform and opacity only, so the compositor runs it and nothing restyles at the end.
+ */
 export function enterScreen(root: HTMLElement, reduced: boolean, dir: Dir = 'fade'): void {
   lastNav = performance.now();
   if (reduced) return;
   const sc = root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
   if (!sc) return;
-  // a freshly rendered screen has no animation class to restart: skip the synchronous layout the reflow forced
-  if (sc.classList.contains('enter')) {
-    sc.classList.remove('enter', 'enter-fwd', 'enter-back', 'enter-left', 'enter-right', 'enter-rise', 'enter-fade');
-    void sc.offsetWidth;
+  const m = screenMotion(dir);
+  // drill-ins keep the list cascade and the hero sheen (.enter); a freshly rendered screen has no class to restart
+  if (m.cascade) {
+    if (sc.classList.contains('enter')) {
+      sc.classList.remove('enter', 'enter-fwd', 'enter-back', 'enter-left', 'enter-right', 'enter-rise', 'enter-fade');
+      void sc.offsetWidth;
+    }
+    sc.classList.add('enter', `enter-${dir}`);
+    window.setTimeout(() => sc.classList.remove('enter', `enter-${dir}`), 340);
   }
-  sc.classList.add('enter', `enter-${dir}`);
-  window.setTimeout(() => sc.classList.remove('enter', `enter-${dir}`), 320);
+  if (typeof sc.animate !== 'function') return;
+  swapAt = performance.now();
+  animateIn(sc, dir, 0);
+}
+
+function animateIn(sc: HTMLElement, dir: Dir, elapsed: number): void {
+  const m = screenMotion(dir);
+  const { parts, fixed } = slidingParts(sc);
+  const from = `translate3d(${m.x}px, ${m.y}px, 0)${m.s !== 1 ? ` scale(${m.s})` : ''}`;
+  const anims: Animation[] = [];
+  for (const el of parts) {
+    anims.push(el.animate({ transform: [from, 'none'] }, { duration: m.enterMs, easing: EASE_SLIDE }));
+    anims.push(el.animate({ opacity: [0, 1] }, { duration: m.fadeMs, delay: m.fadeDelayMs, easing: 'ease-out', fill: 'backwards' }));
+  }
+  for (const el of fixed) anims.push(el.animate({ opacity: [0, 1] }, { duration: m.fadeMs, delay: m.fadeDelayMs + 30, easing: 'ease-out', fill: 'backwards' }));
+  if (elapsed > 0) anims.forEach((a) => (a.currentTime = elapsed));
+  entering.set(sc, { anims, dir });
+}
+
+/**
+ * A screen re-rendered in place while it is still sliding in (a plugin's after() that re-renders, a tap on a
+ * chip mid-slide) picks the slide up where the old element was, instead of snapping to full opacity.
+ */
+export function carryEnter(from: HTMLElement | null, to: HTMLElement | null): void {
+  if (!from || !to || typeof to.animate !== 'function') return;
+  const e = entering.get(from);
+  if (!e) return;
+  entering.delete(from);
+  // the animation's own clock, not the wall clock: a swap whose first frame has not been produced yet (a re-render
+  // from inside the same task) is still at 0, like the outgoing fade it is paired with
+  const elapsed = Number(e.anims[0]?.currentTime ?? 0) || 0;
+  const m = screenMotion(e.dir);
+  if (elapsed >= m.enterMs) return;
+  e.anims.forEach((a) => a.cancel());
+  animateIn(to, e.dir, elapsed);
+}
+
+/**
+ * The outgoing screen stays where it is in the DOM (no detach: its layout, paint and scroll position are kept)
+ * and fades out as one layer. A screen that was still sliding in leaves from its current opacity, so fast
+ * repeated taps never flash. Removed when the fade ends.
+ */
+export function leaveScreen(old: HTMLElement, dir: Dir): void {
+  const m = screenMotion(dir);
+  let from = 1;
+  const running = entering.get(old)?.anims;
+  if (running) {
+    // anims run [transform, opacity] per part: the first part's opacity is where the fade has got to
+    const probe = (running[1]?.effect as KeyframeEffect | null)?.target as HTMLElement | null;
+    if (probe && running.some((a) => a.playState === 'running')) from = Math.max(0, Math.min(1, Number(getComputedStyle(probe).opacity) || 0));
+    running.forEach((a) => a.cancel());
+    entering.delete(old);
+  }
+  old.classList.remove('enter', 'enter-fwd', 'enter-back', 'enter-left', 'enter-right', 'enter-rise', 'enter-fade');
+  old.classList.add('leaving', `leave-${dir}`);
+  old.setAttribute('aria-hidden', 'true');
+  old.inert = true;
+  const done = () => old.remove();
+  if (typeof old.animate !== 'function' || from <= 0.02) return done();
+  const ms = Math.max(60, Math.round(m.leaveMs * from));
+  // opacity only, one layer: the incoming screen carries the direction; no transform on a layer that still
+  // holds fixed bars (they would ride along)
+  const a = old.animate({ opacity: [from, 0] }, { duration: ms, easing: 'ease-out', fill: 'forwards' });
+  a.finished.then(done, done);
+  // a hidden tab may never finish the animation: the layer must still go (a new swap drops it sooner)
+  window.setTimeout(done, ms + 1000);
 }
 
 /** sheets slide down and the backdrop fades before removal */

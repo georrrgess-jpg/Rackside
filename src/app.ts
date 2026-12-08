@@ -4,9 +4,9 @@ import { rival, venue, VENUES, CUPS, LESSONS, ITEMS, item, cup as getCup, cupRiv
 import { MatchController, Host, StartOpts } from './game/controller';
 import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, dailySheet, CareerUi, ClubUi, prewarmTrimArt } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
-import { enterScreen, animateResults, screenDir, closeSheetAnimated, tabFade, softFocus, watchKeyboardFocus, revealSelectedChip } from './ui/fx';
+import { enterScreen, leaveScreen, carryEnter, animateResults, screenDir, closeSheetAnimated, tabFade, softFocus, watchKeyboardFocus, revealSelectedChip, navOnPress, navPressSwallows } from './ui/fx';
 import { Title } from './ui/title';
-import './ui/glass';
+import { adoptNav } from './ui/glass';
 import { levelOf } from './game/economy';
 import { Coach, welcomeScreen } from './ui/onboarding';
 import { SCREENS, ACTIONS, emit, type PluginHost } from './ui/plugins';
@@ -436,20 +436,37 @@ export class App implements Host {
         html = plug ? plug.render(this as unknown as PluginHost) : homeScreen(s, this.store.available || this.cloudState === 'synced' || this.cloudState === 'saving');
       }
     }
-    const scroll = this.root.querySelector('.screen:not(.leaving)')?.scrollTop ?? 0;
+    const cur = this.root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
+    const scroll = cur?.scrollTop ?? 0;
     const prev = this.root.dataset.screen ?? '';
     const keepScroll = prev === this.screen;
     const reduced = this.reducedMotion();
     // remember where the player was on the screen they are leaving
     if (prev && prev !== 'match' && prev !== this.screen) this.scrollMem[prev] = scroll;
-    // fast navigation: drop any screen still dissolving out
-    this.root.querySelectorAll('.screen.leaving').forEach((e) => e.remove());
-    const old = !keepScroll && !reduced && prev && prev !== 'match' ? (this.root.querySelector('.screen') as HTMLElement | null) : null;
-    this.root.innerHTML = html + '<div class="toast app-toast" role="status" aria-live="polite"></div>';
+    // fast navigation: drop any screen still dissolving out, so layers never stack (a same-screen re-render
+    // mid-swap keeps it: the swap carries on)
+    if (!keepScroll) this.root.querySelectorAll('.screen.leaving').forEach((e) => e.remove());
+    // the outgoing screen stays attached while it fades (no detach and re-insert: that re-laid out and repainted
+    // the whole old screen and reset its scroll to the top mid-fade)
+    const old = !keepScroll && !reduced && prev && prev !== 'match' ? cur : null;
+    // ONE bottom nav lives across renders: it is carried from screen to screen, so the lens glides, the icons
+    // never re-mount, and its glass is not rebuilt (see adoptNav)
+    const liveNav = (cur?.querySelector(':scope > .bottom-nav[data-lg]') as HTMLElement | null) ?? (this.navEl?.dataset.lg ? this.navEl : null);
+    for (const ch of [...this.root.children]) if (ch !== old && !(keepScroll && ch.classList.contains('leaving'))) ch.remove();
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html + '<div class="toast app-toast" role="status" aria-live="polite"></div>';
+    const next = tpl.content.querySelector('.screen') as HTMLElement | null;
+    const fresh = next?.querySelector(':scope > .bottom-nav') as HTMLElement | null;
+    // moving the nav would drop keyboard focus from a tab: hand it back once the nav is in place
+    const navFocus = liveNav?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    if (fresh && liveNav && adoptNav(liveNav, fresh)) fresh.replaceWith(liveNav);
+    this.navEl = (next?.querySelector(':scope > .bottom-nav') as HTMLElement | null) ?? this.navEl;
+    this.root.appendChild(tpl.content);
     this.root.dataset.screen = this.screen;
+    if (navFocus?.isConnected && document.activeElement !== navFocus) navFocus.focus({ preventScroll: true });
     if (keepScroll) {
-      const sc = this.root.querySelector('.screen');
-      if (sc) sc.scrollTop = scroll;
+      if (next) next.scrollTop = scroll;
+      if (!reduced) carryEnter(cur, next);
     } else {
       const dir = screenDir(prev, this.screen);
       // a simple back stack for Escape/back: drill-ins push, backs and tab switches unwind
@@ -460,20 +477,15 @@ export class App implements Host {
       }
       if (this.backStack.length > 12) this.backStack = this.backStack.slice(-12);
       if (old) {
-        old.classList.add('leaving', `leave-${dir}`);
-        old.setAttribute('aria-hidden', 'true');
         old.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
-        this.root.insertBefore(old, this.root.firstChild);
-        window.setTimeout(() => old.remove(), 240);
+        leaveScreen(old, dir);
       }
-      enterScreen(this.root, reduced, dir);
-      // coming back (tab switch, back, or out of a match/Results) restores the old position; drill-ins start at the top
+      // coming back (tab switch, back, or out of a match/Results) restores the old position before the first
+      // frame (no visible jump); drill-ins start at the top
       const restore = this.screen !== 'welcome' && dir !== 'fwd' && dir !== 'rise' && !(this.screen === 'results' && (prev === 'match' || !prev));
       const mem = this.scrollMem[this.screen];
-      if (restore && mem) {
-        const sc = this.root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
-        if (sc) sc.scrollTop = mem;
-      }
+      if (restore && mem && next) next.scrollTop = mem;
+      enterScreen(this.root, reduced, dir);
     }
     this.updateRotateCard();
     revealSelectedChip(this.root);
@@ -483,6 +495,10 @@ export class App implements Host {
 
   /** per-screen scroll memory: restored on back, tab return and after a match */
   private scrollMem: Record<string, number> = {};
+  /** the one bottom nav element, carried across renders (it waits detached while a screen without a nav shows) */
+  private navEl: HTMLElement | null = null;
+  /** a nav tab that already navigated on touch-down: the click ending the same press is swallowed */
+  private navPress: { act: string; t: number } | null = null;
   private settingsFrom: Screen = 'home';
   private backStack: string[] = [];
   private rememberScroll(): void {
@@ -1017,11 +1033,28 @@ export class App implements Host {
   // ---------------------------------------------------------------- global events
   private bindGlobal(): void {
     watchKeyboardFocus();
+    // bottom-nav tabs answer on touch-down: the lens is already moving (glass.ts) and the screen swaps in the
+    // same frame, instead of waiting for the finger to lift; the click that ends the press is then swallowed
+    this.root.addEventListener('pointerdown', (e) => {
+      this.navPress = null;
+      if (!e.isPrimary) return;
+      const t = (e.target as HTMLElement).closest('.bottom-nav .nav-btn[data-act]') as HTMLElement | null;
+      if (!t || !navOnPress(t.dataset.act!, t.classList.contains('on'), this.screen, e.button) || t.getAttribute('aria-disabled') === 'true') return;
+      const act = t.dataset.act!;
+      this.navPress = { act, t: performance.now() };
+      sfx.unlock();
+      audio.ui('select');
+      this.action(act, t);
+    });
     this.root.addEventListener('click', (e) => {
       sfx.unlock();
       const t = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
       if (!t) return;
       const act = t.dataset.act!;
+      if (t.closest('.bottom-nav') && navPressSwallows(this.navPress, act, performance.now())) {
+        this.navPress = null;
+        return;
+      }
       // match HUD actions are handled by the controller unless they are app-level
       if (this.screen === 'match' && this.ctl && t.closest('.match') && !/^(nav|close-sheet|lesson-retry|practice-lesson|confirm-yes|night-|review|tutorial-|coach-|rk-|tp-|ws-|bl-|vs-)/.test(act)) return;
       if (t.getAttribute('aria-disabled') === 'true') return;
