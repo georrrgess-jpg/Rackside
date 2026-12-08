@@ -109,6 +109,9 @@ Measured with Playwright at 390x844, a third of items owned, under `Emulation.se
 | All cues (202 tiles) to first frame | n/a (40 rows max) | about 0.6-0.9 s (from 2.8 s before the fixes above) |
 | Re-render keeps grid position | n/a | 4800 → 4800 px |
 
+Layout sweep (`scripts/layout-sweep.mjs --core --match --sheets` against a `vite preview` of this build): 660 screen
+states, 0 issues.
+
 ## Files
 
 - `src/ui/locker-model.ts` (new): the groups, tiers, `lockerLayout`, `showcaseSlot` and session state
