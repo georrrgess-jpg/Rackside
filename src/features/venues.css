@@ -18,7 +18,7 @@
 .vp-tag.on { background: var(--turq); color: var(--sel-ink, #0b2a27); }
 .vp-led { margin-left: auto; height: 28px; padding: 0 10px 0 4px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: rgba(14, 9, 26, 0.74); color: var(--lav); }
 .vp-ring { position: relative; width: 22px; height: 22px; display: grid; place-items: center; flex: none; }
-.vp-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.vp-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .vp-ring .rt { fill: none; stroke: rgba(201, 189, 230, 0.28); stroke-width: 4; }
 .vp-ring .rf { fill: none; stroke: var(--room-accent, var(--turq)); stroke-width: 4; stroke-linecap: round; }
 .vp-ring b { position: relative; font-size: 10px; font-weight: 800; color: #fff; line-height: 1; }
