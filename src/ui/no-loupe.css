@@ -1,0 +1,19 @@
+/* no text selection, magnifier or callout anywhere except text fields (see no-loupe.ts) */
+*:not(input):not(textarea):not(select) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+select,
+.selectable {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+img,
+svg,
+canvas {
+  -webkit-user-drag: none;
+}
