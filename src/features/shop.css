@@ -1053,6 +1053,9 @@
   padding: 0 16px 2px;
   overflow-x: auto;
   scrollbar-width: none;
+  /* the row scrolls sideways: fade the edges so a chip cut by the screen reads as "more this way" */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 32px), transparent);
 }
 .sp-chips::-webkit-scrollbar {
   display: none;

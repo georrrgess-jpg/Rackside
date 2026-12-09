@@ -16,7 +16,7 @@ import { icon, modeArt, heroArt } from './icons';
 import { cueSvg } from './cue';
 import { menuBusy } from './fx';
 import { slot } from './plugins';
-import { MAIN_GROUPS, MORE_GROUPS, TIER_LABEL, lockerGroupById, lockerLayout, lockerSuggest, lockerTier, pluralOf, resolveGroup, scrollKey, type LockerGroup } from './locker-model';
+import { MAIN_GROUPS, MORE_GROUPS, TIER_LABEL, TIER_ORDER, lockerGroupById, lockerLayout, lockerSuggest, lockerTier, pluralOf, resolveGroup, scrollKey, type LockerGroup } from './locker-model';
 import { BALL_COLORS } from '../render/balls';
 import { DAILY, chestReady, chestCoins, questText } from '../game/daily';
 import { weeklyView, streakDots, chestDrop } from '../game/v12-quests';
@@ -799,7 +799,12 @@ export function lockerPicker(s: SaveData, g: LockerGroup): string {
     ? `<p class="lk-none">No ${esc(plural)} yet. Get one below.</p>`
     : flat
       ? grid([...L.lead, ...L.sections.flatMap((x) => x.items)])
-      : (L.lead.length ? grid(L.lead) : '') + L.sections.map((x) => `<section class="lk-sec" aria-label="${TIER_LABEL[x.tier]}"><h4 class="lk-h t-${x.tier}">${TIER_LABEL[x.tier]}<small class="tnum">${x.owned}</small></h4>${grid(x.items)}</section>`).join('');
+      : TIER_ORDER.map((tier) => {
+          // the equipped card leads its own tier group (the stage already shows the whole setup)
+          const x = L.sections.find((y) => y.tier === tier);
+          const items = [...L.lead.filter((i) => lockerTier(i) === tier), ...(x?.items ?? [])];
+          return items.length ? `<section class="lk-sec" aria-label="${TIER_LABEL[tier]}"><h4 class="lk-h t-${tier}">${TIER_LABEL[tier]}<small class="tnum">${x?.owned ?? items.length}</small></h4>${grid(items)}</section>` : '';
+        }).join('');
   const hint = g.id === 'felt' && s.equipped.felt !== 'felt-teal' && s.owned.includes('felt-teal') ? `<button class="lk-link lk-hint" data-act="lk-tap:felt-teal">Use Classic Teal (clearest balls)</button>` : '';
   const sug = lockerSuggest(s, g, 6);
   const shop = `<button class="lk-link" data-act="lk-shop:${g.shop}">Shop all ${g.shop === 'extras' ? 'extras' : esc(plural)}${icon('right')}</button>`;

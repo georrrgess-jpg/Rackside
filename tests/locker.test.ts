@@ -153,9 +153,13 @@ describe('V16 Locker screen', async () => {
   it('Your cues lists only owned cards, the equipped one first; Get more shows shop cards with a price', () => {
     const s = third();
     const html = clubScreen(s, { tab: 'locker', sel: null, filter: 'cue' });
-    const first = /<button class="lk-tile[^"]*" data-id="([^"]+)"/.exec(html)!;
+    // the equipped card leads its own tier group (no row of its own)
+    const eq = item(s.equipped.cue!)!;
+    const sec = html.slice(html.indexOf(`<h4 class="lk-h t-${lockerTier(eq)}"`));
+    const first = /<button class="lk-tile[^"]*" data-id="([^"]+)"/.exec(sec)!;
     expect(first[1]).toBe(s.equipped.cue);
-    expect(html).toMatch(/class="lk-tile s-cue t-\w+ eq"/);
+    expect(html.match(/class="lk-tile s-cue t-\w+ eq"/g)?.length).toBe(1);
+    expect(html.indexOf('class="lk-tile')).toBeGreaterThan(html.indexOf('class="lk-h t-'));
     expect(tiles(html, 'lk-mine')).toBe(ITEMS.filter((i) => i.slot === 'cue' && s.owned.includes(i.id)).length);
     expect(tiles(html, 'lk-more')).toBe(lockerSuggest(s, group('cue')).length);
     expect(html).toContain('class="lk-price');

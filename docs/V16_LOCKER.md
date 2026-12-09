@@ -29,10 +29,14 @@ turquoise. "Felt" is now called "Cloth", the Shop's word. More still opens a Car
 **One uniform card grid**. The grid has 3 columns on phones and fills automatically on wider screens and in
 landscape.
 
-- "Your cues" shows only what the player owns. The equipped card comes first. Tap a card to equip it.
+- "Your cues" shows only what the player owns. Tap a card to equip it.
+- Collections of more than 9 items get tier headers. The equipped card leads its own tier group, so no row is left
+  mostly empty; the stage already shows the whole setup. Short collections stay one grid, with the equipped card
+  first.
 - The equipped card has a turquoise frame, a glow and an "Equipped" pill.
-- Other owned cards show their tier name in the tier colour.
-- Collections of more than 9 items get tier headers. Short ones stay a single grid.
+- Other owned cards show their tier name in the tier colour, right under the name. Cards are compact: 54px art, then
+  the name and the tier or price chip with no gap. That is about 1.5 more rows above the fold at 390x844 than the
+  first V16 draft.
 - Cue cards show the cue on a diagonal, so it reads at card size, with the inlay loupe.
 
 **Tier frames**. Every card is framed in its tier's colour. These are the Shop's colours: Rare #6aa8ff, Epic #b68cff,

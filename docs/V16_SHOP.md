@@ -8,7 +8,7 @@ Files: `src/features/shop.ts` (screen, sheet, actions), `src/features/shop.css`,
 
 **Header.** An **Earn** pill on the left (play a rack; it becomes an icon below 375 px), the title, and the coin counter on the right. The count strip under the tabs is gone.
 
-**Shelf bar.** Six segments (Top, Cues, Balls, Cloth, Trim, Extras) sit in one slim pill bar, and the active segment is filled. The bar shows no counts. A shelf with new stock you could buy and don't own gets one small pink dot. In portrait the bar sticks under the header, at about 7% of a 390x844 screen and under 9% at 320x568. In short landscape it scrolls with the page.
+**Shelf bar.** Six segments (Top, Cues, Balls, Cloth, Trim, Extras) sit in one slim pill bar, and the active segment is filled. The bar shows no counts. A shelf with new stock you could buy and don't own gets one small pink dot. In portrait the bar sticks under the header, at 7.6% of a 390x844 screen and 9.9% at 320x568 (the sweep's limit is 12%). In short landscape it scrolls with the page.
 
 **Top tab.**
 1. **Spotlight**: a carousel of 2 to 4 full-width slides with snap scrolling and page dots. The slides are the best item you can buy, a new arrival (it changes daily), your next savings goal with a progress bar, and the pick of the next venue. A player who owns everything sees their own Legendary pieces instead. The carousel advances every 5.5 s. It holds still for 9 s after a touch, wheel or dot tap, and while a sheet is open, the tab is hidden or the carousel is off screen. Under reduced motion it never advances on its own.
@@ -50,4 +50,14 @@ Secondary actions are small text buttons: Try in the Studio, the collection (wit
 
 - `npx tsc --noEmit` is clean, and `npx vitest run` passes. `tests/v16-shop.test.ts` adds 18 tests: the daily picks are deterministic and diverse and keep catalogue prices; the spotlight has 2 to 4 unique slides; the tab dot, folding, the price line and tier names match the Locker; tabs have no counts; each card has one chip; the sheet has one primary button.
 - Layout sweep (`scripts/layout-sweep.mjs`, plus a scratch copy that also visits every shelf, the Sets and Can afford views, every sheet state and the collection sheet) at 320x568, 360x640, 390x844, 430x932, 568x320 and 844x390 with fresh, mid and veteran saves: 0 issues on shop states.
-- Performance: measured on a static build at 4x CPU throttle against the V15 build (see the report for numbers). The first Cues visit drops from about 4.5 s to the next frame to about 1 s. Cloth still pays a one-time weave bake in `ui/screens.ts` on its first visit.
+- Performance: static `vite build` + `vite preview` at 4x CPU throttle, 390x844 at DPR 2, mid save, compared with the V15 build. Figures are ms for the synchronous work, then to the next frame; runs vary by about ±30%.
+
+  | | V15 | V16 |
+  |---|---|---|
+  | Enter the Shop | 170–230, then 675–690 | 136–195, then 400–520 |
+  | First Cues visit | 530–780, then 3,660–4,150 | 190–310, then 740–1,150 |
+  | Cloth, first visit | 290–320 | 256–318 (one-time weave bake in `ui/screens.ts`) |
+  | Balls, Trim, Extras, Top revisits | 72–209 | 36–135 |
+  | Long tasks in an 8-tab tour | 23–29, largest about 850 | 13–16, largest about 320 |
+
+  With the veteran save (everything owned), every tab switch is 83 ms or less of synchronous work. The remaining first-visit cost is shared caches outside the shop: cue images in `ui/cue.ts` and cloth weaves in `ui/screens.ts`.
