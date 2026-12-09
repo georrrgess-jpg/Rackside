@@ -29,6 +29,10 @@ export const PHY = {
   BREAKV: 1.3,
   /** contacts this close in time (s) are one round: balls stay in contact for a moment, so an impact shares through a tight rack */
   WIN: 0.00006,
+  /** two balls that collided less than this long ago (s) hit again without bounce: they never really parted */
+  CT: 0.0002,
+  /** how much of its normal bounce such a re-hit keeps (0 = none) */
+  EAG: 0.85,
   /** restitution falls off at high impact speed (units/s): full value below VE0, the *H value at VE1 and above */
   VE0: 2500,
   VE1: 4200,

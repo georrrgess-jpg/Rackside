@@ -28,6 +28,7 @@ export const SETTINGS: BreakSetting[] = [
   { name: 'pow 0.75 off 3', pow: 0.75, off: 3 },
   { name: 'pow 1.00 centre', pow: 1, off: 0 },
   { name: 'pow 1.00 off 3', pow: 1, off: 3 },
+  { name: 'pow 1.00 off 6', pow: 1, off: 6 },
   // a human-like break: cue spot anywhere in the kitchen's middle, aim error about 6 units (0.6 deg at the rack)
   { name: 'pow 1.00 mixed', pow: 1, off: -1 },
   { name: 'pow 0.85 mixed', pow: 0.85, off: -1 },

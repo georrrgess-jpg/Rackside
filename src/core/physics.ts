@@ -31,6 +31,8 @@ export interface Sim {
   seq: number;
   moving: boolean;
   timedOut: boolean;
+  /** when each pair of balls last collided (index i*n+j), so a re-hit inside the contact time can be inelastic */
+  hit?: Float64Array;
 }
 
 export interface Strike {
@@ -164,6 +166,7 @@ let NX = new Float64Array(64);
 let NY = new Float64Array(64);
 let VN0 = new Float64Array(64);
 let LAM = new Float64Array(64);
+let again = new Uint8Array(64);
 
 /**
  * Move every ball through one sub-step of length h as rounds of exact collisions, in time order.
@@ -182,6 +185,7 @@ function advance(sim: Sim, h: number): void {
     NY = new Float64Array(n * n);
     VN0 = new Float64Array(n * n);
     LAM = new Float64Array(n * n);
+    again = new Uint8Array(n * n);
   }
   // leftover overlaps that are not closing (placement, cushion squeezes) are just pushed apart
   for (let i = 0; i < n; i++) {
@@ -196,6 +200,8 @@ function advance(sim: Sim, h: number): void {
       if (dx * (bj.vx - bi.vx) + dy * (bj.vy - bi.vy) >= 0) separate(bi, bj);
     }
   }
+  if (!sim.hit || sim.hit.length !== n * n) sim.hit = new Float64Array(n * n).fill(-1);
+  const hit = sim.hit;
   let t = 0;
   for (let ev = 0; ev < MAX_EVENTS; ev++) {
     const rem = h - t;
@@ -279,6 +285,8 @@ function advance(sim: Sim, h: number): void {
       LAM[m] = 0;
       m++;
     }
+    // balls that hit a moment ago have not really parted yet (a real impact lasts a few hundred microseconds)
+    for (let g = 0; g < m; g++) again[g] = sim.time + t - hit[GI[g] * n + GJ[g]] < PHY.CT ? 1 : 0;
     const iters = m > 1 ? 24 : 1;
     for (let it = 0; it < iters; it++) {
       let dmax = 0;
@@ -286,7 +294,7 @@ function advance(sim: Sim, h: number): void {
         const bi = B[GI[g]];
         const bj = B[GJ[g]];
         const vn = (bj.vx - bi.vx) * NX[g] + (bj.vy - bi.vy) * NY[g];
-        const want = VN0[g] < 0 ? -restitution(PHY.EB, PHY.EBH, VN0[g]) * VN0[g] : 0;
+        const want = VN0[g] < 0 ? -restitution(PHY.EB, PHY.EBH, VN0[g]) * (again[g] ? PHY.EAG : 1) * VN0[g] : 0;
         let nl = LAM[g] + (want - vn) / 2;
         if (nl < 0) nl = 0;
         const d = nl - LAM[g];
@@ -304,6 +312,7 @@ function advance(sim: Sim, h: number): void {
     for (let g = 0; g < m; g++) {
       if (LAM[g] > 0 && VN0[g] < 0) {
         sim.events.push({ t: 'bb', a: B[GI[g]].n, b: B[GJ[g]].n, s: -VN0[g], time: sim.time, k: sim.seq++ });
+        hit[GI[g] * n + GJ[g]] = sim.time + t;
         any = true;
       }
     }
