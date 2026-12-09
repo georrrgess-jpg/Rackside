@@ -155,7 +155,7 @@ describe('content catalog', () => {
     expect(LEGACY_PRICE.get('cue-club-colors')).toBe(200);
     expect(LEGACY_PRICE.get('trophy-shelf')).toBe(300);
     expect(LEGACY_PRICE.get('brass-ferrule')).toBe(240);
-    expect([item('cue-club-colors')!.price, item('trophy-shelf')!.price, item('brass-ferrule')!.price]).toEqual([275, 425, 325]);
+    expect([item('cue-club-colors')!.price, item('trophy-shelf')!.price, item('brass-ferrule')!.price]).toEqual([350, 525, 400]);
     expect(VENUES.filter((v) => ['neighborhood', 'rooftop', 'harbor', 'championship'].includes(v.id)).map((v) => [v.id, v.xp])).toEqual([['neighborhood', 0], ['rooftop', 160], ['harbor', 420], ['championship', 900]]);
     for (const id of ['mia', 'jay', 'noor', 'dex', 'ines', 'vale', 'rook']) expect(rival(id).id).toBe(id);
   });

@@ -42,7 +42,7 @@ describe('World Tour gates on a fresh save', () => {
     expect(settleLesson(b.save, 'straight-in', true, 'x2', 3000).save.xp).toBe(85);
   });
 
-  it('two standard wins open Maple Rec, and a third affords Gym Maple (275; it was 200 and two wins before V17)', () => {
+  it('two standard wins open Maple Rec, and a third affords Gym Maple (350; it was 200 and two wins before V17)', () => {
     let s = newSave(0);
     s = settle(s, finished('career', 'mia', true)).save;
     s = settle(s, finished('career', 'mia', true)).save;
@@ -53,7 +53,7 @@ describe('World Tour gates on a fresh save', () => {
     expect(s.coins).toBe(375);
     const r = buy(s, 'cue-gym-maple');
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.save.coins).toBe(100);
+    if (r.ok) expect(r.save.coins).toBe(25);
   });
 
   it('the late gates open Seabreak Ferry at 4550 and The Gilded Hotel at 5050', () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ITEMS } from '../src/game/data';
-import { LEGACY_PRICE, PRICE_EXEMPT, STARTER_CAP, STARTER_LEGACY_MAX, TIER_EDGE, CUE_EDGE, raiseFactor, raisePrice, tierOfPrice } from '../src/game/prices';
+import { raiseAll, LEGACY_PRICE, PRICE_EXEMPT, STARTER_CAP, STARTER_LEGACY_MAX, TIER_EDGE, CUE_EDGE, raiseFactor, raisePrice, tierOfPrice } from '../src/game/prices';
 
 const coin = ITEMS.filter((i) => i.price > 0);
 const raised = coin.filter((i) => !PRICE_EXEMPT(i.id));
@@ -51,11 +51,13 @@ describe('V17 price scale: the shipped catalog', () => {
       expect(i.price, i.id).toBeGreaterThan(was!);
       expect(i.price, i.id).toBe(raisePrice(was!));
     }
+    // the V17 catalog is authored on the first new scale, so it only gets the across-the-board raise
     for (const i of coin.filter((x) => PRICE_EXEMPT(x.id))) {
       expect(i.id.startsWith('v17-'), i.id).toBe(true);
-      expect(LEGACY_PRICE.has(i.id), i.id).toBe(false);
+      expect(LEGACY_PRICE.get(i.id), i.id).toBeGreaterThan(0);
+      expect(i.price, i.id).toBe(raiseAll(LEGACY_PRICE.get(i.id)!));
     }
-    // the average rise is in the brief's +35%..+60% band, and grows from classic to legendary
+    // the average rise is now about +70% (classic) to +100% (legendary) over the pre-V17 prices (V17: x1.4-1.6, then x1.25 on everything), and grows from classic to legendary
     const byTier = new Map<string, number[]>();
     for (const i of raised) {
       const t = tierOfPrice(i.price);
@@ -63,8 +65,8 @@ describe('V17 price scale: the shipped catalog', () => {
     }
     const avg = (t: string) => byTier.get(t)!.reduce((a, b) => a + b, 0) / byTier.get(t)!.length;
     for (const t of ['common', 'rare', 'epic', 'legend']) {
-      expect(avg(t), t).toBeGreaterThanOrEqual(0.35);
-      expect(avg(t), t).toBeLessThanOrEqual(0.65);
+      expect(avg(t), t).toBeGreaterThanOrEqual(0.7);
+      expect(avg(t), t).toBeLessThanOrEqual(1.05);
     }
     expect(avg('common')).toBeLessThan(avg('rare'));
     expect(avg('rare')).toBeLessThan(avg('epic'));

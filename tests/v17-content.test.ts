@@ -46,7 +46,8 @@ describe('V17 catalog: ids, slots, acquisition', () => {
     for (const i of bought(V17_ITEMS)) {
       expect(ids.has(i.venue), `${i.id} venue`).toBe(true);
       expect(i.price, i.id).toBeGreaterThanOrEqual(300);
-      expect(i.price % 50, `${i.id} round price`).toBe(0);
+      expect(i.price % 25, `${i.id} round price`).toBe(0);
+      if (i.price >= 1000) expect(i.price % 50, `${i.id} round price`).toBe(0);
     }
     expect(new Set(bought(V17_ITEMS).map((i) => i.venue)).size).toBeGreaterThanOrEqual(20);
     for (const i of earned(V17_ITEMS)) {

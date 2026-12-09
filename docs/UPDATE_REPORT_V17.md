@@ -37,3 +37,8 @@ Detail: `V17_CONTENT.md`, `V17_PHYSICS.md`, `V17_PERF.md`. Screenshots: `docs/sc
 - Old saved clips may replay slightly differently (physics engine version was not bumped); ranked calibration was not regenerated; the title demo and a few tools still use the unboosted strike.
 - Break physics adds about 15-20% to the simulation's CPU cost (still about 1.3 ms per simulated second).
 - Not checked: Studio and Versus screens with the new gear; no real-device testing.
+
+## V17.1: every price raised again
+- All coin-priced items (the 44 new V17 items included, which were exempt before) cost 25% more on top of the V17 scale, rounded to 25 coins (50 above 1,000); the shelf tiers moved with them so no item changed shelf. Rewards and free defaults are untouched. Done in `src/game/prices.ts` (`ALL_RAISE`, `raiseAll`).
+- Against the pre-V17 prices that is about +72% (classic) to +100% (legendary). The coin catalogue totals 383,750 coins (was 171,965 before V17, 305,850 after the first raise); the cheapest item is 250 and the dearest 4,700.
+- Early game: the first shop cue (Club Colors) is now 350, so one more rack is needed than before (four losses pay 300, five pay 375). Coin rewards were not changed.

@@ -16,7 +16,7 @@ import { V12_ITEMS } from './chapters-v12';
 import { V13_SHOP_ITEMS } from './chapters-v13-items';
 import { V17_ITEMS } from './chapters-v17-items';
 import { V13_ITEMS } from './chapters-v13';
-import { raisePrice, LEGACY_PRICE, PRICE_EXEMPT } from './prices';
+import { raisePrice, raiseAll, LEGACY_PRICE, PRICE_EXEMPT } from './prices';
 import { V12_RANKED_ITEMS } from './chapters-v12-ranked';
 import { V12_LEVELS, V12_VENUES, V12_RIVALS, V12_VENUE_ITEMS, V12_CUPS, V12_TOURS, V12_ROOM, V12_CUP_BALLS } from './chapters-v12-venues';
 import { V12_LESSONS } from './drills12';
@@ -538,9 +538,9 @@ for (const [id, look] of Object.entries(V10_REMASTER)) {
 // V17 prices: every coin item authored before V17 is raised once, in place, by the tier-scaled rule in prices.ts
 // (earned items and free defaults are untouched; V17 items are authored on the new scale). Goals below read the new prices.
 for (const it of ITEMS) {
-  if (it.price <= 0 || PRICE_EXEMPT(it.id) || LEGACY_PRICE.has(it.id)) continue;
+  if (it.price <= 0 || LEGACY_PRICE.has(it.id)) continue;
   LEGACY_PRICE.set(it.id, it.price);
-  it.price = raisePrice(it.price);
+  it.price = PRICE_EXEMPT(it.id) ? raiseAll(it.price) : raisePrice(it.price);
 }
 
 export function item(id: string): Item | undefined {

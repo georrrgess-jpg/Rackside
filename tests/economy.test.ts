@@ -61,12 +61,15 @@ describe('economy', () => {
     expect(r.save.coins).toBe(0);
     expect(r.save.xp).toBe(0);
   });
-  it('four ordinary losses open Rooftop at 160 XP with 300 coins and afford the 275-coin cue (200 before V17)', () => {
+  it('four ordinary losses open Rooftop at 160 XP with 300 coins; a fifth affords the 350-coin cue (200 before V17)', () => {
     let s = newSave();
     for (let i = 0; i < 4; i++) s = loss(s);
     expect(s.xp).toBe(160);
     expect(s.coins).toBe(300);
     expect(isVenueOpen(s, 'rooftop')).toBe(true);
+    expect(buy(s, 'cue-club-colors').ok).toBe(false);
+    s = loss(s);
+    expect(s.coins).toBe(375);
     const b = buy(s, 'cue-club-colors');
     expect(b.ok).toBe(true);
     if (b.ok) {
@@ -113,7 +116,7 @@ describe('economy', () => {
   });
   it('venue XP and coins are independent: spending never closes a venue', () => {
     let s = newSave();
-    for (let i = 0; i < 4; i++) s = loss(s);
+    for (let i = 0; i < 5; i++) s = loss(s);
     const b = buy(s, 'cue-club-colors');
     expect(b.ok && isVenueOpen(b.save, 'rooftop')).toBe(true);
   });

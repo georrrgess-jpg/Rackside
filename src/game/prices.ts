@@ -14,7 +14,10 @@
  * The result is rounded to the nearest 25 coins below 1,000 and the nearest 50 above. The mapping is monotone,
  * so an item never changes shelf: the tier bands (and the cue material bands) move to `TIER_EDGE` / `CUE_EDGE`,
  * which are the same function applied to the old band edges. Earned items (price -1) and free defaults (0) are
- * never touched, and the V17 catalog is authored directly on the new scale (it is exempt: see PRICE_EXEMPT).
+ * never touched, and the V17 catalog is authored directly on the new scale (it skips the tier-scaled step: see PRICE_EXEMPT).
+ *
+ * V17.1: every coin item (V17 catalog included) then gets one more x1.25 (`raiseAll`), rounded the same way, so the
+ * table above is the intermediate step. The shelf-tier edges are run through the same two steps, so no item moves shelf.
  */
 
 /** legacy shelf bands: Rare from 400, Epic from 800, Legendary from 1500 */
@@ -27,12 +30,25 @@ export function raiseFactor(legacy: number): number {
   return legacy >= LEGACY_EDGE.legend ? 1.6 : legacy >= LEGACY_EDGE.epic ? 1.52 : legacy >= LEGACY_EDGE.rare ? 1.45 : 1.38;
 }
 
-/** a legacy price on the new scale (coin items only; 0 and -1 pass through) */
+/** V17.1: one more raise on top, for every coin item including the V17 catalog */
+export const ALL_RAISE = 1.25;
+
+/** round to the nearest 25 coins below 1,000 and the nearest 50 above, and never less than `from` + 25 */
+function snap(raw: number, from: number): number {
+  const step = raw >= 1000 ? 50 : 25;
+  return Math.max(from + 25, Math.round(raw / step) * step);
+}
+
+/** the across-the-board raise applied to any coin price (0 and -1 pass through) */
+export function raiseAll(price: number): number {
+  if (price <= 0) return price;
+  return snap(price * ALL_RAISE, price);
+}
+
+/** a legacy price on the new scale: the tier-scaled V17 raise, then the across-the-board raise (coin items only; 0 and -1 pass through) */
 export function raisePrice(legacy: number): number {
   if (legacy <= 0) return legacy;
-  const raw = legacy * raiseFactor(legacy);
-  const step = raw >= 1000 ? 50 : 25;
-  return Math.max(legacy + 25, Math.round(raw / step) * step);
+  return raiseAll(snap(legacy * raiseFactor(legacy), legacy));
 }
 
 /** shelf tier edges on the new scale: price >= rare is Rare, and so on */
@@ -48,9 +64,9 @@ export function tierOfPrice(price: number): 'common' | 'rare' | 'epic' | 'legend
 /** legacy price of every item that was raised (id -> price as authored); filled by data.ts, read by tests and the docs */
 export const LEGACY_PRICE = new Map<string, number>();
 
-/** items sold at their authored price on purpose: the V17 catalog (written on the new scale). No other item is exempt. */
+/** the V17 catalog is written directly on the first new scale, so it only gets the across-the-board raise (`raiseAll`), not the tier-scaled one */
 export const PRICE_EXEMPT = (id: string): boolean => id.startsWith('v17-');
 
 /** the starter pieces (legacy price up to 250) must stay within reach of the first few racks: this is their new ceiling */
 export const STARTER_LEGACY_MAX = 250;
-export const STARTER_CAP = 350;
+export const STARTER_CAP = 450;
