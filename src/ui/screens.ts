@@ -652,6 +652,19 @@ function cardSwatch(it: Item): string {
 
 /** the cloth weave as a CSS background layer for a felt swatch (the table's own tile, drawn 3x so it reads at thumbnail size) */
 const WEAVE_BG = new Map<string, string>();
+/** bake every cloth weave in idle time, one per task, so a first visit to the Cloth shelf or Locker finds them ready */
+export function prewarmWeaves(items: readonly Item[]): void {
+  if (typeof window === 'undefined') return;
+  const todo = [...new Set(items.filter((it) => it.slot === 'felt' && it.pattern).map((it) => it.pattern!))].filter((w) => !WEAVE_BG.has(w));
+  const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const step = (): void => {
+    const w = todo.shift();
+    if (w === undefined) return;
+    weaveBg(w);
+    if (todo.length) ric ? ric(step, { timeout: 1000 }) : window.setTimeout(step, 60);
+  };
+  if (todo.length) ric ? ric(step, { timeout: 1000 }) : window.setTimeout(step, 60);
+}
 function weaveBg(weave?: string): string {
   if (!weave || typeof document === 'undefined') return '';
   let u = WEAVE_BG.get(weave);

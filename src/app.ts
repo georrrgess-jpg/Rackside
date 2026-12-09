@@ -2,7 +2,7 @@ import { makeStore, load, persist, Store, SaveData, LiveMatch, newSave, exportSa
 import { settleRack, settleLesson, settleNight, buy, equip, unequip, pin, isVenueOpen, clone } from './game/economy';
 import { rival, venue, VENUES, CUPS, LESSONS, ITEMS, item, cup as getCup, cupRival, night, encounterById } from './game/data';
 import { MatchController, Host, StartOpts } from './game/controller';
-import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, dailySheet, CareerUi, ClubUi, prewarmTrimArt } from './ui/screens';
+import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, dailySheet, CareerUi, ClubUi, prewarmTrimArt, prewarmWeaves } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
 import { enterScreen, leaveScreen, carryEnter, animateResults, screenDir, closeSheetAnimated, tabFade, softFocus, watchKeyboardFocus, revealSelectedChip, navOnPress, navPressSwallows } from './ui/fx';
 import { Title } from './ui/title';
@@ -111,6 +111,7 @@ export class App implements Host {
         setTimeout(() => {
           prewarmCueArt(ITEMS);
           prewarmTrimArt(ITEMS);
+          prewarmWeaves(ITEMS);
         }, 1500);
       },
     });
