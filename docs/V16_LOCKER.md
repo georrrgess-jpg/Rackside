@@ -98,4 +98,9 @@ loupes and trim previews. These are unchanged.
 
 ## Screenshots
 
-`docs/screenshots/v16/locker-*.png` (390x844 and 320x568 portrait, 844x390 landscape, fresh and veteran saves).
+`docs/screenshots/v16/`, taken at device scale 2:
+
+- `locker-390-fresh.png`: a fresh save, with one cue and the Get more shelf;
+- `locker-390-veteran-cues.png` and `locker-390-veteran-balls.png`: everything owned, with tier headers;
+- `locker-320-veteran-cloth.png`: the smallest phone, with the round Studio button;
+- `locker-844-landscape-cloth.png`: landscape, with the stage and tabs on the left.

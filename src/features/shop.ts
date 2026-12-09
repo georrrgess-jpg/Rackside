@@ -623,12 +623,14 @@ registerScreen('shop', {
   after: (app) => {
     markSeen(app);
     wireCarousel(app);
-    // keep the chosen pill in view inside the scrolling bar
-    const on = app.root.querySelector('.screen.shop:not(.leaving) .sp-tab.on') as HTMLElement | null;
-    const bar = on?.parentElement;
-    if (on && bar && bar.scrollWidth > bar.clientWidth + 1) bar.scrollLeft = Math.max(0, on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2);
     // the cached card stills are ~100 ms of canvas draws at 4x throttle: let the tab's first frame out first
-    deferPastSwap(() => paintCardBalls(app.root));
+    deferPastSwap(() => {
+      paintCardBalls(app.root);
+      // keep the chosen pill in view if the bar ever scrolls (read after the first frame: no forced layout in the swap)
+      const on = app.root.querySelector('.screen.shop:not(.leaving) .sp-tab.on') as HTMLElement | null;
+      const bar = on?.parentElement;
+      if (on && bar && bar.scrollWidth > bar.clientWidth + 1) bar.scrollLeft = Math.max(0, on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2);
+    });
   },
 });
 

@@ -435,9 +435,6 @@
 }
 
 /* collections */
-.sp-colrail {
-  grid-auto-columns: minmax(150px, 44%);
-}
 .sp-col {
   position: relative;
   display: flex;
