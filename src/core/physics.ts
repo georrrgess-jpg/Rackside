@@ -1,4 +1,4 @@
-import { PHY, SEGMENTS, POCKETS, FOOT_SPOT, HEAD_STRING } from './table';
+import { PHY, SEGMENTS, POCKETS, FOOT_SPOT, HEAD_STRING, type Seg } from './table';
 import { mulberry32 } from './rng';
 
 export interface Ball {
@@ -72,6 +72,28 @@ export function strikeVec(s: Strike): StrikeVec {
   return { vx: cx * v, vy: cy * v, ux: cx * v * 1.25 * b, uy: cy * v * 1.25 * b, es: v * 0.6 * a };
 }
 
+/** Is this the untouched opening rack (15 balls in the triangle, cue ball behind it)? */
+export function isOpeningRack(B: Ball[]): boolean {
+  if (!B[0] || !B[0].on || B[0].x >= FOOT_SPOT.x - 2 * R) return false;
+  const D = 2 * R + PHY.RGAP;
+  const xMax = FOOT_SPOT.x + 4 * D * Math.cos(Math.PI / 6) + 1;
+  let n = 0;
+  for (const b of B) {
+    if (b.n === 0) continue;
+    if (!b.on || b.vx !== 0 || b.vy !== 0 || b.x < FOOT_SPOT.x - 1 || b.x > xMax || Math.abs(b.y - FOOT_SPOT.y) > 2 * D + 1) return false;
+    n++;
+  }
+  return n === 15;
+}
+
+/** Resolved strike for these balls: an opening break is struck PHY.BREAKV times harder, everything else as strikeVec. */
+export function strikeVecFor(B: Ball[], s: Strike): StrikeVec {
+  const v = strikeVec(s);
+  if (!isOpeningRack(B)) return v;
+  const k = PHY.BREAKV;
+  return { vx: v.vx * k, vy: v.vy * k, ux: v.ux * k, uy: v.uy * k, es: v.es * k };
+}
+
 export function applyStrike(B: Ball[], sv: StrikeVec): void {
   const c = B[0];
   c.vx = sv.vx;
@@ -132,61 +154,180 @@ function friction(b: Ball, h: number): void {
   }
 }
 
-function collideBalls(sim: Sim, h: number): void {
+/** most contact rounds resolved inside one sub-step (a safety bound for pathological squeezes) */
+const MAX_EVENTS = 64;
+// scratch for one round of contacts
+const GI: number[] = [];
+const GJ: number[] = [];
+const GS: number[] = [];
+let NX = new Float64Array(64);
+let NY = new Float64Array(64);
+let VN0 = new Float64Array(64);
+let LAM = new Float64Array(64);
+
+/**
+ * Move every ball through one sub-step of length h as rounds of exact collisions, in time order.
+ * A pair's time of impact comes from solving |relative position + relative velocity * s| = 2R from the balls'
+ * current spots, so a contact is found whenever two paths touch (a thin graze included), whatever the step size.
+ * Contacts that fall within PHY.WIN of the first one are one round and are resolved together from the same
+ * velocities, the way real balls (which stay in contact for a moment) share an impact through a tight rack;
+ * resolving them one by one would shoot all the energy down the lines of centres to the back corners (a Newton's
+ * cradle) and leave the rest of the rack asleep. A ball that reaches a cushion before the round turns first.
+ */
+function advance(sim: Sim, h: number): void {
   const B = sim.balls;
   const n = B.length;
-  for (let pass = 0; pass < 12; pass++) {
-    let any = false;
+  if (NX.length < n * n) {
+    NX = new Float64Array(n * n);
+    NY = new Float64Array(n * n);
+    VN0 = new Float64Array(n * n);
+    LAM = new Float64Array(n * n);
+  }
+  // leftover overlaps that are not closing (placement, cushion squeezes) are just pushed apart
+  for (let i = 0; i < n; i++) {
+    const bi = B[i];
+    if (!bi.on) continue;
+    for (let j = i + 1; j < n; j++) {
+      const bj = B[j];
+      if (!bj.on) continue;
+      const dx = bj.x - bi.x;
+      const dy = bj.y - bi.y;
+      if (dx * dx + dy * dy >= D2 - 1e-9) continue;
+      if (dx * (bj.vx - bi.vx) + dy * (bj.vy - bi.vy) >= 0) separate(bi, bj);
+    }
+  }
+  let t = 0;
+  for (let ev = 0; ev < MAX_EVENTS; ev++) {
+    const rem = h - t;
+    GI.length = 0;
+    GJ.length = 0;
+    GS.length = 0;
+    let first = rem + PHY.WIN;
     for (let i = 0; i < n; i++) {
       const bi = B[i];
       if (!bi.on) continue;
       for (let j = i + 1; j < n; j++) {
         const bj = B[j];
         if (!bj.on) continue;
-        let dx = bj.x - bi.x;
-        let dy = bj.y - bi.y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 >= D2 - 1e-9) continue;
         const wx = bj.vx - bi.vx;
         const wy = bj.vy - bi.vy;
+        const ww = wx * wx + wy * wy;
+        if (ww === 0) continue;
+        const dx = bj.x - bi.x;
+        const dy = bj.y - bi.y;
         const dw = dx * wx + dy * wy;
-        if (dw < 0) {
-          // approaching: rewind to the exact instant of first touch
-          const ww = wx * wx + wy * wy;
+        if (dw >= 0) continue;
+        const d2 = dx * dx + dy * dy;
+        let s = 0;
+        if (d2 > D2 + 1e-9) {
           const disc = dw * dw - ww * (d2 - D2);
-          let tau = ww > 0 ? (dw + Math.sqrt(Math.max(0, disc))) / ww : 0;
-          if (!(tau >= 0)) tau = 0;
-          if (tau > h * 1.5) tau = h * 1.5;
-          bi.x -= bi.vx * tau;
-          bi.y -= bi.vy * tau;
-          bj.x -= bj.vx * tau;
-          bj.y -= bj.vy * tau;
-          dx = bj.x - bi.x;
-          dy = bj.y - bi.y;
-          const dl = Math.hypot(dx, dy) || 1;
-          const nx = dx / dl;
-          const ny = dy / dl;
-          const vn = (bj.vx - bi.vx) * nx + (bj.vy - bi.vy) * ny;
-          if (vn < 0) {
-            const J = (-(1 + PHY.EB) / 2) * vn;
-            bi.vx -= J * nx;
-            bi.vy -= J * ny;
-            bj.vx += J * nx;
-            bj.vy += J * ny;
-            sim.events.push({ t: 'bb', a: bi.n, b: bj.n, s: -vn, time: sim.time, k: sim.seq++ });
-            any = true;
-          }
-          bi.x += bi.vx * tau;
-          bi.y += bi.vy * tau;
-          bj.x += bj.vx * tau;
-          bj.y += bj.vy * tau;
-          separate(bi, bj);
-        } else {
-          separate(bi, bj);
+          if (disc < 0) continue;
+          s = (-dw - Math.sqrt(disc)) / ww;
+          if (s < 0) s = 0;
+        }
+        if (s > rem + PHY.WIN) continue;
+        GI.push(i);
+        GJ.push(j);
+        GS.push(s);
+        if (s < first) first = s;
+      }
+    }
+    if (GI.length === 0) break;
+    // the round: contacts within WIN of the first one (never past the end of the sub-step)
+    const last = Math.min(first + PHY.WIN, rem);
+    if (first > rem) break;
+    // a cushion met before the round comes first
+    let ck = -1;
+    let cs = first;
+    for (let g = 0; g < GI.length; g++) {
+      if (GS[g] > last) continue;
+      for (let q = 0; q < 2; q++) {
+        const k = q ? GJ[g] : GI[g];
+        if (!nearRail(B[k])) continue;
+        const sc = cushionTouch(B[k], first);
+        if (sc >= 0 && sc < cs) {
+          cs = sc;
+          ck = k;
         }
       }
     }
+    if (ck >= 0) {
+      flyAll(B, cs);
+      t += cs;
+      reflect(sim, B[ck], CNX, CNY, CSEG!);
+      continue;
+    }
+    flyAll(B, first);
+    t += first;
+    // one round: solve every contact together. Each pair leaves at e times the speed it arrived at (from the
+    // velocities at the start of the round) while no impulse may pull balls together; projected Gauss-Seidel
+    // converges on the one consistent answer, so ball numbers and scan order do not matter
+    let m = 0;
+    for (let g = 0; g < GI.length; g++) {
+      if (GS[g] > last) continue;
+      const bi = B[GI[g]];
+      const bj = B[GJ[g]];
+      const dx = bj.x - bi.x;
+      const dy = bj.y - bi.y;
+      const dl = Math.hypot(dx, dy) || 1;
+      GI[m] = GI[g];
+      GJ[m] = GJ[g];
+      GS[m] = GS[g];
+      NX[m] = dx / dl;
+      NY[m] = dy / dl;
+      VN0[m] = (bj.vx - bi.vx) * NX[m] + (bj.vy - bi.vy) * NY[m];
+      LAM[m] = 0;
+      m++;
+    }
+    const iters = m > 1 ? 24 : 1;
+    for (let it = 0; it < iters; it++) {
+      let dmax = 0;
+      for (let g = 0; g < m; g++) {
+        const bi = B[GI[g]];
+        const bj = B[GJ[g]];
+        const vn = (bj.vx - bi.vx) * NX[g] + (bj.vy - bi.vy) * NY[g];
+        const want = VN0[g] < 0 ? -restitution(PHY.EB, PHY.EBH, VN0[g]) * VN0[g] : 0;
+        let nl = LAM[g] + (want - vn) / 2;
+        if (nl < 0) nl = 0;
+        const d = nl - LAM[g];
+        if (d === 0) continue;
+        LAM[g] = nl;
+        bi.vx -= d * NX[g];
+        bi.vy -= d * NY[g];
+        bj.vx += d * NX[g];
+        bj.vy += d * NY[g];
+        if (Math.abs(d) > dmax) dmax = Math.abs(d);
+      }
+      if (dmax < 1e-7) break;
+    }
+    let any = false;
+    for (let g = 0; g < m; g++) {
+      if (LAM[g] > 0 && VN0[g] < 0) {
+        sim.events.push({ t: 'bb', a: B[GI[g]].n, b: B[GJ[g]].n, s: -VN0[g], time: sim.time, k: sim.seq++ });
+        any = true;
+      }
+    }
+    GI.length = m;
+    for (let g = 0; g < m; g++) separate(B[GI[g]], B[GJ[g]]);
     if (!any) break;
+  }
+  flyAll(B, h - t);
+}
+
+/** impact speed softens the rebound: full restitution below VE0, the high-speed value at VE1 and above */
+function restitution(e0: number, e1: number, speed: number): number {
+  const a = speed < 0 ? -speed : speed;
+  if (a <= PHY.VE0) return e0;
+  return e0 + (e1 - e0) * Math.min(1, (a - PHY.VE0) / (PHY.VE1 - PHY.VE0));
+}
+
+function flyAll(B: Ball[], s: number): void {
+  if (s <= 0) return;
+  for (const b of B) {
+    if (b.on && (b.vx !== 0 || b.vy !== 0)) {
+      b.x += b.vx * s;
+      b.y += b.vy * s;
+    }
   }
 }
 
@@ -212,10 +353,87 @@ function separate(bi: Ball, bj: Ball): void {
   bj.y += ny * push;
 }
 
+function nearRail(b: Ball): boolean {
+  return !(b.x > R + 40 && b.x < W - R - 40 && b.y > R + 40 && b.y < H - R - 40);
+}
+
+// the cushion found by cushionTouch
+let CNX = 0;
+let CNY = 0;
+let CSEG: Seg | null = null;
+
+/** Time (seconds, within tmax) until a ball first reaches a cushion or jaw on its present heading, or -1. */
+function cushionTouch(b: Ball, tmax: number): number {
+  const sp = Math.hypot(b.vx, b.vy);
+  if (sp === 0) return -1;
+  const ux = b.vx / sp;
+  const uy = b.vy / sp;
+  const reach = sp * tmax;
+  let best = -1;
+  const take = (d: number, nx: number, ny: number, s: Seg) => {
+    if (d >= 0 && d <= reach && (best < 0 || d / sp < best)) {
+      best = d / sp;
+      CNX = nx;
+      CNY = ny;
+      CSEG = s;
+    }
+  };
+  for (const s of SEGMENTS) {
+    const dn = ux * s.nx + uy * s.ny;
+    if (dn < -1e-9) {
+      const d = (R - ((b.x - s.ax) * s.nx + (b.y - s.ay) * s.ny)) / dn;
+      if (d >= 0 && d <= reach) {
+        const ex = s.bx - s.ax;
+        const ey = s.by - s.ay;
+        const u = ((b.x + ux * d - s.ax) * ex + (b.y + uy * d - s.ay) * ey) / (ex * ex + ey * ey);
+        if (u >= 0 && u <= 1) take(d, s.nx, s.ny, s);
+      }
+    }
+    for (let e = 0; e < 2; e++) {
+      const cx = e ? s.bx : s.ax;
+      const cy = e ? s.by : s.ay;
+      const fx = b.x - cx;
+      const fy = b.y - cy;
+      const bq = fx * ux + fy * uy;
+      const cq = fx * fx + fy * fy - R * R;
+      if (cq <= 0) continue;
+      const disc = bq * bq - cq;
+      if (disc < 0) continue;
+      const d = -bq - Math.sqrt(disc);
+      if (d > 0 && d <= reach) take(d, (fx + ux * d) / R, (fy + uy * d) / R, s);
+    }
+  }
+  return best;
+}
+
+/** the bounce itself: rebound along the contact normal, friction along the cushion, english bites */
+function reflect(sim: Sim, b: Ball, nx: number, ny: number, s: Seg): void {
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn >= 0) return;
+  const tx = ny;
+  const ty = -nx;
+  const vt = b.vx * tx + b.vy * ty;
+  const into = -vn;
+  const vt2 = vt * PHY.CF + b.es * PHY.ENG * Math.min(1, into / 600);
+  const ec = restitution(PHY.EC, PHY.ECH, into);
+  b.vx = nx * into * ec + tx * vt2;
+  b.vy = ny * into * ec + ty * vt2;
+  b.es *= 0.55;
+  const un = b.ux * nx + b.uy * ny;
+  if (un < 0) {
+    b.ux -= nx * un * 1.4;
+    b.uy -= ny * un * 1.4;
+  }
+  if (into > 2) {
+    // wall: 0 top, 1 bottom, 2 left, 3 right, -1 jaw
+    const w = s.jaw ? -1 : s.ny > 0.5 ? 0 : s.ny < -0.5 ? 1 : s.nx > 0.5 ? 2 : 3;
+    sim.events.push({ t: 'cu', a: b.n, s: into, j: s.jaw, time: sim.time, k: sim.seq++, w });
+  }
+}
+
 function cushions(sim: Sim): void {
   for (const b of sim.balls) {
-    if (!b.on) continue;
-    if (b.x > R + 40 && b.x < W - R - 40 && b.y > R + 40 && b.y < H - R - 40) continue;
+    if (!b.on || !nearRail(b)) continue;
     for (const s of SEGMENTS) {
       const ex = s.bx - s.ax;
       const ey = s.by - s.ay;
@@ -241,27 +459,7 @@ function cushions(sim: Sim): void {
       }
       b.x = cx + nx * R;
       b.y = cy + ny * R;
-      const vn = b.vx * nx + b.vy * ny;
-      if (vn < 0) {
-        const tx = ny;
-        const ty = -nx;
-        const vt = b.vx * tx + b.vy * ty;
-        const into = -vn;
-        const vt2 = vt * PHY.CF + b.es * PHY.ENG * Math.min(1, into / 600);
-        b.vx = nx * into * PHY.EC + tx * vt2;
-        b.vy = ny * into * PHY.EC + ty * vt2;
-        b.es *= 0.55;
-        const un = b.ux * nx + b.uy * ny;
-        if (un < 0) {
-          b.ux -= nx * un * 1.4;
-          b.uy -= ny * un * 1.4;
-        }
-        if (into > 2) {
-          // wall: 0 top, 1 bottom, 2 left, 3 right, -1 jaw
-          const w = s.jaw ? -1 : s.ny > 0.5 ? 0 : s.ny < -0.5 ? 1 : s.nx > 0.5 ? 2 : 3;
-          sim.events.push({ t: 'cu', a: b.n, s: into, j: s.jaw, time: sim.time, k: sim.seq++, w });
-        }
-      }
+      reflect(sim, b, nx, ny, s);
     }
   }
 }
@@ -314,13 +512,8 @@ export function step(sim: Sim): boolean {
   const n = Math.max(1, Math.ceil((vmax * dt) / PHY.MAX_SUB_TRAVEL));
   const h = dt / n;
   for (let k = 0; k < n; k++) {
-    for (const b of B) {
-      if (!isMoving(b)) continue;
-      friction(b, h);
-      b.x += b.vx * h;
-      b.y += b.vy * h;
-    }
-    collideBalls(sim, h);
+    for (const b of B) if (isMoving(b)) friction(b, h);
+    advance(sim, h);
     cushions(sim);
     pockets(sim);
     sim.time += h;
@@ -361,7 +554,7 @@ export function run(B: Ball[], maxT: number = PHY.MAX_SIM_T): Sim {
 /** Seeded rack. Index = ball number. */
 export function rack(seed: number): Ball[] {
   const rng = mulberry32(seed);
-  const D = 2 * R * 1.03;
+  const D = 2 * R + PHY.RGAP;
   const dx = D * Math.cos(Math.PI / 6);
   const pos: [number, number][] = [];
   for (let r = 0; r < 5; r++) {
@@ -388,8 +581,8 @@ export function rack(seed: number): Ball[] {
   const B: Ball[] = [];
   B[0] = makeBall(0, HEAD_STRING, PHY.H / 2);
   for (let p = 0; p < 15; p++) {
-    const nx = (rng.next() - 0.5) * 0.6;
-    const ny = (rng.next() - 0.5) * 0.6;
+    const nx = (rng.next() - 0.5) * 2 * PHY.RJIT;
+    const ny = (rng.next() - 0.5) * 2 * PHY.RJIT;
     B[assign[p]] = makeBall(assign[p], pos[p][0] + nx, pos[p][1] + ny);
   }
   return B;

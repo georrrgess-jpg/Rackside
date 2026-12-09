@@ -1062,8 +1062,9 @@ export function recommendation(s: SaveData): Recommendation | null {
     if (fresh && v.id !== 'neighborhood') return { title: `Take on ${rival(fresh).name}`, detail: `${v.name} · ${rival(fresh).traits?.[0] ?? rival(fresh).tag}`, act: `career-rival:${fresh}` };
   }
   // an affordable cue
-  const cueBuy = s.coins >= 200 && !s.owned.includes('cue-club-colors');
-  if (cueBuy) return { title: 'Club Colors is affordable', detail: '200 coins in the Club', act: 'nav:club' };
+  const clubPrice = item('cue-club-colors')?.price ?? 200;
+  const cueBuy = s.coins >= clubPrice && !s.owned.includes('cue-club-colors');
+  if (cueBuy) return { title: 'Club Colors is affordable', detail: `${clubPrice} coins in the Club`, act: 'nav:club' };
   // an uncleared open drill
   const drill = LESSONS.find((l) => isVenueOpen(s, l.venue) && !s.lessons[l.id]?.cleared);
   if (drill) return { title: `Drill: ${drill.name}`, detail: `+${ECONOMY.academyFirst.coins} coins on first clear`, act: `lesson:${drill.id}` };

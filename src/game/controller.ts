@@ -1,7 +1,7 @@
 import { profile as rankedProfile } from './ranked';
 import { PHY, POCKETS, HEAD_STRING, groupOf, FOOT_SPOT, ENGINE_VERSION } from '../core/table';
 import { emit } from '../ui/plugins';
-import { Ball, Sim, SimEvent, Strike, newSim, step, cloneBalls, applyStrike, strikeVec, rack, canPlace, nearestFree } from '../core/physics';
+import { Ball, Sim, SimEvent, Strike, newSim, step, cloneBalls, applyStrike, strikeVecFor, rack, canPlace, nearestFree } from '../core/physics';
 import { legalTargets, onEight, ShotCall, Judgement } from '../core/rules';
 import { MatchCore, newRack, beginShot, resolveShot, abortPending, finishPending, placeCueBall, timeoutFoul } from '../core/match';
 import { think, thinkSync, Decision, AiProfile } from '../core/ai';
@@ -762,7 +762,7 @@ export class MatchController {
       this.saveLive();
     } else {
       this.lastShotPre = cloneBalls(this.balls);
-      applyStrike(this.balls, strikeVec(st.strike));
+      applyStrike(this.balls, strikeVecFor(this.balls, st.strike));
     }
     this.sim = newSim(this.balls);
     this.acc = 0;

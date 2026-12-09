@@ -142,7 +142,7 @@ describe('V12 venues: every reward is grantable', () => {
       expect(felt, `${v.id} earned felt`).toBeTruthy();
       expect(ITEMS.find((i) => i.slot === 'trim' && i.venue === v.id)?.earn?.kind).toBe('ledger');
       // the shelf: three cues, one ball set, one felt
-      expect(ITEMS.filter((i) => i.venue === v.id && i.price > 0).map((i) => i.slot).sort()).toEqual(['balls', 'cue', 'cue', 'cue', 'felt']);
+      expect(ITEMS.filter((i) => i.venue === v.id && i.price > 0 && !i.id.startsWith('v17-')).map((i) => i.slot).sort()).toEqual(['balls', 'cue', 'cue', 'cue', 'felt']);
     }
   });
 
@@ -184,7 +184,7 @@ describe('V12 venues: ledger completeness', () => {
   });
   it('a decor-less venue still has a complete trim for its ledger and no stray decor set', () => {
     for (const d of DECOR_SETS) expect(IDS).not.toContain(d.venue);
-    for (const v of V12_VENUES) expect(ITEMS.filter((i) => i.slot === 'trim' && i.venue === v.id).length).toBe(1);
+    for (const v of V12_VENUES) expect(ITEMS.filter((i) => i.slot === 'trim' && i.venue === v.id && !i.id.startsWith('v17-')).length).toBe(1);
   });
   it('every Tour stop uses a real venue and rival, two Tours open with the new venues and hold three stops', () => {
     for (const t of V12_TOURS) {

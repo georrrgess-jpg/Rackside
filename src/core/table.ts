@@ -25,6 +25,18 @@ export const PHY = {
   DT: 1 / 120,
   MAX_SUB_TRAVEL: 4,
   MAX_SIM_T: 16,
+  /** the opening break is struck this much harder than the same power on any other shot (full power = a hard break) */
+  BREAKV: 1.3,
+  /** contacts this close in time (s) are one round: balls stay in contact for a moment, so an impact shares through a tight rack */
+  WIN: 0.00006,
+  /** restitution falls off at high impact speed (units/s): full value below VE0, the *H value at VE1 and above */
+  VE0: 2500,
+  VE1: 4200,
+  EBH: 0.86,
+  ECH: 0.65,
+  /** rack: gap between neighbouring balls (units) and the most each ball may be nudged (units per axis) */
+  RGAP: 0.14,
+  RJIT: 0.049,
 } as const;
 
 export const ENGINE_VERSION = 2;

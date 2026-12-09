@@ -10,6 +10,7 @@
 import { ITEMS, venue, type Item } from '../game/data';
 import { isVenueOpen, nextVenue } from '../game/economy';
 import { v11BuyBlock } from '../game/v11';
+import { tierOfPrice } from '../game/prices';
 import type { SaveData } from '../game/save';
 import { COLLECTIONS, collectionProgress, isNewStock, isNewest, type Collection } from '../game/collections';
 
@@ -37,7 +38,7 @@ export const TIER_COL: Record<Tier, string> = { common: '#49e4d2', rare: '#6aa8f
 export function tierOf(it: Item): Tier {
   if (it.tier) return it.tier;
   const p = it.price > 0 ? it.price : 900;
-  return p >= 1500 ? 'legend' : p >= 800 ? 'epic' : p >= 400 ? 'rare' : 'common';
+  return tierOfPrice(p);
 }
 /** a reward: never sold, never priced */
 export const isEarned = (it: Item): boolean => it.price <= 0 && !!it.earn;

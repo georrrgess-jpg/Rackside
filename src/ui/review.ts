@@ -4,7 +4,7 @@
  * move live balls, touch clocks, guides or results, or award anything. Nothing is persisted.
  */
 import { PHY } from '../core/table';
-import { Ball, Strike, cloneBalls, applyStrike, strikeVec, newSim, step, run, SimEvent } from '../core/physics';
+import { Ball, Strike, cloneBalls, applyStrike, strikeVecFor, newSim, step, run, SimEvent } from '../core/physics';
 import { bakeTable, TableLook } from '../render/table';
 import { RAIL } from '../render/view';
 import { drawBallPreview } from '../render/balls';
@@ -23,7 +23,7 @@ const POCKET_NAMES = ['top-left corner', 'top side', 'top-right corner', 'bottom
 /** one factual line about contact and the leave, from the replayed events */
 export function reviewFact(shot: ReviewShot): { fact: string; spin: string; power: number } {
   const B = cloneBalls(shot.pre);
-  applyStrike(B, strikeVec(shot.strike));
+  applyStrike(B, strikeVecFor(B, shot.strike));
   const sim = run(B);
   const ev = sim.events;
   const first = ev.find((e) => e.t === 'bb' && (e.a === 0 || e.b === 0)) as Extract<SimEvent, { t: 'bb' }> | undefined;
@@ -97,7 +97,7 @@ export function openReview(host: HTMLElement, shot: ReviewShot, look: TableLook,
   let stepN = 0;
   const reset = () => {
     balls = cloneBalls(shot.pre);
-    applyStrike(balls, strikeVec(shot.strike));
+    applyStrike(balls, strikeVecFor(balls, shot.strike));
     sim = newSim(balls);
     trail.forEach((t) => (t.length = 0));
     stepN = 0;

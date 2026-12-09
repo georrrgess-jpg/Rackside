@@ -345,7 +345,7 @@ export class Scene {
   private ensureLayer(): void {
     const scale = this.view.s * this.dpr;
     const tr = this.look.trim;
-    const look = `${this.look.felt}|${this.look.feltDark}|${this.look.brass}|${this.look.weave ?? ''}|${tr ? tr.wood + tr.wood2 + tr.metal + tr.dia + (tr.sight ?? '') + (tr.cap ?? '') : ''}|${this.venue}`;
+    const look = `${this.look.felt}|${this.look.feltDark}|${this.look.brass}|${this.look.weave ?? ''}|${tr ? tr.wood + tr.wood2 + tr.metal + tr.dia + (tr.sight ?? '') + (tr.cap ?? '') + (tr.finish ?? '') : ''}|${this.venue}`;
     const key = `${scale.toFixed(4)}|${look}`;
     if (key === this.layerKey && this.layer) return;
     // a small resize (a phone toolbar sliding, a status line) keeps the old bake, drawn scaled: a full

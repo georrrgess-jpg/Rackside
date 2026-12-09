@@ -54,7 +54,7 @@ function breakScratch(core: MatchCore): void {
   placeCueBall(core, HEAD_STRING - 44, PHY.H / 2);
   const c = core.balls[0];
   const head = core.balls.filter((b) => b.n !== 0).sort((a, b) => Math.hypot(a.x - PHY.W * 0.75, a.y - PHY.H / 2) - Math.hypot(b.x - PHY.W * 0.75, b.y - PHY.H / 2))[0];
-  beginShot(core, { ang: Math.atan2(head.y - c.y, head.x - c.x) - 0.02, pow: 0.8, a: 0, b: 0 }, { pocket8: -1, safety: false, bankPocket: -1 });
+  beginShot(core, { ang: Math.atan2(head.y - c.y, head.x - c.x) + 0.01, pow: 0.8, a: 0, b: 0 }, { pocket8: -1, safety: false, bankPocket: -1 });
   resolveShot(core, run(core.balls));
 }
 
@@ -261,7 +261,7 @@ describe('Local Versus save', () => {
     priv(ctl).start();
     expect(onTurn).toHaveBeenCalledWith(1);
     expect(ctl.isHeld).toBe(true);
-    expect(priv(ctl).bihActive()).toBe(false);
+    expect(priv(ctl).bihActive()).toBe(back.live!.core.rules.bih !== 'none');
   });
 
   it('finishes a stroke that was rolling when the app closed, exactly once', () => {

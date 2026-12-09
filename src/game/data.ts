@@ -14,7 +14,9 @@ import { V10_LESSONS } from './drills10';
 import { V11_ITEMS, V11_RIVALS } from './chapters-v11';
 import { V12_ITEMS } from './chapters-v12';
 import { V13_SHOP_ITEMS } from './chapters-v13-items';
+import { V17_ITEMS } from './chapters-v17-items';
 import { V13_ITEMS } from './chapters-v13';
+import { raisePrice, LEGACY_PRICE, PRICE_EXEMPT } from './prices';
 import { V12_RANKED_ITEMS } from './chapters-v12-ranked';
 import { V12_LEVELS, V12_VENUES, V12_RIVALS, V12_VENUE_ITEMS, V12_CUPS, V12_TOURS, V12_ROOM, V12_CUP_BALLS } from './chapters-v12-venues';
 import { V12_LESSONS } from './drills12';
@@ -523,7 +525,7 @@ const RANKED_ITEMS: Item[] = [
   { id: 'cue-night-shift', name: 'Night Shift', slot: 'cue', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 35 steps.', pattern: 'circuit', colors: { butt: '#1c1430', wrap: '#0c0818', shaft: '#f2dfb4', accent: '#b68cff', accent2: '#49e4d2' }, earn: { kind: 'milestone', id: '35', text: 'Reach 35 Ranked Milestone steps' } },
   { id: 'trim-copper-crown', name: 'Copper Crown', slot: 'trim', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 65 steps.', colors: { wood: '#3a1f14', wood2: '#1c0e08', metal: '#e8925a', dia: '#ffd76a' }, earn: { kind: 'milestone', id: '65', text: 'Reach 65 Ranked Milestone steps' } },
 ];
-export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS, ...DAILY_ITEMS, ...RANKED_ITEMS, ...V8_ITEMS, ...V10_ITEMS, ...V11_ITEMS, ...V12_VENUE_ITEMS, ...V12_ITEMS, ...V12_RANKED_ITEMS, ...V13_ITEMS, ...V13_SHOP_ITEMS];
+export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS, ...DAILY_ITEMS, ...RANKED_ITEMS, ...V8_ITEMS, ...V10_ITEMS, ...V11_ITEMS, ...V12_VENUE_ITEMS, ...V12_ITEMS, ...V12_RANKED_ITEMS, ...V13_ITEMS, ...V13_SHOP_ITEMS, ...V17_ITEMS];
 const ITEM_MAP = new Map(ITEMS.map((i) => [i.id, i]));
 // V10 legacy remaster: looks only (material, grip, weave, part colors); IDs, prices and routes are untouched
 for (const [id, look] of Object.entries(V10_REMASTER)) {
@@ -532,6 +534,13 @@ for (const [id, look] of Object.entries(V10_REMASTER)) {
   const { colors, ...rest } = look;
   Object.assign(it, rest);
   if (colors) it.colors = { ...(it.colors ?? {}), ...colors };
+}
+// V17 prices: every coin item authored before V17 is raised once, in place, by the tier-scaled rule in prices.ts
+// (earned items and free defaults are untouched; V17 items are authored on the new scale). Goals below read the new prices.
+for (const it of ITEMS) {
+  if (it.price <= 0 || PRICE_EXEMPT(it.id) || LEGACY_PRICE.has(it.id)) continue;
+  LEGACY_PRICE.set(it.id, it.price);
+  it.price = raisePrice(it.price);
 }
 
 export function item(id: string): Item | undefined {
@@ -579,9 +588,9 @@ export interface Goal {
 
 const LEGACY_GOALS: Goal[] = [
   { id: 'wall-sign', name: 'Wall Sign', kind: 'racks', need: 2, venue: 'neighborhood', reward: 'wall-sign', desc: 'Complete two eligible racks while pinned. Wins or losses both count.' },
-  { id: 'club-colors', name: 'Club Colors Cue', kind: 'coins', need: 200, venue: 'neighborhood', reward: 'cue-club-colors', desc: 'Save 200 coins, then buy and equip it in the Club.' },
-  { id: 'trophy-shelf', name: 'Trophy Shelf', kind: 'coins', need: 300, venue: 'neighborhood', reward: 'trophy-shelf', desc: 'Save 300 coins for a shelf that shows trophies and badges.' },
-  { id: 'rooftop-brass', name: 'Rooftop Brass', kind: 'set', need: 3, venue: 'rooftop', reward: 'brass-rail', desc: 'Ferrule: 240 coins. Chalk: clear Bank Shot. Rail: three eligible racks while pinned.' },
+  { id: 'club-colors', name: 'Club Colors Cue', kind: 'coins', need: ITEM_MAP.get('cue-club-colors')!.price, venue: 'neighborhood', reward: 'cue-club-colors', desc: `Save ${ITEM_MAP.get('cue-club-colors')!.price} coins, then buy and equip it in the Club.` },
+  { id: 'trophy-shelf', name: 'Trophy Shelf', kind: 'coins', need: ITEM_MAP.get('trophy-shelf')!.price, venue: 'neighborhood', reward: 'trophy-shelf', desc: `Save ${ITEM_MAP.get('trophy-shelf')!.price} coins for a shelf that shows trophies and badges.` },
+  { id: 'rooftop-brass', name: 'Rooftop Brass', kind: 'set', need: 3, venue: 'rooftop', reward: 'brass-rail', desc: `Ferrule: ${ITEM_MAP.get('brass-ferrule')!.price} coins. Chalk: clear Bank Shot. Rail: three eligible racks while pinned.` },
   { id: 'bank-mastery', name: 'Bank Mastery', kind: 'badge', need: 2, venue: 'neighborhood', reward: 'badge-bank-bronze', desc: 'Call a bank and pot it legally in Career, Quick Rack or Cup play.' },
 ];
 

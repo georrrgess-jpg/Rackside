@@ -1,4 +1,4 @@
-import { Ball, cloneBalls, rack, spot8, nearestFree, Sim, Strike, StrikeVec, strikeVec, applyStrike, run, canPlace } from './physics';
+import { Ball, cloneBalls, rack, spot8, nearestFree, Sim, Strike, StrikeVec, strikeVecFor, applyStrike, run, canPlace } from './physics';
 import { RulesState, Side, ShotCall, Judgement, newRules, judge, judgeTimeout, cloneRules } from './rules';
 import { mixSeed } from './rng';
 import { ENGINE_VERSION, HEAD_STRING, PHY, groupOf } from './table';
@@ -135,7 +135,7 @@ export function ensureCueBall(m: MatchCore): void {
 export function beginShot(m: MatchCore, strike: Strike, call: ShotCall): PendingShot {
   const p: PendingShot = {
     strike,
-    vec: strikeVec(strike),
+    vec: strikeVecFor(m.balls, strike),
     call,
     pre: cloneBalls(m.balls),
     rules: cloneRules(m.rules),

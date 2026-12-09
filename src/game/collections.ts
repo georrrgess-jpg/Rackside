@@ -1,5 +1,5 @@
 /**
- * Shop collections (owner: Shop/Catalog): the V12 and V13 coin cosmetics grouped into themed outfits, so the
+ * Shop collections (owner: Shop/Catalog): the V12, V13 and V17 coin cosmetics grouped into themed outfits, so the
  * shop can show them as sets, with completion progress ("2 of 4 owned"). A collection is a list of item ids;
  * it adds nothing to the economy and an item belongs to at most one collection. (Item.set is a different
  * thing: the Club's pinned decor ledgers.)
@@ -7,6 +7,7 @@
 import { ITEMS, item, type Item } from './data';
 import { V12_ITEMS } from './chapters-v12';
 import { V13_SHOP_ITEMS } from './chapters-v13-items';
+import { V17_ITEMS } from './chapters-v17-items';
 
 export interface Collection {
   id: string;
@@ -19,6 +20,12 @@ export interface Collection {
 const c = (id: string, name: string, blurb: string, ids: string[]): Collection => ({ id, name, blurb, ids });
 
 export const COLLECTIONS: Collection[] = [
+  // V17 outfits (coin-bought pieces only; the level-earned V17 gear is not for sale)
+  c('indigo-tide', 'Indigo Tide', 'Water rings, a silver crane plume, hand-stitched indigo and wave-arc cloth with opal-shell balls.', ['v17-cue-tideline', 'v17-cue-crane-feather', 'v17-felt-sashiko-indigo', 'v17-felt-wave-crest', 'v17-balls-opaline-tide']),
+  c('naturalist', 'Naturalist', 'Scaled python, cut bamboo canes, tortoiseshell resin and contour-line trail maps.', ['v17-cue-rattler', 'v17-felt-bamboo-grove', 'v17-balls-tortoise-brass', 'v17-balls-topo-trail']),
+  c('gilded-age', 'Gilded Age', 'Honey amber scrollwork, a deco sunburst, a Greek key and gold-quilted balls.', ['v17-cue-honey-scroll', 'v17-cue-sunrise-deco', 'v17-felt-meander-teal', 'v17-felt-claret-herringbone', 'v17-balls-gilt-lattice']),
+  c('night-sky', 'Night Sky', 'A star chart on lapis, oil-slick watered silk and northern lights on every ball.', ['v17-cue-night-atlas', 'v17-felt-petrol-moire', 'v17-balls-aurora-veil']),
+  c('sunday-market', 'Sunday Market', 'A lilac knot, beeswax cells, poured terrazzo and pressed-vinyl balls.', ['v17-cue-heather-knot', 'v17-felt-wax-cell', 'v17-balls-terrazzo-plaza', 'v17-balls-record-shop']),
   // V13 outfits
   c('leadlight', 'Leadlight', 'Cathedral glass: a rose-window cue, indigo damask and jewel-pane balls.', ['v13-cue-rose-window', 'v13-felt-vestry-brocade', 'v13-balls-leadlight-glass']),
   c('foundry', 'Foundry', 'Steel links, charcoal scales and balls cracked with molten glow.', ['v13-cue-link-chain', 'v13-felt-cinder-scallop', 'v13-balls-magma-core']),
@@ -66,14 +73,14 @@ export function collectionProgress(col: Collection, owned: readonly string[]): P
   return { owned: have.length, total: list.length, cost, done: have.length === list.length };
 }
 
-const NEW_IDS = new Set<string>([...V12_ITEMS, ...V13_SHOP_ITEMS].map((i) => i.id));
-/** the "New" badge: the V12 catalog and the V13 outfits */
+const NEW_IDS = new Set<string>([...V12_ITEMS, ...V13_SHOP_ITEMS, ...V17_ITEMS].map((i) => i.id));
+/** the "New" badge: the V12 catalog, the V13 outfits and the V17 stock */
 export function isNewStock(it: Pick<Item, 'id'>): boolean {
   return NEW_IDS.has(it.id);
 }
-/** the V13 outfits get a fresher badge than V12 */
+/** the V17 stock gets the freshest badge (V12 and V13 are only "New") */
 export function isNewest(it: Pick<Item, 'id'>): boolean {
-  return V13_SHOP_ITEMS.some((i) => i.id === it.id);
+  return V17_ITEMS.some((i) => i.id === it.id);
 }
 
 /** every id in a collection must resolve (checked by the tests) */

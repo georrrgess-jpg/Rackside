@@ -13,8 +13,8 @@ function input(pow: number, b: number, da: number): BreakInput {
   return { x: c.x, y: c.y, ang: Math.atan2(h.y - c.y, h.x - c.x) + da, pow, a: 0, b };
 }
 const WEAK = input(0.25, 0, 0);
-const CLEAN = input(0.8, 0.6, 0.01);
-const SCRATCH = input(0.8, 0, -0.02);
+const CLEAN = input(0.8, 0.6, 0.015);
+const SCRATCH = input(0.8, 0, -0.01);
 
 function rep(over: Partial<BreakReport>): BreakReport {
   return { preset: 'centre', legal: true, scratch: false, contact: true, potted: 1, eight: false, remaining: 14, spread: 3, rails: 5, head: true, cueCentre: 5, pow: 0.8, input: { x: 176, y: 220, ang: 0, pow: 0.8, a: 0, b: 0 }, at: 1, ...over };

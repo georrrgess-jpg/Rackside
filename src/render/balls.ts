@@ -72,7 +72,7 @@ export function ballSpec(it?: Item | BallSetSpec | null): BallSetSpec {
 
 const specKey = (s: BallSetSpec) => `${s.finish}|${s.band ?? ''}|${s.edge ?? ''}|${s.pin ?? ''}|${s.spot ?? ''}|${s.cueBall ?? ''}|${s.numerals ?? ''}`;
 
-type Tex = '' | 'pearl' | 'marble' | 'crackle' | 'agate' | 'opal' | 'resin' | 'glass' | 'sunset' | 'tortoise' | 'ice' | 'speckle' | 'nebula' | 'abalone' | 'granite' | 'goldleaf' | 'etch' | 'galaxy' | 'hex' | 'pinline' | 'split' | 'glow' | 'checker' | 'carrara' | 'swirl' | 'weave' | 'camo' | 'halftone' | 'plaid' | 'stained' | 'magma' | 'zigzag' | 'tessera';
+type Tex = '' | 'pearl' | 'marble' | 'crackle' | 'agate' | 'opal' | 'resin' | 'glass' | 'sunset' | 'tortoise' | 'ice' | 'speckle' | 'nebula' | 'abalone' | 'granite' | 'goldleaf' | 'etch' | 'galaxy' | 'hex' | 'pinline' | 'split' | 'glow' | 'checker' | 'carrara' | 'swirl' | 'weave' | 'camo' | 'halftone' | 'plaid' | 'stained' | 'magma' | 'zigzag' | 'tessera' | 'terrazzo' | 'topo' | 'vinyl' | 'lattice' | 'aurora';
 
 /** Material description for one finish. Lighting terms are screen fixed; `tex` rolls with the ball. */
 interface Finish {
@@ -157,12 +157,20 @@ export const FINISHES: Record<string, Finish> = {
   magma: fin({ spec: 1.05, pow: 150, sheen: 0.18, env: 0.7, soft: 0.45, depth: 0.95, tex: 'magma', texK: 1, rim: [255, 120, 60], rimK: 0.85, specTint: [1, 0.95, 0.88] }),
   zigzag: fin({ spec: 1.3, pow: 220, env: 1, soft: 0.28, tex: 'zigzag', texK: 1, rim: [255, 210, 150], rimK: 0.5 }),
   tessera: fin({ spec: 0.7, pow: 70, sheen: 0.24, sheenPow: 8, env: 0.4, soft: 0.8, wrap: 0.46, tex: 'tessera', texK: 1 }),
+  // ---- V17 (cube-map finishes, same rules)
+  terrazzo: fin({ spec: 0.95, pow: 120, sheen: 0.2, sheenPow: 9, env: 0.6, soft: 0.5, wrap: 0.48, tex: 'terrazzo', texK: 1 }),
+  topo: fin({ spec: 0.5, pow: 40, sheen: 0.28, sheenPow: 6, env: 0.25, soft: 0.9, wrap: 0.5, tex: 'topo', texK: 1 }),
+  vinyl: fin({ spec: 1.5, pow: 330, sheen: 0.08, sheenPow: 24, fill: 0.26, env: 1.35, soft: 0.12, wrap: 0.3, depth: 0.92, tex: 'vinyl', texK: 1, rim: [190, 175, 230], rimK: 0.7 }),
+  lattice: fin({ spec: 1.2, pow: 200, sheen: 0.16, env: 0.95, soft: 0.3, tex: 'lattice', texK: 1, specTint: [1, 0.97, 0.9], rim: [240, 210, 140], rimK: 0.55 }),
+  aurora: fin({ spec: 1.4, pow: 280, env: 1.15, soft: 0.2, depth: 0.94, sat: 1.05, tex: 'aurora', texK: 1, rim: [130, 255, 220], rimK: 0.85 }),
 };
+/** the V17 finish patterns (same 8-ball and white-cap rules as V12 and V13) */
+export const V17_FINISHES = ['terrazzo', 'topo', 'vinyl', 'lattice', 'aurora'] as const;
 /** the V13 finish patterns (held to the same 8-ball and white-cap rules as V12) */
 export const V13_FINISHES = ['stained', 'magma', 'zigzag', 'tessera'] as const;
 /** the V12 finish patterns; on these the 8 ball is held near black (see buildTex) */
 export const V12_FINISHES = ['galaxy', 'hex', 'pinline', 'split', 'glow', 'checker', 'carrara', 'swirl', 'weave', 'camo', 'halftone', 'plaid'] as const;
-const V12_TEX = new Set<string>([...V12_FINISHES, ...V13_FINISHES]);
+const V12_TEX = new Set<string>([...V12_FINISHES, ...V13_FINISHES, ...V17_FINISHES]);
 
 /** truncated-icosahedron panel centres: 12 pentagons then 20 hexagons (unit vectors), built once on first use */
 let HEX_C: Float32Array | null = null;
@@ -1615,14 +1623,119 @@ export class BallPainter {
               hb -= (hb - 192) * grout * 0.5 * tk;
               break;
             }
+            case 'terrazzo': {
+              // poured stone: chips of cream, deep and bright aggregate scattered through the body
+              const cs = small ? 3.1 : 4.2;
+              const c1 = cell(qx * cs + 4, qy * cs + 9, qz * cs + 1);
+              const rad = (0.2 + 0.15 * c1.h) * (small ? 1.15 : 1);
+              const chip = 1 - smooth(rad - 0.05, rad, c1.d);
+              const ck = chip * (small ? 0.8 : 0.9) * tk;
+              if (c1.h < 0.4) {
+                cr += (255 - cr) * ck * 0.7;
+                cg += (246 - cg) * ck * 0.7;
+                cb += (228 - cb) * ck * 0.7;
+              } else if (c1.h < 0.75) {
+                cr -= cr * ck * 0.55;
+                cg -= cg * ck * 0.55;
+                cb -= cb * ck * 0.5;
+              } else {
+                cr += (cr * 0.5 + 150 - cr) * ck;
+                cg += (cg * 0.5 + 120 - cg) * ck;
+                cb += (cb * 0.5 + 80 - cb) * ck;
+              }
+              hr -= 34 * chip * tk;
+              hg -= 34 * chip * tk;
+              hb -= 30 * chip * tk;
+              break;
+            }
+            case 'topo': {
+              // contour map: closed height lines wander across the ball, every fifth one heavier
+              const e = fbm(qx * 1.7 + 3, qy * 1.7 + 1, qz * 1.7 + 6) * (small ? 9 : 14);
+              const fr = Math.abs(e - Math.round(e));
+              const heavy = Math.round(e) % 5 === 0 ? 1.5 : 1;
+              const ln = (1 - smooth(0.05 * heavy, (small ? 0.24 : 0.15) * heavy, fr)) * tk;
+              cr -= cr * 0.5 * ln;
+              cg -= cg * 0.5 * ln;
+              cb -= cb * 0.45 * ln;
+              hr -= 52 * ln;
+              hg -= 46 * ln;
+              hb -= 40 * ln;
+              break;
+            }
+            case 'vinyl': {
+              // pressed record: fine concentric grooves around each number disc, a bright ring at the label edge
+              const ac = n >= 9 ? qx : qz;
+              const a = ac < 0 ? -ac : ac;
+              const ph = Math.acos(Math.min(1, a));
+              const g = 0.5 + 0.5 * Math.sin(ph * (small ? 26 : 46));
+              const outside = smooth(0.1, 0.4, ph);
+              const gk = (small ? 0.34 : 0.26) * outside * tk;
+              cr -= cr * gk * g;
+              cg -= cg * gk * g;
+              cb -= cb * gk * g;
+              cr += (255 - cr) * 0.1 * (1 - g) * outside * tk;
+              cg += (255 - cg) * 0.1 * (1 - g) * outside * tk;
+              cb += (255 - cb) * 0.1 * (1 - g) * outside * tk;
+              const lab = Math.max(0, 1 - Math.abs(a - 0.93) / 0.035) * tk;
+              const e0 = this.edgeC ?? [255, 214, 120];
+              cr += (e0[0] - cr) * lab * 0.9;
+              cg += (e0[1] - cg) * lab * 0.9;
+              cb += (e0[2] - cb) * lab * 0.9;
+              hr -= 10 * g * outside * tk;
+              hg -= 10 * g * outside * tk;
+              hb -= 9 * g * outside * tk;
+              break;
+            }
+            case 'lattice': {
+              // quilted diamonds: gold lines on the bias, a stud at every crossing, a soft puff in each diamond
+              const nU = small ? 8 : 12;
+              const uu = (Math.atan2(qz, qx) / (2 * Math.PI) + 0.5) * nU;
+              const vv = (Math.asin(qy) / Math.PI + 0.5) * (nU / 2);
+              const f1 = ((uu + vv) % 1 + 1) % 1;
+              const f2 = ((uu - vv) % 1 + 1) % 1;
+              const d1 = Math.min(f1, 1 - f1);
+              const d2 = Math.min(f2, 1 - f2);
+              const lw = small ? 0.13 : 0.075;
+              const line = 1 - smooth(lw * 0.45, lw, Math.min(d1, d2));
+              const stud = 1 - smooth(small ? 0.1 : 0.07, small ? 0.17 : 0.12, Math.hypot(d1, d2));
+              const puff = 0.88 + 0.24 * Math.min(d1, d2) * 2;
+              const g0 = this.edgeC ?? [230, 190, 90];
+              const lk = Math.min(1, line + stud * 0.6) * 0.85 * tk;
+              cr = cr * (1 + (puff - 1) * tk) + (g0[0] - cr) * lk;
+              cg = cg * (1 + (puff - 1) * tk) + (g0[1] - cg) * lk;
+              cb = cb * (1 + (puff - 1) * tk) + (g0[2] - cb) * lk;
+              hr += (Math.min(255, g0[0] + 18) - hr) * line * 0.5 * tk;
+              hg += (Math.min(255, g0[1] + 40) - hg) * line * 0.5 * tk;
+              hb += (g0[2] + 80 - hb) * line * 0.5 * tk;
+              break;
+            }
+            case 'aurora': {
+              // northern lights: wavy curtains of teal, violet and rose glow drifting over the body colour
+              const th = Math.atan2(qz, qx);
+              const w = qy * 2.4 + 0.4 * Math.sin(3 * th + 2 * qz) + 0.25 * Math.sin(5 * qx - 2 * qy);
+              const band = smooth(0.15, 0.95, Math.sin(w * (small ? 4 : 5.5)));
+              const t = 0.5 + 0.5 * Math.sin(w * 2.2 + 1);
+              const tr = 60 + 140 * t;
+              const tg = 255 - 140 * t;
+              const tb = 205 + 50 * t;
+              const ak = band * (small ? 0.46 : 0.38) * tk;
+              cr += (tr - cr) * ak;
+              cg += (tg - cg) * ak;
+              cb += (tb - cb) * ak;
+              hr += (tr - hr) * band * 0.1 * tk;
+              hg += (tg - hg) * band * 0.1 * tk;
+              hb += (tb - hb) * band * 0.1 * tk;
+              break;
+            }
             default:
               break;
           }
-          if (n === 8 && V12_TEX.has(tex)) {
-            // the 8 ball stays clearly black under every V12 finish
-            cr = Math.min(cr, 62);
-            cg = Math.min(cg, 62);
-            cb = Math.min(cb, 66);
+          if (n === 8 && (V12_TEX.has(tex) || tex === 'tortoise' || tex === 'abalone')) {
+            // the 8 ball stays clearly black under every V12 finish (and under tortoiseshell and abalone, whose flecks run bright)
+            const cap = tex === 'tortoise' || tex === 'abalone' ? 50 : 62;
+            cr = Math.min(cr, cap);
+            cg = Math.min(cg, cap);
+            cb = Math.min(cb, cap + 4);
           }
           out[o] = clamp255(cr);
           out[o + 1] = clamp255(cg);

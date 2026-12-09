@@ -1,0 +1,56 @@
+/**
+ * V17 price scale (owner: Content). One central, pure place for the Club's prices.
+ *
+ * Every catalog file still states its price as authored ("legacy" prices). When ITEMS is assembled (game/data.ts)
+ * each coin item is raised once, in place, by `raisePrice`: a multiplier that grows with the item's shelf tier, so
+ * the cheap starter pieces stay close to where they were and the legendary pieces cost the most.
+ *
+ *   tier         legacy price   multiplier
+ *   Classic      under 400      x1.38
+ *   Rare         400 - 799      x1.45
+ *   Epic         800 - 1499     x1.52
+ *   Legendary    1500 and up    x1.60
+ *
+ * The result is rounded to the nearest 25 coins below 1,000 and the nearest 50 above. The mapping is monotone,
+ * so an item never changes shelf: the tier bands (and the cue material bands) move to `TIER_EDGE` / `CUE_EDGE`,
+ * which are the same function applied to the old band edges. Earned items (price -1) and free defaults (0) are
+ * never touched, and the V17 catalog is authored directly on the new scale (it is exempt: see PRICE_EXEMPT).
+ */
+
+/** legacy shelf bands: Rare from 400, Epic from 800, Legendary from 1500 */
+const LEGACY_EDGE = { rare: 400, epic: 800, legend: 1500 } as const;
+/** legacy cue material bands: standard from 300, premium from 600, legendary from 1000 */
+const LEGACY_CUE_EDGE = { standard: 300, premium: 600, legendary: 1000 } as const;
+
+/** the multiplier for a legacy price, by the shelf tier it sat in */
+export function raiseFactor(legacy: number): number {
+  return legacy >= LEGACY_EDGE.legend ? 1.6 : legacy >= LEGACY_EDGE.epic ? 1.52 : legacy >= LEGACY_EDGE.rare ? 1.45 : 1.38;
+}
+
+/** a legacy price on the new scale (coin items only; 0 and -1 pass through) */
+export function raisePrice(legacy: number): number {
+  if (legacy <= 0) return legacy;
+  const raw = legacy * raiseFactor(legacy);
+  const step = raw >= 1000 ? 50 : 25;
+  return Math.max(legacy + 25, Math.round(raw / step) * step);
+}
+
+/** shelf tier edges on the new scale: price >= rare is Rare, and so on */
+export const TIER_EDGE = { rare: raisePrice(LEGACY_EDGE.rare), epic: raisePrice(LEGACY_EDGE.epic), legend: raisePrice(LEGACY_EDGE.legend) } as const;
+/** cue material edges on the new scale (cueTier in render/cuemodel.ts) */
+export const CUE_EDGE = { standard: raisePrice(LEGACY_CUE_EDGE.standard), premium: raisePrice(LEGACY_CUE_EDGE.premium), legendary: raisePrice(LEGACY_CUE_EDGE.legendary) } as const;
+
+/** the shelf tier of a coin price on the new scale */
+export function tierOfPrice(price: number): 'common' | 'rare' | 'epic' | 'legend' {
+  return price >= TIER_EDGE.legend ? 'legend' : price >= TIER_EDGE.epic ? 'epic' : price >= TIER_EDGE.rare ? 'rare' : 'common';
+}
+
+/** legacy price of every item that was raised (id -> price as authored); filled by data.ts, read by tests and the docs */
+export const LEGACY_PRICE = new Map<string, number>();
+
+/** items sold at their authored price on purpose: the V17 catalog (written on the new scale). No other item is exempt. */
+export const PRICE_EXEMPT = (id: string): boolean => id.startsWith('v17-');
+
+/** the starter pieces (legacy price up to 250) must stay within reach of the first few racks: this is their new ceiling */
+export const STARTER_LEGACY_MAX = 250;
+export const STARTER_CAP = 350;

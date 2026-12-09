@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { raisePrice, tierOfPrice } from '../src/game/prices';
 import { readdirSync } from 'node:fs';
 import { LEAVE_LAYOUTS, BOARD_CARDS, ENCOUNTERS, V11_ITEMS, V11_RIVALS, V11_EARN, type Encounter, type LeaveLayout } from '../src/game/chapters-v11';
 import { ITEMS, RIVALS, VENUES, item, rival } from '../src/game/data';
@@ -408,14 +409,14 @@ describe('After Hours collection', () => {
       ['v11-felt-blue-hour', 'Blue Hour', 'felt', -1],
       ['v11-frame-house-lights', 'House Lights', 'frame', -1],
       ['v11-emblem-last-call', 'Last Call', 'emblem', -1],
-      ['v11-chalk-pocket-mint', 'Pocket Mint', 'chalk', 280],
-      ['v11-cue-corner-tape', 'Corner Tape', 'cue', 480],
-      ['v11-trim-vinyl-edge', 'Vinyl Edge', 'trim', 950],
-      ['v11-balls-midnight-ivory', 'Midnight Ivory', 'balls', 1650],
+      ['v11-chalk-pocket-mint', 'Pocket Mint', 'chalk', raisePrice(280)],
+      ['v11-cue-corner-tape', 'Corner Tape', 'cue', raisePrice(480)],
+      ['v11-trim-vinyl-edge', 'Vinyl Edge', 'trim', raisePrice(950)],
+      ['v11-balls-midnight-ivory', 'Midnight Ivory', 'balls', raisePrice(1650)],
     ]);
     for (const i of V11_ITEMS) expect(byId(i.id)).toBe(i);
-    // tier: priced items follow the shelf bands (common < 400, rare >= 400, epic >= 800, legendary >= 1500); earned ones carry the spec tier
-    const band = (p: number) => (p >= 1500 ? 'legend' : p >= 800 ? 'epic' : p >= 400 ? 'rare' : 'common');
+    // tier: priced items follow the shelf bands (V17: the legacy 400 / 800 / 1500 edges, raised with the prices; see game/prices.ts); earned ones carry the spec tier
+    const band = tierOfPrice;
     for (const i of V11_ITEMS.filter((x) => x.price > 0)) expect(i.tier ?? band(i.price), i.id).toBe(band(i.price));
     expect(V11_ITEMS.filter((i) => i.price < 0).map((i) => i.tier)).toEqual(['rare', 'epic', 'legend', 'epic']);
   });

@@ -2,11 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { VENUES, RIVALS, ITEMS, LESSONS, CUPS, GOALS, TRACKS, DECOR_SETS, LEVELS, NIGHTS, TOURS, item, rival, venue } from '../src/game/data';
 import { V8_VENUE_IDS, V8_PRICES } from '../src/game/chapters8';
+import { raisePrice, LEGACY_PRICE } from '../src/game/prices';
 import { V10_VENUE_IDS, V10_PRICES } from '../src/game/chapters10';
 import { V12_ITEMS } from '../src/game/chapters-v12';
 import { V12_RANKED_ITEMS } from '../src/game/chapters-v12-ranked';
 import { V13_ITEMS } from '../src/game/chapters-v13';
 import { V13_SHOP_ITEMS } from '../src/game/chapters-v13-items';
+import { V17_ITEMS } from '../src/game/chapters-v17-items';
 import { V12_VENUE_IDS, V12_PRICES } from '../src/game/chapters-v12-venues';
 
 const V3 = ['corner-diner', 'vinyl-room', 'ember-theater', 'aurora-club'];
@@ -16,7 +18,7 @@ const V12: readonly string[] = V12_VENUE_IDS;
 
 const ART = new Set(readdirSync('src/assets/art').filter((f) => f.endsWith('.webp')).map((f) => f.replace('.webp', '')));
 // the V12 Catalog and Ranked owners add their own items; the totals below pin the shipped base plus the V12 venues
-const OTHERS = new Set([...V12_ITEMS, ...V12_RANKED_ITEMS, ...V13_ITEMS, ...V13_SHOP_ITEMS].map((i) => i.id));
+const OTHERS = new Set([...V12_ITEMS, ...V12_RANKED_ITEMS, ...V13_ITEMS, ...V13_SHOP_ITEMS, ...V17_ITEMS].map((i) => i.id));
 const BASE = ITEMS.filter((i) => !OTHERS.has(i.id));
 const LEGACY_CUES = ['cue-house', 'cue-club-colors', 'cue-dusk-stripe', 'cue-harbor-teal', 'cue-midnight', 'cue-crown'];
 
@@ -54,7 +56,7 @@ describe('content catalog', () => {
   it('ships the World Tour additions exactly as authored', () => {
     const v8 = VENUES.filter((v) => V8.includes(v.id));
     expect(v8.length).toBe(8);
-    const byVenue = (slot: string) => ITEMS.filter((i) => i.slot === slot && V8.includes(i.venue));
+    const byVenue = (slot: string) => BASE.filter((i) => i.slot === slot && V8.includes(i.venue));
     expect(RIVALS.filter((r) => V8.includes(r.venue)).length).toBe(24);
     expect(byVenue('cue').length).toBe(48);
     expect(byVenue('balls').length).toBe(16);
@@ -69,16 +71,16 @@ describe('content catalog', () => {
       // row order: three shop cues, rival cue, cup cue, Tour cue
       const row = byVenue('cue').filter((c) => c.venue === v.id);
       expect(row.map((c) => (c.price > 0 ? 'shop' : c.earn!.kind))).toEqual(['shop', 'shop', 'shop', 'rival', 'cup', 'tour']);
-      expect(row.slice(0, 3).map((c) => c.price)).toEqual(V8_PRICES[v.id].cues);
+      expect(row.slice(0, 3).map((c) => c.price)).toEqual(V8_PRICES[v.id].cues.map(raisePrice));
       const last = rival(v.rivals[2]);
       expect(last.reward).toBe(row[3].id);
       const c = CUPS.find((x) => x.id === v.cup)!;
       expect(c.stages[c.stages.length - 1].rival).toBe(last.id);
       expect(item(c.reward!)?.earn).toEqual({ kind: 'cup', id: c.id, text: expect.any(String) });
       const balls = byVenue('balls').filter((b) => b.venue === v.id);
-      expect(balls.map((b) => (b.price > 0 ? b.price : b.earn!.kind))).toEqual([V8_PRICES[v.id].balls, 'cup']);
+      expect(balls.map((b) => (b.price > 0 ? b.price : b.earn!.kind))).toEqual([raisePrice(V8_PRICES[v.id].balls), 'cup']);
       const felts = byVenue('felt').filter((f) => f.venue === v.id);
-      expect(felts.map((f) => (f.price > 0 ? f.price : f.earn!.kind))).toEqual([V8_PRICES[v.id].felt, 'rivals']);
+      expect(felts.map((f) => (f.price > 0 ? f.price : f.earn!.kind))).toEqual([raisePrice(V8_PRICES[v.id].felt), 'rivals']);
       expect(byVenue('trim').filter((t) => t.venue === v.id).map((t) => t.earn!.kind)).toEqual(['ledger']);
       // cue finishes on a shelf are visually distinct: pattern + material + grip never repeat
       expect(new Set(row.map((c) => `${c.pattern}|${c.mat}|${c.grip}`)).size).toBe(6);
@@ -93,7 +95,7 @@ describe('content catalog', () => {
     expect(v10.length).toBe(6);
     // one venue per even level 18-28, no shared gates
     expect(v10.map((v) => LEVELS.indexOf(v.xp) + 1)).toEqual([18, 20, 22, 24, 26, 28]);
-    const byVenue = (slot: string) => ITEMS.filter((i) => i.slot === slot && V10.includes(i.venue));
+    const byVenue = (slot: string) => BASE.filter((i) => i.slot === slot && V10.includes(i.venue));
     expect(RIVALS.filter((r) => V10.includes(r.venue)).length).toBe(18);
     expect(byVenue('cue').length).toBe(36);
     expect(byVenue('balls').length).toBe(12);
@@ -104,16 +106,16 @@ describe('content catalog', () => {
     for (const v of v10) {
       const row = byVenue('cue').filter((c) => c.venue === v.id);
       expect(row.map((c) => (c.price > 0 ? 'shop' : c.earn!.kind))).toEqual(['shop', 'shop', 'shop', 'rival', 'cup', 'tour']);
-      expect(row.slice(0, 3).map((c) => c.price)).toEqual(V10_PRICES[v.id].cues);
+      expect(row.slice(0, 3).map((c) => c.price)).toEqual(V10_PRICES[v.id].cues.map(raisePrice));
       const last = rival(v.rivals[2]);
       expect(last.reward).toBe(row[3].id);
       const c = CUPS.find((x) => x.id === v.cup)!;
       expect(c.stages[c.stages.length - 1].rival).toBe(last.id);
       expect(item(c.reward!)?.earn).toEqual({ kind: 'cup', id: c.id, text: expect.any(String) });
       const balls = byVenue('balls').filter((b) => b.venue === v.id);
-      expect(balls.map((b) => (b.price > 0 ? b.price : b.earn!.kind))).toEqual([V10_PRICES[v.id].balls, 'cup']);
+      expect(balls.map((b) => (b.price > 0 ? b.price : b.earn!.kind))).toEqual([raisePrice(V10_PRICES[v.id].balls), 'cup']);
       const felts = byVenue('felt').filter((f) => f.venue === v.id);
-      expect(felts.map((f) => (f.price > 0 ? f.price : f.earn!.kind))).toEqual([V10_PRICES[v.id].felt, 'rivals']);
+      expect(felts.map((f) => (f.price > 0 ? f.price : f.earn!.kind))).toEqual([raisePrice(V10_PRICES[v.id].felt), 'rivals']);
       expect(byVenue('trim').filter((t) => t.venue === v.id).map((t) => t.earn!.kind)).toEqual(['ledger']);
       expect(new Set(row.map((c) => `${c.pattern}|${c.mat}|${c.grip}`)).size).toBe(6);
     }
@@ -123,7 +125,7 @@ describe('content catalog', () => {
     expect(v12.length).toBe(4);
     // one venue per odd level 31-37, no shared gates
     expect(v12.map((v) => LEVELS.indexOf(v.xp) + 1)).toEqual([31, 33, 35, 37]);
-    const byVenue = (slot: string) => ITEMS.filter((i) => i.slot === slot && V12.includes(i.venue));
+    const byVenue = (slot: string) => BASE.filter((i) => i.slot === slot && V12.includes(i.venue));
     expect(RIVALS.filter((r) => V12.includes(r.venue)).length).toBe(12);
     expect(byVenue('cue').length).toBe(24);
     expect(byVenue('balls').length).toBe(8);
@@ -134,24 +136,26 @@ describe('content catalog', () => {
     for (const v of v12) {
       const row = byVenue('cue').filter((c) => c.venue === v.id);
       expect(row.map((c) => (c.price > 0 ? 'shop' : c.earn!.kind))).toEqual(['shop', 'shop', 'shop', 'rival', 'cup', 'tour']);
-      expect(row.slice(0, 3).map((c) => c.price)).toEqual(V12_PRICES[v.id].cues);
+      expect(row.slice(0, 3).map((c) => c.price)).toEqual(V12_PRICES[v.id].cues.map(raisePrice));
       const last = rival(v.rivals[2]);
       expect(last.reward).toBe(row[3].id);
       const c = CUPS.find((x) => x.id === v.cup)!;
       expect(c.stages[c.stages.length - 1].rival).toBe(last.id);
       expect(item(c.reward!)?.earn).toEqual({ kind: 'cup', id: c.id, text: expect.any(String) });
       const balls = byVenue('balls').filter((b) => b.venue === v.id);
-      expect(balls.map((b) => (b.price > 0 ? b.price : b.earn!.kind))).toEqual([V12_PRICES[v.id].balls, 'cup']);
+      expect(balls.map((b) => (b.price > 0 ? b.price : b.earn!.kind))).toEqual([raisePrice(V12_PRICES[v.id].balls), 'cup']);
       const felts = byVenue('felt').filter((f) => f.venue === v.id);
-      expect(felts.map((f) => (f.price > 0 ? f.price : f.earn!.kind))).toEqual([V12_PRICES[v.id].felt, 'rivals']);
+      expect(felts.map((f) => (f.price > 0 ? f.price : f.earn!.kind))).toEqual([raisePrice(V12_PRICES[v.id].felt), 'rivals']);
       expect(byVenue('trim').filter((t) => t.venue === v.id).map((t) => t.earn!.kind)).toEqual(['ledger']);
       expect(new Set(row.map((c) => `${c.pattern}|${c.mat}|${c.grip}`)).size).toBe(6);
     }
   });
   it('keeps legacy content and prices intact', () => {
-    expect(item('cue-club-colors')!.price).toBe(200);
-    expect(item('trophy-shelf')!.price).toBe(300);
-    expect(item('brass-ferrule')!.price).toBe(240);
+    // V17: authored prices are raised once by game/prices.ts (the legacy values are kept in LEGACY_PRICE)
+    expect(LEGACY_PRICE.get('cue-club-colors')).toBe(200);
+    expect(LEGACY_PRICE.get('trophy-shelf')).toBe(300);
+    expect(LEGACY_PRICE.get('brass-ferrule')).toBe(240);
+    expect([item('cue-club-colors')!.price, item('trophy-shelf')!.price, item('brass-ferrule')!.price]).toEqual([275, 425, 325]);
     expect(VENUES.filter((v) => ['neighborhood', 'rooftop', 'harbor', 'championship'].includes(v.id)).map((v) => [v.id, v.xp])).toEqual([['neighborhood', 0], ['rooftop', 160], ['harbor', 420], ['championship', 900]]);
     for (const id of ['mia', 'jay', 'noor', 'dex', 'ines', 'vale', 'rook']) expect(rival(id).id).toBe(id);
   });
@@ -207,7 +211,7 @@ describe('content catalog', () => {
       expect(v.cup).toBeTruthy();
       expect(LESSONS.filter((l) => l.venue === v.id).length).toBeGreaterThanOrEqual(2);
       if (!V3.includes(v.id) && !V8.includes(v.id) && !V10.includes(v.id) && !V12.includes(v.id)) expect(v.decor).toBeTruthy();
-      expect(ITEMS.filter((i) => i.slot === 'cue' && i.venue === v.id && i.price > 0).length).toBe(3);
+      expect(BASE.filter((i) => i.slot === 'cue' && i.venue === v.id && i.price > 0).length).toBe(3);
     }
   });
   it('rival profiles are distinct', () => {

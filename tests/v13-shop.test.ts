@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { ITEMS, VENUES, item, type Item } from '../src/game/data';
 import { V13_SHOP_ITEMS, V13_CUES, V13_FELTS, V13_BALLS } from '../src/game/chapters-v13-items';
+import { V17_ITEMS } from '../src/game/chapters-v17-items';
 import { V12_ITEMS } from '../src/game/chapters-v12';
 import { COLLECTIONS, collectionOf, collectionItems, collectionProgress, isNewStock, isNewest } from '../src/game/collections';
 import { BALL_COLORS, BallPainter, FINISHES, V13_FINISHES, ballSpec } from '../src/render/balls';
@@ -222,11 +223,13 @@ describe('Shop collections', () => {
     expect(p.cost).toBe(list.slice(1).reduce((a, i) => a + i.price, 0));
     expect(collectionProgress(col, list.map((i) => i.id))).toMatchObject({ done: true, cost: 0 });
   });
-  it('marks V12 and V13 stock as new, V13 as the newest', () => {
+  it('marks V12, V13 and V17 stock as new, V17 as the newest', () => {
     for (const i of V12_ITEMS) expect(isNewStock(i), i.id).toBe(true);
-    for (const i of V13_SHOP_ITEMS) expect(isNewest(i), i.id).toBe(true);
+    for (const i of V13_SHOP_ITEMS) expect(isNewStock(i), i.id).toBe(true);
+    for (const i of V17_ITEMS) expect(isNewest(i), i.id).toBe(true);
     expect(isNewStock(item('cue-house')!)).toBe(false);
     expect(isNewest(V12_ITEMS[0])).toBe(false);
+    expect(isNewest(V13_SHOP_ITEMS[0])).toBe(false);
   });
 });
 

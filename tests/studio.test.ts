@@ -46,7 +46,7 @@ describe('Collection Studio: search and filters', () => {
     expect(cupBalls.every((i) => i.earn?.kind === 'cup')).toBe(true);
     const maple = filterItems(s, F({ venue: 'maple-rec', src: 'shop' }));
     expect(maple.every((i) => i.venue === 'maple-rec' && i.price > 0)).toBe(true);
-    expect(maple.length).toBe(5);
+    expect(maple.length).toBe(6); // 5 + V17 Tideline
     const owned = filterItems(s, F({ own: 'owned' }))
       .map((i) => i.id)
       .sort();

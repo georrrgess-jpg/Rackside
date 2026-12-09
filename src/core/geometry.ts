@@ -23,7 +23,7 @@ export function castCue(balls: Ball[], x: number, y: number, dx: number, dy: num
     const t = rayCircle(x, y, dx, dy, b.x, b.y, 2 * R);
     if (t >= 0 && t < best.t) best = { kind: 'ball', t, x: x + dx * t, y: y + dy * t, ball: b.n, nx: 0, ny: 0 };
   }
-  const rail = castRail(x, y, dx, dy);
+  const rail = castWall(x, y, dx, dy);
   if (rail.t < best.t) best = rail;
   return best;
 }
@@ -42,6 +42,11 @@ export function rayCircle(x: number, y: number, dx: number, dy: number, cx: numb
 
 /** Cast against the ball-centre limits of the six rails; reports pocket mouths separately. */
 export function castRail(x: number, y: number, dx: number, dy: number): RayHit {
+  return castPlanes(x, y, dx, dy);
+}
+
+/** Straight cushions only: the ball-centre limits of the six rails, with a rough pocket-mouth flag. */
+function castPlanes(x: number, y: number, dx: number, dy: number): RayHit {
   let tBest = 1e9;
   let nx = 0;
   let ny = 0;
@@ -82,6 +87,61 @@ export function castRail(x: number, y: number, dx: number, dy: number): RayHit {
   if ((hx < PHY.CM + 4 || hx > W - PHY.CM - 4) && (hy < PHY.CM + 4 || hy > H - PHY.CM - 4)) pocket = true;
   if (Math.abs(hx - W / 2) < PHY.SM - 6 && (hy <= R + 0.01 || hy >= H - R - 0.01)) pocket = true;
   return { kind: pocket ? 'pocket' : 'rail', t: tBest, x: hx, y: hy, ball: -1, nx, ny };
+}
+
+/**
+ * Where the cue ball's centre first meets the real cushions and jaws, or the mouth of a pocket, travelling from
+ * (x,y) along the unit vector (dx,dy). Far from the pockets this is the straight-rail limit; near them it follows
+ * the simulator's own test (centre within R of a cushion segment, jaws included) so the guide shows the bounce
+ * the simulator will give, with the true (possibly diagonal) normal, and 'pocket' only when the ball falls in.
+ */
+export function castWall(x: number, y: number, dx: number, dy: number): RayHit {
+  const plane = castPlanes(x, y, dx, dy);
+  let near = false;
+  for (const P of POCKETS) if ((plane.x - P.mx) ** 2 + (plane.y - P.my) ** 2 < 75 * 75) near = true;
+  if (!near) {
+    plane.kind = 'rail';
+    return plane;
+  }
+  let tw = 1e9;
+  let wnx = 0;
+  let wny = 0;
+  const consider = (t: number, nx: number, ny: number) => {
+    if (t >= 0 && t < tw) {
+      tw = t;
+      wnx = nx;
+      wny = ny;
+    }
+  };
+  for (const s of SEGMENTS) {
+    // the face: the segment pushed R along its inward normal
+    const dn = dx * s.nx + dy * s.ny;
+    if (dn < -1e-9) {
+      const t = (R - ((x - s.ax) * s.nx + (y - s.ay) * s.ny)) / dn;
+      if (t >= 0) {
+        const ex = s.bx - s.ax;
+        const ey = s.by - s.ay;
+        const u = ((x + dx * t - s.ax) * ex + (y + dy * t - s.ay) * ey) / (ex * ex + ey * ey);
+        if (u >= 0 && u <= 1) consider(t, s.nx, s.ny);
+      }
+    }
+    // the rounded ends
+    for (let e = 0; e < 2; e++) {
+      const cx = e ? s.bx : s.ax;
+      const cy = e ? s.by : s.ay;
+      const t = rayCircle(x, y, dx, dy, cx, cy, R);
+      if (t > 0) consider(t, (x + dx * t - cx) / R, (y + dy * t - cy) / R);
+    }
+  }
+  // a pocket takes the ball when its centre gets inside the pocket circle
+  let tp = 1e9;
+  for (const P of POCKETS) {
+    const t = rayCircle(x, y, dx, dy, P.x, P.y, P.r);
+    if (t >= 0 && t < tp) tp = t;
+  }
+  if (tp < tw) return { kind: 'pocket', t: tp, x: x + dx * tp, y: y + dy * tp, ball: -1, nx: 0, ny: 0 };
+  if (tw >= 1e9) return plane;
+  return { kind: 'rail', t: tw, x: x + dx * tw, y: y + dy * tw, ball: -1, nx: wnx, ny: wny };
 }
 
 /** Is the straight path of a ball centre from A to B clear of other balls (excluding ids)? */
@@ -154,14 +214,10 @@ export function guideGeometry(balls: Ball[], ang: number, follow: number): Guide
     const oh = castCue(balls, ob.x, ob.y, nx, ny, ob.n);
     g.oLen = oh.kind === 'none' ? 0 : oh.t;
   } else if (hit.kind === 'rail') {
-    // mirror reflection; the simulator adds throw from speed and english
-    if (hit.nx !== 0) {
-      g.rx = -dx;
-      g.ry = dy;
-    } else {
-      g.rx = dx;
-      g.ry = -dy;
-    }
+    // mirror reflection off the real cushion normal (jaws are diagonal); the simulator adds throw from speed and english
+    const dn = dx * hit.nx + dy * hit.ny;
+    g.rx = dx - 2 * dn * hit.nx;
+    g.ry = dy - 2 * dn * hit.ny;
   }
   return g;
 }

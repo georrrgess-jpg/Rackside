@@ -9,6 +9,7 @@ function ballChip(n: number, done = false): string {
   return `<span class="ballchip${done ? ' done' : ''}" style="--bc:${c};background:${bgc}" role="img" aria-label="Target ball ${n}${done ? ', cleared' : ''}"><b>${n}</b></span>`;
 }
 const TRACK_ICON: Record<string, string> = { banks: 'bank', 'clean-run': 'run', safety: 'shield', escape: 'escape', combo: 'combo', closeout: 'eight' };
+import { cardArt } from './cardart';
 import { goalView, isVenueOpen, nextVenue, currentTarget, suggestedGoal, levelInfo, venueLedger, trackValue, trackTier, TIER_NAMES, recommendation, openVenues, masteryInfo, masteryStars } from '../game/economy';
 import type { SaveData, ResultSummary } from '../game/save';
 import { art, bg, toBlobUrl } from '../art';
@@ -22,7 +23,7 @@ import { DAILY, chestReady, chestCoins, questText } from '../game/daily';
 import { weeklyView, streakDots, chestDrop } from '../game/v12-quests';
 import { CHEST_TIER } from '../game/chapters-v13';
 import { QDEFS, QCOLOR, TIER_COL, qIcon, chestSvg, flameSvg, type QTier } from './quest-icons';
-import { bakeTable, weaveTile } from '../render/table';
+import { bakeTable, weaveTile, TRIM_FINISHES } from '../render/table';
 import './flow.css';
 import './home.css';
 import { nextObjective } from '../game/story';
@@ -567,7 +568,18 @@ export function inputQuiet(ms = 500): boolean {
 /** the same baked material the table uses, so preview and play match */
 function bakeTrimCanvas(it: Item): HTMLCanvasElement {
   const c = it.colors!;
-  return bakeTable(0.5, { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia, sight: it.sight, cap: it.cap } });
+  // V17 finishes (burl, zebra, carbon, brushed, inlay, marble) are a material, which a thin rail on a whole-table
+  // thumbnail cannot show: they are baked a little larger and cropped to one corner (pocket, cap, sights, both rails)
+  const close = !!it.pattern && (TRIM_FINISHES as readonly string[]).includes(it.pattern);
+  const cv = bakeTable(close ? 0.8 : 0.5, { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia, sight: it.sight, cap: it.cap, finish: it.pattern } });
+  if (!close) return cv;
+  const w = Math.round(cv.width * 0.4);
+  const h = Math.round((w * 1.05) / 2);
+  const o = document.createElement('canvas');
+  o.width = w;
+  o.height = h;
+  o.getContext('2d')!.drawImage(cv, 0, 0, w, h, 0, 0, w, h);
+  return o;
 }
 /**
  * Baking a trim preview (a table render plus a PNG encode) used to run inside the Club/Shop render, a
@@ -645,6 +657,8 @@ function cardSwatch(it: Item): string {
   const a = c.a ?? '#c9bde6';
   const b = c.b ?? '#2e214b';
   const hi = c.c ?? '#fff2d8';
+  const art = cardArt(it.slot, it.pattern, a, b, hi, it.id);
+  if (art) return `<span class="card-sw ${it.slot} art" role="img" aria-label="${esc(it.name)} ${it.slot === 'emblem' ? 'emblem' : 'card frame'}">${art}</span>`;
   return it.slot === 'emblem'
     ? `<span class="card-sw emblem" style="--a:${a};--b:${b};--c:${hi}" role="img" aria-label="${esc(it.name)} emblem"><i></i></span>`
     : `<span class="card-sw frame" style="--a:${a};--b:${b};--c:${hi}" role="img" aria-label="${esc(it.name)} card frame"><i></i></span>`;
@@ -1047,7 +1061,8 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
   if (r.kind === 'night') primary = `<button class="btn btn-primary" data-act="again">${icon('retry')}Play again</button>`;
   if (r.kind === 'lesson') primary = r.outcome === 'cleared' ? `<button class="btn btn-primary" data-act="next-lesson">${icon('play')}Next drill</button>` : `<button class="btn btn-primary" data-act="again">${icon('retry')}Retry</button>`;
   if (!featureAct && !s.pin && suggestedGoal(s) && r.kind === 'rack') featureAct = `<button class="btn btn-secondary" data-act="pin:${suggestedGoal(s)}" aria-label="Pin goal: ${esc(goal(suggestedGoal(s)!)!.name)}. Home tracks it">${icon('target')}Set goal: ${esc(goal(suggestedGoal(s)!)!.name)}</button>`;
-  if (!featureAct && s.coins >= 200 && !s.owned.includes('cue-club-colors')) featureAct = `<button class="btn btn-secondary" data-act="buy-equip:cue-club-colors">Buy Club Colors cue · 200</button>`;
+  const clubPrice = item('cue-club-colors')?.price ?? 200;
+  if (!featureAct && s.coins >= clubPrice && !s.owned.includes('cue-club-colors')) featureAct = `<button class="btn btn-secondary" data-act="buy-equip:cue-club-colors">Buy Club Colors cue · ${clubPrice}</button>`;
   // headline: calm and specific (the table already shouted RACK WON)
   const head = r.kind === 'rack' ? (r.outcome === 'win' ? 'Victory' : r.outcome === 'conceded' ? 'Rack conceded' : 'Good game') : r.title;
   const progress = details.length

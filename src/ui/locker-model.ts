@@ -9,6 +9,7 @@
 import { ITEMS, VENUES, item, type Item } from '../game/data';
 import type { SaveData } from '../game/save';
 import { isVenueOpen } from '../game/economy';
+import { tierOfPrice } from '../game/prices';
 
 export type LockerGroupId = 'cue' | 'balls' | 'felt' | 'trim' | 'card' | 'room' | 'extras';
 export interface LockerGroup {
@@ -52,12 +53,12 @@ export const TIER_LABEL: Record<TierKey, string> = { legend: 'Legendary', epic: 
 
 /**
  * Which Locker section an item sits in. Rewards (never sold) are Earned; sold items use the Shop's tier
- * (explicit `tier`, else by price: rare from 400, epic from 800, legendary from 1500); free starters are Classic.
+ * (explicit `tier`, else by price: see TIER_EDGE in game/prices.ts); free starters are Classic.
  */
 export function lockerTier(it: Item): TierKey {
   if (it.price <= 0) return it.earn ? 'earned' : 'common';
   if (it.tier) return it.tier;
-  return it.price >= 1500 ? 'legend' : it.price >= 800 ? 'epic' : it.price >= 400 ? 'rare' : 'common';
+  return tierOfPrice(it.price);
 }
 
 // ---------------------------------------------------------------- sections

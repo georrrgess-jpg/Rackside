@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { raisePrice } from '../src/game/prices';
 import { newSave, repair, SaveData, LiveMatch } from '../src/game/save';
 import { settleNight, settleRack, settleLesson, buy, equip, grantEarned, nightOpen } from '../src/game/economy';
 import { NIGHTS, VENUES, ITEMS, encounterLesson, lessonSteps, item, venue } from '../src/game/data';
@@ -115,7 +116,7 @@ describe('v3 earned items and trim', () => {
     expect(r.ok).toBe(true);
     if (r.ok) s = equip(r.save, 'trim-satin-cherry');
     expect(s.equipped.trim).toBe('trim-satin-cherry');
-    expect(s.coins).toBe(175);
+    expect(s.coins).toBe(400 - raisePrice(225)); // 300 on the V17 scale
     expect(buy(s, 'trim-copper-dot').ok).toBe(false);
   });
   it('Copperline comes from beating all three Corner Diner rivals, Copper Corner from Dani', () => {

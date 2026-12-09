@@ -3,6 +3,7 @@ import { ITEMS, VENUES, item, type Item } from '../src/game/data';
 import { V12_ITEMS, V12_CUES, V12_FELTS, V12_BALLS } from '../src/game/chapters-v12';
 import { BALL_COLORS, BallPainter, FINISHES, V12_FINISHES, ballSpec } from '../src/render/balls';
 import { WEAVES } from '../src/render/table';
+import { tierOfPrice } from '../src/game/prices';
 import { CUE_PATTERNS, V12_CUE_PATTERNS, V12_CUE_MATS, V12_CUE_GRIPS, cueMarkup, cueTier, cueBuildOf } from '../src/render/cuemodel';
 import { swatch } from '../src/ui/screens';
 import { tierOf } from '../src/features/shop';
@@ -41,7 +42,7 @@ const all = ITEMS;
 const sets = all.filter((i) => i.slot === 'balls');
 const felts = all.filter((i) => i.slot === 'felt');
 const cues = all.filter((i) => i.slot === 'cue');
-const old = (i: Item) => !i.id.startsWith('v12-') && !i.id.startsWith('v13-');
+const old = (i: Item) => !i.id.startsWith('v12-') && !i.id.startsWith('v13-') && !i.id.startsWith('v17-');
 
 describe('V12 catalog: ids, slots, tiers', () => {
   it('ships 16 cues, 12 felts and 12 ball sets with stable v12- ids', () => {
@@ -79,7 +80,7 @@ describe('V12 catalog: ids, slots, tiers', () => {
     }
     for (const i of V12_ITEMS) {
       const p = i.price;
-      expect(tierOf(i), i.id).toBe(p >= 1500 ? 'legend' : p >= 800 ? 'epic' : p >= 400 ? 'rare' : 'common');
+      expect(tierOf(i), i.id).toBe(tierOfPrice(p));
     }
     // sorted cheapest to dearest inside each slot, so shelves read as a ladder
     for (const list of [V12_CUES, V12_FELTS, V12_BALLS]) expect(list.map((i) => i.price)).toEqual([...list.map((i) => i.price)].sort((a, b) => a - b));

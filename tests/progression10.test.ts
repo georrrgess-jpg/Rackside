@@ -1,4 +1,5 @@
 /** V10 "Pro Finish": level curve 18-30 (V12 extends it to 38), level rewards, Club Mastery, new venues, slots and saves. */
+import { raisePrice } from '../src/game/prices';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { newSave, repair, LOADOUT_SLOTS, type LiveMatch, type SaveData, type Mode } from '../src/game/save';
@@ -10,6 +11,7 @@ import { V12_ITEMS } from '../src/game/chapters-v12';
 import { V12_RANKED_ITEMS } from '../src/game/chapters-v12-ranked';
 import { V13_ITEMS } from '../src/game/chapters-v13';
 import { V13_SHOP_ITEMS } from '../src/game/chapters-v13-items';
+import { V17_ITEMS } from '../src/game/chapters-v17-items';
 import { V12_LEVELS } from '../src/game/chapters-v12-venues';
 import { newRack, type RackResult } from '../src/core/match';
 import { pendingArrivals } from '../src/features/arrival';
@@ -264,18 +266,18 @@ describe('V10 cue looks', () => {
   });
   it('effective cue looks are unique across the whole catalogue', () => {
     const cues = ITEMS.filter((i) => i.slot === 'cue');
-    expect(cues.filter((c) => !V12_ITEMS.includes(c) && !V12_RANKED_ITEMS.includes(c) && !V13_ITEMS.includes(c) && !V13_SHOP_ITEMS.includes(c)).length).toBe(175); // V10 content + the 24 V12 venue finishes
+    expect(cues.filter((c) => !V12_ITEMS.includes(c) && !V12_RANKED_ITEMS.includes(c) && !V13_ITEMS.includes(c) && !V13_SHOP_ITEMS.includes(c) && !V17_ITEMS.includes(c)).length).toBe(175); // V10 content + the 24 V12 venue finishes
     for (const c of cues) expect(c.mat && c.grip, `${c.id} has an explicit material and grip`).toBeTruthy();
     const keys = cues.map((c) => `${c.pattern ?? 'plain'}|${c.mat}|${c.grip}|${c.shaft ?? 'maple'}|${c.points ?? 0}`);
     expect(new Set(keys).size).toBe(cues.length);
   });
-  it('remastered legacy cues match their names; IDs and prices are untouched', () => {
-    expect(item('cue-midnight')).toMatchObject({ mat: 'ebony', price: 600 });
-    expect(item('cue-halo-silver')).toMatchObject({ mat: 'metal', price: 1050 });
+  it('remastered legacy cues match their names; IDs are untouched and prices are the legacy ones on the V17 scale', () => {
+    expect(item('cue-midnight')).toMatchObject({ mat: 'ebony', price: raisePrice(600) });
+    expect(item('cue-halo-silver')).toMatchObject({ mat: 'metal', price: raisePrice(1050) });
     expect(item('cue-glasswing')).toMatchObject({ mat: 'glass', price: -1 });
     expect(item('cue-signal-brass')).toMatchObject({ mat: 'metal', grip: 'rope' });
-    expect(item('cue-walnut-groove')).toMatchObject({ mat: 'walnut', price: 400 });
-    expect(item('cue-crown')).toMatchObject({ mat: 'walnut', points: 6, price: 800 });
+    expect(item('cue-walnut-groove')).toMatchObject({ mat: 'walnut', price: raisePrice(400) });
+    expect(item('cue-crown')).toMatchObject({ mat: 'walnut', points: 6, price: raisePrice(800) });
   });
 });
 

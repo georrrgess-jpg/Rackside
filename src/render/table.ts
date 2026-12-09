@@ -9,7 +9,7 @@ export interface TableLook {
   feltDark: string;
   brass: boolean;
   /** Table Trim: outer rail material and small accents only (cloth, cushions and pockets never change) */
-  trim?: { wood: string; wood2: string; metal: string; dia: string; sight?: string; cap?: string } | null;
+  trim?: { wood: string; wood2: string; metal: string; dia: string; sight?: string; cap?: string; finish?: string } | null;
   /** cloth weave texture (plain, twill, herringbone, fine, wool; V10 baize, tweed, speed; V12 see WEAVES); presentation only */
   weave?: string;
   /** equipped ball set (render spec) and Table Clarity; read by the scene, not baked into the table */
@@ -66,17 +66,19 @@ function clothNoise(): HTMLCanvasElement {
 }
 
 /** every cloth weave the table can draw; V12 adds check .. moire (large-scale motifs, still under ~8% alpha) */
-export const WEAVES = ['plain', 'twill', 'herringbone', 'fine', 'wool', 'baize', 'tweed', 'speed', 'check', 'pinstripe', 'cord', 'houndstooth', 'argyle', 'basket', 'chevron', 'tartan', 'quilt', 'denim', 'velour', 'moire', 'brocade', 'scallop', 'seersucker', 'trellis'] as const;
+export const WEAVES = ['plain', 'twill', 'herringbone', 'fine', 'wool', 'baize', 'tweed', 'speed', 'check', 'pinstripe', 'cord', 'houndstooth', 'argyle', 'basket', 'chevron', 'tartan', 'quilt', 'denim', 'velour', 'moire', 'brocade', 'scallop', 'seersucker', 'trellis', 'seigaiha', 'honeycomb', 'meander', 'sashiko', 'bamboo'] as const;
+/** the V17 weaves: seigaiha (wave arcs), honeycomb (wax cells), meander (Greek key), sashiko (running stitch), bamboo (cut canes) */
+export const V17_WEAVES = ['seigaiha', 'honeycomb', 'meander', 'sashiko', 'bamboo'] as const;
 /** the V13 weaves: brocade (damask medallions), scallop (overlapping arcs), seersucker (puckered stripes), trellis (woven slats) */
 export const V13_WEAVES = ['brocade', 'scallop', 'seersucker', 'trellis'] as const;
 /** V12 tile sizes (px); the rest keep the V10 rule below */
-const V12_TILE: Record<string, number> = { check: 32, pinstripe: 32, cord: 32, houndstooth: 32, argyle: 32, basket: 32, chevron: 32, tartan: 96, quilt: 48, denim: 32, velour: 64, moire: 128, brocade: 64, scallop: 32, seersucker: 32, trellis: 48 };
+const V12_TILE: Record<string, number> = { check: 32, pinstripe: 32, cord: 32, houndstooth: 32, argyle: 32, basket: 32, chevron: 32, tartan: 96, quilt: 48, denim: 32, velour: 64, moire: 128, brocade: 64, scallop: 32, seersucker: 32, trellis: 48, seigaiha: 32, honeycomb: 84, meander: 24, sashiko: 32, bamboo: 32 };
 /** V12 and V13 motifs are drawn at 2 texels per device pixel step so the pattern reads on a phone (older weaves stay 1:1) */
 const MOTIF_ZOOM = 2;
 /** tartan bands along one axis: a wide dark band, a hair line, a mid band, a second hair line */
 const tartanBand = (t: number): number => (t < 20 ? -0.55 : t < 26 ? 0 : t < 28 ? 0.8 : t < 46 ? 0 : t < 56 ? -0.3 : t < 58 ? 0.7 : 0);
 /** V12 tile strengths (alpha out of 255); every one stays under ~8% so guides, balls and pockets read the same */
-const WEAVE_A: Record<string, number> = { check: 20, pinstripe: 22, cord: 17, houndstooth: 20, argyle: 20, basket: 17, chevron: 18, tartan: 20, quilt: 20, denim: 17, velour: 13, moire: 15, brocade: 22, scallop: 21, seersucker: 20, trellis: 21 };
+const WEAVE_A: Record<string, number> = { check: 20, pinstripe: 22, cord: 17, houndstooth: 20, argyle: 20, basket: 17, chevron: 18, tartan: 20, quilt: 20, denim: 17, velour: 13, moire: 15, brocade: 22, scallop: 21, seersucker: 20, trellis: 21, seigaiha: 20, honeycomb: 19, meander: 20, sashiko: 19, bamboo: 20 };
 const weaveTiles = new Map<string, HTMLCanvasElement>();
 /**
  * A restrained weave over the felt colour, one texel per device pixel. Light and dark threads only
@@ -237,6 +239,71 @@ export function weaveTile(weave: string): HTMLCanvasElement | null {
           if (b === 8 || b === 9) v = -0.85;
           break;
         }
+        case 'seigaiha': {
+          // blue ocean waves: rows of overlapping scale arcs, each a few concentric rings, the lower row lying on top
+          const j0 = Math.floor(y / 8);
+          v = 0;
+          for (let j = j0 + 2; j >= j0; j--) {
+            const off = (j & 1) * 8;
+            const i = Math.round((x - off) / 16);
+            const d = Math.hypot(x - (i * 16 + off), y - j * 8);
+            if (d < 16) {
+              v = d > 14.2 ? -0.9 : Math.floor(d / 3.6) % 2 ? 0.5 : -0.12;
+              break;
+            }
+          }
+          break;
+        }
+        case 'honeycomb': {
+          // wax cells: a hexagonal lattice with dark walls, each cell lit from the upper left
+          let d1 = 99;
+          let d2 = 99;
+          let lx = 0;
+          let ly = 0;
+          // only the cells within 14 px can be nearest: visit those (the lattice wraps over -1..7 by -1..4)
+          for (let k = 0; k < 2; k++)
+            for (let j = Math.max(-1, Math.ceil((y - 14 - k * 10.5) / 21)); j <= Math.min(4, Math.floor((y + 14 - k * 10.5) / 21)); j++)
+              for (let i = Math.max(-1, Math.ceil((x - 14 - k * 6) / 12)); i <= Math.min(7, Math.floor((x + 14 - k * 6) / 12)); i++) {
+                const cx = i * 12 + k * 6;
+                const cy = j * 21 + k * 10.5;
+                const d = Math.hypot(x - cx, (y - cy) * 1.1);
+                if (d < d1) {
+                  d2 = d1;
+                  d1 = d;
+                  lx = x - cx;
+                  ly = y - cy;
+                } else if (d < d2) d2 = d;
+              }
+          const e = d2 - d1;
+          v = e < 1.3 ? -0.9 : e < 2.4 ? 0.55 : 0.34 - d1 / 22 - (lx + ly) * 0.012;
+          break;
+        }
+        case 'meander': {
+          // Greek key: a square-spiral fret in 3 px steps, with a shadow trailing each stroke
+          const KEY = ['11111110', '10000010', '10111010', '10100010', '10101110', '10100000', '10111111', '00000000'];
+          const bit = (a: number, b: number) => KEY[(((b / 3) | 0) + 8) % 8][(((a / 3) | 0) + 8) % 8] === '1';
+          v = bit(x, y) ? 0.85 : bit(x - 2, y - 2) ? -0.75 : 0;
+          break;
+        }
+        case 'sashiko': {
+          // hand stitching: dashed lines in a grid with a small cross stitch in every square, over a slubbed ground
+          const gx = x % 16;
+          const gy = y % 16;
+          const dashX = y % 6 < 4;
+          const dashY = x % 6 < 4;
+          const cross = Math.abs(gx - 8) + Math.abs(gy - 8) < 2 || (Math.abs(gx - gy) < 1 && gx > 5 && gx < 11) || (Math.abs(gx + gy - 16) < 1 && gx > 5 && gx < 11);
+          v = (gx === 0 && dashX) || (gy === 0 && dashY) ? 0.9 : cross ? 0.7 : (gx === 1 && dashX) || (gy === 1 && dashY) ? -0.5 : (r() - 0.5) * 0.3 + (((x >> 1) + (y >> 1)) % 2 ? 0.05 : -0.05);
+          break;
+        }
+        case 'bamboo': {
+          // cut canes lying along the table: round, lit shoulders, dark joins between canes and a node ring on each
+          const yy = y % 16;
+          const nx = (x + (y >> 4) * 16) % 32;
+          v = yy >= 13 ? -0.85 : yy === 12 ? -0.4 : 0.7 * Math.max(0, 1 - Math.abs(yy - 4) / 7) - 0.15;
+          if (yy < 12 && (nx === 0 || nx === 1)) v = -0.7;
+          else if (yy < 12 && nx === 2) v = 0.8;
+          break;
+        }
         case 'trellis': {
           // woven slats on the diagonal: the over strand is lit, the under strand shadowed, a bright rivet where they cross
           const u = (x + y) % 24;
@@ -264,6 +331,153 @@ export function weaveTile(weave: string): HTMLCanvasElement | null {
   }
   weaveTiles.set(weave, out);
   return out;
+}
+
+/** V17 trim finishes drawn over the rail wood (the cloth, cushions and pockets are painted after, so only the rail shows them) */
+export const TRIM_FINISHES = ['burl', 'zebra', 'carbon', 'brushed', 'inlay', 'marble'] as const;
+function paintTrimFinish(g: CanvasRenderingContext2D, kind: string, x0: number, y0: number, w: number, h: number, metal: string): void {
+  const r = rng(kind.length * 97 + 5);
+  const band = RAIL - CUSH;
+  const line = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, col: string, lw: number) => {
+    g.strokeStyle = col;
+    g.lineWidth = lw;
+    g.beginPath();
+    g.moveTo(ax, ay);
+    g.quadraticCurveTo(cx, cy, bx, by);
+    g.stroke();
+  };
+  const seg = (ax: number, ay: number, bx: number, by: number) => {
+    g.beginPath();
+    g.moveTo(ax, ay);
+    g.lineTo(bx, by);
+    g.stroke();
+  };
+  switch (kind) {
+    case 'burl':
+      // swirled burl figure: nested curls and dark eyes scattered along every rail
+      for (let i = 0; i < 520; i++) {
+        const side = i % 4;
+        const t = r();
+        const u = r() * band;
+        const px = side < 2 ? x0 + t * w : side === 2 ? x0 + u : x0 + w - u;
+        const py = side < 2 ? (side ? y0 + h - u : y0 + u) : y0 + t * h;
+        const rr = 1.2 + r() * 3.4;
+        g.strokeStyle = r() < 0.6 ? 'rgba(30,10,2,0.38)' : 'rgba(255,214,160,0.2)';
+        g.lineWidth = 0.5 + r() * 0.5;
+        g.beginPath();
+        g.ellipse(px, py, rr * 1.6, rr, r() * 3, 0, Math.PI * (1.2 + r()));
+        g.stroke();
+        if (r() < 0.12) {
+          g.fillStyle = 'rgba(25,8,2,0.5)';
+          g.beginPath();
+          g.arc(px, py, 0.9, 0, 6.3);
+          g.fill();
+        }
+      }
+      break;
+    case 'zebra':
+      // bold dark stripes across the rail, wavering and tapering
+      for (const [horiz, at, len, from] of [[true, y0, w, x0], [true, y0 + h - band, w, x0], [false, x0, h, y0], [false, x0 + w - band, h, y0]] as [boolean, number, number, number][])
+        for (let t = 6 + r() * 5; t < len; t += 9 + r() * 12) {
+          const wv = (r() - 0.5) * 7;
+          g.fillStyle = `rgba(14,6,2,${(0.4 + r() * 0.3).toFixed(2)})`;
+          const tw = 2 + r() * 4;
+          g.beginPath();
+          if (horiz) {
+            g.moveTo(from + t, at);
+            g.quadraticCurveTo(from + t + wv, at + band * 0.5, from + t + wv * 0.4, at + band);
+            g.lineTo(from + t + wv * 0.4 + tw, at + band);
+            g.quadraticCurveTo(from + t + wv + tw * 0.4, at + band * 0.5, from + t + tw, at);
+          } else {
+            g.moveTo(at, from + t);
+            g.quadraticCurveTo(at + band * 0.5, from + t + wv, at + band, from + t + wv * 0.4);
+            g.lineTo(at + band, from + t + wv * 0.4 + tw);
+            g.quadraticCurveTo(at + band * 0.5, from + t + wv + tw * 0.4, at, from + t + tw);
+          }
+          g.closePath();
+          g.fill();
+        }
+      break;
+    case 'carbon': {
+      // matte carbon twill: a 45 degree weave of light and dark squares, drawn as a repeating tile
+      const c = document.createElement('canvas');
+      c.width = c.height = 6;
+      const k = c.getContext('2d')!;
+      k.fillStyle = 'rgba(255,255,255,0.13)';
+      k.fillRect(0, 0, 3, 3);
+      k.fillRect(3, 3, 3, 3);
+      k.fillStyle = 'rgba(0,0,0,0.3)';
+      k.fillRect(3, 0, 3, 3);
+      k.fillStyle = 'rgba(0,0,0,0.18)';
+      k.fillRect(0, 3, 3, 3);
+      const p = g.createPattern(c, 'repeat');
+      if (p) {
+        p.setTransform(new DOMMatrix().rotate(45).scale(0.7));
+        g.fillStyle = p;
+        g.fillRect(x0, y0, w, h);
+      }
+      break;
+    }
+    case 'brushed':
+      // brushed metal: hundreds of long hair-fine streaks, and a cool sheen sweeping across the rail
+      for (let i = 0; i < 420; i++) {
+        g.strokeStyle = r() < 0.5 ? `rgba(255,255,255,${(0.05 + r() * 0.12).toFixed(3)})` : `rgba(0,0,0,${(0.06 + r() * 0.12).toFixed(3)})`;
+        g.lineWidth = 0.3 + r() * 0.5;
+        const a = r() * w;
+        const b = r() * band;
+        const l = 40 + r() * 220;
+        seg(x0 + a, y0 + b, x0 + Math.min(w, a + l), y0 + b);
+        seg(x0 + a, y0 + h - b, x0 + Math.min(w, a + l), y0 + h - b);
+        if (i % 2) {
+          const c2 = r() * h;
+          seg(x0 + b, y0 + c2, x0 + b, y0 + Math.min(h, c2 + l));
+          seg(x0 + w - b, y0 + c2, x0 + w - b, y0 + Math.min(h, c2 + l));
+        }
+      }
+      break;
+    case 'inlay': {
+      // marquetry: a thin metal line and a dark line running round the middle of the rail, with a diamond at each corner
+      const m = band * 0.5;
+      g.lineWidth = 1.6;
+      g.strokeStyle = metal;
+      g.strokeRect(x0 + m, y0 + m, w - 2 * m, h - 2 * m);
+      g.lineWidth = 0.7;
+      g.strokeStyle = 'rgba(0,0,0,0.55)';
+      g.strokeRect(x0 + m - 2.2, y0 + m - 2.2, w - 2 * m + 4.4, h - 2 * m + 4.4);
+      g.strokeRect(x0 + m + 2.2, y0 + m + 2.2, w - 2 * m - 4.4, h - 2 * m - 4.4);
+      g.fillStyle = metal;
+      for (const [cx, cy] of [[x0 + m, y0 + m], [x0 + w - m, y0 + m], [x0 + m, y0 + h - m], [x0 + w - m, y0 + h - m]]) {
+        g.beginPath();
+        g.moveTo(cx, cy - 5);
+        g.lineTo(cx + 5, cy);
+        g.lineTo(cx, cy + 5);
+        g.lineTo(cx - 5, cy);
+        g.fill();
+      }
+      break;
+    }
+    case 'marble':
+      // polished stone: pale clouds and a few long veins in two weights
+      for (let i = 0; i < 26; i++) {
+        const horiz = i % 2 === 0;
+        const t = r() * (horiz ? w : h);
+        const u = r() * band;
+        const l = 60 + r() * 200;
+        const sx = horiz ? x0 + t : x0 + u;
+        const sy = horiz ? y0 + u : y0 + t;
+        const ex = horiz ? sx + l : sx + (r() - 0.5) * 8;
+        const ey = horiz ? sy + (r() - 0.5) * 8 : sy + l;
+        line(sx, sy, ex, ey, (sx + ex) / 2 + (r() - 0.5) * 10, (sy + ey) / 2 + (r() - 0.5) * 10, i % 5 ? 'rgba(255,255,255,0.5)' : 'rgba(10,24,18,0.42)', i % 5 ? 1.1 : 1.6);
+        if (horiz && i % 4 === 0) line(sx, y0 + h - u, ex, y0 + h - u + (r() - 0.5) * 6, sx + l / 2, y0 + h - u, 'rgba(255,255,255,0.4)', 1);
+      }
+      g.fillStyle = 'rgba(255,255,255,0.11)';
+      for (let i = 0; i < 30; i++) {
+        g.beginPath();
+        g.ellipse(x0 + r() * w, y0 + r() * h, 10 + r() * 30, 3 + r() * 6, 0, 0, 6.3);
+        g.fill();
+      }
+      break;
+  }
 }
 
 /** Bake the static table (frame, rails, cloth, pockets, diamonds) once per size and look. */
@@ -344,6 +558,7 @@ export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
   gloss(OX, H + CUSH, OW, rw, 0, H + RAIL, 0, H + CUSH);
   gloss(OX, OY, rw, OH, OX, 0, -CUSH, 0);
   gloss(W + CUSH, OY, rw, OH, W + RAIL, 0, W + CUSH, 0);
+  if (tr?.finish && (TRIM_FINISHES as readonly string[]).includes(tr.finish)) paintTrimFinish(g, tr.finish, OX, OY, OW, OH, metal);
   g.restore();
 
   // bevels: dark outer lip, a satin highlight just inside it, and a groove where the rail meets the cushion

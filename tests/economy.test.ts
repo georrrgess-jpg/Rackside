@@ -61,7 +61,7 @@ describe('economy', () => {
     expect(r.save.coins).toBe(0);
     expect(r.save.xp).toBe(0);
   });
-  it('four ordinary losses open Rooftop at 160 XP with 300 coins and afford the 200-coin cue', () => {
+  it('four ordinary losses open Rooftop at 160 XP with 300 coins and afford the 275-coin cue (200 before V17)', () => {
     let s = newSave();
     for (let i = 0; i < 4; i++) s = loss(s);
     expect(s.xp).toBe(160);
@@ -72,7 +72,7 @@ describe('economy', () => {
     if (b.ok) {
       const e = equip(b.save, 'cue-club-colors');
       expect(e.equipped.cue).toBe('cue-club-colors');
-      expect(e.coins).toBe(100);
+      expect(e.coins).toBe(25);
     }
   });
   it('one lesson, one win and two losses total 325 coins and 165 XP', () => {
