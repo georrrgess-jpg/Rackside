@@ -665,7 +665,25 @@ export class Scene {
     return h;
   }
 
+  /**
+   * V17: the first draws of a match are staged, so no single task is the whole first frame (it was about
+   * 500 ms at 4x): the HUD and any intro card paint first, then the table bake and its backdrop, then the rest.
+   */
+  private stage = 0;
+  /** the staged first draws are over (a table held behind an intro card keeps drawing until then) */
+  get warm(): boolean {
+    return this.stage >= 3;
+  }
   draw(st: DrawState): void {
+    if (this.stage < 2) {
+      if (this.stage++) {
+        this.ensureLayer();
+        if (this.bg) this.paintBg();
+      }
+      this.lastSig = NaN;
+      return;
+    }
+    this.stage = 3;
     this.breathe(st);
     const sig = this.frameSig(st);
     if (sig === this.lastSig) {

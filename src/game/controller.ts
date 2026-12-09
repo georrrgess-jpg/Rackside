@@ -1068,7 +1068,12 @@ export class MatchController {
 
   // ---------------------------------------------------------------- frame
   frame(dtRaw: number): void {
-    if (this.suspended || this.held || !this.scene) return;
+    if (this.suspended || !this.scene) return;
+    // a table held behind an intro card still finishes its staged first draws, so the table is ready when the card closes
+    if (this.held) {
+      if (!this.scene.warm) this.draw();
+      return;
+    }
     const t0 = performance.now();
     const dt = Math.min(0.1, dtRaw);
     this.time += dt;
