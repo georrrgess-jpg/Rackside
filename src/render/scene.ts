@@ -18,6 +18,13 @@ const RING_T = 0.32;
 const DROP_T = 0.26;
 const FLOAT_T = 1.4;
 
+/**
+ * V17: the last two table bakes and the last frozen table image outlive the match. A rematch or the next rack at the
+ * same size and look skips the bake, its first-draw raster and the PNG read-back (about 60 ms native, 240 ms at 4x).
+ */
+const bakeCache: { k: string; c: HTMLCanvasElement }[] = [];
+let bgCache: { k: string; url: string } | null = null;
+
 /** Aim-guide line lengths in table units. Pro shows the aim line and a faint ghost ball only. */
 export const GUIDE_LENS: Record<'full' | 'short' | 'pro', { obj: number; cue: number; reb: number } | null> = {
   full: { obj: 170, cue: 70, reb: 80 },
@@ -236,13 +243,22 @@ export class Scene {
     this.lastSig = NaN;
   }
 
-  private bgUrl = '';
   private paintBg(): void {
     const bg = this.bg!;
     const key = `${this.layerKey}|${this.canvas.width}x${this.canvas.height}|${this.view.e},${this.view.f}`;
     if (key === this.bgKey) return;
     this.bgKey = key;
     bg.style.backgroundImage = '';
+    // the same table image was frozen by the previous match: show it, no paint and no read-back
+    const gk = `${this.layerSig}|${key}|${this.layerStale ? 's' : ''}`;
+    if (bgCache && bgCache.k === gk) {
+      bg.width = 0;
+      bg.height = 0;
+      bg.style.backgroundImage = `url(${bgCache.url})`;
+      bg.style.backgroundSize = '100% 100%';
+      bg.style.backgroundRepeat = 'no-repeat';
+      return;
+    }
     bg.width = this.canvas.width;
     bg.height = this.canvas.height;
     const g = bg.getContext('2d')!;
@@ -288,8 +304,8 @@ export class Scene {
         bg.style.backgroundRepeat = 'no-repeat';
         bg.width = 0;
         bg.height = 0;
-        if (this.bgUrl) URL.revokeObjectURL(this.bgUrl);
-        this.bgUrl = url;
+        if (bgCache) URL.revokeObjectURL(bgCache.url);
+        bgCache = { k: `${this.layerSig}|${key}|${this.layerStale ? 's' : ''}`, url };
       };
       im.onerror = () => URL.revokeObjectURL(url);
       im.src = url;
@@ -340,6 +356,8 @@ export class Scene {
 
   private layerScale = 0;
   private layerLook = '';
+  /** identity of the bake in `layer` (scale, baked look, venue): the key of the cross-match caches */
+  private layerSig = '';
   /** the table bake is a stretched copy from a slightly different size; re-bake it once play is idle */
   private layerStale = false;
   private ensureLayer(): void {
@@ -359,7 +377,17 @@ export class Scene {
     this.bakeLayer(scale, look, key);
   }
   private bakeLayer(scale: number, look: string, key: string): void {
-    this.layer = bakeTable(scale, this.venue ? { ...this.look, venue: this.venue } : this.look);
+    // everything the bake reads, whole (balls and clarity are not baked): a field added to TableLook can never serve a stale table
+    const { balls: _b, clarity: _c, ...baked } = this.look;
+    const sig = JSON.stringify([scale.toFixed(4), baked, this.venue]);
+    let hit = bakeCache.find((e) => e.k === sig);
+    if (!hit) {
+      hit = { k: sig, c: bakeTable(scale, this.venue ? { ...this.look, venue: this.venue } : this.look) };
+      bakeCache.unshift(hit);
+      bakeCache.length = Math.min(bakeCache.length, 2);
+    }
+    this.layer = hit.c;
+    this.layerSig = sig;
     this.layerKey = key;
     this.layerScale = scale;
     this.layerLook = look;

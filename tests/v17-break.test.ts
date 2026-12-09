@@ -79,11 +79,24 @@ describe('V17 opening break statistics (seeded, deterministic)', () => {
 
   it('a human-like full-power break scratches roughly 5-15% of the time and almost never pots the 8', () => {
     const a = aggregate(setting('pow 1.00 mixed'), N);
-    expect(a.scratch / N).toBeGreaterThan(0.04);
-    expect(a.scratch / N).toBeLessThan(0.18);
+    expect(a.scratch / N).toBeGreaterThan(0.05);
+    expect(a.scratch / N).toBeLessThan(0.14);
     expect(a.eight / N).toBeLessThan(0.02);
     expect(a.meanPot).toBeGreaterThan(0.7);
     expect(a.meanPot).toBeLessThan(2);
+  });
+
+  it('the cue ball is not thrown back to the head rail: it ends spread over the table, mostly mid-table', () => {
+    const a = aggregate(setting('pow 1.00 mixed'), N);
+    const [head, mid, foot] = a.thirds;
+    expect(head).toBeGreaterThan(0.1);
+    expect(head).toBeLessThan(0.45);
+    expect(mid).toBeGreaterThan(0.3);
+    expect(foot).toBeGreaterThan(0.12);
+    expect(foot).toBeLessThan(0.45);
+    const c = aggregate(setting('pow 1.00 centre'), 200);
+    expect(c.thirds[0]).toBeLessThan(0.6);
+    expect(c.cueX).toBeGreaterThan(260);
   });
 
   it('power matters: harder breaks drive more balls down the table', () => {

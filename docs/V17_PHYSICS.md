@@ -68,54 +68,90 @@ Cushion and ball restitution fall with impact speed (`restitution()`): full valu
 `EBH`/`ECH` value at `VE1` (4200 u/s). Ordinary shots (max 3200 u/s on a non-break) are barely affected; a hard break
 rebounds less and the balls keep spreading instead of ricocheting.
 
+### Why the cue ball used to fly back to the head rail
+
+In a first pass the cue ball ended in the head third in 92 to 98% of aimed full-power breaks. The cause was a double
+hit. The cue strikes the apex ball, and the apex ball (pushed by the two balls behind it at 30 degrees) bounces
+straight back, because a hard sphere meeting a tight pair reverses when its restitution is above 0.67. It then hit the
+cue ball a second time, a few microseconds later, with full restitution, and drove it back down the table. Real balls
+stay in contact for a few hundred microseconds, so they never really part and re-collide with a bounce. Restitution,
+rack gap and jitter were not the cause (lowering restitution made the cue ball recoil more, not less).
+
+Fix: the sim remembers when each pair last collided (`Sim.hit`). A pair that collides again within `PHY.CT` (0.2 ms)
+keeps only `PHY.EAG` (85%) of the normal bounce. This is also a little more realistic for any frozen-ball double kiss.
+
 ### Constants
 
 | Constant | Old | New | Meaning |
 | --- | --- | --- | --- |
 | `PHY.BREAKV` | none (1) | 1.3 | opening-rack strike multiplier |
 | `PHY.WIN` | none | 0.00006 s | simultaneous-contact window |
+| `PHY.CT` / `EAG` | none | 0.0002 s / 0.85 | re-hit inside CT keeps this share of the bounce |
 | `PHY.VE0` / `VE1` | none | 2500 / 4200 u/s | restitution fall-off range |
-| `PHY.EBH` / `ECH` | = EB / EC | 0.86 / 0.65 | ball / cushion restitution at VE1 |
+| `PHY.EBH` / `ECH` | = EB / EC | 0.83 / 0.65 | ball / cushion restitution at VE1 |
 | `PHY.RGAP` | 0 | 0.14 | gap between racked balls (units) |
 | `PHY.RJIT` | 0 | 0.049 | rack jitter per axis (units) |
 
 The break is very sensitive to the rack gap (0.05 gave 0.26 pots and 31% scratches off-centre; 0.2 gave 1.5 pots
-but too few rail contacts). Cushion restitution at break speed (`ECH`) barely changes the results.
+but too few rail contacts) and to `WIN` (smaller windows cut the rail contacts from 6.5 to 3.5).
 
 ### Before / after (2000 seeded breaks per row, `npx vite-node scripts/break-run.ts 2000`)
 
-"centre" aims at the apex ball. "off 3" is 3 units to either side. "mixed" is a human-like break: cue spot anywhere in
-the kitchen's middle, aim error about 6 units.
+"centre" aims at the apex ball. "off N" is N units to either side. "mixed" is a human-like break: cue spot anywhere in
+the kitchen's middle, aim error about 5 units on average. Each cell is before / after (before = V16 physics).
 
-| Setting | Pots mean (before / after) | Scratch % | 8 on the break % | Reach foot rail % | Rail contacts (balls) | Apex ball momentum share | Cue ball ends in head half % |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 0.50 centre | 0.11 / 0.87 | 0.0 / 0.0 | 0.0 / 0.0 | 100 / 38 | 3.9 / 2.4 | 0.07 / 0.01 | 0 / 0 |
-| 0.50 off 3 | 0.11 / 1.00 | 0.0 / 0.0 | 0.0 / 0.0 | 100 / 100 | 4.0 / 2.6 | 0.07 / 0.03 | 0 / 0 |
-| 0.75 centre | 0.75 / 1.02 | 0.0 / 0.8 | 0.0 / 0.0 | 96 / 96 | 5.8 / 4.8 | 0.08 / 0.01 | 0 / 98 |
-| 0.75 off 3 | 0.75 / 1.49 | 0.1 / 0.1 | 0.0 / 0.0 | 98 / 100 | 5.4 / 4.7 | 0.08 / 0.02 | 7 / 98 |
-| 1.00 centre | 1.20 / 1.50 | 0.3 / 0.3 | 0.1 / 0.0 | 99 / 96 | 6.4 / 6.7 | 0.08 / 0.01 | 2 / 97 |
-| 1.00 off 3 | 1.01 / 1.26 | 1.6 / 4.3 | 0.0 / 0.1 | 95 / 96 | 6.1 / 6.3 | 0.08 / 0.02 | 23 / 92 |
-| 1.00 mixed | 0.96 / 1.13 | 3.3 / 12.8 | 0.1 / 0.1 | 96 / 98 | 6.3 / 6.8 | 0.08 / 0.04 | 21 / 55 |
-| 0.85 mixed | 0.81 / 1.20 | 1.9 / 10.9 | 0.1 / 0.1 | 97 / 97 | 5.8 / 5.7 | 0.08 / 0.04 | 12 / 56 |
+| Setting | Pots mean | Scratch % | 8 on the break % | Reach foot rail % | Balls touching a rail | Apex ball momentum share |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.50 centre | 0.11 / 0.87 | 0.0 / 0.0 | 0.0 / 0.0 | 100 / 38 | 3.9 / 2.4 | 0.07 / 0.01 |
+| 0.75 centre | 0.75 / 1.04 | 0.0 / 0.7 | 0.0 / 0.0 | 96 / 96 | 5.8 / 4.8 | 0.08 / 0.01 |
+| 0.75 off 3 | 0.75 / 1.53 | 0.1 / 0.3 | 0.0 / 0.0 | 98 / 100 | 5.4 / 4.7 | 0.08 / 0.02 |
+| 1.00 centre | 1.20 / 1.56 | 0.3 / 1.0 | 0.1 / 0.0 | 99 / 95 | 6.4 / 6.4 | 0.08 / 0.01 |
+| 1.00 off 3 | 1.01 / 1.36 | 1.6 / 1.9 | 0.0 / 0.0 | 95 / 95 | 6.1 / 6.3 | 0.08 / 0.02 |
+| 1.00 off 6 | 0.79 / 0.79 | 2.6 / 21.1 | 0.0 / 0.1 | 98 / 100 | 5.9 / 6.9 | - / 0.05 |
+| 1.00 mixed | 0.96 / 1.16 | 3.3 / 9.6 | 0.1 / 0.1 | 96 / 98 | 6.3 / 6.6 | 0.08 / 0.04 |
+| 0.85 mixed | 0.81 / 1.20 | 1.9 / 9.9 | 0.1 / 0.1 | 97 / 97 | 5.8 / 5.6 | 0.08 / 0.04 |
 
-Read-out: full power now pots 1.1 to 1.5 balls on average (0 to 3 for nearly all breaks, 3+ at about 3%), scratches
-about 11 to 13% for a human-like break (0.3 to 4% when aimed dead centre), pots the 8 in about 0.1%, and the balls reach
-and rebound off the far cushion. The apex ball no longer takes the momentum. The cue ball now recoils off the cluster and
-ends in the head half (92 to 98% of aimed breaks) instead of following through to the foot half, as it did before. Before, a 0.5 power break potted nothing (0.11); now it pots about
-one ball. Overlaps and tunnelled balls: 0 in all 16,000 breaks; deepest transient overlap 0.65 units (1.5 mm) in a
-cluster at full power, resolved within the same step.
+Final position of the cue ball (share of non-scratch breaks ending in the head / middle / foot third of the table,
+x under 293 / under 587 / the rest). V17 first pass is the version before the double-hit fix above.
+
+| Setting | V16 | V17 first pass | V17 now | Mean x now |
+| --- | --- | --- | --- | --- |
+| 1.00 centre | 0 / 98 / 2 | 93 / 5 / 2 | 23 / 74 / 3 | 369 |
+| 1.00 off 3 | 11 / 60 / 29 | 87 / 11 / 3 | 33 / 64 / 3 | 328 |
+| 1.00 off 6 | 11 / 26 / 63 | - | 21 / 37 / 42 | 488 |
+| 1.00 mixed | 13 / 48 / 39 | 39 / 31 / 29 | 23 / 46 / 32 | 468 |
+| 0.75 centre | 0 / 1 / 99 | 5 / 92 / 2 | 7 / 91 / 2 | 364 |
+
+Read-out: full power pots 1.2 to 1.6 on average (0 to 3 for nearly every break, 3 or more in about 3%), a human-like
+break scratches about 10% (an aimed one 1 to 2%), the 8 drops in about 0.1%, the balls reach and rebound off the far
+cushion, and the apex ball no longer takes the momentum. The cue ball recoils a little and ends mostly mid-table with
+roughly a quarter to a third in each outer third. A dead-centre hit is the most predictable, so it is the most
+mid-table. A deliberate 6-unit offset (a quarter ball) scratches 21%, up from 2.6% under V16, because the cue ball now
+deflects properly toward the side and corner pockets (in the mixed setting about two thirds of scratches go in the side pockets).
+Overlaps and tunnelled balls: 0 in all breaks; the deepest transient overlap is under 1 unit (2 mm) in a cluster.
+
+### AI breaks (1500 seeded racks per row, the rival AI's own break: random kitchen spot, aim noise `brk`)
+
+| `brk` (degrees) | Pots / break | Scratch % | Legal break % | Keeps the turn % | 8 on the break % |
+| --- | --- | --- | --- | --- | --- |
+| 1.2 | 0.86 / 1.07 | 6.9 / 11.3 | 90.9 / 88.3 | 66.1 / 66.5 | 0.1 / 0.4 |
+| 0.9 | 0.91 / 1.10 | 4.5 / 11.7 | 93.9 / 87.9 | 71.1 / 68.0 | 0.0 / 0.2 |
+| 0.5 | 1.01 / 1.22 | 2.0 / 10.7 | 96.5 / 89.1 | 76.1 / 74.1 | 0.0 / 0.1 |
+
+The chance to keep the turn is about the same (a point or two lower), but the strongest rivals now scratch about 11%
+instead of 2%, so break skill matters less between rivals (the scratch rate no longer falls with a lower `brk`). The
+AI pots more balls on average. Ranked calibration was not regenerated.
 
 ### Sim cost
 
-Milliseconds of CPU per simulated second, median of 5 runs, same machine, same shots (the machine is noisy, so treat
-the ratio as 5 to 15%):
+Milliseconds of CPU per simulated second, best of several runs on a noisy machine (other work was running), same shots:
 
 | Case | before | after |
 | --- | --- | --- |
-| 15-ball break, full power | about 1.1 | about 1.2 |
-| 400 mid-game shots | about 0.57 | about 0.61 |
+| 15-ball break, full power | about 1.10 | about 1.30 (the new break is struck 30% harder, so it takes more sub-steps) |
+| 400 mid-game shots | about 0.56 | about 0.63 |
 
-Both are inside the 20% budget. The break takes a few more sub-steps (the boost raises the opening speed).
+Mid-game is about +10 to 15%; the break is about +15 to 20% (the budget is 20%).
 
 ## Compatibility notes
 

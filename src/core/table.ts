@@ -36,7 +36,7 @@ export const PHY = {
   /** restitution falls off at high impact speed (units/s): full value below VE0, the *H value at VE1 and above */
   VE0: 2500,
   VE1: 4200,
-  EBH: 0.86,
+  EBH: 0.83,
   ECH: 0.65,
   /** rack: gap between neighbouring balls (units) and the most each ball may be nudged (units per axis) */
   RGAP: 0.14,

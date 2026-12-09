@@ -61,6 +61,8 @@ export interface BreakOne {
   escaped: number;
   /** most substeps/step of overlap penetration seen between two balls, units */
   maxPen: number;
+  /** pocket the cue ball dropped in (-1 = none) */
+  cuePocket: number;
 }
 
 export function playBreak(seed: number, s: BreakSetting, cueY = H / 2, cueX = HEAD_STRING - 20): BreakOne {
@@ -182,6 +184,7 @@ export function playBreak(seed: number, s: BreakSetting, cueY = H / 2, cueX = HE
     timedOut: sim.timedOut,
     escaped,
     maxPen,
+    cuePocket: ((sim.events.find((e) => e.t === 'pk' && e.a === 0) as { p?: number } | undefined)?.p) ?? -1,
   };
 }
 
@@ -201,6 +204,8 @@ export interface BreakAgg {
   cueX: number;
   cueY: number;
   cueHead: number;
+  /** share of non-scratch breaks whose cue ball ends in the head / middle / foot third (x < W/3, < 2W/3, rest) */
+  thirds: number[];
   peakObj: number;
   peakCue: number;
   headPeak: number;
@@ -215,7 +220,7 @@ export interface BreakAgg {
 }
 
 export function aggregate(s: BreakSetting, n: number, seed0 = 1): BreakAgg {
-  const a: BreakAgg = { name: s.name, n, potDist: [0, 0, 0, 0, 0, 0, 0, 0], meanPot: 0, scratch: 0, eight: 0, legal: 0, meanRail: 0, meanCrossed: 0, pCrossed: 0, meanFoot: 0, pFoot: 0, cueX: 0, cueY: 0, cueHead: 0, peakObj: 0, peakCue: 0, headPeak: 0, headShare: 0, sdx: 0, sdy: 0, time: 0, overlaps: 0, timedOut: 0, escaped: 0, maxPen: 0 };
+  const a: BreakAgg = { name: s.name, n, potDist: [0, 0, 0, 0, 0, 0, 0, 0], meanPot: 0, scratch: 0, eight: 0, legal: 0, meanRail: 0, meanCrossed: 0, pCrossed: 0, meanFoot: 0, pFoot: 0, cueX: 0, cueY: 0, cueHead: 0, thirds: [0, 0, 0], peakObj: 0, peakCue: 0, headPeak: 0, headShare: 0, sdx: 0, sdy: 0, time: 0, overlaps: 0, timedOut: 0, escaped: 0, maxPen: 0 };
   for (let i = 0; i < n; i++) {
     const r = playBreak(seed0 + i, s);
     a.potDist[Math.min(7, r.potted)]++;
@@ -232,6 +237,7 @@ export function aggregate(s: BreakSetting, n: number, seed0 = 1): BreakAgg {
       a.cueX += r.cue.x;
       a.cueY += r.cue.y;
       if (r.cue.x < W / 2) a.cueHead++;
+      a.thirds[r.cue.x < W / 3 ? 0 : r.cue.x < (2 * W) / 3 ? 1 : 2]++;
     }
     a.peakObj += r.peakObj;
     a.peakCue += r.peakCue;
@@ -250,6 +256,7 @@ export function aggregate(s: BreakSetting, n: number, seed0 = 1): BreakAgg {
   a.cueX /= Math.max(1, live);
   a.cueY /= Math.max(1, live);
   a.cueHead /= Math.max(1, live);
+  a.thirds = a.thirds.map((v) => v / Math.max(1, live));
   return a;
 }
 
@@ -257,7 +264,7 @@ export function printAgg(a: BreakAgg): void {
   const pct = (v: number) => `${((100 * v) / a.n).toFixed(1)}%`;
   console.log(
     `${a.name.padEnd(16)} pots mean ${a.meanPot.toFixed(2)} dist[0..7+] ${a.potDist.join('/')}  scratch ${pct(a.scratch)}  8-ball ${pct(a.eight)}  legal ${pct(a.legal)}\n` +
-      `${''.padEnd(16)} rails/ball-count ${a.meanRail.toFixed(1)}  crossed head ${a.meanCrossed.toFixed(1)} (any ${pct(a.pCrossed)})  reach foot ${a.meanFoot.toFixed(1)} (any ${pct(a.pFoot)})  cue end (${a.cueX.toFixed(0)},${a.cueY.toFixed(0)}) in head half ${(100 * a.cueHead).toFixed(0)}%\n` +
+      `${''.padEnd(16)} rails/ball-count ${a.meanRail.toFixed(1)}  crossed head ${a.meanCrossed.toFixed(1)} (any ${pct(a.pCrossed)})  reach foot ${a.meanFoot.toFixed(1)} (any ${pct(a.pFoot)})  cue end (${a.cueX.toFixed(0)},${a.cueY.toFixed(0)}) in head half ${(100 * a.cueHead).toFixed(0)}%  thirds H/M/F ${a.thirds.map((v) => (100 * v).toFixed(0)).join('/')}\n` +
       `${''.padEnd(16)} peak speed cue ${a.peakCue.toFixed(0)} obj ${a.peakObj.toFixed(0)} head ball ${a.headPeak.toFixed(0)} share ${a.headShare.toFixed(2)}  spread sd ${a.sdx.toFixed(0)}x${a.sdy.toFixed(0)}  time ${a.time.toFixed(1)}s  overlaps ${a.overlaps} maxPen ${a.maxPen.toFixed(2)} escaped ${a.escaped} timedOut ${a.timedOut}`,
   );
 }
