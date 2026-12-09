@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { ITEMS, item, type Item } from '../src/game/data';
 import { newSave } from '../src/game/save';
 import { tierOf } from '../src/features/shop';
-import { LOCKER_GROUPS, MAIN_GROUPS, MORE_GROUPS, TIER_ORDER, lockerGroupById, lockerLayout, lockerTier, resolveGroup, showcaseSlot } from '../src/ui/locker-model';
+import { LOCKER_GROUPS, MAIN_GROUPS, MORE_GROUPS, TIER_ORDER, lockerGroupById, lockerLayout, lockerSuggest, lockerTier, resolveGroup, showcaseSlot } from '../src/ui/locker-model';
+import { isVenueOpen } from '../src/game/economy';
 
 const group = (id: string) => lockerGroupById(id)!;
 
@@ -88,46 +89,87 @@ describe('V14 Locker model', () => {
   });
 });
 
-describe('V14 Locker screen', async () => {
+describe('V16 Locker suggestions', () => {
+  it('Get more: only Pro Shop items for the group that are not owned; affordable first (best first), then cheapest, then later venues', () => {
+    const s = newSave();
+    s.coins = 300;
+    const sug = lockerSuggest(s, group('cue'), 6);
+    expect(sug.length).toBe(6);
+    for (const it of sug) {
+      expect(it.slot).toBe('cue');
+      expect(it.price).toBeGreaterThan(0);
+      expect(it.earn).toBeFalsy();
+      expect(s.owned).not.toContain(it.id);
+    }
+    const buyable = sug.filter((i) => isVenueOpen(s, i.venue) && i.price <= s.coins);
+    // what the player can buy now comes first, the priciest of those first
+    expect(sug.slice(0, buyable.length)).toEqual(buyable);
+    expect(buyable.map((i) => i.price)).toEqual([...buyable.map((i) => i.price)].sort((a, b) => b - a));
+    const rest = sug.slice(buyable.length).filter((i) => isVenueOpen(s, i.venue)).map((i) => i.price);
+    expect(rest).toEqual([...rest].sort((a, b) => a - b));
+    // owning everything leaves the shelf empty
+    s.owned = ITEMS.map((i) => i.id);
+    expect(lockerSuggest(s, group('cue'))).toEqual([]);
+  });
+
+  it('every group links to a Pro Shop category', () => {
+    for (const g of LOCKER_GROUPS) expect(['cue', 'balls', 'felt', 'trim', 'extras']).toContain(g.shop);
+  });
+});
+
+describe('V16 Locker screen', async () => {
   const { clubScreen } = await import('../src/ui/screens');
   const { ACTIONS } = await import('../src/ui/plugins');
   await import('../src/features');
-  const { lockerUi } = await import('../src/ui/locker-model');
   const third = () => {
     const s = newSave();
     s.owned = [...new Set([...s.owned, ...ITEMS.filter((_, i) => i % 3 === 0).map((i) => i.id)])];
     return s;
   };
+  /** cards in one part of the picker: Your ... (lk-mine) runs up to Get more (lk-more), which runs up to Saved looks */
+  const tiles = (html: string, part: 'lk-mine' | 'lk-more') => {
+    const from = html.indexOf(`class="${part}"`);
+    const to = html.indexOf(part === 'lk-mine' ? 'class="lk-more"' : 'class="lk-looks"');
+    return html.slice(from, to).match(/class="lk-tile /g)?.length ?? 0;
+  };
 
-  it('renders the showcase, five slot tabs and the Owned/All switch, and registers its actions', () => {
-    lockerUi.view = 'owned';
-    const html = clubScreen(third(), { tab: 'locker', sel: null, filter: 'balls' });
-    expect(html).toContain('class="lk-show s-balls');
+  it('renders the setup stage, five slot tabs with thumbnails, and registers its actions', () => {
+    const s = third();
+    const html = clubScreen(s, { tab: 'locker', sel: null, filter: 'balls' });
+    expect(html).toContain('class="lk-stage"');
+    expect(html).toContain(`canvas class="lk-st-balls" data-set="${s.equipped.balls}"`);
+    expect(html).toContain('class="lk-st-cue"');
     for (const t of ['cue', 'balls', 'felt', 'trim', 'more']) expect(html).toContain(`data-act="lk-slot:${t}"`);
     expect(html.match(/role="tab" aria-selected="true" data-act="lk-slot:/g)?.length).toBe(1);
-    expect(html).toContain('aria-selected="true" data-act="lk-slot:balls"');
-    expect(html).toContain('data-act="lk-view:all"');
-    // no buried details list any more, and Studio stays reachable
-    expect(html).not.toContain('more-locked');
-    expect(html).toContain('data-act="nav:studio"');
-    for (const a of ['lk-slot', 'lk-view', 'lk-tap']) expect(typeof ACTIONS[a]).toBe('function');
+    expect(html).toContain('lk-slot s-balls on" role="tab" aria-selected="true"');
+    expect(html).toContain('class="lk-th-ball"');
+    // one path each: equip what you own, buy more (Shop shelf and category), try in the Studio
+    expect(html.match(/data-act="nav:studio"/g)?.length).toBe(1);
+    expect(html).toContain('data-act="lk-shop:balls"');
+    expect(html).not.toContain('lk-view:');
+    for (const a of ['lk-slot', 'lk-shop', 'lk-tap']) expect(typeof ACTIONS[a]).toBe('function');
   });
 
-  it('Owned shows only owned tiles with the equipped one first; All adds locked tiles with a price or how to earn them', () => {
+  it('Your cues lists only owned cards, the equipped one first; Get more shows shop cards with a price', () => {
     const s = third();
-    lockerUi.view = 'owned';
-    const owned = clubScreen(s, { tab: 'locker', sel: null, filter: 'cue' });
-    const first = /<button class="lk-tile[^"]*" data-id="([^"]+)"/.exec(owned)!;
+    const html = clubScreen(s, { tab: 'locker', sel: null, filter: 'cue' });
+    const first = /<button class="lk-tile[^"]*" data-id="([^"]+)"/.exec(html)!;
     expect(first[1]).toBe(s.equipped.cue);
-    expect(owned).not.toContain('lk-tile s-cue dim');
-    expect(owned.match(/class="lk-tile /g)?.length).toBe(ITEMS.filter((i) => i.slot === 'cue' && s.owned.includes(i.id)).length);
-    lockerUi.view = 'all';
-    const all = clubScreen(s, { tab: 'locker', sel: null, filter: 'cue' });
-    expect(all.match(/class="lk-tile /g)?.length).toBe(ITEMS.filter((i) => i.slot === 'cue').length);
-    expect(all).toContain('lk-tile s-cue dim');
-    expect(all).toContain('class="lk-price');
-    expect(all).toContain('class="lk-earn"');
-    lockerUi.view = 'owned';
+    expect(html).toMatch(/class="lk-tile s-cue t-\w+ eq"/);
+    expect(tiles(html, 'lk-mine')).toBe(ITEMS.filter((i) => i.slot === 'cue' && s.owned.includes(i.id)).length);
+    expect(tiles(html, 'lk-more')).toBe(lockerSuggest(s, group('cue')).length);
+    expect(html).toContain('class="lk-price');
+    // a long collection gets tier headers
+    expect(html).toContain('class="lk-h t-');
+  });
+
+  it('a fresh save shows its one cue as a single equipped card, no tier headers, and a Save current look action', () => {
+    const s = newSave();
+    const html = clubScreen(s, { tab: 'locker', sel: null, filter: 'cue' });
+    expect(tiles(html, 'lk-mine')).toBe(1);
+    expect(html).not.toContain('class="lk-h t-');
+    expect(html).toContain('data-act="st-lo-save:0"');
+    expect(html).toContain('Save current look');
   });
 
   it('More opens Card, Room and Extras as a sub-choice', () => {
@@ -135,6 +177,7 @@ describe('V14 Locker screen', async () => {
     expect(html).toContain('aria-selected="true" data-act="lk-slot:more"');
     expect(html).toContain('class="lk-sub"');
     expect(html).toContain('aria-selected="true" data-act="lk-slot:room"');
+    expect(html).toContain('data-act="lk-shop:extras"');
   });
 
   it('Goals and Trophies render as before (no Locker pane)', () => {

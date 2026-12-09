@@ -1,12 +1,16 @@
 /*
- * V14 Club Locker picker (docs/V14_LOCKER.md).
+ * Club Locker (V14 pane, V16 setup stage and cards; docs/V16_LOCKER.md).
  *
- * The Locker is a pane: the showcase and the slot tabs stay put at the top and only the grid below them scrolls
- * (its own scroll container). That keeps both always visible without a sticky bar covering the content.
- * Motion is transform and opacity only, and none of it runs under .reduced.
+ * The Locker is a pane: "Your setup" (a little table in the player's cloth, trim, balls and cue) and the slot tabs
+ * stay put at the top, and only the picker below them scrolls (its own scroll container), so nothing sticky is
+ * laid over the content. In landscape the stage and tabs are a left column and the picker a right column.
+ * Motion is transform and opacity only, and none of it runs under reduced motion.
+ *
+ * Tier colours are the Shop's (shop.css .sp-rar / .sp-pill): Rare #6aa8ff, Epic #b68cff, Legendary #ffc45f, and the
+ * earned gold #ffd680. Classic stays neutral here, because turquoise means Equipped in the Locker.
  */
 
-/* ---- the pane: the Club screen stops scrolling, the grid scrolls inside it */
+/* ---- the pane: the Club screen stops scrolling, the picker scrolls inside it */
 .screen.club.lk-on {
   overflow: hidden;
 }
@@ -15,11 +19,19 @@
   min-height: 0;
 }
 .lk {
+  --lk-stage-h: 136px;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  gap: 10px;
+}
+.lk-top {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 .lk-scroll {
   flex: 1 1 auto;
@@ -30,537 +42,504 @@
   -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
   margin: 0 -6px;
-  padding: 2px 6px 14px;
+  padding: 2px 6px 16px;
   /* (no mask-image fade here: a mask on a scroller costs a main-thread repaint every scrolled frame) */
 }
 .lk-scroll > * {
   flex: 0 0 auto;
 }
 
-/* ---- showcase */
-.lk-show {
-  --lk-show-h: 112px;
+/* ---- Your setup: a little table, layered (rails and cloth in CSS, the balls on one canvas, the cue an image) */
+.lk-stage {
+  --rail: 12px;
   position: relative;
   flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 47%) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  height: var(--lk-show-h);
-  padding: 8px 8px 8px 8px;
-  border-radius: var(--r-card, 18px);
-  background: radial-gradient(90% 140% at 18% 30%, color-mix(in srgb, var(--tc, #49e4d2) 22%, rgba(58, 42, 92, 0.95)), rgba(30, 21, 52, 0.96) 62%), rgba(30, 21, 52, 0.96);
-  border: 1.5px solid color-mix(in srgb, var(--tc, #49e4d2) 45%, var(--line));
-  box-shadow: var(--shadow-1);
-  overflow: hidden;
+  height: var(--lk-stage-h);
+  border-radius: 20px;
+  isolation: isolate;
 }
-.lk-show.t-legend {
-  --tc: #ffc45f;
-}
-.lk-show.t-epic {
-  --tc: #b68cff;
-}
-.lk-show.t-rare {
-  --tc: #6aa8ff;
-}
-.lk-show.t-earned {
-  --tc: #ffd680;
-}
-.lk-show-art {
-  position: relative;
-  height: 100%;
-  min-width: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 13px;
-  overflow: hidden;
-  background: radial-gradient(120% 100% at 40% 40%, color-mix(in srgb, var(--felt, #137d73) 100%, #fff 12%), var(--felt, #137d73) 50%, color-mix(in srgb, var(--felt, #137d73) 62%, #000));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 -10px 18px rgba(0, 0, 0, 0.25);
-}
-.lk-show-art > * {
-  max-width: 100%;
-}
-/* cue: the whole cue across the card, its name underneath */
-.lk-show.s-cue {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: minmax(0, 1fr) auto;
-  row-gap: 4px;
-  column-gap: 8px;
-}
-.lk-show.s-cue .lk-show-art {
-  grid-column: 1 / -1;
-  background: radial-gradient(80% 140% at 50% 50%, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0) 70%);
-  box-shadow: none;
-  overflow: visible;
-}
-.lk-show.s-cue .lk-show-art .cue-art {
-  display: block;
-  width: calc(100% - 56px);
-  height: auto;
-  margin-right: 50px;
-  filter: drop-shadow(0 5px 6px rgba(6, 2, 16, 0.55));
-}
-.lk-show.s-cue .lk-show-art .sp-lp {
-  right: 0;
-  top: 50%;
-  bottom: auto;
-  translate: 0 -50%;
-  width: 46px;
-  height: 46px;
-}
-.lk-show.s-cue .lk-show-t {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  grid-template-areas: 'nm nm nm' 'k eq .';
-  align-items: center;
-  column-gap: 5px;
-  row-gap: 3px;
-}
-.lk-show.s-cue .lk-show-nm {
-  grid-area: nm;
-}
-.lk-show.s-cue .lk-k {
-  grid-area: k;
-}
-.lk-show.s-cue .lk-noun {
-  display: none;
-}
-.lk-show.s-cue .lk-eqb {
-  grid-area: eq;
-}
-.lk-show canvas.lk-sc-cv {
-  display: block;
-}
-.lk-show .sp-show-felt {
-  width: 100%;
-  height: 100%;
-  aspect-ratio: auto;
-  border-radius: 0;
-}
-.lk-show .sp-show-felt .sp-patch {
+/* the lamp over the table */
+.lk-stage::before {
+  content: '';
   position: absolute;
+  inset: -14px 8% auto;
+  height: 70%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--felt, #137d73) 45%, transparent), transparent);
+  opacity: 0.55;
+  pointer-events: none;
 }
-.lk-show .trim-sw.full,
-.lk-show .felt-sw,
-.lk-show .sw-img {
+.lk-table {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wood, #7a3e3a) 78%, #fff), var(--wood, #7a3e3a) 22%, var(--wood2, #4a2026) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 12px 26px rgba(8, 4, 18, 0.5);
+}
+/* sights along the long rails */
+.lk-table::before,
+.lk-table::after {
+  content: '';
+  position: absolute;
+  left: var(--rail);
+  right: var(--rail);
+  height: 6px;
+  top: calc(var(--rail) / 2 - 3px);
+  z-index: 1;
+  background: radial-gradient(circle, var(--dia, #f4e3c3) 0 1.3px, transparent 1.9px) 0 0 / 12.5% 100% repeat-x;
+  opacity: 0.85;
+}
+.lk-table::after {
+  top: auto;
+  bottom: calc(var(--rail) / 2 - 3px);
+}
+.lk-cloth {
+  position: absolute;
+  inset: var(--rail);
+  border-radius: 7px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 5px 9px rgba(0, 0, 0, 0.45), inset 0 -3px 6px rgba(0, 0, 0, 0.3);
+}
+.lk-cloth::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 95% at 50% 42%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 62%), radial-gradient(120% 140% at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.38));
+}
+.lk-pk {
+  position: absolute;
+  z-index: 2;
+  width: calc(var(--rail) * 1.5);
+  height: calc(var(--rail) * 1.5);
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #050308 0 56%, var(--metal, #c9a27a) 60% 74%, rgba(0, 0, 0, 0) 78%);
+}
+.lk-pk.a,
+.lk-pk.d {
+  left: calc(var(--rail) * 1.05);
+}
+.lk-pk.b,
+.lk-pk.e {
+  left: 50%;
+}
+.lk-pk.c,
+.lk-pk.f {
+  left: calc(100% - var(--rail) * 1.05);
+}
+.lk-pk.a,
+.lk-pk.c {
+  top: calc(var(--rail) * 1.05);
+}
+.lk-pk.b {
+  top: calc(var(--rail) * 0.7);
+}
+.lk-pk.d,
+.lk-pk.f {
+  top: calc(100% - var(--rail) * 1.05);
+}
+.lk-pk.e {
+  top: calc(100% - var(--rail) * 0.7);
+}
+.lk-st-balls {
+  position: absolute;
+  left: var(--rail);
+  top: var(--rail);
+  z-index: 3;
+  display: block;
+}
+/* the cue lined up behind the cue ball (at 62% of the cloth, see paintStage), its tip just short of it */
+.lk-st-cue {
+  position: absolute;
+  z-index: 3;
+  left: calc(var(--rail) + 3%);
+  width: calc((100% - var(--rail) * 2) * 0.62 - var(--lk-r, 12px) * 1.5 - 3%);
+  top: calc(var(--rail) + (100% - var(--rail) * 2) * 0.42);
+  translate: 0 -50%;
+  rotate: -1.5deg;
+}
+.lk-st-cue .cue-art {
+  display: block;
   width: 100%;
-  height: 100%;
-  border-radius: 0;
-  object-fit: cover;
-  background-size: cover;
-  background-position: center;
+  height: auto;
+  filter: drop-shadow(0 5px 4px rgba(4, 2, 10, 0.55));
 }
-.lk-show.s-emblem .lk-show-art,
-.lk-show.s-frame .lk-show-art,
-.lk-show.s-prop .lk-show-art,
-.lk-show.s-sign .lk-show-art,
-.lk-show.s-shelf .lk-show-art,
-.lk-show.s-chalk .lk-show-art,
-.lk-show.s-ferrule .lk-show-art,
-.lk-show.s-rail .lk-show-art,
-.lk-show.none .lk-show-art {
-  background: radial-gradient(90% 100% at 50% 40%, rgba(255, 255, 255, 0.1), rgba(10, 6, 18, 0.4));
+.lk-stage-k {
+  position: absolute;
+  z-index: 4;
+  left: calc(var(--rail) + 10px);
+  bottom: calc(var(--rail) + 6px);
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
 }
-.lk-show .card-sw {
-  transform: scale(1.35);
-}
-.lk-show-ph svg {
-  width: 30px;
-  height: 30px;
-  color: var(--lav-2);
-  opacity: 0.6;
-}
-.lk-show-t {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  align-self: center;
-}
-.lk-k {
-  display: flex;
+.lk-studio {
+  position: absolute;
+  z-index: 4;
+  right: calc(var(--rail) + 5px);
+  bottom: calc(var(--rail) + 4px);
+  display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-width: 0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: var(--lav);
-}
-.lk-noun {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.lk-show-t > .lk-eqb {
-  align-self: flex-start;
-}
-.lk-show-nm {
-  font-family: var(--display);
-  font-size: 21px;
-  font-weight: 800;
-  font-style: italic;
-  line-height: 1.02;
-  text-transform: uppercase;
-  color: var(--cream);
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.lk-show.s-cue .lk-show-nm {
-  -webkit-line-clamp: 1;
-}
-.lk-show-sub {
-  font-size: 12px;
-  color: var(--lav);
-}
-.lk-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.lk-tier,
-.lk-eqb {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 20px;
-  padding: 0 7px;
+  min-height: 34px;
+  padding: 0 12px 0 10px;
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  font-style: normal;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
-}
-.lk-tier {
-  color: var(--tc, #49e4d2);
-  background: color-mix(in srgb, var(--tc, #49e4d2) 16%, rgba(10, 6, 18, 0.6));
-  border: 1px solid color-mix(in srgb, var(--tc, #49e4d2) 55%, transparent);
-}
-.lk-tier.t-legend {
-  --tc: #ffc45f;
-}
-.lk-tier.t-epic {
-  --tc: #b68cff;
-}
-.lk-tier.t-rare {
-  --tc: #6aa8ff;
-}
-.lk-tier.t-common {
-  --tc: #49e4d2;
-}
-.lk-tier.t-earned {
-  --tc: #ffd680;
-}
-.lk-eqb {
-  color: #08241f;
-  background: linear-gradient(180deg, #5cf0dd, #2fcfbc);
-}
-.lk-eqb svg {
-  width: 12px;
-  height: 12px;
-}
-/* the secondary way into the Studio: small, but a full 44px target */
-.lk-cmp {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  padding: 0 8px;
-  border: 0;
-  background: none;
-  color: var(--lav);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(16, 10, 30, 0.62);
+  color: #fff;
   font: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
 }
-.lk-cmp svg {
+/* a 44px tap area around the smaller pill */
+.lk-studio::after {
+  content: '';
+  position: absolute;
+  inset: -5px -4px;
+}
+.lk-studio svg {
   width: 15px;
   height: 15px;
 }
-.lk-cmp:active {
+.lk-studio:active {
   transform: scale(0.95);
 }
 
-/* ---- slot tabs: four big ones and More, no horizontal scroll at 320 */
-.lk-tabs {
-  flex: 0 0 auto;
+/* ---- slot tabs: what is equipped in each, the open one lit */
+.lk-slots {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
+  gap: 6px;
 }
-.lk-tab {
+.lk-slot {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
-  min-height: 52px;
-  padding: 5px 2px 4px;
-  border-radius: 14px;
+  min-height: 62px;
+  padding: 6px 2px 5px;
+  border-radius: 15px;
   border: 1.5px solid var(--line);
-  background: rgba(23, 17, 39, 0.7);
+  background: linear-gradient(180deg, rgba(58, 42, 92, 0.9), rgba(30, 21, 52, 0.94));
   color: var(--lav);
   font: inherit;
   cursor: pointer;
-  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
-.lk-tab:active {
+.lk-slot:active {
   transform: scale(0.95);
 }
-.lk-ti {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-}
-.lk-ti svg {
-  width: 22px;
-  height: 22px;
-}
-.lk-tab b {
+.lk-slot b {
   font-family: var(--display);
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.5px;
   text-transform: uppercase;
   line-height: 1;
 }
-.lk-tab.on {
-  --lk-ico-hole: #2fcfbc;
-  background: linear-gradient(180deg, #5cf0dd, #2fcfbc);
-  border-color: #b8fff3;
-  color: #08241f;
-  box-shadow: 0 5px 14px rgba(73, 228, 210, 0.3);
+.lk-slot.on {
+  border-color: var(--turq);
+  color: #fff;
+  background: linear-gradient(180deg, rgba(40, 112, 110, 0.85), rgba(24, 40, 60, 0.95));
+  box-shadow: 0 0 0 1px rgba(73, 228, 210, 0.3), 0 6px 16px rgba(73, 228, 210, 0.2);
 }
-.lk-tab:focus-visible,
-.lk-subt:focus-visible,
-.lk-seg button:focus-visible,
-.lk-tile:focus-visible,
-.lk-cmp:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
-}
-
-/* ---- More's sub-choice, the Owned/All switch */
-.lk-sub {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  padding: 3px;
-  border-radius: 16px;
-  background: rgba(10, 6, 18, 0.45);
-  border: 1.5px solid var(--line);
-}
-.lk-subt,
-.lk-seg button {
-  min-height: 44px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 12px;
-  background: none;
-  color: var(--lav);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.lk-subt.on,
-.lk-seg button.on {
-  background: rgba(73, 228, 210, 0.16);
+.lk-slot.on b {
   color: var(--turq);
-  box-shadow: inset 0 0 0 1.5px rgba(73, 228, 210, 0.6);
 }
-.lk-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
+.lk-slot:focus-visible,
+.lk-tile:focus-visible,
+.lk-studio:focus-visible,
+.lk-link:focus-visible,
+.lk-lo:focus-visible,
+.lk-sub button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
 }
-.lk-seg {
-  display: inline-grid;
-  grid-auto-flow: column;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 15px;
-  background: rgba(10, 6, 18, 0.45);
-  border: 1.5px solid var(--line);
+.lk-th {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 28px;
 }
-.lk-seg button span {
-  margin-left: 3px;
-  opacity: 0.75;
-  font-weight: 600;
+.lk-th > * {
+  pointer-events: none;
 }
-.lk-hint {
-  min-height: 44px;
-  font-size: 13px;
+.lk-th-cue {
+  display: block;
+  width: 44px;
+  max-width: 92%;
+}
+.lk-th-cue .cue-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  rotate: -28deg;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+}
+canvas.lk-th-ball {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+.lk-th-felt,
+.lk-th-trim {
+  display: block;
+  width: 34px;
+  height: 24px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+.lk-th-trim {
+  padding: 5px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wood) 75%, #fff), var(--wood) 30%, var(--wood2));
+}
+.lk-th-trim i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--felt);
+  box-shadow: 0 0 0 1.5px var(--metal) inset;
+}
+.lk-th svg {
+  width: 22px;
+  height: 22px;
+}
+.lk-th .card-sw {
+  transform: scale(0.62);
 }
 
-/* ---- sections */
-.lk-sec {
+/* ---- picker headers */
+.lk-ph {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-/*
- * Off-screen tiles skip rendering (All has up to 200 cues). Every tile of a grid has the same height (two lines
- * reserved for the name and for the state), and features/locker measures one into --lk-th, so the placeholder
- * size is exact and a restored scroll position lands on the same row.
- */
-.lk-sec:not(.lead) .lk-tile {
-  content-visibility: auto;
-  contain-intrinsic-size: auto var(--lk-th, 136px);
-}
-/* what is equipped, first, as one compact row (the showcase above already shows it big) */
-.lk-sec.lead .lk-grid {
-  grid-template-columns: minmax(0, 1fr);
-}
-.lk-sec.lead .lk-tile {
-  flex-direction: row;
   align-items: center;
-  gap: 10px;
-  padding: 5px 10px 5px 5px;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  margin-bottom: 8px;
 }
-.lk-sec.lead .lk-art {
-  flex: 0 0 34%;
-  height: 46px;
-}
-.lk-sec.lead .lk-tile.s-cue .lk-art {
-  flex-basis: 42%;
-}
-.lk-sec.lead .lk-tile.s-cue .lk-art .cue-art {
-  rotate: none;
-  width: 86%;
-  margin-right: 14%;
-}
-.lk-sec.lead .lk-tile.s-cue .lk-art .sp-lp {
-  top: 50%;
-  bottom: auto;
-  translate: 0 -50%;
-}
-.lk-sec.lead .lk-nm {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.lk-sec.lead .lk-st {
-  flex: 0 0 auto;
-  min-height: 0;
-  margin: 0;
-}
-.lk-h {
+.lk-ph h3 {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin: 4px 2px 0;
+  gap: 7px;
+  margin: 0;
   font-family: var(--display);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
   font-style: italic;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
   text-transform: uppercase;
   color: var(--cream);
 }
-.lk-h::before {
-  content: '';
-  align-self: center;
-  width: 4px;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--tc, var(--lav-2));
-}
-.lk-h.t-legend {
-  --tc: #ffc45f;
-}
-.lk-h.t-epic {
-  --tc: #b68cff;
-}
-.lk-h.t-rare {
-  --tc: #6aa8ff;
-}
-.lk-h.t-common {
-  --tc: #49e4d2;
-}
-.lk-h.t-earned {
-  --tc: #ffd680;
-}
-.lk-h small {
-  margin-left: auto;
+.lk-ph h3 small {
   font-family: var(--ui);
   font-style: normal;
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
+  font-weight: 700;
   color: var(--lav-2);
 }
+.lk-tip {
+  font-size: 12px;
+  color: var(--lav-2);
+  white-space: nowrap;
+}
+.lk-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  margin: -6px 0;
+  padding: 0 2px 0 8px;
+  border: 0;
+  background: none;
+  color: var(--turq);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: right;
+}
+.lk-link svg {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+}
+.lk-hint {
+  margin: -4px 0 8px;
+  padding-left: 0;
+  font-size: 12.5px;
+}
+.lk-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 8px;
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--tc, var(--lav));
+}
+.lk-h::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  rotate: 45deg;
+  border-radius: 2px;
+  background: var(--tc, var(--lav-2));
+}
+.lk-h small {
+  font-family: var(--ui);
+  font-size: 11.5px;
+  color: var(--lav-2);
+}
+.lk-none {
+  margin: 0;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: rgba(23, 17, 39, 0.55);
+  color: var(--lav);
+  font-size: 13px;
+}
+.lk-sub {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(16, 10, 30, 0.55);
+  border: 1px solid var(--edge);
+}
+.lk-sub button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--lav);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lk-sub button.on {
+  background: var(--turq);
+  color: #08241f;
+}
 
-/* ---- tiles */
+/* ---- cards: one uniform grid, a frame per tier, Equipped unmistakable */
 .lk-grid {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
-.lk-grid.c2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.lk .t-rare {
+  --tc: #6aa8ff;
 }
-.lk-grid.c3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.lk .t-epic {
+  --tc: #b68cff;
+}
+.lk .t-legend {
+  --tc: #ffc45f;
+}
+.lk .t-earned {
+  --tc: #ffd680;
 }
 .lk-tile {
+  --tc: var(--lav-2);
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
-  min-height: 44px;
-  padding: 6px 6px 8px;
-  border-radius: 16px;
-  border: 1.5px solid var(--line);
-  background: linear-gradient(180deg, rgba(48, 34, 80, 0.92), rgba(26, 18, 44, 0.95));
+  padding: 5px 5px 6px;
+  border-radius: 15px;
+  border: 1.5px solid color-mix(in srgb, var(--tc) 30%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 9%, rgba(48, 34, 80, 0.94)), rgba(26, 18, 44, 0.96));
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
   transition: transform 0.1s ease, border-color 0.15s ease;
+  /* off-screen cards skip rendering; --lk-th is one measured card, so restored scroll positions land exactly */
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--lk-th, 140px);
 }
 .lk-tile:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
+}
+.lk-tile.t-epic {
+  border-color: color-mix(in srgb, var(--tc) 55%, var(--line));
+}
+.lk-tile.t-legend {
+  border-color: color-mix(in srgb, var(--tc) 75%, var(--line));
+  box-shadow: 0 0 0 1px rgba(255, 196, 95, 0.18), 0 6px 16px rgba(255, 196, 95, 0.12);
 }
 .lk-art {
   position: relative;
   display: grid;
   place-items: center;
-  height: 58px;
+  height: 64px;
   border-radius: 11px;
   overflow: hidden;
-  background: rgba(10, 6, 18, 0.45);
+  background: radial-gradient(110% 120% at 50% 30%, color-mix(in srgb, var(--tc) 16%, rgba(20, 12, 36, 0.5)), rgba(10, 6, 18, 0.55));
 }
-.lk-tile.s-cue .lk-art {
-  overflow: visible;
-  background: radial-gradient(70% 120% at 50% 50%, rgba(255, 255, 255, 0.06), rgba(10, 6, 18, 0.4));
+/* the tier gem */
+.lk-tile:not(.t-common) .lk-art::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  left: 6px;
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  border-radius: 1.5px;
+  background: var(--tc);
+  box-shadow: 0 0 6px var(--tc);
 }
 .lk-tile.s-cue .lk-art .cue-art {
   display: block;
-  width: 112%;
+  width: 104%;
+  max-width: none;
   height: auto;
-  rotate: -11deg;
-  filter: drop-shadow(0 4px 4px rgba(6, 2, 16, 0.5));
+  rotate: -22deg;
+  filter: drop-shadow(0 4px 4px rgba(6, 2, 16, 0.55));
 }
-.lk-tile.s-cue .lk-art .sp-lp {
-  right: 2px;
-  bottom: 2px;
-  width: 30px;
-  height: 30px;
+.lk-art .sp-lp {
+  position: absolute;
+  z-index: 2;
+  right: 3px;
+  bottom: 3px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #120c22;
+  border: 1.5px solid color-mix(in srgb, var(--ac, #49e4d2) 60%, #fff);
+  box-shadow: 0 2px 6px rgba(6, 2, 16, 0.6);
+}
+.lk-art .sp-lp img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .lk-art > .felt-sw,
 .lk-art > .trim-sw,
@@ -572,6 +551,11 @@
   background-size: cover;
   background-position: center;
 }
+/* trim is the rail, the pockets and the sights: a corner close-up, not the whole (mostly cloth) table */
+.lk-art > .trim-sw.full {
+  background-size: 185% auto;
+  background-position: 0 0;
+}
 .lk-balls {
   display: grid;
   place-items: center;
@@ -580,12 +564,16 @@
   background: radial-gradient(120% 100% at 40% 40%, #1d7a70, #0f4f49);
 }
 .lk-balls .sp-ball-cv {
-  width: min(94%, 150px);
-  filter: drop-shadow(0 4px 3px rgba(6, 2, 16, 0.5));
+  display: block;
+  width: 96%;
+  height: auto;
+  aspect-ratio: 150 / 48;
+  filter: drop-shadow(0 3px 3px rgba(6, 2, 16, 0.5));
 }
 .lk-nm {
   min-height: 2.3em;
-  font-size: 14px;
+  padding: 0 2px;
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1.15;
   color: var(--cream);
@@ -595,181 +583,147 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.lk-grid.c3 .lk-nm {
-  font-size: 13px;
-}
 .lk-st {
   display: flex;
   align-items: center;
   min-width: 0;
-  min-height: 29px;
+  min-height: 22px;
   margin-top: auto;
+  padding: 0 2px;
 }
 .lk-st em {
   font-style: normal;
 }
-.lk-go {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(73, 228, 210, 0.55);
-  color: var(--turq);
+.lk-tl {
+  font-family: var(--display);
   font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--tc);
+}
+.lk-eqb {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  color: #08241f;
+  background: linear-gradient(180deg, #5cf0dd, #2fcfbc);
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.lk-eqb svg {
+  width: 12px;
+  height: 12px;
 }
 .lk-price {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  height: 22px;
+  padding: 0 8px 0 5px;
+  border-radius: 999px;
+  background: rgba(255, 196, 95, 0.14);
+  border: 1px solid rgba(255, 196, 95, 0.4);
   color: var(--amber);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 800;
 }
-.lk-lockt,
-.lk-earn {
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
+.lk-price.short {
+  background: rgba(16, 10, 30, 0.5);
+  border-color: var(--edge);
   color: var(--lav);
-  font-size: 11.5px;
-  line-height: 1.25;
 }
-.lk-lockt svg,
-.lk-earn svg {
-  flex: 0 0 auto;
+.lk-price.lock,
+.lk-price.earn {
+  background: rgba(16, 10, 30, 0.5);
+  border-color: var(--edge);
+  color: var(--lav-2);
+}
+.lk-price svg {
   width: 12px;
   height: 12px;
-  margin-top: 1px;
-}
-.lk-earn svg {
-  color: #ffd680;
-}
-.lk-lockt span,
-.lk-earn span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .lk-tile.eq {
-  border-color: var(--turq);
-  background: linear-gradient(180deg, rgba(31, 92, 92, 0.85), rgba(22, 30, 48, 0.95));
-  box-shadow: 0 0 0 1px rgba(73, 228, 210, 0.35), 0 6px 18px rgba(73, 228, 210, 0.18);
+  border: 2px solid var(--turq);
+  padding: 4.5px 4.5px 5.5px;
+  background: linear-gradient(180deg, rgba(31, 92, 92, 0.9), rgba(22, 30, 48, 0.96));
+  box-shadow: 0 0 0 1px rgba(73, 228, 210, 0.3), 0 6px 18px rgba(73, 228, 210, 0.22);
 }
-.lk-tile.dim .lk-art > :not(.lk-lock) {
-  opacity: 0.5;
+.lk-tile.eq .lk-art {
+  box-shadow: inset 0 0 0 1px rgba(73, 228, 210, 0.45);
 }
-.lk-tile.dim .lk-nm {
+.lk-tile.get .lk-nm {
   color: var(--lav);
 }
-.lk-tile.dim {
-  background: rgba(23, 17, 39, 0.6);
-  border-style: dashed;
+
+/* ---- Get more and saved looks */
+.lk-more {
+  padding: 12px 10px 10px;
+  border-radius: 18px;
+  border: 1px solid var(--edge);
+  background: linear-gradient(180deg, rgba(255, 196, 95, 0.07), rgba(16, 10, 30, 0.35) 60%);
 }
-.lk-lock {
-  position: absolute;
-  top: 4px;
-  right: 4px;
+.lk-los {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lk-lo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  max-width: 100%;
+  padding: 0 14px 0 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--edge);
+  background: linear-gradient(180deg, rgba(58, 42, 92, 0.9), rgba(30, 21, 52, 0.94));
+  color: var(--cream);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lk-lo span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.lk-lo svg {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  color: var(--turq);
+}
+.lk-lo.add {
+  border-color: rgba(73, 228, 210, 0.6);
+  color: var(--turq);
+  background: rgba(73, 228, 210, 0.08);
+}
+.lk-lo.add b {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: rgba(10, 6, 18, 0.75);
-  color: var(--lav);
+  background: var(--turq);
+  color: #08241f;
+  font-size: 16px;
+  line-height: 1;
 }
-.lk-lock svg {
-  width: 12px;
-  height: 12px;
-}
-
-/* ---- the end of the grid */
-.lk-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px;
-}
-.lk-empty small {
-  color: var(--lav);
-}
-.lk-looks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 6px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(157, 140, 196, 0.2);
-}
-.lk-looks .chip-btn svg {
-  width: 14px;
-  height: 14px;
-}
-.lk-looks .chip-btn.add {
-  border-style: dashed;
-}
-
-/* ---- earned item sheet */
-.lk-earn-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.lk-earn-sheet h2 {
-  margin: 0;
-}
-.lk-earn-art {
-  display: grid;
-  place-items: center;
-  height: 96px;
-  border-radius: 14px;
-  overflow: hidden;
-  background: radial-gradient(90% 100% at 50% 40%, rgba(255, 214, 128, 0.16), rgba(10, 6, 18, 0.45));
-}
-.lk-earn-art > .felt-sw,
-.lk-earn-art > .trim-sw,
-.lk-earn-art > .sw-img,
-.lk-earn-art > .lk-balls {
-  width: 100%;
-  height: 100%;
-  border-radius: 0;
-  object-fit: cover;
-  background-size: cover;
-}
-.lk-earn-art .cue-art {
-  width: 92%;
-  height: auto;
-}
-.lk-earn-how {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-}
-.lk-earn-how span {
-  color: var(--lav);
+.lk-lo:active {
+  transform: scale(0.96);
 }
 
 /* ---- motion: transform and opacity only */
-@keyframes lk-swap {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 @keyframes lk-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -778,167 +732,230 @@
 }
 @keyframes lk-pop {
   0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes lk-badge {
+  from {
+    opacity: 0;
     transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lk-flash {
+  from {
+    opacity: 0.25;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lk-glow {
+  0%,
+  100% {
     opacity: 0;
   }
-  70% {
-    transform: scale(1.08);
+  35% {
     opacity: 1;
   }
-  100% {
-    transform: none;
-  }
-}
-@keyframes lk-press {
-  0% {
-    transform: scale(0.97);
-  }
-  100% {
-    transform: none;
-  }
-}
-.lk-show.swap .lk-show-art,
-.lk-show.swap .lk-show-t {
-  animation: lk-swap 0.24s var(--ease-out, ease-out) both;
-}
-.lk-show.swap .lk-show-t {
-  animation-delay: 0.04s;
 }
 .lk-scroll.lk-in > * {
-  animation: lk-in 0.2s var(--ease-out, ease-out) both;
+  animation: lk-in 0.2s ease-out both;
 }
 .lk-tile.pop {
-  animation: lk-press 0.22s var(--ease-out, ease-out);
+  animation: lk-pop 0.32s ease-out;
 }
 .lk-tile.pop .lk-eqb {
-  animation: lk-pop 0.28s var(--ease-spring, ease-out) both;
+  animation: lk-badge 0.26s ease-out both;
 }
-.reduced .lk-show.swap .lk-show-art,
-.reduced .lk-show.swap .lk-show-t,
-.reduced .lk-scroll.lk-in > *,
-.reduced .lk-tile.pop,
-.reduced .lk-tile.pop .lk-eqb {
-  animation: none;
+.lk-st-cue.lk-flash,
+canvas.lk-st-balls.lk-flash {
+  animation: lk-flash 0.32s ease-out;
+}
+canvas.lk-st-balls.lk-flash {
+  animation-name: lk-in;
+}
+.lk-cloth.lk-flash::before,
+.lk-table.lk-flash .lk-cloth::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(80% 120% at 50% 50%, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0));
+  animation: lk-glow 0.45s ease-out both;
+}
+.lk-table.lk-flash {
+  animation: lk-pop 0.32s ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .lk-show.swap .lk-show-art,
-  .lk-show.swap .lk-show-t,
   .lk-scroll.lk-in > *,
   .lk-tile.pop,
-  .lk-tile.pop .lk-eqb {
+  .lk-tile.pop .lk-eqb,
+  .lk .lk-flash,
+  .lk .lk-flash::before,
+  .lk .lk-flash .lk-cloth::before {
     animation: none;
   }
 }
+.reduced .lk-scroll.lk-in > *,
+.reduced .lk-tile.pop,
+.reduced .lk-tile.pop .lk-eqb,
+.reduced .lk .lk-flash,
+.reduced .lk .lk-flash::before,
+.reduced .lk .lk-flash .lk-cloth::before {
+  animation: none;
+}
 
-/* ---- short phones (360x640, 320x568): a tighter showcase so the grid keeps room */
+/* ---- sizes */
+/* shorter phones (360x640 class): a slimmer stage and tabs */
 @media (max-height: 720px) and (orientation: portrait) {
   .lk {
-    gap: 6px;
+    --lk-stage-h: 104px;
+    gap: 8px;
   }
-  .lk-show {
-    --lk-show-h: 86px;
-    padding: 6px;
-    gap: 10px;
+  .lk-stage {
+    --rail: 10px;
   }
-  .lk-show-nm {
-    font-size: 16.5px;
+  .lk-slot {
+    min-height: 54px;
+    padding: 4px 2px;
   }
-  .lk-show-t {
-    gap: 2px;
-  }
-  .lk-show.s-cue .lk-show-art .sp-lp {
-    width: 36px;
-    height: 36px;
-  }
-  .lk-show.s-cue .lk-show-art .cue-art {
-    width: calc(100% - 44px);
-    margin-right: 40px;
-  }
-  .lk-tab {
-    min-height: 48px;
-  }
-  .lk-ti {
-    width: 22px;
-    height: 20px;
-  }
-  .lk-ti svg {
-    width: 19px;
-    height: 19px;
+  .lk-th {
+    height: 24px;
   }
   .lk-art {
-    height: 50px;
+    height: 56px;
+  }
+}
+/* below tall phones the Studio button is a round icon, so it never sits over the rack */
+@media (max-height: 720px), (max-width: 340px) {
+  .lk-studio {
+    justify-content: center;
+    width: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+  .lk-studio span {
+    display: none;
+  }
+  .lk-studio svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+/* very short phones (320x568 class): the stage keeps the whole setup in view but gives the picker its height */
+@media (max-height: 620px) and (orientation: portrait) {
+  .lk {
+    --lk-stage-h: 82px;
+  }
+  .lk-stage {
+    --rail: 8px;
+  }
+  .lk-stage-k {
+    display: none;
+  }
+  .lk-studio {
+    bottom: calc(var(--rail) + 2px);
+  }
+  .lk-slot {
+    min-height: 48px;
+    gap: 3px;
+  }
+  .lk-th {
+    height: 20px;
+  }
+  canvas.lk-th-ball {
+    width: 22px;
+    height: 22px;
+  }
+  .lk-th-felt,
+  .lk-th-trim {
+    width: 28px;
+    height: 20px;
+  }
+  .lk-th-trim {
+    padding: 4px;
   }
 }
 @media (max-width: 340px) {
-  .lk-noun {
+  .lk-grid {
+    gap: 6px;
+  }
+  .lk-slots {
+    gap: 4px;
+  }
+  .lk-slot b {
+    font-size: 11.5px;
+    letter-spacing: 0.2px;
+  }
+  .lk-nm {
+    font-size: 11.5px;
+  }
+  .lk-tip {
     display: none;
   }
-  .lk-tab b {
-    font-size: 13px;
-  }
-  .lk-grid.c3 .lk-nm {
-    font-size: 12.5px;
+}
+/* wider screens: more cards a row */
+@media (min-width: 560px) {
+  .lk-grid {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   }
 }
-
-/* ---- landscape phones: showcase and tabs on the left, the grid on the right */
+/* landscape phones: stage and tabs on the left, the picker on the right */
 @media (orientation: landscape) and (max-height: 500px) {
   .lk {
     display: grid;
-    grid-template-columns: minmax(220px, 40%) minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
-    column-gap: 12px;
-    row-gap: 8px;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
   }
-  .lk-show {
-    --lk-show-h: auto;
-    grid-column: 1;
-    grid-row: 1;
-    height: auto;
-    min-height: 96px;
-    max-height: 132px;
-  }
-  .lk-show:not(.s-cue) {
-    grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
-  }
-  .lk-tabs {
-    grid-column: 1;
-    grid-row: 2;
-    align-self: start;
-  }
-  .lk-tab {
-    min-height: 48px;
-  }
-  .lk-tab b {
-    font-size: 12px;
-  }
-  .lk-scroll {
-    grid-column: 2;
-    grid-row: 1 / -1;
+  .lk-top {
     min-height: 0;
   }
-  .lk-grid.c2 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .lk-stage {
+    --rail: 10px;
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 70px;
+    max-height: 150px;
   }
-  .lk-grid.c3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .lk-slot {
+    min-height: 50px;
+    padding: 4px 2px;
+    gap: 3px;
+  }
+  .lk-th {
+    height: 22px;
+  }
+  .lk-scroll {
+    gap: 12px;
+  }
+  .lk-grid {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  }
+  .lk-art {
+    height: 52px;
   }
 }
-
-/* trim is the rail, the pockets and the sights: show a corner close-up, not the whole (mostly cloth) table */
-.lk-art > .trim-sw.full {
-  background-size: 185% auto;
-  background-position: 0 0;
-}
-.lk-show .lk-show-art > .trim-sw.full {
-  background-size: 165% auto;
-  background-position: 0 0;
-}
-
-/* very short portrait phones (320x568 class): the equipped row at the top of the grid already shows what is
-   equipped, so the big showcase steps aside and the grid gets its height back */
-@media (max-height: 620px) and (orientation: portrait) {
-  .lk-show {
+@media (orientation: landscape) and (max-height: 340px) {
+  .lk-stage-k {
     display: none;
+  }
+  .lk-slot b {
+    font-size: 11px;
+  }
+  .lk-studio {
+    bottom: calc(var(--rail) + 2px);
   }
 }

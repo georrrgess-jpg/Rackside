@@ -1,12 +1,14 @@
 /**
- * Club Locker model (V14): which slot group is open, how its items are grouped and ordered, and the small bit of
- * session state the picker keeps (Owned/All view, the More sub-group, the grid's scroll position).
+ * Club Locker model (V14, V16): which slot group is open, how its items are grouped and ordered, what the
+ * "Get more" shelf suggests, and the small bit of session state the picker keeps (the More sub-group, the grid's
+ * scroll position).
  *
  * Pure: no DOM, no rendering. The markup lives in ui/screens.ts (locker), interaction and painting in
  * features/locker.ts.
  */
-import { ITEMS, item, type Item } from '../game/data';
+import { ITEMS, VENUES, item, type Item } from '../game/data';
 import type { SaveData } from '../game/save';
+import { isVenueOpen } from '../game/economy';
 
 export type LockerGroupId = 'cue' | 'balls' | 'felt' | 'trim' | 'card' | 'room' | 'extras';
 export interface LockerGroup {
@@ -15,18 +17,18 @@ export interface LockerGroup {
   /** the noun for one item ("cue", "ball set") */
   noun: string;
   slots: Item['slot'][];
-  /** grid columns on a phone: long cues read best two-up, round or square art three-up */
-  cols: 2 | 3;
+  /** the Pro Shop category that sells this group (sp-cat) */
+  shop: 'cue' | 'balls' | 'felt' | 'trim' | 'extras';
 }
 /** what the player changes, grouped the way they think about it; the first four are the big tabs, the rest live under More */
 export const LOCKER_GROUPS: LockerGroup[] = [
-  { id: 'cue', name: 'Cue', noun: 'cue', slots: ['cue'], cols: 2 },
-  { id: 'balls', name: 'Balls', noun: 'ball set', slots: ['balls'], cols: 3 },
-  { id: 'felt', name: 'Felt', noun: 'cloth', slots: ['felt'], cols: 3 },
-  { id: 'trim', name: 'Trim', noun: 'table trim', slots: ['trim'], cols: 2 },
-  { id: 'card', name: 'Card', noun: 'card piece', slots: ['emblem', 'frame'], cols: 3 },
-  { id: 'room', name: 'Room', noun: 'lounge piece', slots: ['prop', 'sign', 'shelf'], cols: 3 },
-  { id: 'extras', name: 'Extras', noun: 'extra', slots: ['chalk', 'ferrule', 'rail'], cols: 3 },
+  { id: 'cue', name: 'Cue', noun: 'cue', slots: ['cue'], shop: 'cue' },
+  { id: 'balls', name: 'Balls', noun: 'ball set', slots: ['balls'], shop: 'balls' },
+  { id: 'felt', name: 'Cloth', noun: 'cloth', slots: ['felt'], shop: 'felt' },
+  { id: 'trim', name: 'Trim', noun: 'table trim', slots: ['trim'], shop: 'trim' },
+  { id: 'card', name: 'Card', noun: 'card piece', slots: ['emblem', 'frame'], shop: 'extras' },
+  { id: 'room', name: 'Room', noun: 'lounge piece', slots: ['prop', 'sign', 'shelf'], shop: 'extras' },
+  { id: 'extras', name: 'Extras', noun: 'extra', slots: ['chalk', 'ferrule', 'rail'], shop: 'extras' },
 ];
 export const MAIN_GROUPS: LockerGroupId[] = ['cue', 'balls', 'felt', 'trim'];
 export const MORE_GROUPS: LockerGroupId[] = ['card', 'room', 'extras'];
@@ -106,6 +108,24 @@ export function lockerLayout(s: SaveData, g: LockerGroup, view: LockerView, item
   return { lead, sections, owned: ownedAll.length, total: all.length, hidden: view === 'all' ? 0 : all.length - ownedAll.length };
 }
 
+/** a group's items in plain words ("cues", "ball sets", "cloths") */
+export const pluralOf = (g: LockerGroup): string => (g.id === 'felt' ? 'cloths' : g.noun.endsWith('s') ? g.noun : `${g.noun}s`);
+
+/**
+ * The "Get more" shelf: a few Pro Shop items for this group that the player does not own (never rewards, which
+ * are earned, not sold). What they can buy right now comes first, best first; then what is open but needs more
+ * coins, cheapest first; then items at venues still to open, nearest venue first.
+ */
+export function lockerSuggest(s: SaveData, g: LockerGroup, n = 6, items: readonly Item[] = ITEMS): Item[] {
+  const open = (it: Item): boolean => isVenueOpen(s, it.venue);
+  const xpOf = (it: Item): number => VENUES.find((x) => x.id === it.venue)?.xp ?? 0;
+  const rank = (it: Item): number => (!open(it) ? 2 : s.coins >= it.price ? 0 : 1);
+  return items
+    .filter((it) => g.slots.includes(it.slot) && it.price > 0 && !it.earn && !isOwnedItem(s, it))
+    .sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? b.price - a.price : rank(a) === 2 ? xpOf(a) - xpOf(b) || a.price - b.price : a.price - b.price) || byName(a, b))
+    .slice(0, n);
+}
+
 /** the slot the showcase presents: the one last tapped in this group, else the first with something equipped */
 export function showcaseSlot(s: SaveData, g: LockerGroup, picked?: Item['slot']): Item['slot'] {
   if (picked && g.slots.includes(picked)) return picked;
@@ -114,6 +134,7 @@ export function showcaseSlot(s: SaveData, g: LockerGroup, picked?: Item['slot'])
 
 // ---------------------------------------------------------------- session state
 export const lockerUi: {
+  /** the Owned/All choice (V14). V16 shows Owned plus the Get more shelf; kept for the model and older callers */
   view: LockerView;
   /** the More tab's open group */
   more: LockerGroupId;

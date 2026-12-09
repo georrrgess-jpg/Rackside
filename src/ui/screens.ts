@@ -1,4 +1,4 @@
-import { RIVALS, VENUES, LESSONS, ITEMS, GOALS, CUPS, TRACKS, DECOR_SETS, NIGHTS, NIGHT_TIERS, tour as getTour, night, rival, venue, item, goal, cup, ECONOMY, Item, Lesson, Night, lessonTarget } from '../game/data';
+import { RIVALS, VENUES, LESSONS, GOALS, CUPS, TRACKS, DECOR_SETS, NIGHTS, NIGHT_TIERS, tour as getTour, night, rival, venue, item, goal, cup, ECONOMY, Item, Lesson, Night, lessonTarget } from '../game/data';
 
 const lessonBall = (l: Lesson): number => (l.goal.kind === 'combo' ? l.goal.ball : lessonTarget(l));
 /** a small pool ball (solid or stripe) so a drill's target reads as a ball, not a step number */
@@ -16,7 +16,7 @@ import { icon, modeArt, heroArt } from './icons';
 import { cueSvg } from './cue';
 import { menuBusy } from './fx';
 import { slot } from './plugins';
-import { MAIN_GROUPS, MORE_GROUPS, TIER_LABEL, isOwnedItem, lockerGroupById, lockerLayout, lockerTier, lockerUi, resolveGroup, scrollKey, showcaseSlot, type LockerGroup } from './locker-model';
+import { MAIN_GROUPS, MORE_GROUPS, TIER_LABEL, lockerGroupById, lockerLayout, lockerSuggest, lockerTier, pluralOf, resolveGroup, scrollKey, type LockerGroup } from './locker-model';
 import { BALL_COLORS } from '../render/balls';
 import { DAILY, chestReady, chestCoins, questText } from '../game/daily';
 import { weeklyView, streakDots, chestDrop } from '../game/v12-quests';
@@ -689,117 +689,134 @@ export function swatch(it: Item): string {
   return '';
 }
 
-// ---------------------------------------------------------------- V14 Locker (see docs/V14_LOCKER.md)
-/** tab glyphs (24 box, currentColor), the same shapes as the Shop's shelves */
+// ---------------------------------------------------------------- Club Locker (V14 picker, V16 setup stage: docs/V16_LOCKER.md)
+/** slot glyphs (24 box, currentColor), the same shapes as the Shop's shelves */
 const LOCKER_ICON: Record<string, string> = {
-  cue: '<path d="M3.5 20.5 19 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M3.5 20.5 8 16" stroke="currentColor" stroke-width="4.4" stroke-linecap="round"/><circle cx="20" cy="4" r="1.7" fill="currentColor"/>',
-  balls: '<circle cx="12" cy="12" r="9" fill="currentColor"/><circle cx="12" cy="12" r="4.2" fill="var(--lk-ico-hole,#1d1433)"/><path d="M8.2 7.2a6 6 0 0 1 3-1.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".7"/>',
-  felt: '<rect x="3" y="5" width="18" height="14" rx="3" fill="currentColor" opacity=".35"/><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 9.5h12M6 14.5h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="16.5" cy="12" r="1.8" fill="currentColor"/>',
-  trim: '<path d="M4 20V8a4 4 0 0 1 4-4h12" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M9.5 20V12a2.5 2.5 0 0 1 2.5-2.5h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".6"/><circle cx="19" cy="19" r="1.6" fill="currentColor"/>',
   more: '<circle cx="5.5" cy="12" r="2.3" fill="currentColor"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><circle cx="18.5" cy="12" r="2.3" fill="currentColor"/>',
 };
 const lockerIcon = (k: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${LOCKER_ICON[k]}</svg>`;
-const SLOT_NOUN: Partial<Record<Item['slot'], string>> = { emblem: 'emblem', frame: 'card frame', prop: 'lounge piece', sign: 'wall sign', shelf: 'trophy shelf', chalk: 'chalk', ferrule: 'ferrule', rail: 'rail' };
-const slotNoun = (g: LockerGroup, sl: Item['slot']): string => (g.slots.length > 1 ? SLOT_NOUN[sl] ?? g.noun : g.noun);
+const CLASSIC_TRIM = { wood: '#7a3e3a', wood2: '#4a2026', metal: '#c9a27a', dia: '#f4e3c3' };
+const hexOr = (v: string | undefined, d: string): string => (v && /^#[0-9a-f]{3,8}$/i.test(v) ? v : d);
 
 /** a tile's art: the cue itself, three real balls (painted lazily by features/locker), or the item's swatch */
 function lockerArt(it: Item, lazy = false): string {
-  // tiles past the first screenful load lazily: All can hold 200 cues and an SVG cue image is decoded on the main thread
+  // tiles past the first screenful load lazily: a veteran owns 200 cues and an SVG cue image is decoded on the main thread
   if (it.slot === 'cue') return lazy ? cueSvg(it).replace('<img ', '<img loading="lazy" ') : cueSvg(it);
   if (it.slot === 'balls') return `<span class="lk-balls" role="img" aria-label="${esc(it.name)}: 1, 10 and 8"><canvas class="sp-ball-cv" data-set="${esc(it.id)}" aria-hidden="true"></canvas></span>`;
   return swatch(it);
 }
 
-/** what a tile says under its name, and its accessible label */
+/** what a tile says under its name (tier, Equipped, or a price chip), and its accessible label */
 export function lockerTileState(s: SaveData, it: Item): { eq: boolean; owned: boolean; html: string; label: string } {
   const st = itemState(s, it);
+  const tier = TIER_LABEL[lockerTier(it)];
   const eq = st.cls === 'eq';
   const owned = eq || st.cls === 'own';
-  if (eq) return { eq, owned, html: `<em class="lk-eqb">${icon('check')}${esc(st.label)}</em>`, label: `${it.name}, ${st.label.toLowerCase()}${st.action === 'noop' ? '' : '. Tap to remove'}` };
-  if (owned) return { eq, owned, html: `<em class="lk-go">${esc(st.actionLabel)}</em>`, label: `${it.name}. Tap to ${st.actionLabel.toLowerCase()}` };
-  if (st.cls === 'locked') return { eq, owned, html: `<em class="lk-lockt">${icon('lock')}<span>${esc(st.label)}</span></em>`, label: `${it.name}, not owned. ${st.note}` };
-  if (it.price > 0) return { eq, owned, html: `<em class="lk-price tnum"><i class="coin sm" aria-hidden="true"></i>${it.price.toLocaleString()}</em>`, label: `${it.name}, not owned, ${it.price.toLocaleString()} coins. Opens the Shop` };
+  if (eq) return { eq, owned, html: `<em class="lk-eqb">${icon('check')}${esc(st.label)}</em>`, label: `${it.name}, ${tier}, ${st.label.toLowerCase()}${st.action === 'noop' ? '' : '. Tap to remove'}` };
+  if (owned) return { eq, owned, html: `<em class="lk-tl">${tier}</em>`, label: `${it.name}, ${tier}. Tap to ${st.actionLabel.toLowerCase()}` };
+  const coins = `<i class="coin sm" aria-hidden="true"></i>${it.price.toLocaleString()}`;
+  if (st.cls === 'locked') return { eq, owned, html: `<em class="lk-price lock tnum">${icon('lock')}${it.price > 0 ? it.price.toLocaleString() : ''}</em>`, label: `${it.name}, ${tier}, not owned. ${st.label}. ${st.note}` };
+  if (it.price > 0) return { eq, owned, html: `<em class="lk-price tnum${s.coins < it.price ? ' short' : ''}">${coins}</em>`, label: `${it.name}, ${tier}, ${it.price.toLocaleString()} coins. Opens the Shop` };
   const how = it.earn?.text ?? it.desc;
-  return { eq, owned, html: `<em class="lk-earn">${icon('trophy')}<span>${esc(how)}</span></em>`, label: `${it.name}, not owned. Earn it: ${how}` };
+  return { eq, owned, html: `<em class="lk-price earn">${icon('trophy')}Earn</em>`, label: `${it.name}, not owned. Earn it: ${how}` };
 }
 
-/** one item in the picker: owned ones equip in place on tap, the rest open how to get them */
-export function lockerTile(s: SaveData, it: Item, lead = false, lazy = false): string {
+/** one card in the picker: owned ones equip in place on tap, the rest open the Shop sheet (or how to earn them) */
+export function lockerTile(s: SaveData, it: Item, lazy = false): string {
   const t = lockerTileState(s, it);
-  return `<button class="lk-tile s-${it.slot}${t.eq ? ' eq' : ''}${t.owned ? '' : ' dim'}" data-id="${esc(it.id)}" data-slot="${it.slot}"${lead ? ' data-lead' : ''} data-act="lk-tap:${esc(it.id)}"${t.owned ? ` aria-pressed="${t.eq}"` : ''} aria-label="${esc(t.label)}">
-    <span class="lk-art">${lockerArt(it, lazy)}${t.owned ? '' : `<i class="lk-lock" aria-hidden="true">${icon('lock')}</i>`}</span>
-    <span class="lk-nm">${esc(it.name)}</span>
-    <span class="lk-st">${t.html}</span>
+  return `<button class="lk-tile s-${it.slot} t-${lockerTier(it)}${t.eq ? ' eq' : ''}${t.owned ? '' : ' get'}" data-id="${esc(it.id)}" data-slot="${it.slot}" data-act="lk-tap:${esc(it.id)}"${t.owned ? ` aria-pressed="${t.eq}"` : ''} aria-label="${esc(t.label)}">
+    <span class="lk-art">${lockerArt(it, lazy)}</span><span class="lk-nm">${esc(it.name)}</span><span class="lk-st">${t.html}</span>
   </button>`;
 }
 
-/** the showcase: the open slot's equipped item, big (cue art, balls on the player's cloth, a cloth patch, a trim corner) */
-export function lockerShowcase(s: SaveData, g: LockerGroup, sl: Item['slot']): string {
-  const it = item(s.equipped[sl] ?? '');
-  const noun = slotNoun(g, sl);
-  if (!it) {
-    return `<section class="lk-show s-${sl} none" data-slot="${sl}" aria-label="No ${esc(noun)} equipped"><div class="lk-show-art" aria-hidden="true"><span class="lk-show-ph">${icon('star')}</span></div><div class="lk-show-t"><span class="lk-k"><span class="lk-noun">${esc(noun)}</span></span><b class="lk-show-nm">Nothing equipped</b><small class="lk-show-sub">Tap one of yours below</small></div></section>`;
-  }
-  const tier = lockerTier(it);
-  const felt = item(s.equipped.felt ?? '')?.colors?.felt ?? '#137d73';
-  let art: string;
-  if (sl === 'cue') art = cueSvg(it);
-  else if (sl === 'balls') art = `<canvas class="lk-sc-cv" data-set="${esc(it.id)}" aria-hidden="true"></canvas>`;
-  else if (sl === 'felt') art = `<div class="sp-show sp-show-felt"><canvas class="sp-patch" aria-hidden="true"></canvas></div>`;
-  else art = swatch(it);
-  const st = itemState(s, it);
-  return `<section class="lk-show s-${sl} t-${tier}" data-slot="${sl}" data-id="${esc(it.id)}" style="--felt:${felt}" aria-label="Equipped ${esc(noun)}: ${esc(it.name)}, ${TIER_LABEL[tier]}">
-    <div class="lk-show-art" aria-hidden="true">${art}</div>
-    <div class="lk-show-t"><span class="lk-k"><em class="lk-tier t-${tier}">${TIER_LABEL[tier]}</em><span class="lk-noun">${esc(noun)}</span></span><b class="lk-show-nm">${esc(it.name)}</b><em class="lk-eqb">${icon('check')}${esc(st.label)}</em></div>
+/** the CSS variables the setup stage and the slot thumbnails paint with: the cloth and the trim's woods and metal */
+export function lockerStageVars(s: SaveData): string {
+  const f = item(s.equipped.felt ?? '')?.colors ?? {};
+  const tr = item(s.equipped.trim ?? '');
+  const t = tr?.slot === 'trim' && tr.colors ? tr.colors : CLASSIC_TRIM;
+  const metal = s.equipped.rail === 'brass-rail' && (!tr || tr.id === 'trim-classic') ? '#e6c36a' : hexOr(t.metal, CLASSIC_TRIM.metal);
+  return `--felt:${hexOr(f.felt, '#137d73')};--felt-d:${hexOr(f.dark, '#0d5c55')};--wood:${hexOr(t.wood, CLASSIC_TRIM.wood)};--wood2:${hexOr(t.wood2, CLASSIC_TRIM.wood2)};--metal:${metal};--dia:${hexOr(t.dia, CLASSIC_TRIM.dia)}`;
+}
+/** the equipped cloth as a background (its weave tile over its colour) */
+export const lockerCloth = (s: SaveData): string => `${weaveBg(item(s.equipped.felt ?? '')?.pattern)}var(--felt)`;
+const eqName = (s: SaveData, sl: Item['slot'], d: string): string => item(s.equipped[sl] ?? d)?.name ?? '';
+
+/**
+ * "Your setup": the whole loadout together, a little table with the player's cloth, rails, balls and cue. It is
+ * layers (CSS for cloth and trim, an image for the cue, one canvas for the balls) so an equip repaints only the
+ * layer that changed (features/locker.ts).
+ */
+export const lockerStageLabel = (s: SaveData): string =>
+  `Your setup: ${eqName(s, 'cue', 'cue-house')} cue, ${eqName(s, 'balls', 'balls-classic')} balls, ${eqName(s, 'felt', 'felt-teal')} cloth, ${eqName(s, 'trim', 'trim-classic')} trim`;
+export function lockerStage(s: SaveData): string {
+  const cue = item(s.equipped.cue ?? 'cue-house') ?? item('cue-house')!;
+  const balls = s.equipped.balls ?? 'balls-classic';
+  return `<section class="lk-stage" style="${lockerStageVars(s)}" aria-label="${esc(lockerStageLabel(s))}">
+    <div class="lk-table" aria-hidden="true"><div class="lk-cloth" style="background:${lockerCloth(s)}"></div><i class="lk-pk a"></i><i class="lk-pk b"></i><i class="lk-pk c"></i><i class="lk-pk d"></i><i class="lk-pk e"></i><i class="lk-pk f"></i>
+      <canvas class="lk-st-balls" data-set="${esc(balls)}"></canvas><span class="lk-st-cue">${cueSvg(cue)}</span></div>
+    <span class="lk-stage-k">Your setup</span>
+    <button class="lk-studio" data-act="nav:studio" aria-label="Try looks on your table in the Studio">${icon('brush')}<span>Studio</span></button>
   </section>`;
 }
 
-function locker(s: SaveData, ui: ClubUi): string {
-  const g = resolveGroup(ui.filter, ui.sel);
-  const view = lockerUi.view;
-  const sl = showcaseSlot(s, g, lockerUi.pick[g.id]);
+/** a slot tab's thumbnail of what is equipped there */
+export function lockerThumb(s: SaveData, id: string): string {
+  if (id === 'cue') return `<span class="lk-th-cue">${cueSvg(item(s.equipped.cue ?? 'cue-house') ?? item('cue-house')!)}</span>`;
+  if (id === 'balls') return `<canvas class="lk-th-ball" data-set="${esc(s.equipped.balls ?? 'balls-classic')}"></canvas>`;
+  if (id === 'felt') return `<span class="lk-th-felt" style="background:${lockerCloth(s)}"></span>`;
+  if (id === 'trim') return `<span class="lk-th-trim"><i></i></span>`;
+  const em = item(s.equipped.emblem ?? '');
+  return em ? swatch(em) : lockerIcon('more');
+}
+export function lockerSlotLabel(s: SaveData, id: string): string {
+  const gg = lockerGroupById(id);
+  return gg && MAIN_GROUPS.includes(gg.id) ? `${gg.name}: ${eqName(s, gg.slots[0], '') || 'none'}` : 'More: card, room and extras';
+}
+function lockerSlots(s: SaveData, g: LockerGroup): string {
   const isMore = MORE_GROUPS.includes(g.id);
   const tabs = [...MAIN_GROUPS, 'more' as const]
     .map((id) => {
       const on = id === 'more' ? isMore : id === g.id;
       const gg = id === 'more' ? null : lockerGroupById(id)!;
-      const own = gg ? ITEMS.filter((i) => gg.slots.includes(i.slot) && isOwnedItem(s, i)).length : 0;
-      const label = gg ? `${gg.name}, ${own} owned` : 'More: card, room and extras';
-      return `<button class="lk-tab${on ? ' on' : ''}" role="tab" aria-selected="${on}" data-act="lk-slot:${id}" aria-label="${label}"><span class="lk-ti">${lockerIcon(id)}</span><b>${gg ? gg.name : 'More'}</b></button>`;
+      return `<button class="lk-slot s-${id}${on ? ' on' : ''}" role="tab" aria-selected="${on}" data-act="lk-slot:${id}" aria-label="${esc(lockerSlotLabel(s, id))}"><span class="lk-th">${lockerThumb(s, id)}</span><b>${gg ? gg.name : 'More'}</b></button>`;
     })
     .join('');
-  const sub = isMore
-    ? `<div class="lk-sub" role="tablist" aria-label="More slots">${MORE_GROUPS.map((id) => {
-        const x = lockerGroupById(id)!;
-        return `<button class="lk-subt${id === g.id ? ' on' : ''}" role="tab" aria-selected="${id === g.id}" data-act="lk-slot:${id}">${esc(x.name)}</button>`;
-      }).join('')}</div>`
+  return `<div class="lk-slots" role="tablist" aria-label="What to change" style="${lockerStageVars(s)}">${tabs}</div>`;
+}
+
+/** the picker for one group: yours (equipped first, tap to equip), then the Get more shelf and saved looks */
+export function lockerPicker(s: SaveData, g: LockerGroup): string {
+  const sub = MORE_GROUPS.includes(g.id)
+    ? `<div class="lk-sub" role="tablist" aria-label="More slots">${MORE_GROUPS.map((id) => `<button class="${id === g.id ? 'on' : ''}" role="tab" aria-selected="${id === g.id}" data-act="lk-slot:${id}">${esc(lockerGroupById(id)!.name)}</button>`).join('')}</div>`
     : '';
-  const L = lockerLayout(s, g, view);
-  const seg = `<div class="lk-seg" role="group" aria-label="Show"><button class="${view === 'owned' ? 'on' : ''}" aria-pressed="${view === 'owned'}" data-act="lk-view:owned">Owned <span class="tnum">${L.owned}</span></button><button class="${view === 'all' ? 'on' : ''}" aria-pressed="${view === 'all'}" data-act="lk-view:all">All <span class="tnum">${L.total}</span></button></div>`;
-  const hint = g.id === 'felt' && s.equipped.felt !== 'felt-teal' && s.owned.includes('felt-teal') ? `<button class="linkish lk-hint" data-act="lk-tap:felt-teal">Use Classic Teal (clearest balls)</button>` : '';
+  const L = lockerLayout(s, g, 'owned');
+  const plural = pluralOf(g);
   let n = 0;
-  const grid = (items: Item[], lead = false): string => `<div class="lk-grid c${g.cols}">${items.map((i) => lockerTile(s, i, lead, n++ >= 24)).join('')}</div>`;
-  const lead = L.lead.length ? `<section class="lk-sec lead" aria-label="Equipped">${grid(L.lead, true)}</section>` : '';
-  const secs = L.sections
-    .map((x) => `<section class="lk-sec" aria-label="${TIER_LABEL[x.tier]}"><h3 class="lk-h t-${x.tier}"><span>${TIER_LABEL[x.tier]}</span><small class="tnum">${view === 'all' ? `${x.owned} of ${x.total} owned` : x.owned}</small></h3>${grid(x.items)}</section>`)
-    .join('');
-  const plural = g.noun.endsWith('s') ? g.noun : `${g.noun}s`;
-  const empty = !L.lead.length && !L.sections.length ? `<div class="card lk-empty"><b>No ${esc(plural)} yet</b><small>Buy them in the Shop or earn them at the table.</small></div>` : '';
-  const more = L.hidden ? `<button class="row-btn lk-all" data-act="lk-view:all"><span class="rb-ico" aria-hidden="true">${icon('eye')}</span><span><b>See all ${L.total} ${esc(plural)}</b><small class="tnum">${L.hidden} more to buy or earn</small></span>${icon('right')}</button>` : '';
-  // loadouts and the After Hours promo sit below the picker, with the Studio
-  const los = [0, 1, 2].map((i) => s.loadouts[i]).map((lo, i) => (lo ? `<button class="chip-btn lk-lo" data-act="st-lo-apply:${i}">${icon('check')}${esc(lo.name)}</button>` : '')).join('');
+  const grid = (items: Item[]): string => `<div class="lk-grid">${items.map((i) => lockerTile(s, i, n++ >= 24)).join('')}</div>`;
+  // a short collection reads as one grid; a long one gets tier headers after the equipped row
+  const flat = L.owned <= 9;
+  const mine = !L.owned
+    ? `<p class="lk-none">No ${esc(plural)} yet. Get one below.</p>`
+    : flat
+      ? grid([...L.lead, ...L.sections.flatMap((x) => x.items)])
+      : (L.lead.length ? grid(L.lead) : '') + L.sections.map((x) => `<section class="lk-sec" aria-label="${TIER_LABEL[x.tier]}"><h4 class="lk-h t-${x.tier}">${TIER_LABEL[x.tier]}<small class="tnum">${x.owned}</small></h4>${grid(x.items)}</section>`).join('');
+  const hint = g.id === 'felt' && s.equipped.felt !== 'felt-teal' && s.owned.includes('felt-teal') ? `<button class="lk-link lk-hint" data-act="lk-tap:felt-teal">Use Classic Teal (clearest balls)</button>` : '';
+  const sug = lockerSuggest(s, g, 6);
+  const shop = `<button class="lk-link" data-act="lk-shop:${g.shop}">Shop all ${g.shop === 'extras' ? 'extras' : esc(plural)}${icon('right')}</button>`;
+  const more = `<section class="lk-more" aria-label="Get more ${esc(plural)}"><div class="lk-ph"><h3>Get more</h3>${shop}</div>${sug.length ? grid(sug) : `<p class="lk-none">You own every ${esc(g.noun)} the Pro Shop sells.</p>`}</section>`;
+  const los = [0, 1, 2].map((i) => s.loadouts[i]).map((lo, i) => (lo ? `<button class="lk-lo" data-act="st-lo-apply:${i}" aria-label="Wear saved look ${esc(lo.name)}">${icon('check')}<span>${esc(lo.name)}</span></button>` : '')).join('');
   const free = [0, 1, 2].find((i) => !s.loadouts[i]);
-  const saveLo = free !== undefined ? `<button class="chip-btn lk-lo add" data-act="st-lo-save:${free}">${icon('target')}Save this look</button>` : `<button class="chip-btn lk-lo add" data-act="nav:studio">Manage loadouts</button>`;
-  const looks = `<section class="lk-looks" aria-label="Looks"><h3 class="lk-h"><span>Looks</span></h3><div class="chip-row lk-los" role="group" aria-label="Loadouts">${los}${saveLo}</div>${slot('club-ah', s)}<button class="row-btn lk-studio" data-act="nav:studio"><span class="rb-ico" aria-hidden="true">${icon('brush')}</span><span><b>Preview and compare</b><small>Try anything on your table in the Studio</small></span>${icon('right')}</button></section>`;
-  return `<div class="lk" data-group="${g.id}" data-view="${view}">
-    ${lockerShowcase(s, g, sl)}
-    <div class="lk-tabs" role="tablist" aria-label="What to change">${tabs}</div>
-    <div class="lk-scroll" data-key="${scrollKey(g.id, view)}">
-      ${sub}
-      <div class="lk-bar">${seg}<button class="lk-cmp" data-act="nav:studio" aria-label="Preview and compare looks in the Studio">${icon('brush')}<span>Compare</span></button>${hint}</div>
-      ${lead}${secs}${empty}${more}
-      ${looks}
-    </div>
+  const save = free !== undefined ? `<button class="lk-lo add" data-act="st-lo-save:${free}"><b aria-hidden="true">+</b><span>Save current look</span></button>` : `<button class="lk-lo add" data-act="nav:studio">${icon('brush')}<span>Manage looks</span></button>`;
+  return `${sub}<section class="lk-mine" aria-label="Your ${esc(plural)}"><div class="lk-ph"><h3>Your ${esc(plural)} <small class="tnum">${L.owned}</small></h3>${L.owned > 1 ? '<span class="lk-tip">Tap to equip</span>' : ''}</div>${hint}${mine}</section>
+    ${more}${slot('club-ah', s)}
+    <section class="lk-looks" aria-label="Saved looks"><div class="lk-ph"><h3>Saved looks</h3></div><div class="lk-los">${los}${save}</div></section>`;
+}
+
+function locker(s: SaveData, ui: ClubUi): string {
+  const g = resolveGroup(ui.filter, ui.sel);
+  return `<div class="lk" data-group="${g.id}">
+    <div class="lk-top">${lockerStage(s)}${lockerSlots(s, g)}</div>
+    <div class="lk-scroll" role="tabpanel" aria-label="${esc(g.name)}" data-key="${scrollKey(g.id, 'owned')}">${lockerPicker(s, g)}</div>
   </div>`;
 }
 

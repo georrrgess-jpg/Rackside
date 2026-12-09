@@ -124,200 +124,11 @@
   font-weight: 800;
 }
 
-/* screen */
-.screen.shop .column {
-  gap: 10px;
-}
-/* sticky icon tabs: always in reach, one glance shows where you are */
-.sp-top {
-  position: sticky;
-  top: calc(var(--sat) - 1px);
-  z-index: 5;
-  margin: 0 -16px;
-  padding: 4px 16px 8px;
-  background: linear-gradient(180deg, rgba(23, 17, 39, 0.97) 78%, rgba(23, 17, 39, 0));
-}
-.sp-tabs {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 6px;
-}
-.sp-tab {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
-  padding: 7px 2px 6px;
-  border-radius: 16px;
-  border: 1.5px solid var(--line);
-  background: rgba(23, 17, 39, 0.7);
-  color: var(--lav);
-  font: inherit;
-  cursor: pointer;
-  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.sp-tab:active {
-  transform: scale(0.95);
-}
-.sp-tab-ico {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-}
-.sp-tab-ico svg {
-  width: 26px;
-  height: 26px;
-}
-.sp-tab-ico .sp-n {
-  position: absolute;
-  top: -5px;
-  right: -9px;
-  margin: 0;
-  min-width: 18px;
-  height: 18px;
-  font-size: 11px;
-}
-.sp-tab-nm {
-  font-family: var(--display);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  line-height: 1;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sp-tab.on {
-  background: linear-gradient(180deg, #5cf0dd, #2fcfbc);
-  border-color: #b8fff3;
-  color: #08241f;
-  box-shadow: 0 6px 18px rgba(73, 228, 210, 0.35);
-}
-.sp-strip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-}
-.sp-strip-t {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: 14px;
-  color: var(--lav);
-}
-.sp-strip-t b {
-  color: var(--amber);
-  font-size: 16px;
-}
-.sp-filter,
-.sp-earn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1.5px solid var(--line);
-  background: rgba(23, 17, 39, 0.7);
-  color: var(--lav);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-}
-.sp-filter svg,
-.sp-earn svg {
-  width: 14px;
-  height: 14px;
-  opacity: 0.45;
-}
-.sp-filter.on {
-  background: rgba(73, 228, 210, 0.18);
-  border-color: var(--turq);
-  color: var(--turq);
-}
-.sp-filter.on svg {
-  opacity: 1;
-}
-.sp-earn {
-  border-color: rgba(255, 196, 95, 0.5);
-  color: var(--amber);
-}
-.sp-earn svg {
-  opacity: 1;
-}
-.sp-body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.sp-sec {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.sp-sec .section-h {
-  margin: 0;
-}
-.sp-sec .section-h small {
-  font-family: var(--ui);
-  font-style: normal;
-  text-transform: none;
-  font-weight: 600;
-  font-size: 13px;
-  color: var(--lav-2);
-  letter-spacing: 0;
-}
-.sp-rail {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(158px, 44%);
-  gap: 10px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-  margin: 0 -16px;
-  padding: 2px 16px 8px;
-  scroll-padding: 0 16px;
-}
-.sp-rail::-webkit-scrollbar {
-  display: none;
-}
-.sp-rail .sp-card {
-  scroll-snap-align: start;
-}
-.sp-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-}
-@media (max-width: 340px) {
-  .sp-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .sp-rail {
-    grid-auto-columns: minmax(138px, 46%);
-  }
-  .sp-tab-nm {
-    font-size: 11px;
-  }
-}
-
+/* ================================================================ shared art stage (cards, spotlight, sheet) */
 /* ---- lit art stage shared by cards, the spotlight and the product sheet:
  * a tinted spotlight in the item's own colour, a floor glow, and a few sparkles on the special ones */
 .sp-art,
-.sp-hero-art,
-.sp-sheet-art {
+.sp-sl-art {
   position: relative;
   isolation: isolate;
   display: grid;
@@ -373,8 +184,8 @@
 }
 /* a glint that crosses the art of the best stock now and then */
 .t-legend .sp-art::after,
-.t-legend .sp-hero-art::after,
-.t-epic .sp-hero-art::after {
+.t-legend .sp-sl-art::after,
+.t-epic .sp-sl-art::after {
   content: '';
   position: absolute;
   top: -20%;
@@ -499,347 +310,6 @@
   filter: drop-shadow(0 4px 6px rgba(6, 2, 16, 0.5));
 }
 
-/* product card */
-.sp-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  min-width: 0;
-  padding: 6px 6px 10px;
-  border-radius: 18px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--ac, #49e4d2) 12%, rgba(30, 21, 52, 0.95)), rgba(20, 14, 36, 0.95) 70%);
-  border: 1.5px solid color-mix(in srgb, var(--ac, #49e4d2) 38%, var(--line));
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.1s ease, border-color 0.15s ease;
-}
-.sp-card:active {
-  transform: scale(0.965);
-}
-.sp-card.t-epic {
-  border-color: color-mix(in srgb, var(--ac, #b68cff) 70%, #b68cff);
-}
-.sp-card.t-legend {
-  border-color: #ffc45f;
-  box-shadow: 0 0 0 1px rgba(255, 196, 95, 0.25), 0 8px 22px rgba(255, 196, 95, 0.16);
-}
-.sp-card.buy {
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--ac, #ffc45f) 24%, transparent);
-}
-.sp-card.equipped {
-  border-color: var(--turq);
-}
-.sp-card.locked .sp-art {
-  filter: grayscale(0.6) brightness(0.8);
-}
-.sp-card.locked {
-  opacity: 0.78;
-}
-.sp-art {
-  height: 96px;
-  border-radius: 13px;
-  margin-bottom: 4px;
-}
-.sp-card.is-cue .sp-art .sp-ico {
-  rotate: -13deg;
-  scale: 0.98;
-}
-.sp-rar {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  z-index: 2;
-  padding: 2px 8px 2px 7px;
-  border-radius: 8px 8px 8px 3px;
-  font-family: var(--display);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.7px;
-  text-transform: uppercase;
-  color: #1a1030;
-  background: #6aa8ff;
-}
-.t-epic .sp-rar {
-  background: #b68cff;
-}
-.t-legend .sp-rar {
-  background: linear-gradient(90deg, #ffd57f, #ffae3a);
-}
-.sp-nm {
-  padding: 0 4px;
-  font-weight: 800;
-  font-size: 14px;
-  line-height: 1.15;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.sp-kind {
-  padding: 0 4px;
-  font-size: 12px;
-  color: var(--lav-2);
-}
-.sp-price,
-.sp-tag {
-  margin-top: auto;
-  padding: 4px 4px 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 800;
-}
-.sp-price .sp-coins {
-  padding: 3px 10px 3px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--lav);
-}
-.sp-price.can .sp-coins {
-  background: linear-gradient(180deg, #ffd98a, #f2a53a);
-  color: #2a1a05;
-  box-shadow: 0 3px 10px rgba(242, 165, 58, 0.3);
-}
-.sp-tag svg {
-  width: 15px;
-  height: 15px;
-  flex: none;
-}
-.sp-tag.eq {
-  color: var(--turq);
-}
-.sp-tag.own {
-  color: var(--cream);
-}
-.sp-tag.lock {
-  color: var(--lav-2);
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* spotlight */
-.sp-hero {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
-  gap: 12px;
-  align-items: stretch;
-  padding: 8px;
-  border-radius: 22px;
-  border: 1.5px solid color-mix(in srgb, var(--ac, #ffc45f) 60%, var(--line));
-  background: linear-gradient(120deg, color-mix(in srgb, var(--ac, #ffc45f) 22%, rgba(34, 24, 60, 0.97)), rgba(20, 14, 36, 0.97) 70%);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--ac, #ffc45f) 22%, transparent);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.1s ease;
-}
-.sp-hero:active {
-  transform: scale(0.985);
-}
-.sp-hero-art {
-  min-height: 132px;
-  border-radius: 16px;
-}
-.sp-hero.t-legend {
-  border-color: #ffc45f;
-}
-.sp-hero .s-cue {
-  rotate: -13deg;
-  scale: 1;
-}
-.sp-hero-t {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  min-width: 0;
-  padding: 2px 4px 2px 0;
-}
-.sp-hero-k {
-  font-family: var(--display);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: var(--ac, var(--amber));
-  filter: brightness(1.25);
-}
-.sp-hero-t b {
-  font-family: var(--display);
-  font-size: 26px;
-  line-height: 1;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  overflow-wrap: anywhere;
-}
-.sp-hero-d {
-  font-size: 13px;
-  color: var(--lav-2);
-}
-.sp-hero-go {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin-top: 6px;
-}
-.sp-hero-go .sp-coins {
-  font-size: 17px;
-}
-.sp-hero-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 7px 10px 7px 14px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #ffd98a, #f2a53a);
-  color: #2a1a05;
-  font-weight: 800;
-  font-size: 14px;
-  box-shadow: 0 4px 14px rgba(242, 165, 58, 0.35);
-}
-.sp-hero-cta svg {
-  width: 16px;
-  height: 16px;
-}
-.sp-hero-bar {
-  display: block;
-  height: 9px;
-  margin-top: 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-}
-.sp-hero-bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #ffd98a, #f2a53a);
-}
-
-.sp-empty,
-.sp-earned {
-  display: flex;
-  gap: 8px;
-}
-.sp-empty {
-  flex-direction: column;
-  align-items: flex-start;
-}
-.sp-earned {
-  align-items: center;
-  gap: 12px;
-  text-align: left;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.sp-earned > span {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.sp-earned > svg {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  color: var(--amber);
-}
-.sp-none {
-  margin: 0;
-}
-
-/* product sheet */
-.sheet.sp-sheet {
-  position: relative;
-  gap: 8px;
-  padding-top: 14px;
-  width: min(100%, 460px);
-}
-.sp-sheet h2 {
-  font-size: 28px;
-  margin: 0;
-}
-.sp-sheet .kicker {
-  text-align: center;
-  margin-top: 4px;
-}
-.sp-desc {
-  text-align: center;
-  margin: 0 0 4px;
-}
-.sp-stage {
-  position: relative;
-  border-radius: 14px;
-  overflow: hidden;
-  background: #0f2b29;
-  aspect-ratio: 2 / 1;
-}
-.sp-stage-cv {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.sp-stage-tag {
-  position: absolute;
-  left: 50%;
-  top: 8px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(10, 6, 18, 0.72);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--cream);
-}
-.sp-sheet-sw {
-  align-self: center;
-  margin-top: -26px;
-  z-index: 1;
-  min-width: 120px;
-  height: 44px;
-  padding: 4px 8px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  background: #1c1430;
-  border: 1.5px solid var(--line);
-  box-shadow: 0 6px 16px rgba(6, 2, 16, 0.45);
-}
-.sp-sheet-sw .cue-art {
-  width: 220px;
-  max-width: 62vw;
-  height: auto;
-}
-.sp-sheet-sw .felt-sw,
-.sp-sheet-sw .trim-sw {
-  width: 96px;
-  height: 32px;
-}
-.sp-sheet-art {
-  height: 150px;
-  border-radius: 16px;
-}
-.sp-sheet-art .sp-ico {
-  scale: 1.05;
-}
-.sp-sheet-art .s-cue {
-  rotate: -9deg;
-  scale: 1.1;
-}
 .sp-pill {
   display: inline-block;
   padding: 1px 8px;
@@ -860,127 +330,6 @@
 }
 .sp-pill.t-legend {
   background: linear-gradient(90deg, #ffd57f, #ffae3a);
-}
-.sp-money {
-  margin: 2px 0;
-  text-align: center;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 4px 6px;
-  font-size: 14px;
-}
-.sp-save {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.sp-save p {
-  margin: 0;
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-  align-items: center;
-  font-size: 14px;
-}
-.sp-sheet .sp-buy {
-  min-height: 52px;
-  font-size: 18px;
-}
-.sp-sheet .sp-buy svg {
-  width: 20px;
-  height: 20px;
-}
-.sp-lock-note {
-  text-align: center;
-  margin: 0;
-}
-.sp-done {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 14px;
-  background: rgba(73, 228, 210, 0.12);
-  border: 1.5px solid rgba(73, 228, 210, 0.5);
-}
-.sp-done > svg {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  padding: 6px;
-  border-radius: 50%;
-  background: var(--turq);
-  color: var(--ink);
-}
-.sp-done > span {
-  display: flex;
-  flex-direction: column;
-}
-.sp-done b {
-  font-family: var(--display);
-  font-size: 20px;
-  text-transform: uppercase;
-}
-.sheet.sp-sheet.done .sp-done {
-  animation: sp-pop 0.32s cubic-bezier(0.2, 1.4, 0.4, 1) both;
-}
-@keyframes sp-pop {
-  from {
-    transform: scale(0.9);
-    opacity: 0;
-  }
-}
-.reduced .sheet.sp-sheet.done .sp-done {
-  animation: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sheet.sp-sheet.done .sp-done {
-    animation: none;
-  }
-}
-.sp-res .sp-n {
-  margin-left: 2px;
-}
-
-/* short landscape: sheet uses the width, preview beside the details */
-@media (orientation: landscape) and (max-height: 500px) {
-  .sheet.sp-sheet {
-    width: min(100%, 760px);
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    column-gap: 16px;
-    align-content: start;
-  }
-  .sp-sheet > * {
-    grid-column: 2;
-  }
-  .sp-sheet > .sp-view {
-    grid-column: 1;
-    grid-row: 1 / span 12;
-    align-self: start;
-  }
-  .sp-colsheet {
-    display: flex !important;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .t-epic .sp-spark,
-  .t-legend .sp-spark,
-  .t-legend .sp-art::after,
-  .t-legend .sp-hero-art::after,
-  .t-epic .sp-hero-art::after {
-    animation: none;
-  }
-}
-.reduced .t-epic .sp-spark,
-.reduced .t-legend .sp-spark,
-.reduced .t-legend .sp-art::after,
-.reduced .t-legend .sp-hero-art::after,
-.reduced .t-epic .sp-hero-art::after {
-  animation: none;
 }
 
 /* ================================================================ V13: browsing, sets, showcase */
@@ -1014,62 +363,7 @@
   transform: scale(1.45);
 }
 
-/* filter and sort chips: one scrolling row under the strip */
-.sp-chips {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 -16px;
-  padding: 2px 16px 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.sp-chips::-webkit-scrollbar {
-  display: none;
-}
-.sp-chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1.5px solid var(--line);
-  background: rgba(23, 17, 39, 0.7);
-  color: var(--lav);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.sp-chip:active {
-  transform: scale(0.96);
-}
-.sp-chip svg {
-  width: 14px;
-  height: 14px;
-}
-.sp-chip.on {
-  background: rgba(73, 228, 210, 0.18);
-  border-color: var(--turq);
-  color: var(--turq);
-}
-.sp-chip-k {
-  font-size: 11px;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--lav-2);
-}
-.sp-chip-sep {
-  flex: none;
-  width: 1.5px;
-  height: 20px;
-  border-radius: 1px;
-  background: var(--line);
-}
+
 .sp-link {
   padding: 0;
   border: 0;
@@ -1100,36 +394,6 @@
 .sp-new.v13 {
   background: linear-gradient(90deg, #7ff3e3, #49e4d2);
   color: #062521;
-}
-.sp-card.earned {
-  border: 3px double rgba(255, 214, 128, 0.78);
-  padding: 4.5px 4.5px 8.5px;
-  background: linear-gradient(180deg, color-mix(in srgb, #ffc45f 10%, rgba(34, 22, 54, 0.96)), rgba(20, 14, 36, 0.96) 72%);
-}
-.sp-card.earned .sp-art {
-  box-shadow: inset 0 0 0 1.5px rgba(255, 214, 128, 0.5);
-}
-.sp-rar.rw {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  background: linear-gradient(90deg, #ffd57f, #e0a42c);
-}
-.sp-rar.rw svg {
-  width: 12px;
-  height: 12px;
-}
-.sp-tag.earn {
-  min-width: 0;
-  max-width: 100%;
-  color: #ffd98a;
-  font-size: 12px;
-}
-.sp-tag.earn span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* cue cards: a loupe on the inlay, so a pattern reads at card size */
@@ -1395,62 +659,7 @@
   background: #ff7ab6;
   color: #2a0a1c;
 }
-.sp-money {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-}
-.sp-money div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  text-align: center;
-}
-.sp-money dt {
-  font-size: 11px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: var(--lav-2);
-  white-space: nowrap;
-}
-.sp-money dd {
-  margin: 0;
-  white-space: nowrap;
-  font-weight: 800;
-}
-.sp-setline {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  border: 1.5px solid var(--line);
-  background: rgba(23, 17, 39, 0.7);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.sp-setline > span {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.sp-setline small {
-  font-size: 12px;
-  color: var(--lav-2);
-}
-.sp-setline svg {
-  width: 16px;
-  height: 16px;
-  color: var(--lav-2);
-}
+
 .sp-earn-how {
   display: flex;
   flex-direction: column;
@@ -1676,58 +885,6 @@
   opacity: 0 !important;
 }
 
-/* spotlight: stays compact on short and narrow phones so the first row of items stays on screen */
-@media (max-width: 360px), (max-height: 700px) and (orientation: portrait) {
-  .sp-hero {
-    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
-    gap: 8px;
-    padding: 6px;
-  }
-  .sp-hero-art {
-    min-height: 104px;
-  }
-  .sp-hero-t b {
-    font-size: 21px;
-  }
-  .sp-hero-t > .sp-hero-d:first-of-type {
-    display: none;
-  }
-}
-
-/* short landscape: the tab row scrolls away with the page (no dark sticky box) and its tabs sit icon-beside-label */
-@media (orientation: landscape) and (max-height: 500px) {
-  .sp-top {
-    position: static;
-    margin: 0;
-    padding: 0 0 4px;
-    background: none;
-  }
-  .sp-tab {
-    flex-direction: row;
-    justify-content: center;
-    gap: 6px;
-    padding: 5px 4px;
-  }
-  .sp-tab-ico {
-    width: 26px;
-    height: 26px;
-  }
-  .sp-tab-ico svg {
-    width: 22px;
-    height: 22px;
-  }
-}
-@media (orientation: landscape) and (max-height: 500px) {
-  .sp-tab-nm {
-    margin-left: 10px;
-  }
-}
-.sp-hero .sp-lp {
-  width: 38px;
-  height: 38px;
-  right: 4px;
-  bottom: 4px;
-}
 .sp-ico .vsw .card-sw {
   transform: scale(1.05);
 }
@@ -1758,10 +915,1171 @@
   border-width: 1.5px;
 }
 
-/* very short phones (320x568): the sticky tab bar stays under 12% of the screen */
+/* ================================================================ V16 storefront (docs/V16_SHOP.md) */
+/* one tier colour per card, the same four the Club Locker uses */
+.t-common {
+  --tc: #49e4d2;
+}
+.t-rare {
+  --tc: #6aa8ff;
+}
+.t-epic {
+  --tc: #b68cff;
+}
+.t-legend {
+  --tc: #ffc45f;
+}
+
+.screen.shop .column {
+  gap: 12px;
+}
+
+/* header: Earn on the left, the title, the coin counter */
+.sp-bar .sp-earn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 196, 95, 0.45);
+  background: rgba(255, 196, 95, 0.1);
+  color: var(--amber);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sp-bar .sp-earn svg {
+  width: 15px;
+  height: 15px;
+}
+.sp-bar .sp-earn:active {
+  transform: scale(0.95);
+}
+@media (max-width: 374px) {
+  .sp-bar .sp-earn {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .sp-bar .sp-earn span {
+    display: none;
+  }
+}
+
+/* shelves: one slim pill bar, sticky under the header */
+.sp-top {
+  position: sticky;
+  top: calc(var(--sat) - 1px);
+  z-index: 5;
+  margin: -4px -16px 0;
+  padding: 4px 16px 8px;
+  background: linear-gradient(180deg, rgba(23, 17, 39, 0.96) 80%, rgba(23, 17, 39, 0));
+}
+.sp-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 18px;
+  background: rgba(10, 6, 20, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sp-tabs::-webkit-scrollbar {
+  display: none;
+}
+.sp-tab {
+  --sp-hole: #1d1433;
+  position: relative;
+  flex: 1 0 auto;
+  min-width: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  color: var(--lav-2);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.sp-tab svg {
+  width: 20px;
+  height: 20px;
+}
+.sp-tab-nm {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+}
+.sp-tab:active {
+  transform: scale(0.95);
+}
+.sp-tab.on {
+  --sp-hole: #3fe0cc;
+  background: linear-gradient(180deg, #5cf0dd, #2fcfbc);
+  color: #08241f;
+  box-shadow: 0 4px 14px rgba(73, 228, 210, 0.3);
+}
+.sp-fresh {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 9px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff7ab6;
+  box-shadow: 0 0 0 2px #1a1230;
+}
+.sp-tab.on .sp-fresh {
+  box-shadow: 0 0 0 2px #3fe0cc;
+}
+
+/* filter and sort: one compact scrolling row */
+.sp-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px -16px 0;
+  padding: 0 16px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sp-chips::-webkit-scrollbar {
+  display: none;
+}
+.sp-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--lav);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sp-chip:active {
+  transform: scale(0.96);
+}
+.sp-chip svg {
+  width: 14px;
+  height: 14px;
+}
+.sp-chip.on {
+  background: rgba(73, 228, 210, 0.16);
+  border-color: rgba(73, 228, 210, 0.7);
+  color: var(--turq);
+}
+.sp-chip.sp-afford.on {
+  background: rgba(255, 196, 95, 0.16);
+  border-color: rgba(255, 196, 95, 0.7);
+  color: var(--amber);
+}
+.sp-chip-k {
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--lav-2);
+}
+.sp-chip-sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.sp-chip-x {
+  color: var(--lav-2);
+}
+
+/* body and sections */
+.sp-body {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-bottom: 8px;
+}
+.sp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.sp-sh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+}
+.sp-h {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--cream);
+}
+.sp-h-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--lav-2);
+  font-family: var(--ui);
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.sp-sub {
+  margin: -6px 0 0;
+  font-size: 13px;
+  color: var(--lav-2);
+}
+.sp-sec > .sp-sub + .sp-grid,
+.sp-sec > .sp-sub + .sp-rail {
+  margin-top: 2px;
+}
+.sp-see {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding: 0 4px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--turq);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sp-see svg {
+  width: 16px;
+  height: 16px;
+}
+.sp-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--lav);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sp-more svg {
+  width: 16px;
+  height: 16px;
+  rotate: 90deg;
+}
+.sp-none {
+  margin: 0;
+  font-size: 14px;
+  color: var(--lav-2);
+}
+
+/* the product grid: 2 columns on a phone, 3 and 4 as the column widens */
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.sp-grid.cap > :nth-child(n + 5) {
+  display: none;
+}
+@container (min-width: 500px) {
+  .sp-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sp-grid.cap > :nth-child(n + 5) {
+    display: flex;
+  }
+  .sp-grid.cap > :nth-child(n + 7) {
+    display: none;
+  }
+}
+@container (min-width: 720px) {
+  .sp-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sp-grid.cap > :nth-child(n + 5) {
+    display: none;
+  }
+}
+@media (max-width: 340px) {
+  .sp-grid {
+    gap: 8px;
+  }
+}
+
+/* ---- the product card: art, name, one meta line, one state chip */
+.sp-card {
+  --tc: #49e4d2;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 6px 10px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ac, #49e4d2) 9%, #221838), #160f27 78%);
+  border: 1.5px solid color-mix(in srgb, var(--tc) 26%, rgba(255, 255, 255, 0.07));
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+.sp-card.t-common {
+  --tc: #49e4d2;
+}
+.sp-card.t-rare {
+  --tc: #6aa8ff;
+  border-color: color-mix(in srgb, var(--tc) 50%, transparent);
+}
+.sp-card.t-epic {
+  --tc: #b68cff;
+  border-color: color-mix(in srgb, var(--tc) 72%, transparent);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--tc) 14%, transparent);
+}
+.sp-card.t-legend {
+  --tc: #ffc45f;
+  border-color: var(--tc);
+  background: linear-gradient(180deg, color-mix(in srgb, #ffc45f 12%, #251a3a), #160f27 78%);
+  box-shadow: 0 0 0 1px rgba(255, 196, 95, 0.22), 0 10px 24px rgba(255, 196, 95, 0.16);
+}
+.sp-card:active {
+  transform: scale(0.97);
+}
+.sp-card.equipped {
+  border-color: var(--turq);
+  box-shadow: 0 0 0 1px rgba(73, 228, 210, 0.35), 0 8px 20px rgba(73, 228, 210, 0.14);
+}
+.sp-card.locked {
+  opacity: 0.8;
+}
+.sp-card.locked .sp-art {
+  filter: grayscale(0.55) brightness(0.78);
+}
+.sp-art {
+  aspect-ratio: 8 / 5;
+  border-radius: 13px;
+  margin-bottom: 5px;
+}
+.sp-card.is-cue .sp-art .sp-ico {
+  rotate: -12deg;
+  scale: 1.02;
+  translate: -6px -2px;
+}
+.sp-nm {
+  padding: 0 4px;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.15;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.sp-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lav-2);
+  white-space: nowrap;
+}
+.sp-meta svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: #ffd98a;
+}
+.sp-tdot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tc, #49e4d2);
+  box-shadow: 0 0 6px var(--tc, #49e4d2);
+}
+.sp-foot {
+  display: flex;
+  margin-top: auto;
+  padding: 7px 2px 0;
+  min-width: 0;
+}
+.sp-price .sp-coins,
+.sp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 10px 0 6px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.sp-price .sp-coins {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: var(--lav);
+}
+.sp-price.can .sp-coins {
+  background: linear-gradient(180deg, #ffd98a, #f2a53a);
+  box-shadow: 0 3px 10px rgba(242, 165, 58, 0.28);
+  color: #2a1a05;
+}
+.sp-tag {
+  padding: 0 10px 0 8px;
+}
+.sp-tag svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.sp-tag.eq {
+  background: rgba(73, 228, 210, 0.16);
+  color: var(--turq);
+}
+.sp-tag.own {
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--cream);
+}
+.sp-tag.lock {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  color: var(--lav-2);
+}
+.sp-tag.earn {
+  background: rgba(255, 196, 95, 0.14);
+  color: #ffd98a;
+}
+/* rewards: a double gold frame and never a price */
+.sp-card.earned {
+  border: 3px double rgba(255, 214, 128, 0.8);
+  padding: 4.5px 4.5px 8.5px;
+  background: linear-gradient(180deg, color-mix(in srgb, #ffc45f 10%, #221636), #160f27 78%);
+  box-shadow: none;
+}
+.sp-card.earned .sp-art {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 214, 128, 0.45);
+}
+.sp-new {
+  top: 6px;
+  right: 6px;
+}
+/* a loupe waiting for its bitmap stays out of sight (no empty ring) */
+.sp-lp:has(img:not([src])) {
+  opacity: 0;
+}
+.sp-lp {
+  transition: opacity 0.2s ease;
+}
+/* the card just bought lights up as the sheet closes */
+.sp-card.flash {
+  animation: sp-flash 1.1s ease-out;
+}
+@keyframes sp-flash {
+  0% {
+    box-shadow: 0 0 0 3px rgba(73, 228, 210, 0.9), 0 0 30px rgba(73, 228, 210, 0.7);
+    transform: scale(1.04);
+  }
+  100% {
+    box-shadow: 0 0 0 1px rgba(73, 228, 210, 0.35), 0 8px 20px rgba(73, 228, 210, 0.14);
+    transform: none;
+  }
+}
+
+/* ---- the spotlight: full-width slides, snap scroll, page dots */
+.sp-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.sp-slides {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: 22px;
+}
+.sp-slides::-webkit-scrollbar {
+  display: none;
+}
+.sp-slide {
+  --tc: #49e4d2;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 12px;
+  height: 176px;
+  padding: 8px;
+  border-radius: 22px;
+  border: 1.5px solid color-mix(in srgb, var(--tc) 55%, rgba(255, 255, 255, 0.08));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--ac, #49e4d2) 22%, #261a42), #150f26 70%);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-slide.t-legend {
+  box-shadow: inset 0 0 0 1px rgba(255, 196, 95, 0.2);
+}
+.sp-slide:active .sp-sl-art {
+  transform: scale(0.98);
+}
+.sp-sl-art {
+  border-radius: 16px;
+  transition: transform 0.12s ease;
+}
+.sp-sl-art .sp-ico {
+  scale: 1.12;
+}
+.sp-slide .s-cue {
+  rotate: -14deg;
+  scale: 1.04;
+}
+.sp-slide .sp-lp {
+  width: 40px;
+  height: 40px;
+  right: 6px;
+  bottom: 6px;
+}
+.sp-sl-t {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding-right: 4px;
+}
+.sp-sl-k {
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--tc) 70%, #fff);
+}
+.k-new .sp-sl-k {
+  color: #ff9cc8;
+}
+.sp-sl-t b {
+  font-family: var(--display);
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 0.98;
+  text-transform: uppercase;
+  letter-spacing: 0.2px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.sp-sl-m {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lav-2);
+  white-space: nowrap;
+}
+.sp-sl-f {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 4px;
+}
+.sp-sl-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.sp-sl-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  min-height: 30px;
+  padding: 0 8px 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--cream);
+  font-size: 13px;
+  font-weight: 800;
+}
+.sp-sl-cta svg {
+  width: 15px;
+  height: 15px;
+}
+.sp-sl-bar {
+  display: block;
+  align-self: stretch;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.sp-sl-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffd98a, #f2a53a);
+}
+.sp-sl-d {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--lav-2);
+}
+.sp-sl-d svg {
+  width: 13px;
+  height: 13px;
+}
+.sp-coins.gold {
+  color: var(--amber);
+  font-size: 18px;
+}
+.sp-coins.gold .coin {
+  width: 18px;
+  height: 18px;
+}
+.sp-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  height: 22px;
+}
+.sp-dots button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.sp-dots i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+.sp-dots .on i {
+  width: 18px;
+  background: var(--turq);
+}
+
+/* nothing affordable yet */
+.sp-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 196, 95, 0.3);
+  background: rgba(255, 196, 95, 0.07);
+}
+.sp-empty > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--lav);
+}
+.sp-empty b {
+  font-size: 15px;
+  color: var(--cream);
+}
+.sp-empty-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(255, 196, 95, 0.16);
+  color: var(--amber);
+}
+.sp-empty-ico svg {
+  width: 22px;
+  height: 22px;
+}
+.sp-empty-go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffd98a, #f2a53a);
+  color: #2a1a05;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sp-empty-go svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* earned-not-bought note at the foot of a shelf */
+.sp-earned {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px dashed rgba(255, 214, 128, 0.45);
+  background: rgba(255, 196, 95, 0.05);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-earned > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sp-earned > span > span {
+  font-size: 13px;
+  color: var(--lav-2);
+}
+.sp-earned > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--amber);
+}
+
+/* collections: cards sized so the third one peeks on purpose */
+.sp-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 20px) / 2.3);
+  gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 2px 16px 6px;
+  scroll-padding: 0 16px;
+}
+.sp-rail::-webkit-scrollbar {
+  display: none;
+}
+.sp-rail > * {
+  scroll-snap-align: start;
+}
+@container (min-width: 500px) {
+  .sp-rail {
+    grid-auto-columns: calc((100% - 30px) / 3.3);
+  }
+}
+.sp-col {
+  padding: 12px 12px 13px;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* ---- product sheet: one big preview, the name, one price line, one primary action */
+.sheet.sp-sheet {
+  position: relative;
+  gap: 10px;
+  padding: 12px 12px 14px;
+  width: min(100%, 440px);
+}
+.sp-x {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 6, 18, 0.62);
+  color: var(--cream);
+  cursor: pointer;
+}
+.sp-x svg {
+  width: 18px;
+  height: 18px;
+}
+.sp-x:active {
+  transform: scale(0.92);
+}
+.sp-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.sp-sheet .kicker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 2px 0 0;
+}
+.sp-sheet .kicker .sp-pill {
+  margin: 0;
+}
+.sp-kd {
+  color: var(--lav-2);
+}
+.sp-sheet h2 {
+  font-size: 28px;
+  line-height: 1;
+  margin: 0;
+}
+.sp-desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--lav-2);
+  text-align: center;
+}
+.sp-money {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px 10px;
+  margin: 2px 0 0;
+  font-size: 14px;
+}
+.sp-money div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.sp-money div + div::before {
+  content: '·';
+  margin-right: 4px;
+  color: var(--lav-2);
+}
+.sp-money dt {
+  color: var(--lav-2);
+  font-weight: 600;
+}
+.sp-money dd {
+  margin: 0;
+  font-weight: 800;
+}
+.sp-save {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sp-save p {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px 10px;
+  font-size: 14px;
+  color: var(--lav-2);
+}
+.sp-sheet .sp-buy {
+  min-height: 52px;
+  font-size: 18px;
+}
+.sp-sheet .sp-buy svg {
+  width: 20px;
+  height: 20px;
+}
+.sp-sheet .sp-buy.is-on {
+  color: var(--turq);
+  border-color: rgba(73, 228, 210, 0.5);
+}
+.sp-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 8px;
+  margin-top: -2px;
+}
+.sp-lnk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--lav);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sp-lnk svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--turq);
+}
+.sp-lnk small {
+  font-size: 12px;
+  color: var(--lav-2);
+}
+.sp-lnk:active {
+  background: rgba(255, 255, 255, 0.06);
+}
+.sp-lock-note {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--lav-2);
+}
+.sp-colsheet > .kicker,
+.sp-colsheet > h2 {
+  padding: 0 40px;
+  text-align: center;
+}
+.sp-colsheet .sp-x {
+  top: 10px;
+  right: 10px;
+}
+
+/* bought: a quick pop and a glow, the balance counts down */
+.sp-done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(73, 228, 210, 0.12);
+  border: 1.5px solid rgba(73, 228, 210, 0.5);
+}
+.sp-done > svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  border-radius: 50%;
+  background: var(--turq);
+  color: var(--ink);
+}
+.sp-done > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sp-done b {
+  font-family: var(--display);
+  font-size: 20px;
+  text-transform: uppercase;
+}
+.sp-bal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--lav-2);
+}
+.sheet.sp-sheet.done .sp-done {
+  animation: sp-pop 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) both, sp-glow 1.2s ease-out 0.1s both;
+}
+@keyframes sp-pop {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+}
+@keyframes sp-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(73, 228, 210, 0.7), 0 0 26px rgba(73, 228, 210, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(73, 228, 210, 0), 0 0 0 rgba(73, 228, 210, 0);
+  }
+}
+.sp-res .sp-n {
+  margin-left: 2px;
+}
+
+/* ---- narrow and short phones */
+@media (max-width: 360px), (max-height: 700px) and (orientation: portrait) {
+  .sp-slide {
+    height: 152px;
+    gap: 10px;
+    padding: 6px;
+  }
+  .sp-sl-t b {
+    font-size: 21px;
+  }
+  .sp-body {
+    gap: 20px;
+  }
+}
 @media (max-height: 600px) and (orientation: portrait) {
-  .sp-top { padding: 2px 16px 6px; }
-  .sp-tab { padding: 5px 2px 4px; }
-  .sp-tab-ico { width: 26px; height: 26px; }
-  .sp-tab-ico svg { width: 22px; height: 22px; }
+  .sp-top {
+    padding: 2px 16px 6px;
+  }
+  .sp-tab {
+    min-height: 40px;
+    padding: 3px 4px;
+  }
+  .sp-tab svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* ---- short landscape: the bar scrolls with the page, tabs sit icon-beside-label, the sheet goes two-up */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sp-top {
+    position: static;
+    margin: -4px 0 0;
+    padding: 0;
+    background: none;
+  }
+  .sp-tab {
+    flex-direction: row;
+    gap: 6px;
+    min-height: 38px;
+  }
+  .sp-tab svg {
+    width: 18px;
+    height: 18px;
+  }
+  .sp-fresh {
+    top: 5px;
+    left: auto;
+    right: 6px;
+  }
+  .sp-slide {
+    height: 150px;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+  .sheet.sp-sheet {
+    width: min(100%, 760px);
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    column-gap: 16px;
+    align-content: start;
+  }
+  .sp-sheet > * {
+    grid-column: 2;
+  }
+  .sp-sheet > .sp-view {
+    grid-column: 1;
+    grid-row: 1 / span 12;
+    align-self: start;
+  }
+  .sp-sheet > .sp-x {
+    top: 10px;
+    right: 10px;
+  }
+  .sp-sheet .sp-info {
+    padding: 0 36px;
+  }
+  .sp-colsheet {
+    display: flex !important;
+  }
+}
+
+/* ---- reduced motion: nothing loops, nothing pops */
+@media (prefers-reduced-motion: reduce) {
+  .t-epic .sp-spark,
+  .t-legend .sp-spark,
+  .t-legend .sp-art::after,
+  .t-legend .sp-sl-art::after,
+  .t-epic .sp-sl-art::after,
+  .sp-card.flash,
+  .sheet.sp-sheet.done .sp-done {
+    animation: none;
+  }
+}
+.reduced .t-epic .sp-spark,
+.reduced .t-legend .sp-spark,
+.reduced .t-legend .sp-art::after,
+.reduced .t-legend .sp-sl-art::after,
+.reduced .t-epic .sp-sl-art::after,
+.reduced .sp-card.flash,
+.reduced .sheet.sp-sheet.done .sp-done {
+  animation: none;
+}
+.sp-earn-how b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sp-earn-how b svg {
+  width: 14px;
+  height: 14px;
 }
