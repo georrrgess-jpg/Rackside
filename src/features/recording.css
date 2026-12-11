@@ -1,0 +1,15 @@
+/* V19 Match recording card (Results). Static layers only; nothing animates. */
+.rec-card { display: grid; gap: 8px; padding: 12px 14px; min-width: 0; }
+.rec-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rec-ico { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: rgba(73, 228, 210, 0.14); color: var(--turq, #49e4d2); box-shadow: inset 0 0 0 1.5px rgba(73, 228, 210, 0.4); }
+.rec-meta { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.rec-meta .kicker { margin: 0; }
+.rec-meta b { font-size: 16px; line-height: 1.2; color: var(--cream, #fff6e6); overflow-wrap: anywhere; }
+.rec-save { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; white-space: nowrap; }
+.rec-note { margin: 0; font-size: 13px; line-height: 1.35; color: var(--lav, #c9bff0); }
+.rec-note:empty { display: none; }
+.rec-card.busy .rec-meta b { font-weight: 600; color: var(--lav, #c9bff0); }
+@media (max-width: 340px) {
+  .rec-top { flex-wrap: wrap; }
+  .rec-save { width: 100%; }
+}

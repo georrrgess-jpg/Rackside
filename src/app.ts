@@ -561,6 +561,7 @@ export class App implements Host {
 
   private endMatch(): void {
     cancelAnimationFrame(this.raf);
+    if (this.ctl) emit('match-end', { app: this });
     if (this.ctl) {
       this.ctl.destroy();
       this.ctl = null;

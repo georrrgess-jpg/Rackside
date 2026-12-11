@@ -34,6 +34,8 @@ export interface Settings {
   rivalPace: 'quick' | 'normal';
   /** Table Clarity (v7): stronger ball/guide contrast and a readable number treatment */
   clarity: boolean;
+  /** V19: keep a video of the match for the Results screen */
+  recordMatches: boolean;
 }
 
 export interface LiveMatch {
@@ -298,7 +300,7 @@ export interface SaveData {
 }
 
 export function defaultSettings(): Settings {
-  return { sfx: 0.8, ambience: 0.35, music: 0.55, muted: false, voice: true, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal', clarity: false };
+  return { sfx: 0.8, ambience: 0.35, music: 0.55, muted: false, voice: true, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal', clarity: false, recordMatches: true };
 }
 
 export function newSave(now = Date.now()): SaveData {
@@ -553,6 +555,7 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     showStats: bool(se.showStats, ds.showStats),
     rivalPace: oneOf(se.rivalPace, ['quick', 'normal'] as const, ds.rivalPace),
     clarity: bool(se.clarity, ds.clarity),
+    recordMatches: bool(se.recordMatches, ds.recordMatches),
   };
   if (o.live !== undefined && o.live !== null) {
     if (liveOk(o.live)) s.live = o.live as LiveMatch;

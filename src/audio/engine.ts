@@ -88,6 +88,8 @@ export type AudioState = 'off' | 'blocked' | 'running' | 'suspended';
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private limiter: DynamicsCompressorNode | null = null;
+  private mixTap: MediaStreamAudioDestinationNode | null = null;
   private musicBus: GainNode | null = null;
   private duckBus: GainNode | null = null;
   private fxBus: GainNode | null = null;
@@ -180,6 +182,7 @@ export class AudioEngine {
       limiter.attack.value = 0.003;
       limiter.release.value = 0.12;
       this.master = c.createGain();
+      this.limiter = limiter;
       this.master.connect(limiter).connect(c.destination);
       this.musicBus = c.createGain();
       this.duckBus = c.createGain();
@@ -198,6 +201,32 @@ export class AudioEngine {
     } catch {
       this.ctx = null;
     }
+  }
+
+  /**
+   * V19 match recording: a copy of the final mix (after master gain and limiter, so mute is respected) as a
+   * MediaStream, or null when there is no running audio context. Pair with untapMix().
+   */
+  tapMix(): MediaStream | null {
+    const c = this.ctx;
+    if (!c || !this.limiter || c.state !== 'running' || typeof c.createMediaStreamDestination !== 'function') return null;
+    try {
+      this.untapMix();
+      this.mixTap = c.createMediaStreamDestination();
+      this.limiter.connect(this.mixTap);
+      return this.mixTap.stream;
+    } catch {
+      this.mixTap = null;
+      return null;
+    }
+  }
+  untapMix(): void {
+    try {
+      if (this.mixTap && this.limiter) this.limiter.disconnect(this.mixTap);
+    } catch {
+      /* already disconnected */
+    }
+    this.mixTap = null;
   }
 
   /** a one-sample silent buffer started inside the gesture: the classic iOS Web Audio unlock */

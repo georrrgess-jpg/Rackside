@@ -945,6 +945,7 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: 
       ${toggle('clarity', 'Table Clarity', !!st.clarity)}
       <p class="muted small preview">Bolder ball outlines, ringed stripes and darker numbers, plus a higher-contrast aim guide. Works with every ball set and cloth.</p>
       ${toggle('showStats', 'Performance stats', !!st.showStats)}
+      ${slot('settings-display', s)}
     </div>
     <h2 class="section-h">Audio</h2>
     <div class="card audio-card${st.muted ? ' is-muted' : ''}">

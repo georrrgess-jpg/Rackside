@@ -1,3 +1,4 @@
+import { frameTap } from './frame-tap';
 import { PHY, POCKETS, HEAD_STRING } from '../core/table';
 import type { Ball } from '../core/physics';
 import type { GuideGeom } from '../core/geometry';
@@ -675,6 +676,18 @@ export class Scene {
     return this.stage >= 3;
   }
   draw(st: DrawState): void {
+    const n = this.stats.drawn;
+    this.paint(st);
+    if (this.stats.drawn !== n && frameTap.fn) {
+      try {
+        frameTap.table = this.view.outer();
+        frameTap.fn();
+      } catch {
+        frameTap.fn = null;
+      }
+    }
+  }
+  private paint(st: DrawState): void {
     if (this.stage < 2) {
       if (this.stage++) {
         this.ensureLayer();

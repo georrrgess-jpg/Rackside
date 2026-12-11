@@ -21,3 +21,4 @@ import './afterhours';
 import './quests';
 import './locker';
 import './hud-polish';
+import './recording';
