@@ -39,3 +39,4 @@ Legend is slightly harder than before on purpose.
 - Real played racks settling through the Results flow were not exercised in a browser; settlement is covered by tests only.
 - The simulation holds skill constant, so it does not model tilting or improving players.
 - A pre-ladder save holding a mapped Phantom or Legend is lifted to 1050 or 1200 on load; a lucky 5-0 placement sets a high floor permanently.
+- Layout sweep of the final build (core screens and sheets): 564 states, 0 issues. It uses its own fixtures, so the Rough patch and Rank restored cards were checked separately at 320 and 390 px.
