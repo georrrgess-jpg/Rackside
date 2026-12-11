@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { newSave, SaveData, LiveMatch, repair, SAVE_VERSION } from '../src/game/save';
 import { settleRack } from '../src/game/economy';
 import { newRack, RackResult } from '../src/core/match';
-import { RATING, RANKS, TIERS, expected, updateRating, ratingForOdds, tierOf, nextTier, rankInfo, rankById, rankOrder, divisionMin, kFactor, rate, stakes, streakOf, MILESTONES, difficultyLabel, pairingCue } from '../src/game/rating';
+import { RATING, RANKS, TIERS, expected, updateRating, ratingForOdds, tierOf, nextTier, rankInfo, rankById, rankOrder, divisionMin, kFactor, rate, stakes, rankFloor, streakOf, MILESTONES, difficultyLabel, pairingCue } from '../src/game/rating';
 import { PROFILES, pickOpponent, profile, targetOdds } from '../src/game/ranked';
 import { item } from '../src/game/data';
 import { ensurePending, pendingOk, rankedUnlocked, revealPending, ranksHidden, revealSheet, rankChip, rankEmblem, __ranked } from '../src/features/ranked';
@@ -84,15 +84,15 @@ describe('rating service', () => {
     // bounded for any inputs
     for (let g = 0; g < 200; g += 7) expect(kFactor(g, Array(12).fill('L'), false).k).toBeLessThanOrEqual((RATING.kBase + RATING.kBoost * Math.exp(-g / RATING.kTau)) * (1 + RATING.streakCap) + 1e-9);
   });
-  it('V13.1: a losing run gets much less momentum than a winning run', () => {
+  it('V18: a losing run adds no momentum at all (it earns a cushion instead); a winning run still does', () => {
     const L = Array(8).fill('L');
     const W = Array(8).fill('W');
-    expect(kFactor(30, ['L', 'L'], false).boost).toBeCloseTo(1 + RATING.lossStreakStep, 9);
-    expect(kFactor(30, L, false).boost).toBeCloseTo(1 + RATING.lossStreakCap, 9);
+    expect(kFactor(30, ['L', 'L'], false).boost).toBe(1);
+    expect(kFactor(30, L, false).boost).toBe(1);
+    expect(kFactor(30, L, false).k).toBeCloseTo(kFactor(30, [], false).k, 9);
     expect(kFactor(30, W, true).boost).toBeCloseTo(1 + RATING.streakCap, 9);
-    expect(RATING.lossStreakCap).toBeLessThan(RATING.streakCap);
   });
-  it('V13.1: rated wins after placement carry the climb bonus; placement and losses do not', () => {
+  it('V13.1 / V18: rated wins after placement carry the climb bonus; placement and losses do not', () => {
     // placement: plain Elo step
     const p = rate(800, 800, true, 2, []);
     expect(p.k).toBeCloseTo(kFactor(2, [], true).k, 9);
@@ -104,8 +104,9 @@ describe('rating service', () => {
     // whole points round, so compare the step sizes: an even win is worth a little more than an even loss costs
     expect(w.delta).toBeGreaterThanOrEqual(Math.abs(l.delta));
     expect(w.k / l.k).toBeGreaterThan(1);
-    // the bonus stays marginal
-    expect(w.k / l.k).toBeLessThanOrEqual(1.1);
+    // V18: the bonus is x1.2 (it was x1.06) at a mid rating, and it fades out toward the top of the ladder
+    expect(RATING.climb).toBe(1.2);
+    expect(w.k / l.k).toBeCloseTo(1.2, 6);
   });
   it('is deterministic and settles whole points', () => {
     const a = rate(900, 1000, true, 7, ['L', 'W', 'W']);
@@ -270,11 +271,13 @@ describe('ranked settlement', () => {
       const before = s.ranked.rating;
       const form = s.ranked.history.map((h) => h.r);
       const games = s.ranked.games;
+      const s0 = s;
       const opp = ensurePending(s, 5000 + i).oppRating;
       const won = i % 3 !== 0;
       const r = play(s, won);
       s = r.s;
-      const want = rate(before, opp, won, games, form);
+      // V18: after placement a loss is cushioned and stopped at the highest rank held
+      const want = rate(before, opp, won, games, form, { floor: games >= RATING.placementRacks ? rankFloor(s0.ranked.tiers) : 0 });
       // V12: after placement a promotion shield may stop one loss at the division floor (never during placement)
       const held = r.r.summary.ranked!.v12?.shield === 'held';
       expect(held && i < RATING.placementRacks).toBe(false);
@@ -327,8 +330,11 @@ describe('ranked settlement', () => {
     expect(s.owned.filter((x) => x === 'frame-brushed-silver').length).toBe(1);
     const peak = s.ranked.peak;
     guard = 0;
-    while (s.ranked.rating >= 650 && guard++ < 12) ({ s } = play(s, false));
-    expect(s.ranked.rating).toBeLessThan(650);
+    // V18: a held rank is a floor, so losses can no longer drop the rating out of it
+    while (guard++ < 12) ({ s } = play(s, false));
+    expect(s.ranked.rating).toBeGreaterThanOrEqual(650);
+    // an older save (before the floors) can still be below the rank it holds: the rewards and peak stay, and nothing is paid again
+    s.ranked.rating = 600;
     expect(s.owned).toContain('frame-brushed-silver');
     expect(s.ranked.peak).toBe(peak);
     const before = s.owned.length;
@@ -686,11 +692,14 @@ describe('rating convergence (simulated players vs calibrated profiles)', () => 
   it('beginner, intermediate and expert settle near their true strength', () => {
     for (const truth of [600, 900, 1350]) {
       const mean = avg((sd) => simulate(() => truth, 80, sd).rating);
-      expect(Math.abs(mean - truth)).toBeLessThan(110);
+      // V18: the ladder is deliberately generous (climb bonus, comeback cushion): a settled player sits a little above their true strength, never far below
+      expect(mean - truth).toBeGreaterThan(-60);
+      expect(mean - truth).toBeLessThan(140);
     }
   });
   it('a misplaced player converges faster than with a flat step', () => {
-    for (const truth of [620, 1100, 1300]) {
+    // V18: the low case (620) is left out: the generous ladder settles it above its true strength, so distance to truth no longer measures speed
+    for (const truth of [1100, 1300]) {
       const err = (flat: boolean) => avg((sd) => Math.abs(simulate(() => truth, 24, sd, flat).at[19] - truth));
       expect(err(false)).toBeLessThan(err(true));
     }

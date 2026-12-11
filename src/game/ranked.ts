@@ -91,12 +91,17 @@ export function profile(id: string): RankedProfile | undefined {
 /**
  * Target odds: placement racks sit at an honest 50% (so five racks measure skill instead of
  * rewarding a newcomer edge); the next ten rated racks keep a small encouraging edge, then 52%.
- * V12: after placement, a run of three or more losses eases the next pairing by 3 points of win
- * chance per loss beyond two (at most 6), so a bad night does not snowball. Placement is untouched.
+ * V18, after placement only: from the second loss in a row the pairing eases by 4 points of win chance per loss
+ * beyond the first (at most 12), so a bad night does not snowball; after three or more wins in a row it nudges
+ * back down by 2 points (never below 50%), so progress is earned. Runs are counted from the first rated rack.
  */
-export function targetOdds(games: number, lossStreak = 0): number {
-  const base = games < RATING.placementRacks ? 0.5 : games < 15 ? 0.54 : 0.52;
-  return games >= RATING.placementRacks && lossStreak >= 3 ? base + 0.03 * Math.min(2, lossStreak - 2) : base;
+export function targetOdds(games: number, lossStreak = 0, winStreak = 0): number {
+  if (games < RATING.placementRacks) return 0.5;
+  const base = games < 15 ? 0.54 : 0.52;
+  const post = games - RATING.placementRacks;
+  const ls = Math.min(lossStreak, post);
+  if (ls >= 2) return base + RATING.easeStep * Math.min(RATING.easeMax, ls - 1);
+  return Math.min(winStreak, post) >= 3 ? Math.max(0.5, base - RATING.winNudge) : base;
 }
 
 /**
@@ -106,8 +111,8 @@ export function targetOdds(games: number, lossStreak = 0): number {
  * V12 (after placement only): rivals met four to six racks ago count at 60% weight so the ladder
  * keeps rotating through the whole roster instead of settling on two or three names.
  */
-export function pickOpponent(rating: number, games: number, recentRivals: string[], seed: number, lossStreak = 0): { profile: RankedProfile; expected: number; label: string; cls: string; outOfBand: boolean } {
-  const target = ratingForOdds(rating, targetOdds(games, lossStreak));
+export function pickOpponent(rating: number, games: number, recentRivals: string[], seed: number, lossStreak = 0, winStreak = 0): { profile: RankedProfile; expected: number; label: string; cls: string; outOfBand: boolean } {
+  const target = ratingForOdds(rating, targetOdds(games, lossStreak, winStreak));
   // placement stays close to the provisional rating, so each rack measures the same level
   const reach = games < RATING.placementRacks ? 95 : 120;
   let band = PROFILES.filter((p) => Math.abs(p.rating - target) <= reach);

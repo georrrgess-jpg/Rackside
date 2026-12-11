@@ -2,6 +2,7 @@ import type { MatchCore } from '../core/match';
 import { ENGINE_VERSION } from '../core/table';
 import { newDaily, type DailyState } from './daily';
 import { newV11, repairV11, type V11State } from './v11';
+import { RATING, rankFloor } from './rating';
 import { newV12, repairV12, seedFromPeak, type V12State, type V12Summary } from './v12';
 import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, RIVALS, TRACKS, NIGHTS, TOURS, item } from './data';
 
@@ -124,6 +125,11 @@ export interface RankedSummary {
   v12?: V12Summary;
   rated: boolean;
   lossStreak: number;
+  /** V18 (losses after placement): the rank floor in force, the comeback cushion share applied and the uncushioned loss it saved you from, and whether the floor held */
+  floor?: number;
+  cushion?: number;
+  rawLoss?: number;
+  floorHeld?: boolean;
 }
 export interface RankedState {
   rating: number;
@@ -483,6 +489,17 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     }
   }
   s.ranked = repairRanked(o.ranked);
+  // V18 rank floors: a veteran the old ladder demoted below a rank they already hold is lifted back to that floor,
+  // once and deterministically (a second load finds nothing to do); the Ranked screen shows a one-time note
+  {
+    const rk = s.ranked;
+    const fl = rankFloor(rk.tiers);
+    if (rk.placement >= RATING.placementRacks && rk.rating < fl) {
+      s.ext['rk-restore'] = { from: rk.rating, to: fl, seen: 0 };
+      rk.rating = fl;
+      rk.peak = Math.max(rk.peak, fl);
+    }
+  }
   s.v11 = repairV11(o.v11);
   // V12 (v9): a save without the namespace gets it seeded from its saved peak; nothing is paid retroactively
   if (o.v12 === undefined) {

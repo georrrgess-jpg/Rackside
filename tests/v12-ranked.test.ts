@@ -639,7 +639,8 @@ describe('save version 9 migration', () => {
 // ---------------------------------------------------------------- the promotion shield
 describe('promotion shield', () => {
   it('is earned by a promotion, stops one loss at the division floor and is then spent', () => {
-    let s = placedSave(846);
+    // V18: the rank floor sits at the first division of a rank, so the shield is tested from Shark III up (division II)
+    let s = placedSave(912);
     s.ranked.pending = null;
     const up = play(s, true);
     s = up.s;
@@ -736,17 +737,20 @@ describe('fairness and the hidden placement', () => {
         for (let seed = 1; seed <= 10; seed++) {
           const recent = names.slice(seed % 7, (seed % 7) + 3);
           expect(pickOpponent(rating, games, recent, seed).profile.id).toBe(legacyPick(rating, games, recent, seed));
-          expect(pickOpponent(rating, games, recent, seed, 2).profile.id).toBe(legacyPick(rating, games, recent, seed));
+          expect(pickOpponent(rating, games, recent, seed, 1).profile.id).toBe(legacyPick(rating, games, recent, seed));
         }
       }
     }
   });
-  it('eases the next pairing a little after three or more losses, within bounds', () => {
-    expect(targetOdds(20, 2)).toBe(0.52);
-    expect(targetOdds(20, 3)).toBeCloseTo(0.55, 9);
-    expect(targetOdds(20, 4)).toBeCloseTo(0.58, 9);
-    expect(targetOdds(20, 30)).toBeCloseTo(0.58, 9);
-    expect(targetOdds(8, 4)).toBeCloseTo(0.6, 9);
+  it('V18: eases the next pairing from the second loss in a row (+4 points a loss, at most +12), within bounds', () => {
+    expect(targetOdds(20, 1)).toBe(0.52);
+    expect(targetOdds(20, 2)).toBeCloseTo(0.56, 9);
+    expect(targetOdds(20, 3)).toBeCloseTo(0.6, 9);
+    expect(targetOdds(20, 4)).toBeCloseTo(0.64, 9);
+    expect(targetOdds(20, 30)).toBeCloseTo(0.64, 9);
+    // placement racks never count toward a run: at rack 8 only three rated racks were played, so a 4-loss run counts as 3
+    expect(targetOdds(8, 4)).toBeCloseTo(0.62, 9);
+    expect(targetOdds(5, 4)).toBe(0.54);
     let easier = 0;
     let n = 0;
     for (let seed = 1; seed <= 60; seed++) {

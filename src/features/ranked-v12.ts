@@ -8,7 +8,7 @@
 import { registerAction, type PluginHost } from '../ui/plugins';
 import type { SaveData } from '../game/save';
 import { item } from '../game/data';
-import { RANKS, rankInfo, type Rank } from '../game/rating';
+import { RANKS, rankInfo, rankFloor, type Rank } from '../game/rating';
 import { TRACK, POOLS, SEASON_MAX, poolItem, type TrackTier } from '../game/chapters-v12-ranked';
 import { seasonView, seasonIndex, POINTS, trackReward, ladderRows, claimTier, claimAll, claimableCount, themeOf, syncSeason, type SeasonView, type V12Claim, type V12Summary } from '../game/v12';
 import { esc } from '../ui/screens';
@@ -149,6 +149,9 @@ export function ladderV12(s: SaveData, hide: boolean): string {
   const rk = s.ranked;
   const cur = hide ? null : rankInfo(rk.rating);
   const rows = ladderRows(s);
+  // V18: the rank whose first division is the floor (the highest rank held, once placement is done)
+  const fl = rankFloor(rk.tiers);
+  const floorId = fl > 0 ? RANKS.find((r) => r.min === fl)?.id : undefined;
   const shield = !hide && s.v12?.shield ? `<span class="rk-shield" title="Promotion shield">${icon('shield')}Shield ready</span>` : '';
   const rungs = RANKS.slice()
     .reverse()
@@ -179,7 +182,7 @@ export function ladderV12(s: SaveData, hide: boolean): string {
       return `<li class="rk-rung${isCur ? ' cur' : ''}${reached ? ' reached' : ''}" style="${rc(r)}"${isCur ? ' aria-current="step"' : ''}>
         <span class="rk-emb">${rankEmblem(r.id, 56, { locked: !reached, label: '', shine: isCur, pips: r.max === null ? undefined : reached ? lit : 0 })}</span>
         <span class="rk-rung-main"><b>${esc(r.name)}</b><small class="tnum">${range}</small>${r.max === null ? '' : divPips(reached ? lit || 0 : 0)}</span>
-        <span class="rk-rung-st">${isCur ? '<em>You</em>' : ''}</span>
+        <span class="rk-rung-st">${!hide && floorId === r.id ? `<i class="rk-lk" role="img" aria-label="Rank floor: you can't drop below ${esc(r.name)}" title="Rank floor">${icon('lock')}</i>` : ''}${isCur ? '<em>You</em>' : ''}</span>
         ${isCur ? `<span class="rk-rung-bar" aria-hidden="true" style="--p:${within.toFixed(3)}"><i></i></span>` : ''}
         <ul class="rk-steps">${entry}${divs}</ul>
       </li>`;

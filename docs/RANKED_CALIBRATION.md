@@ -46,7 +46,7 @@ Consequences, handled honestly rather than inflated:
 
 - The old Diamond (1300) and Master (1500) tiers sat above every opponent and were reachable only through the fallback below. The new ladder stops at 1200, 45 points above the strongest opponent, so the top rank is reachable by out-rating every rival.
 - When no profile lies within the band of the target, the nearest one is used and the card shows the true odds (for example "Slight edge · 65% win chance").
-- At 1264 against Cass, a win gains about 8 and a loss costs about 13, so holding Legend needs a win rate near 60% against the best rivals. That is hard by design, and the numbers are never fudged.
+- At 1264 against Cass, a win gains about 4 and a loss costs about 7 (V18: the top band halves the step and removes the climb bonus), so climbing inside Legend needs a win rate near 64% against Cass alone, and about 55 to 56% against the eight strongest rivals taken together. That is hard by design, and the numbers are never fudged. Since V18 a reached rank is a floor, so holding Legend is free; reaching it is the hard part (see `docs/V18_RANKED.md`).
 
 ## Ranks
 
@@ -60,6 +60,8 @@ Five ranks cover the calibrated spread (553 to 1155). Each rank except the top h
 | Phantom | 1050 to 1199 | III 1050, II 1100, I 1150 | Sena, Rook, Cleo, Dante, Sol, Kira, Sloane, Cass | Midnight Alloy trim + Diamond Inlay cue |
 | Legend | 1200+ | (raw rating) | above every rival | Legend Crest + Club display trophy |
 
+**Rank floors (V18).** Once a rank is in the save's `tiers` (the placed rank, or any rank promoted into later), the rating can never drop below that rank's first rating: you can lose divisions inside a rank, never the rank. The highest rank held is the floor; a loss at the floor costs 0 and the result says "Rank floor held". A veteran the older ladder had pushed below a rank they hold is lifted to that floor when the save loads (once, with a "Rank restored" note). Rewards, ladder steps, season points and Milestones are unaffected.
+
 Why these edges: a new player (800) lands inside Hustler, the three softest rivals define Chalk, and Phantom is the plateau where the eight strongest rivals sit (1088 to 1155). Legend starts 45 above the best opponent, so a Legend is rated higher than every rival. Every reward from the six earlier tiers is still earned: Master's Crest and trophy moved to Legend, Platinum and Diamond share Phantom.
 
 **Migration.** Older saves held `bronze, silver, gold, platinum, diamond, master`. On load each id is mapped (bronze to chalk, silver to hustler, gold to shark, platinum and diamond to phantom, master to legend). Rating, peak, history, games and Milestones are untouched. At the next rated rack, any reward belonging to a rank already on the save that is still missing is credited once (for example Diamond Inlay for a player who had Platinum); anything owned is never paid twice. No save version bump is needed because the mapping is idempotent.
@@ -70,7 +72,7 @@ During the five placement racks the screen never shows the rating, the opponent'
 
 ## Matchmaking
 
-- **Target odds:** 50% for the five placement racks (opponents within 95 points of the provisional rating, so each rack measures the same level), 54% for the next ten racks, 52% after that.
+- **Target odds:** 50% for the five placement racks (opponents within 95 points of the provisional rating, so each rack measures the same level), 54% for the next ten racks, 52% after that. V18: from the second loss in a row the odds ease by 4 points per loss beyond the first (up to +12), and after three wins in a row they nudge down 2 points (never below 50%). Runs count from the first rated rack, never placement racks.
 - **Band:** profiles within 120 rating points (95 in placement) of the rating that gives those odds, weighted toward the target (Gaussian, sigma 70).
 - **Variety:** the last three rivals faced are skipped when the band has others.
 - **Fallback:** the nearest profile, showing the real difficulty.
@@ -88,16 +90,18 @@ During the five placement racks the screen never shows the rating, the opponent'
 ## Rating
 
 - **Elo:** expected = 1/(1+10^((opp-player)/400)). Start 800, floor 450. Rounded to whole points; never below the floor.
-- **Dynamic step (K):** `K = (20 + 70 * exp(-games/8)) * momentum`. The first rack moves up to 90 points, rack 5 about 57, rack 10 about 40, rack 25 about 23, and a settled player 20. Momentum is +20% for each extra result in a win or loss streak (the third in a row gets +20%), capped at +60%, and applies only to a result that continues the streak. A concession counts as a loss. Both inputs come from the save (games played and the last results), so settlement stays deterministic.
-- **Stakes shown:** once the rank is known the opponent card shows what a win and a loss would move the rating.
+- **Dynamic step (K):** `K = (24 + 70 * exp(-games/10)) * momentum`. The first rack moves up to 94 points, rack 5 about 66, rack 10 about 50, rack 25 about 29, and a settled player 24. Win momentum is +20% for each extra win in a row (the second in a row gets +20%), capped at +60%. A losing run adds no momentum (V18). Both inputs come from the save (games played and the last results), so settlement stays deterministic.
+- **Climb bonus (V18):** after placement a rated win is worth x1.2. It fades to x1.0 between 1050 and 1200, where the step size also shrinks to x0.5 (the top of the ladder is slow on purpose).
+- **Comeback cushion (V18):** after placement the 1st, 2nd, 3rd and 4th-or-later loss in a row costs 85%, 70%, 50% and 30% of the normal loss (the cushion fades to 20% of its strength between 1050 and 1200). A win resets the run; a concession counts as a loss in the run but gets no cushion.
+- **Stakes shown:** once the rank is known the opponent card shows what a win and a loss would move the rating, with the cushion, the rank floor and the promotion shield already counted.
 - **Rated outcomes:** a confirmed concession is a rated loss. A restart is not rated.
-- **Keeping rewards:** rewards and peak rank are kept when the rating drops. A repeat promotion credits nothing.
+- **Keeping rewards:** rewards and peak rank are kept (and since V18 the rating itself cannot fall out of a rank you hold). A repeat promotion credits nothing.
 - **Ranked Milestones:** +2 per win, +1 per eligible completed loss, 0 for a concession or an ineligible early-8 loss. Rewards at 5 (Chalkline emblem), 15 (Dusk Circuit frame), 35 (Night Shift cue) and 65 (Copper Crown trim).
 - **Settlement:** happens inside the normal rack settlement under the same result id, so a replayed or duplicated settlement credits nothing twice. Coins and XP pay exactly as in any rack. Ranked wins never count toward Career rival progress or signature cues.
 
 Why dynamic: with a flat 48/24 step, a beginner (true 600) was still 686 after 20 racks and an expert (true 1350) was 1026. Tuned over 120 simulated players of seven true strengths (600 to 1250), the error against true strength (RMS, in points) fell from 198, 134 and 54 at racks 5, 20 and 80 to about 152, 82 and 54, with the same steadiness once settled (spread of 50 to 55 points at 80 racks).
 
-## Convergence simulation
+## Convergence simulation (V13 numbers; V18 before/after tables are in `docs/V18_RANKED.md`)
 
 Simulated players of known true strength play 80 rated racks against the real matchmaker and calibrated ratings, with outcomes sampled from the true odds. Each row averages 300 runs. Old = flat K (48 then 24) with the 58% newcomer edge.
 

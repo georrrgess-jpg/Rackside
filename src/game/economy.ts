@@ -1,4 +1,4 @@
-import { RATING, RANKS, MILESTONES, expected, rate, tierOf, type Rank } from './rating';
+import { RATING, RANKS, MILESTONES, expected, rate, rankFloor, tierOf, type Rank } from './rating';
 import { profile } from './ranked';
 import { ECONOMY, VENUES, GOALS, LESSONS, RIVALS, TRACKS, DECOR_SETS, LEVELS, ITEMS, NIGHTS, NIGHT_TIERS, TOURS, TOUR_PATCH_TIERS, night, goal, item, lesson, cup, rival, venue, tour, BRASS_RAIL_RACKS, DEFAULT_EQUIPPED, Venue, Slot, Track, type Tour, type TourBonus } from './data';
 import type { MatchCore } from '../core/match';
@@ -503,10 +503,13 @@ function settleRanked(s: SaveData, live: LiveMatch, eligible: boolean, now: numb
   let exp = expected(before, info.oppRating);
   let kUsed: number | undefined;
   let shieldHeld = false;
+  let cushion: ReturnType<typeof rate> | undefined;
   if (rated) {
-    // dynamic step: decays with games played, small bounded boost on a streak (history = recent form)
-    const u = rate(before, info.oppRating, win, rk.games, rk.history.map((h) => h.r));
+    // dynamic step: decays with games played, small bounded boost on a win streak (history = recent form).
+    // V18: after placement a loss is cushioned by the run and never takes the rating below the highest rank held.
+    const u = rate(before, info.oppRating, win, rk.games, rk.history.map((h) => h.r), { conceded: reason === 'conceded', floor: placement ? 0 : rankFloor(rk.tiers) });
     kUsed = Math.round(u.k * 10) / 10;
+    cushion = u;
     // V12: a promotion shield stops one loss at the division floor (never in placement, never for a concession)
     const sh = shieldClamp(s, before, u.rating, { win, conceded: reason === 'conceded', placement });
     after = sh.after;
@@ -598,6 +601,9 @@ function settleRanked(s: SaveData, live: LiveMatch, eligible: boolean, now: numb
     rated,
     lossStreak: rk.lossStreak,
     v12,
+    ...(!placement && cushion && !win
+      ? { floor: rankFloor(rk.tiers), ...(cushion.cushion < 1 ? { cushion: cushion.cushion, rawLoss: cushion.raw } : {}), ...(cushion.floorHeld ? { floorHeld: true } : {}) }
+      : {}),
   };
 }
 

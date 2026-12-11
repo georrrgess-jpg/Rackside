@@ -7,6 +7,7 @@
  *   fifth rack, once, on a reveal sheet (shown-state: s.ext['rk-reveal'] = the placing rack's id).
  * - Five ranks (Chalk, Hustler, Shark, Phantom, Legend), three divisions each except Legend.
  * - The step size is dynamic (game/rating.ts kFactor). Rating floor 450.
+ * - V18: rank floors (a held rank is safe), a comeback cushion on losing runs, and a "Rough patch" card after three losses.
  * - The next pairing is committed to the save before play (id, opponent, seed, breaker, starting
  *   rating), so a reload never rerolls it. Leaving before the first shot costs nothing.
  * - Settlement lives in game/economy (settleRanked) under the rack's result id: no double credit.
@@ -14,7 +15,7 @@
 import { registerScreen, registerAction, registerSlot, registerHook, type PluginHost } from '../ui/plugins';
 import type { SaveData, ResultSummary, RankedPending } from '../game/save';
 import { newRanked } from '../game/save';
-import { RATING, RANKS, MILESTONES, rankInfo, rankById, rankOrder, expected, difficultyLabel, stakes, kFactor, type Rank, type RankInfo } from '../game/rating';
+import { RATING, RANKS, MILESTONES, rankInfo, rankById, rankOrder, rankFloor, expected, difficultyLabel, stakes, kFactor, type Rank, type RankInfo } from '../game/rating';
 import { pickOpponent, profile, PROFILES } from '../game/ranked';
 import { rival, item } from '../game/data';
 import { art } from '../art';
@@ -25,7 +26,7 @@ import { seasonBanner, trackCard, ladderV12, seasonResult, rollSeason, focusRail
 import { spark, rewardThumb, paintRankBalls } from './ranked-art';
 import { rankedUnlocked, revealPending, ranksHidden, REVEAL_KEY } from './ranked-state';
 import { showReveal, revealSheet, promoSheet, revealHooks } from './ranked-reveal';
-import { seasonView, shieldedLoss, claimableCount } from '../game/v12';
+import { seasonView, shieldedLoss, claimableCount, winStreak } from '../game/v12';
 import './ranked.css';
 
 export { rankEmblem, rankInfo };
@@ -44,7 +45,7 @@ export function ensurePending(s: SaveData, now = Date.now()): RankedPending {
   const rk = s.ranked;
   if (pendingOk(rk.pending)) return rk.pending;
   const seed = (now ^ Math.imul(rk.games + 1, 0x9e3779b1) ^ (rk.history.length << 20)) >>> 0;
-  const pick = pickOpponent(rk.rating, rk.games, rk.recent, seed, rk.lossStreak);
+  const pick = pickOpponent(rk.rating, rk.games, rk.recent, seed, rk.lossStreak, winStreak(rk.history));
   const p: RankedPending = {
     matchId: `rk${rk.games.toString(36)}${seed.toString(36)}`,
     profileId: pick.profile.id,
@@ -126,7 +127,7 @@ function hiddenRankCard(s: SaveData): string {
 }
 
 /** the division meter: three segments (III, II, I) that fill in turn, and the next rank's crest at the end */
-function meter(i: RankInfo): string {
+function meter(i: RankInfo, floor = false): string {
   if (i.div === 0 || !i.next) return '';
   const nr = RANKS[i.index + 1];
   const segs = ([3, 2, 1] as const)
@@ -137,7 +138,7 @@ function meter(i: RankInfo): string {
       return `<span class="rk-seg${full ? ' full' : cur ? ' cur' : ''}"><i style="--p:${p.toFixed(3)}"></i><b>${d === 3 ? 'III' : d === 2 ? 'II' : 'I'}</b></span>`;
     })
     .join('');
-  return `<div class="rk-meter" role="progressbar" aria-label="Progress to ${esc(i.next.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(i.pct)}">${segs}<span class="rk-seg-end" style="${rc(nr)}" aria-hidden="true">${rankEmblem(nr.id, 34, { locked: true, label: '' })}</span></div>`;
+  return `<div class="rk-meter" role="progressbar" aria-label="Progress to ${esc(i.next.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(i.pct)}">${floor ? `<span class="rk-floor-tick" aria-hidden="true">${icon('lock')}</span>` : ''}${segs}<span class="rk-seg-end" style="${rc(nr)}" aria-hidden="true">${rankEmblem(nr.id, 34, { locked: true, label: '' })}</span></div>`;
 }
 
 /** the rating trend over the last racks, with the net change */
@@ -155,10 +156,13 @@ function rankCard(s: SaveData): string {
   const i = rankInfo(rk.rating);
   const peak = rankInfo(rk.peak);
   const top = i.div === 0;
+  // V18: the floor sits at the start of the rank you hold, so the lock tick marks the left end of the meter
+  const fl = rankFloor(rk.tiers);
+  const floorOn = fl > 0 && rankInfo(fl).index === i.index;
   const body = top
-    ? `<p class="rk-note tnum">Top rank. ${esc(i.rank.tag)}.</p>`
-    : `${meter(i)}
-       <p class="rk-note tnum"><b>${i.toNext}</b> to ${esc(i.next!.label)}${i.next!.isRank ? ' · rank up' : ''}</p>`;
+    ? `<p class="rk-note tnum">Top rank. ${esc(i.rank.tag)}.</p>${floorLine(fl)}`
+    : `${meter(i, floorOn)}
+       <p class="rk-note tnum"><b>${i.toNext}</b> to ${esc(i.next!.label)}${i.next!.isRank ? ' · rank up' : ''}</p>${floorOn ? floorLine(fl) : ''}`;
   return `<section class="card rk-rank" style="${rc(i.rank)}" aria-label="Your rank: ${esc(i.label)}, rating ${rk.rating}">
     <span class="rk-emb"><span class="rk-halo" aria-hidden="true"></span>${rankEmblem(i.rank.id, 112, { shine: true, pips: top ? undefined : 4 - i.div })}</span>
     <div class="rk-rank-txt"><span class="kicker">${esc(i.rank.tag)}</span><b class="rk-rank-name">${esc(i.rank.name)}${i.divName ? ` <span class="rk-rn">${i.divName}</span>` : ''}</b><span class="rk-rating tnum"><b>${rk.rating}</b> rating</span></div>
@@ -166,6 +170,11 @@ function rankCard(s: SaveData): string {
     ${calibration(s)}
     <div class="rk-foot">${formChips(s)}${trend(s)}${shieldChip(s)}<span class="small muted tnum rk-peak">Peak ${esc(peak.label)}${peak.div === 0 ? ` ${rk.peak}` : ''}</span></div>
   </section>`;
+}
+
+/** "Safe at Shark III": the rank floor in words, with the lock */
+function floorLine(fl: number): string {
+  return fl > 0 ? `<p class="rk-floorline" title="A held rank is never lost: you can lose divisions inside it, not the rank">${icon('lock')}<span>Safe at <b>${esc(rankInfo(fl).label)}</b></span></p>` : '';
 }
 
 /** calibration clarity: while the rating is still settling, say so and say why swings are larger */
@@ -201,9 +210,11 @@ function pairingCard(s: SaveData): string {
   let stake: string;
   if (hide) stake = `<div><span>Stakes</span><b>${p.placement ? 'Rank reveal' : 'Hidden'}</b></div>`;
   else {
-    const st = stakes(rk.rating, p.oppRating, rk.games, rk.history.map((h) => h.r));
+    // V18: the loss shown is what it would really cost: the comeback cushion and the rank floor are already in it
+    const st = stakes(rk.rating, p.oppRating, rk.games, rk.history.map((h) => h.r), { floor: rankFloor(rk.tiers) });
     const lose = shieldedLoss(s, rk.rating, st.lose);
-    stake = `<div><span>Win / loss</span><b class="tnum"><span class="up">+${st.win}</span> / <span class="down">−${Math.abs(lose)}</span>${lose !== st.lose ? ' <span class="rk-shield sm" title="Promotion shield">' + icon('shield') + '</span>' : ''}</b></div>`;
+    const note = lose !== st.lose ? 'Shield holds' : st.floorHeld ? 'Rank floor holds' : st.cushion < 1 ? 'Cushioned' : '';
+    stake = `<div><span>Win / loss</span><b class="tnum"><span class="up">+${st.win}</span> / <span class="down">${lose === 0 ? '0' : '−' + Math.abs(lose)}</span></b>${note ? `<small class="rk-sk-note">${note}</small>` : ''}</div>`;
   }
   const odds = hide ? '' : `<span class="muted small tnum rk-odds">Rated ${p.oppRating} · ${Math.round(e * 100)}% win chance</span>`;
   return `<section class="card rk-opp" aria-label="Next opponent">
@@ -217,9 +228,24 @@ function pairingCard(s: SaveData): string {
   </section>`;
 }
 
-function warmup(s: SaveData): string {
-  if (s.ranked.lossStreak < 3) return '';
-  return `<section class="card rk-warm" aria-label="Warm up"><span class="kicker">${s.ranked.lossStreak} losses in a row</span><p>A short warm-up often turns it round. Your rating waits for you.</p><div class="row"><button class="btn btn-secondary" data-act="nav:academy">${icon('cap')}Academy drill</button><button class="btn btn-secondary" data-act="practice">${icon('cue')}Free practice</button></div></section>`;
+/** consecutive rated losses since placement ended (placement racks never count) */
+export function roughRun(s: SaveData): number {
+  return Math.min(s.ranked.lossStreak, Math.max(0, s.ranked.games - RATING.placementRacks));
+}
+
+/** V18 tilt protection: after three losses in a row, one kind card: the rank is safe, losses are cushioned, and one tap to warm up. Never a popup, never blocks play. */
+function roughPatch(s: SaveData): string {
+  if (ranksHidden(s) || roughRun(s) < 3) return '';
+  const fl = rankFloor(s.ranked.tiers);
+  const safe = fl > 0 ? `Your rank is safe: you can't drop below ${esc(rankInfo(fl).label)}. ` : '';
+  return `<section class="card rk-warm rk-rough" aria-label="Rough patch"><span class="kicker">Rough patch · ${roughRun(s)} losses in a row</span><p>${safe}Losses are now cushioned.</p><div class="row"><button class="btn btn-secondary" data-act="practice">${icon('cue')}Practice</button><button class="btn btn-secondary" data-act="nav:breaklab">${icon('target')}Break Lab</button></div></section>`;
+}
+
+/** V18: a one-time note for a veteran the old ladder had pushed below a rank they hold (the save repair lifted them back) */
+function restoreNote(s: SaveData): string {
+  const r = s.ext['rk-restore'] as { from?: number; to?: number; seen?: number } | undefined;
+  if (!r || r.seen || ranksHidden(s) || typeof r.to !== 'number') return '';
+  return `<section class="card rk-warm rk-restore" aria-label="Rank restored"><span class="kicker">Rank restored</span><p>Ranks are safe now. Your rating is back at <b>${esc(rankInfo(r.to).label)}</b>, the floor of a rank you had already earned.</p><button class="btn btn-secondary" data-act="rk-restore-ok">${icon('check')}Nice</button></section>`;
 }
 
 // ---------------------------------------------------------------- ladder, milestones, history
@@ -285,7 +311,8 @@ function rankedScreen(app: PluginHost): string {
   const sv = seasonView(s);
   return `<div class="screen ranked has-nav${cta ? ' has-cta' : ''}">${top}<div class="column">
     ${rankCard(s)}
-    ${warmup(s)}
+    ${restoreNote(s)}
+    ${roughPatch(s)}
     ${pairingCard(s)}
     ${seasonBanner(s, sv)}
     ${trackCard(s, sv)}
@@ -303,14 +330,16 @@ function rulesSheet(): string {
       <li><b>Fair opponents.</b> Every Ranked rival plays at a fixed, measured skill in their own style. Nobody misses on purpose or gets lucky on purpose.</li>
       <li><b>Placement.</b> Your first ${RATING.placementRacks} racks are matched to you at even odds. Your rating stays hidden until the fifth, then your rank is revealed with every rank reward up to it.</li>
       <li><b>Ranks.</b> Chalk, Hustler, Shark, Phantom and Legend. Each rank except Legend has three divisions (III, II, I).</li>
-      <li><b>Rating.</b> It starts at ${RATING.start}. New ratings move fast and settle with every rack. A win streak adds a boost so a misplaced rank corrects itself; a losing run adds far less. After placement every rated win carries a small climb bonus. Beating a stronger player earns more. It never drops below ${RATING.floor}.</li>
+      <li><b>Rank floors.</b> Once you earn a rank, it is yours. You can lose divisions inside it, but your rating never drops below its first division. The ladder and your rank card show where you are safe.</li>
+      <li><b>Comeback cushion.</b> After placement, each loss in a row costs less: 85%, 70%, 50%, then 30% of the normal loss. A win resets it. A concession gets no cushion. The stakes card always shows what a loss really costs.</li>
+      <li><b>Climbing.</b> It starts at ${RATING.start}. New ratings move fast and settle with every rack. After placement a win earns a climb bonus, and a win streak adds more. Beating a stronger player earns more. Near the top the bonus and cushion fade, so Legend stays hard. Rating never drops below ${RATING.floor}.</li>
       <li><b>Pairing.</b> The next opponent is set before you play and shown with an honest difficulty. Leaving before anyone shoots costs nothing and keeps the pairing.</li>
       <li><b>Conceding.</b> A confirmed concession is a rated loss with no Milestone step.</li>
       <li><b>Milestones.</b> +2 per win, +1 per completed loss. They never go down.</li>
       <li><b>Season.</b> A season is one UTC calendar month. Every rated rack earns season points: 12 for a win, 5 for a loss, plus a streak bonus (2, 4, 6, 8 for two to five wins in a row), a Clutch bonus for a comeback win (3+ balls down) or a run out from the break, an Upset bonus for beating a stronger rival, and up to 2 quality bonuses (a clean rack, a run of 4, a called bank). Points fill a 20-tier Season Track; claim any tier in any order. A closed season keeps what you claimed and what is still waiting.</li>
       <li><b>Ladder rewards.</b> Every division and rank-up pays coins, XP and sometimes a cosmetic, once, from your peak. They stay yours if you drop.</li>
       <li><b>Shield.</b> After you move up a division, your next loss cannot take you below that division's floor. It is used once per promotion and never applies to a concession.</li>
-      <li><b>Settling in.</b> Your first fifteen racks move your rating more, then it settles. After three losses in a row the next opponent is a little easier.</li>
+      <li><b>Easier after losses.</b> Lose two in a row and your next opponent is a little easier, then easier again, up to three racks. After three wins in a row it eases back so the climb stays earned. Your first fifteen racks move your rating more, then it settles.</li>
       <li><b>Clock.</b> Seasons never go back: setting the device clock earlier does not reopen a closed season or pay anything twice.</li>
       <li><b>Awards.</b> Coins and XP pay exactly as in any rack. Ranked wins don't count toward Career rivals.</li>
     </ul>
@@ -370,6 +399,12 @@ registerAction('rk-rules', (app) => {
   app.root.querySelector('[data-sheet="rk-rules"]')?.remove();
   app.root.insertAdjacentHTML('beforeend', rulesSheet());
   (app.root.querySelector('[data-sheet="rk-rules"] [data-act="rk-close"]') as HTMLElement | null)?.focus({ preventScroll: true });
+});
+registerAction('rk-restore-ok', (app) => {
+  const r = app.data.ext['rk-restore'] as { seen?: number } | undefined;
+  if (r) r.seen = 1;
+  app.persist();
+  app.render();
 });
 registerAction('rk-close', (app) => {
   app.root.querySelector('[data-sheet="rk-rules"]')?.remove();
@@ -495,6 +530,9 @@ function rankedResult(s: SaveData, r: ResultSummary): string {
   else if (divUp) lines.push(`<b class="up">Division up: ${esc(a.label)}</b>`);
   else if (down) lines.push(`Down to ${esc(a.label)}. Rewards and peak stay yours.`);
   else lines.push(a.toNext === null ? 'Top rank' : `${a.toNext} to ${esc(a.next!.label)}`);
+  // V18: why a loss cost what it did (the floor and the cushion are said out loud, never silently applied)
+  if (!k.placement && !won && k.floorHeld) lines.push(`<b class="rk-fl">Rank floor held.</b> ${k.delta === 0 ? 'Nothing lost: ' : ''}safe at ${esc(rankInfo(k.floor ?? 0).label)}`);
+  if (!k.placement && !won && !(k.floorHeld && k.delta === 0) && k.cushion !== undefined && k.rawLoss !== undefined && k.rawLoss < k.delta) lines.push(`<b class="rk-cu">Comeback cushion:</b> you lost ${Math.abs(k.delta)} instead of ${Math.abs(k.rawLoss)}`);
   lines.push(mile);
   if (k.promoted.length && !k.placement) lines.push(`Rewards: ${k.promoted.map((id) => rewardNames(rankById(id)).join(' + ')).join(', ')}`);
   const delta = k.placement ? '' : `<span class="rk-delta tnum ${up ? 'up' : 'down'}" aria-label="Rating ${up ? 'up' : 'down'} ${Math.abs(k.delta)}" data-count="${Math.abs(k.delta)}" data-pre="${up ? '+' : '−'}">${up ? '+' : '−'}${Math.abs(k.delta)}</span>`;
@@ -510,7 +548,7 @@ function rankedResult(s: SaveData, r: ResultSummary): string {
 }
 
 registerSlot('results-top', (s, r) => (r && r.mode === 'ranked' ? rankedResult(s, r) : ''));
-registerSlot('results-detail', (s, r) => (r && r.mode === 'ranked' && s.ranked.lossStreak >= 3 ? warmup(s) : ''));
+registerSlot('results-detail', (s, r) => (r && r.mode === 'ranked' ? roughPatch(s) : ''));
 registerSlot('results-primary', (s, r) => (r && r.mode === 'ranked' && rankedUnlocked(s) ? `<button class="btn btn-primary" data-act="rk-next">${icon('play')}Play next</button>` : ''));
 registerSlot('results-links', (_s, r) => (r && r.mode === 'ranked' ? `<button class="btn btn-ghost btn-sm" data-act="nav:ranked">${icon('star')}Ladder</button>` : ''));
 

@@ -3,9 +3,11 @@
  * server for multiplayer later without touching the game.
  *
  * The step size is dynamic: it decays smoothly with games played (a new player's rating moves
- * fast, a settled one's slowly) and gets a small bounded boost while a win or loss streak runs, so
- * a misplaced player converges quickly. Everything derives from the game count and the recent
- * results already in the save, so settlement stays deterministic.
+ * fast, a settled one's slowly) and gets a bounded boost while a win streak runs, so a misplaced
+ * player converges quickly. V18 adds rank floors (a held rank is never lost), a comeback cushion that shrinks
+ * the loss as a losing run grows, and a climb bonus on wins; all three fade toward the top of the ladder.
+ * Everything derives from the game count, the recent results and the ranks held in the save, so settlement
+ * stays deterministic.
  */
 export const RATING = {
   start: 800,
@@ -20,11 +22,25 @@ export const RATING = {
   /** per-streak-step momentum, and its cap (win streaks) */
   streakStep: 0.2,
   streakCap: 0.6,
-  /** V13.1: a losing run gets far less momentum than a winning one (+10% per extra loss, at most +20%) */
-  lossStreakStep: 0.1,
-  lossStreakCap: 0.2,
-  /** V13.1: climb bonus on rated wins after placement (×1.12); placement stays an honest measurement */
-  climb: 1.06,
+  /** V18: climb bonus on rated wins after placement; placement stays an honest measurement */
+  climb: 1.2,
+  /**
+   * V18 top of the ladder: between these two ratings the climb bonus fades out and the step size shrinks to `topK`,
+   * so the best ranks stay slow, steady and hard to reach by a lucky run (the best rivals are the best).
+   */
+  top: [1050, 1200],
+  topK: 0.5,
+  /** share of the comeback cushion that is still in force at the very top (it fades with the same band) */
+  topCushion: 0.2,
+  /** V18 matchmaking: win-chance points added per consecutive loss beyond the first (from the 2nd), its cap in losses, and the nudge back after a win streak of 3+ */
+  easeStep: 0.04,
+  easeMax: 3,
+  winNudge: 0.02,
+  /**
+   * V18 comeback cushion: after placement, the 1st, 2nd, 3rd and 4th-or-later loss in a run costs this share of the
+   * normal loss. A win resets the run. A concession never gets it. Losing runs no longer add momentum.
+   */
+  cushion: [0.85, 0.7, 0.5, 0.3],
 } as const;
 
 /** expected score of the player against an opponent */
@@ -60,28 +76,89 @@ export function streakOf(form: Form, win: boolean): number {
 
 /**
  * Dynamic step size for the next rated rack: `base` decays smoothly with games played; two or more
- * matching results in a row add a momentum boost: +20% per extra win (capped at +60%), but only
- * +10% per extra loss (capped at +20%), so a hot run carries you up and a cold one does not bury you.
+ * wins in a row add a momentum boost (+20% per extra win, capped at +60%), so a hot run carries you up.
+ * A losing run adds nothing (V18): it earns a cushion instead (see `cushionOf`).
  */
 export function kFactor(games: number, form: Form, win: boolean): { k: number; base: number; boost: number; streak: number } {
   const g = Math.max(0, games);
   const base = RATING.kBase + RATING.kBoost * Math.exp(-g / RATING.kTau);
   const streak = streakOf(form, win);
-  const step = win ? RATING.streakStep : RATING.lossStreakStep;
-  const cap = win ? RATING.streakCap : RATING.lossStreakCap;
-  const boost = streak >= 2 ? 1 + Math.min(cap, step * (streak - 1)) : 1;
+  const boost = win && streak >= 2 ? 1 + Math.min(RATING.streakCap, RATING.streakStep * (streak - 1)) : 1;
   return { k: base * boost, base, boost, streak };
 }
 
-/** the settled rating change for one result (what settlement applies); rated wins after placement get the climb bonus */
-export function rate(player: number, opponent: number, win: boolean, games: number, form: Form): { rating: number; delta: number; expected: number; k: number } {
-  const k = kFactor(games, form, win).k * (win && games >= RATING.placementRacks ? RATING.climb : 1);
-  return { ...updateRating(player, opponent, win ? 1 : 0, k), k };
+/** how far into the top band a rating is: 0 below it, 1 above it */
+export function topEase(player: number): number {
+  const [a, b] = RATING.top;
+  return Math.max(0, Math.min(1, (player - a) / (b - a)));
+}
+/** the climb bonus for a win at this rating: full below the top band, none above it */
+export function climbAt(player: number): number {
+  return 1 + (RATING.climb - 1) * (1 - topEase(player));
 }
 
-/** what a win or a loss would move the rating right now (shown once the rank is known) */
-export function stakes(player: number, opponent: number, games: number, form: Form): { win: number; lose: number } {
-  return { win: rate(player, opponent, true, games, form).delta, lose: rate(player, opponent, false, games, form).delta };
+/**
+ * The comeback cushion for the next loss: which loss of the run it would be (placement racks never count) and the
+ * share of the normal loss it costs. 1 (no cushion) during placement and for a concession.
+ */
+export function cushionOf(games: number, form: Form, conceded = false): { n: number; mult: number } {
+  if (games < RATING.placementRacks) return { n: 0, mult: 1 };
+  const n = Math.min(streakOf(form, false), games - RATING.placementRacks) + 1;
+  return { n, mult: conceded ? 1 : RATING.cushion[Math.min(n, RATING.cushion.length) - 1] };
+}
+
+export interface RateOpts {
+  /** a conceded rack: a rated loss with no cushion */
+  conceded?: boolean;
+  /** the rank floor: a loss never takes the rating below it (0 = none, and always 0 during placement) */
+  floor?: number;
+}
+export interface Rated {
+  rating: number;
+  delta: number;
+  expected: number;
+  k: number;
+  /** loss multiplier applied (1 when none) */
+  cushion: number;
+  /** the loss the cushion saved you from: what an uncushioned loss would have been (floor still counted), negative */
+  raw: number;
+  /** the rank floor stopped some or all of a loss */
+  floorHeld: boolean;
+}
+
+/**
+ * The settled rating change for one result (what settlement applies). Rated wins after placement get the climb
+ * bonus; losses after placement are cushioned by the run and stopped at the rank floor.
+ */
+export function rate(player: number, opponent: number, win: boolean, games: number, form: Form, o: RateOpts = {}): Rated {
+  const e = expected(player, opponent);
+  const post = games >= RATING.placementRacks;
+  const k = kFactor(games, form, win).k * (win && post ? climbAt(player) : 1) * (post ? 1 - (1 - RATING.topK) * topEase(player) : 1);
+  const lowest = Math.max(RATING.floor, Math.min(o.floor ?? 0, player));
+  if (win) {
+    const rating = Math.max(RATING.floor, Math.round(player + k * (1 - e)));
+    return { rating, delta: rating - player, expected: e, k, cushion: 1, raw: 0, floorHeld: false };
+  }
+  const c = cushionOf(games, form, o.conceded);
+  // the cushion fades toward the top of the ladder, together with the climb bonus and step size
+  const mult = Math.round((1 - (1 - c.mult) * (1 - (1 - RATING.topCushion) * topEase(player))) * 1e4) / 1e4;
+  const at = (m: number) => Math.round(player - k * e * m);
+  const rating = Math.max(lowest, at(mult));
+  const raw = Math.max(lowest, at(1)) - player;
+  return { rating, delta: rating - player, expected: e, k, cushion: mult, raw, floorHeld: at(mult) < lowest };
+}
+
+/** what a win or a loss would move the rating right now, cushion and rank floor counted (shown once the rank is known) */
+export function stakes(player: number, opponent: number, games: number, form: Form, o: RateOpts = {}): { win: number; lose: number; cushion: number; raw: number; floorHeld: boolean } {
+  const l = rate(player, opponent, false, games, form, o);
+  return { win: rate(player, opponent, true, games, form, o).delta, lose: l.delta, cushion: l.cushion, raw: l.raw, floorHeld: l.floorHeld };
+}
+
+/** the rating a held rank guarantees: the highest rank in `tiers` sets it (0 when none is held) */
+export function rankFloor(tiers: readonly string[]): number {
+  let f = 0;
+  for (const r of RANKS) if (tiers.includes(r.id)) f = Math.max(f, r.min);
+  return f;
 }
 
 // ---------------------------------------------------------------- ranks
