@@ -22,11 +22,12 @@ import { art } from '../art';
 import { icon } from '../ui/icons';
 import { esc, screenHeader, modeTile, bottomNav } from '../ui/screens';
 import { rankEmblem } from './rank-emblem';
-import { seasonBanner, trackCard, ladderV12, seasonResult, rollSeason, focusRail } from './ranked-v12';
+import { seasonBanner, trackCard, ladderV12, seasonResult, rollSeason, focusRail, cacheCard } from './ranked-v12';
+import { countUp, burst } from './ranked-fx';
 import { spark, rewardThumb, paintRankBalls } from './ranked-art';
 import { rankedUnlocked, revealPending, ranksHidden, REVEAL_KEY } from './ranked-state';
 import { showReveal, revealSheet, promoSheet, revealHooks } from './ranked-reveal';
-import { seasonView, shieldedLoss, claimableCount, winStreak } from '../game/v12';
+import { seasonView, shieldedLoss, claimableCount, winStreak, ladderRows, seasonHonours, cachePreview } from '../game/v12';
 import './ranked.css';
 
 export { rankEmblem, rankInfo };
@@ -118,8 +119,8 @@ function hiddenRankCard(s: SaveData): string {
     : n === 0
       ? `Five racks decide your starting rank. Your rating stays hidden until then.`
       : `${n} of ${RATING.placementRacks} racks played, each against an opponent matched to even odds. Your rank, rating and rewards are revealed after rack ${RATING.placementRacks}.`;
-  return `<section class="card rk-rank hid" style="${HIDDEN_RC}" aria-label="Your rank: hidden">
-    <span class="rk-emb"><span class="rk-halo" aria-hidden="true"></span>${rankEmblem('?', 112, { label: '' })}</span>
+  return `<section class="card rk-rank rk-hero hid" style="${HIDDEN_RC}" aria-label="Your rank: hidden">
+    <span class="rk-emb rk-hero-emb"><span class="rk-hero-rays" aria-hidden="true"></span><span class="rk-halo" aria-hidden="true"></span>${rankEmblem('?', 112, { label: '' })}</span>
     <div class="rk-rank-txt"><span class="kicker">${ready ? 'Placement complete' : 'Placement'}</span><b class="rk-rank-name">${ready ? 'Rank ready' : 'Unranked'}</b>${placementPips(s)}</div>
     <p class="rk-note">${note}</p>
     ${ready ? `<button class="btn btn-primary rk-reveal-btn" data-act="rk-reveal">${icon('star')}Reveal my rank</button>` : ''}
@@ -150,6 +151,20 @@ function trend(s: SaveData, wide = false): string {
   return `<span class="rk-trend${wide ? ' wide' : ''} ${net >= 0 ? 'up' : 'down'}" role="img" aria-label="Rating over your last ${h.length} racks, ${net >= 0 ? 'up' : 'down'} ${Math.abs(net)}">${wide ? `<em class="rk-trend-l">Rating, last ${h.length}</em>` : ''}${spark(vals, 120, 34)}<small class="tnum">${net >= 0 ? '+' : '−'}${Math.abs(net)}</small></span>`;
 }
 
+/** V20: the next ladder reward on the hero card (the next unpaid step above the peak), or the season cache at the top */
+function nextReward(s: SaveData): string {
+  const nx = ladderRows(s).find((x) => x.next);
+  if (nx) {
+    const st = nx.step;
+    const pcs = st.items.map((id) => `<i>${rewardThumb(id, 'mini')}</i>`).join('');
+    return `<button class="rk-next" data-act="rk-track" aria-label="Next reward at ${esc(st.label)}: ${st.coins} coins, ${st.xp} XP${st.items.length ? ` and ${st.items.length} cosmetic${st.items.length === 1 ? '' : 's'}` : ''}. Open the rewards track">
+      <span class="rk-next-t"><span class="rk-next-k">Next reward · ${esc(st.label)}</span><span class="rk-next-m tnum"><i class="coin sm" aria-hidden="true"></i>${st.coins}<small>${st.xp} XP</small></span></span>
+      <span class="rk-next-pcs">${pcs}</span><span class="rk-next-go" aria-hidden="true">${icon('right')}</span></button>`;
+  }
+  const p = cachePreview(s);
+  return `<button class="rk-next" data-act="rk-track" aria-label="Every ladder reward earned. Season Cache so far${p.view ? `: ${p.view.coins} coins` : ''}. Open the rewards track"><span class="rk-next-t"><span class="rk-next-k">Ladder complete · Season Cache so far</span><span class="rk-next-m tnum">${p.view ? `<i class="coin sm" aria-hidden="true"></i>${p.view.coins}<small>${p.view.xp} XP</small>${p.need ? `<em>${p.racks}/5 racks</em>` : ''}` : 'Opens at month end'}</span></span><span class="rk-next-go" aria-hidden="true">${icon('right')}</span></button>`;
+}
+
 function rankCard(s: SaveData): string {
   if (ranksHidden(s)) return hiddenRankCard(s);
   const rk = s.ranked;
@@ -163,12 +178,13 @@ function rankCard(s: SaveData): string {
     ? `<p class="rk-note tnum">Top rank. ${esc(i.rank.tag)}.</p>${floorLine(fl)}`
     : `${meter(i, floorOn)}
        <p class="rk-note tnum"><b>${i.toNext}</b> to ${esc(i.next!.label)}${i.next!.isRank ? ' · rank up' : ''}</p>${floorOn ? floorLine(fl) : ''}`;
-  return `<section class="card rk-rank" style="${rc(i.rank)}" aria-label="Your rank: ${esc(i.label)}, rating ${rk.rating}">
-    <span class="rk-emb"><span class="rk-halo" aria-hidden="true"></span>${rankEmblem(i.rank.id, 112, { shine: true, pips: top ? undefined : 4 - i.div })}</span>
-    <div class="rk-rank-txt"><span class="kicker">${esc(i.rank.tag)}</span><b class="rk-rank-name">${esc(i.rank.name)}${i.divName ? ` <span class="rk-rn">${i.divName}</span>` : ''}</b><span class="rk-rating tnum"><b>${rk.rating}</b> rating</span></div>
+  return `<section class="card rk-rank rk-hero" style="${rc(i.rank)}" aria-label="Your rank: ${esc(i.label)}, rating ${rk.rating}">
+    <span class="rk-emb rk-hero-emb"><span class="rk-hero-rays" aria-hidden="true"></span><span class="rk-halo" aria-hidden="true"></span>${rankEmblem(i.rank.id, 112, { shine: true, pips: top ? undefined : 4 - i.div })}</span>
+    <div class="rk-rank-txt"><span class="kicker">${esc(i.rank.tag)}</span><b class="rk-rank-name">${esc(i.rank.name)}${i.divName ? ` <span class="rk-rn">${i.divName}</span>` : ''}</b><span class="rk-rating tnum"><b>${rk.rating}</b> rating</span><span class="small muted tnum rk-peak">Peak ${esc(peak.label)}${peak.div === 0 ? ` ${rk.peak}` : ''}</span>${shieldChip(s)}</div>
     ${body}
     ${calibration(s)}
-    <div class="rk-foot">${formChips(s)}${trend(s)}${shieldChip(s)}<span class="small muted tnum rk-peak">Peak ${esc(peak.label)}${peak.div === 0 ? ` ${rk.peak}` : ''}</span></div>
+    ${nextReward(s)}
+    <div class="rk-foot">${formChips(s)}${trend(s)}</div>
   </section>`;
 }
 
@@ -287,7 +303,9 @@ function history(s: SaveData): string {
   const run = runOf(s);
   const best = Math.max(s.v12?.best ?? 0, run.win ? run.n : 0);
   const chips = `<div class="rk-chips"><span class="rk-chip ${run.win ? 'w' : 'l'}">${run.win ? icon('flame') : ''}<b class="tnum">${run.win ? 'W' : 'L'}${run.n}</b> ${run.win ? 'win streak' : 'loss run'}</span><span class="rk-chip"><b class="tnum">${wins}W · ${all.length - wins}L</b> last ${all.length}</span>${best >= 2 ? `<span class="rk-chip"><b class="tnum">W${best}</b> best streak</span>` : ''}</div>`;
-  return `<section class="card rk-hist" aria-label="Recent results"><div class="rk-h"><span class="kicker">Recent racks</span>${formChips(s)}</div>${chips}${hide ? '' : trend(s, true)}<div class="rk-hh" aria-hidden="true"><span></span><span>Opponent</span><span>Season</span><span>${hide ? '' : 'Rating'}</span></div><ul>${rows}</ul></section>`;
+  const hon = hide ? [] : seasonHonours(s).slice(0, 4);
+  const honours = hon.length ? `<div class="rk-hon" aria-label="Season honours">${hon.map((x) => `<span class="rk-hon-c" style="${rc(rankById(x.rank))}">${rankEmblem(x.rank, 20, { label: '' })}${esc(x.label)}</span>`).join('')}</div>` : '';
+  return `<section class="card rk-hist" aria-label="Recent results"><div class="rk-h"><span class="kicker">Recent racks</span>${formChips(s)}</div>${chips}${honours}${hide ? '' : trend(s, true)}<div class="rk-hh" aria-hidden="true"><span></span><span>Opponent</span><span>Season</span><span>${hide ? '' : 'Rating'}</span></div><ul>${rows}</ul></section>`;
 }
 
 function playLabel(s: SaveData): string {
@@ -313,6 +331,7 @@ function rankedScreen(app: PluginHost): string {
     ${rankCard(s)}
     ${restoreNote(s)}
     ${roughPatch(s)}
+    ${ranksHidden(s) ? '' : cacheCard(s)}
     ${pairingCard(s)}
     ${seasonBanner(s, sv)}
     ${trackCard(s, sv)}
@@ -337,7 +356,8 @@ function rulesSheet(): string {
       <li><b>Conceding.</b> A confirmed concession is a rated loss with no Milestone step.</li>
       <li><b>Milestones.</b> +2 per win, +1 per completed loss. They never go down.</li>
       <li><b>Season.</b> A season is one UTC calendar month. Every rated rack earns season points: 12 for a win, 5 for a loss, plus a streak bonus (2, 4, 6, 8 for two to five wins in a row), a Clutch bonus for a comeback win (3+ balls down) or a run out from the break, an Upset bonus for beating a stronger rival, and up to 2 quality bonuses (a clean rack, a run of 4, a called bank). Points fill a 20-tier Season Track; claim any tier in any order. A closed season keeps what you claimed and what is still waiting.</li>
-      <li><b>Ladder rewards.</b> Every division and rank-up pays coins, XP and sometimes a cosmetic, once, from your peak. They stay yours if you drop.</li>
+      <li><b>Ladder rewards.</b> Every division and rank-up pays coins, XP and a piece of that rank's exclusive set (cue, balls, cloth, card frame), once, from your peak. They stay yours if you drop.</li>
+      <li><b>Season Cache.</b> When a season ends, your best rank that season opens one cache: coins and XP by rank, plus that season's laurel emblem from Hustler and its gilt frame from Phantom. It needs 5 rated racks in the season, opens once, and waits for you for a year.</li>
       <li><b>Shield.</b> After you move up a division, your next loss cannot take you below that division's floor. It is used once per promotion and never applies to a concession.</li>
       <li><b>Easier after losses.</b> Lose two in a row and your next opponent is a little easier, then easier again, up to three racks. After three wins in a row it eases back so the climb stays earned. Your first fifteen racks move your rating more, then it settles.</li>
       <li><b>Clock.</b> Seasons never go back: setting the device clock earlier does not reopen a closed season or pay anything twice.</li>
@@ -458,6 +478,25 @@ function decorateResults(app: PluginHost, r: ResultSummary): void {
     hero.insertAdjacentHTML('afterbegin', hid ? `<span class="rk-hero-crest hid" style="${HIDDEN_RC}">${rankEmblem('?', 64, { label: '' })}</span>` : `<span class="rk-hero-crest" style="${rc(a.rank)}">${rankEmblem(a.rank.id, 64, { label: '', shine: true, pips: a.div === 0 ? undefined : 4 - a.div })}<b>${esc(a.label)}</b></span>`);
   }
   if (app.reducedMotion()) return;
+  // V20: the rating itself counts from where the rack started, and the bar slides from there
+  const an = el.querySelector<HTMLElement>('.rk-after-n[data-from]');
+  if (an && !an.dataset.ticked) {
+    an.dataset.ticked = '1';
+    countUp(an, Number(an.dataset.from), k.after, 900, 380);
+  }
+  const bar = el.querySelector<HTMLElement>('.rk-res-bar[data-from]');
+  if (bar && !bar.dataset.ticked) {
+    bar.dataset.ticked = '1';
+    const to = bar.style.getPropertyValue('--p');
+    bar.style.setProperty('--p', bar.dataset.from!);
+    bar.classList.add('rk-slide');
+    window.setTimeout(() => bar.style.setProperty('--p', to), 420);
+  }
+  const promo = el.querySelector<HTMLElement>('.rk-res.promo .rk-res-top');
+  if (promo && !promo.dataset.ticked) {
+    promo.dataset.ticked = '1';
+    burst(promo, ['#ffd36b', '#fff6e0', getComputedStyle(promo).getPropertyValue('--rc').trim() || '#ffd36b'], { n: 28, power: 0.6, delay: 300 });
+  }
   el.querySelectorAll<HTMLElement>('[data-count]').forEach((n) => {
     const to = Number(n.dataset.count);
     if (!Number.isFinite(to) || to <= 0 || n.dataset.ticked) return;
@@ -528,7 +567,7 @@ function rankedResult(s: SaveData, r: ResultSummary): string {
   if (k.placement) lines.push(`Placed ${esc(a.label)} after ${RATING.placementRacks} racks`);
   else if (rankUp) lines.push(`<b class="up">Rank up: ${esc(a.label)}</b>`);
   else if (divUp) lines.push(`<b class="up">Division up: ${esc(a.label)}</b>`);
-  else if (down) lines.push(`Down to ${esc(a.label)}. Rewards and peak stay yours.`);
+  else if (down) lines.push(`Down to ${esc(a.label)}. Rewards and peak stay yours.${won ? '' : ' Your next loss is cushioned.'}`);
   else lines.push(a.toNext === null ? 'Top rank' : `${a.toNext} to ${esc(a.next!.label)}`);
   // V18: why a loss cost what it did (the floor and the cushion are said out loud, never silently applied)
   if (!k.placement && !won && k.floorHeld) lines.push(`<b class="rk-fl">Rank floor held.</b> ${k.delta === 0 ? 'Nothing lost: ' : ''}safe at ${esc(rankInfo(k.floor ?? 0).label)}`);
@@ -536,8 +575,10 @@ function rankedResult(s: SaveData, r: ResultSummary): string {
   lines.push(mile);
   if (k.promoted.length && !k.placement) lines.push(`Rewards: ${k.promoted.map((id) => rewardNames(rankById(id)).join(' + ')).join(', ')}`);
   const delta = k.placement ? '' : `<span class="rk-delta tnum ${up ? 'up' : 'down'}" aria-label="Rating ${up ? 'up' : 'down'} ${Math.abs(k.delta)}" data-count="${Math.abs(k.delta)}" data-pre="${up ? '+' : '−'}">${up ? '+' : '−'}${Math.abs(k.delta)}</span>`;
-  const range = k.placement ? '' : `<span class="tnum rk-after">${k.before} → <b>${k.after}</b></span>`;
-  const bar = a.div === 0 ? '' : `<span class="bar rk-bar" aria-hidden="true" style="--p:${(a.pct / 100).toFixed(3)}"><i></i></span>`;
+  const range = k.placement ? '' : `<span class="tnum rk-after">${k.before} → <b class="rk-after-n" data-from="${k.before}">${k.after}</b></span>`;
+  // V20: the bar fills from where the rack started when it stayed in the same division (decorateResults animates it)
+  const from = !k.placement && b.label === a.label ? b.pct / 100 : null;
+  const bar = a.div === 0 ? '' : `<span class="bar rk-bar rk-res-bar" aria-hidden="true" style="--p:${(a.pct / 100).toFixed(3)}"${from !== null ? ` data-from="${from.toFixed(3)}"` : ''}><i></i></span>`;
   return `<section class="card rk-res${rankUp ? ' promo' : divUp ? ' dpromo' : ''}" style="${rc(a.rank)}" aria-label="Ranked result">
     ${rankUp ? `<span class="rk-ribbon">Rank up</span>` : ''}
     <div class="rk-res-top"><span class="rk-emb${rankUp ? ' pop' : ''}">${rankEmblem(a.rank.id, rankUp ? 84 : 68, { shine: rankUp || divUp, pips: a.div === 0 ? undefined : 4 - a.div })}</span><div class="rk-res-id"><span class="kicker">${k.placement ? 'Placed' : 'Rank'}</span><b class="rk-res-big">${esc(a.rank.name)}${a.divName ? ` <span class="rk-rn">${a.divName}</span>` : ''}</b>${a.div === 0 ? '' : divPips(4 - a.div)}</div>${delta}</div>

@@ -6,6 +6,7 @@ import { newRack, type RackResult } from '../src/core/match';
 import { ECONOMY, ITEMS, item } from '../src/game/data';
 import { RATING, RANKS, rankInfo, rankOrder, ratingForOdds, expected } from '../src/game/rating';
 import { PROFILES, pickOpponent, targetOdds, profile } from '../src/game/ranked';
+import { V20_EARN } from '../src/game/chapters-v20-ranked';
 import { V12_RANKED_ITEMS, V12_EARN, STEPS, STEP_TOTAL, TRACK, POOLS, DUP_COINS, SEASON_MAX, BONUS_COIN_CAP, THEMES } from '../src/game/chapters-v12-ranked';
 import {
   newV12, repairV12, seedFromPeak, syncSeason, seasonId, seasonSpan, tierAt, scoreRack, winStreak, shieldClamp, shieldedLoss, stepsDue, paySteps, settleV12, collectSteps,
@@ -83,11 +84,13 @@ describe('V12 ranked items', () => {
   it('every ladder item is held by exactly one step and every track item by exactly one pool slot', () => {
     const stepItems = STEPS.flatMap((x) => x.items);
     const poolItems = Object.values(POOLS).flat();
-    expect(new Set([...stepItems, ...poolItems]).size).toBe(14);
-    expect(stepItems.length + poolItems.length).toBe(14);
-    for (const id of stepItems) expect(V12_EARN[id]).toMatch(/^(dv:[a-z]+:[12]|rk:[a-z]+)$/);
-    for (const id of poolItems) expect(V12_EARN[id]).toBe('tr');
-    for (const x of STEPS) expect(x.items.every((id) => V12_EARN[id] === x.key)).toBe(true);
+    // V20: the steps also carry the 16 new rank-set pieces (their route lives in V20_EARN)
+    const earn = { ...V12_EARN, ...V20_EARN };
+    expect(new Set([...stepItems, ...poolItems]).size).toBe(14 + 16);
+    expect(stepItems.length + poolItems.length).toBe(14 + 16);
+    for (const id of stepItems) expect(earn[id]).toMatch(/^(dv:[a-z]+:[12]|rk:[a-z]+)$/);
+    for (const id of poolItems) expect(earn[id]).toBe('tr');
+    for (const x of STEPS) expect(x.items.every((id) => earn[id] === x.key)).toBe(true);
   });
   it('uses only looks the renderers already draw and keeps every cue look unique', () => {
     const cues = ITEMS.filter((i) => i.slot === 'cue');
@@ -138,7 +141,7 @@ describe('reward tables and the economy', () => {
   });
   it('keeps the maximum per season modest and documented', () => {
     expect(SEASON_MAX).toEqual({ trackCoins: 905, dupCoins: 380, bonusCoins: BONUS_COIN_CAP, coins: 905 + 380 + 300, xp: 525 });
-    expect(STEP_TOTAL).toEqual({ coins: 555, xp: 335 });
+    expect(STEP_TOTAL).toEqual({ coins: 1680, xp: 890 }); // V20 (was 555 / 335)
     // one season of a very active month (about 120 rated racks, win 125 + loss 75 coins each) dwarfs the track
     expect(SEASON_MAX.coins).toBeLessThan(120 * ECONOMY.loss.coins * 0.2);
     // claiming the whole track as a collector (every cosmetic a duplicate) never exceeds the documented maximum
@@ -596,7 +599,7 @@ describe('save version 9 migration', () => {
   });
   it('starts the season empty and clean for an established save', () => {
     const s = repair(v8({ stats: { racks: 400, wins: 250, losses: 150, pots: 1, banks: 0, combos: 0, breakAndRuns: 0, goldenBreaks: 0, fouls: 0 } }), NOW).save;
-    expect(s.v12.season).toEqual({ id: DEC, pts: 0, racks: 0, wins: 0, claimed: [], bonus: 0, best: 0 });
+    expect(s.v12.season).toEqual({ id: DEC, pts: 0, racks: 0, wins: 0, claimed: [], bonus: 0, best: 0, peak: 0, cache: 0 });
     expect(s.v12.archive).toEqual([]);
     expect(claimableCount(s, NOW)).toBe(0);
   });

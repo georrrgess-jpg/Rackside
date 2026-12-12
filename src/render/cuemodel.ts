@@ -21,7 +21,7 @@
 import { CUE_EDGE } from '../game/prices';
 
 /** every forearm inlay pattern `cueMarkup` draws (anything else falls back to the classic four-point inlay) */
-export const CUE_PATTERNS = ['bands', 'rings', 'stripe', 'diamond', 'mosaic', 'circuit', 'leaf', 'chevron', 'dots', 'wave', 'crown', 'shield', 'grain', 'score', 'relay', 'pennant', 'pin', 'marquee', 'frames', 'kiln', 'rivet', 'tile', 'key', 'postcard', 'slash', 'slate', 'growth', 'crest', 'vein', 'sequence', 'deck', 'flags', 'route', 'velvet', 'deco', 'eight', 'bubbles', 'harlequin', 'lightning', 'scales', 'ladder', 'orbit', 'barcode', 'pixel', 'helix', 'rose', 'chain', 'piano', 'compass', 'sunburst', 'knot', 'feather', 'constellation', 'filigree', 'ripple'] as const;
+export const CUE_PATTERNS = ['bands', 'rings', 'stripe', 'diamond', 'mosaic', 'circuit', 'leaf', 'chevron', 'dots', 'wave', 'crown', 'shield', 'grain', 'score', 'relay', 'pennant', 'pin', 'marquee', 'frames', 'kiln', 'rivet', 'tile', 'key', 'postcard', 'slash', 'slate', 'growth', 'crest', 'vein', 'sequence', 'deck', 'flags', 'route', 'velvet', 'deco', 'eight', 'bubbles', 'harlequin', 'lightning', 'scales', 'ladder', 'orbit', 'barcode', 'pixel', 'helix', 'rose', 'chain', 'piano', 'compass', 'sunburst', 'knot', 'feather', 'constellation', 'filigree', 'ripple', 'koi', 'fan', 'kintsugi', 'bargello', 'nova', 'mesa', 'nautilus', 'skyline'] as const;
 export const V12_CUE_PATTERNS = ['harlequin', 'lightning', 'scales', 'ladder', 'orbit', 'barcode', 'pixel', 'helix'] as const;
 export const V12_CUE_MATS = ['flame', 'rosewood'] as const;
 export const V12_CUE_GRIPS = ['cork', 'braid'] as const;
@@ -33,8 +33,16 @@ export const V13_CUE_GRIPS = ['gator'] as const;
 export const V17_CUE_PATTERNS = ['sunburst', 'knot', 'feather', 'constellation', 'filigree', 'ripple'] as const;
 export const V17_CUE_MATS = ['amber', 'lapis', 'snakewood', 'obsidian'] as const;
 export const V17_CUE_GRIPS = ['python', 'ribbed'] as const;
+/**
+ * V20: inlays koi, fan, kintsugi, bargello, nova, mesa, nautilus and skyline; butt materials malachite, damascus, birdseye
+ * and meteorite; wraps shagreen, rattan and quilted. Every part is built from the cue's own colours (butt, wrap, accent,
+ * accent2) and shades of them, so it reads on any colour combination (the Cue Studio offers them freely).
+ */
+export const V20_CUE_PATTERNS = ['koi', 'fan', 'kintsugi', 'bargello', 'nova', 'mesa', 'nautilus', 'skyline'] as const;
+export const V20_CUE_MATS = ['malachite', 'damascus', 'birdseye', 'meteorite'] as const;
+export const V20_CUE_GRIPS = ['shagreen', 'rattan', 'quilted'] as const;
 /** inlays that get an ink underlay and bolder strokes (the V12 and V13 motifs are fine line work that vanishes at match scale) */
-const INK_PATTERNS = new Set<string>([...V12_CUE_PATTERNS, ...V13_CUE_PATTERNS, ...V17_CUE_PATTERNS]);
+const INK_PATTERNS = new Set<string>([...V12_CUE_PATTERNS, ...V13_CUE_PATTERNS, ...V17_CUE_PATTERNS, ...V20_CUE_PATTERNS]);
 const INK = '#07050a';
 /**
  * A dark outline copy of an inlay: every shape redrawn in ink with a wider stroke, to sit under the real inlay.
@@ -834,6 +842,202 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
       deco += `<circle cx="${r2(cx)}" cy="${r2(y)}" r="1.6" fill="${a2}"/>` + vband(at(0.02), 1, c.accent) + vband(at(0.98), 1, c.accent);
       break;
     }
+    // ---- V20 inlays (all in INK_PATTERNS: an ink underlay keeps every edge on any butt colour)
+    case 'koi': {
+      // two koi circling: one swims toward the tip above the centre line, one back toward the wrap below it,
+      // each a tapered body in the accent with accent2 patches, a forked tail, pectoral fins and a dark eye
+      const fish = (cx: number, yc: number, d: number, L: number) => {
+        const hh = Math.min(half(cx) * 0.42, L * 0.24);
+        const nx = cx + (d * L) / 2;
+        const tb = cx - d * L * 0.3;
+        const te = cx - (d * L) / 2;
+        let o = `<path d="M${r2(tb)} ${r2(yc)}L${r2(te)} ${r2(yc - hh * 1.05)}Q${r2(te + d * L * 0.08)} ${r2(yc)} ${r2(te)} ${r2(yc + hh * 1.05)}Z" fill="${a2}"/>`;
+        o += `<path d="M${r2(nx)} ${r2(yc)}Q${r2(cx + d * L * 0.2)} ${r2(yc - hh * 1.25)} ${r2(cx - d * L * 0.12)} ${r2(yc - hh * 0.55)}Q${r2(tb + d * L * 0.04)} ${r2(yc - hh * 0.2)} ${r2(tb)} ${r2(yc)}Q${r2(tb + d * L * 0.04)} ${r2(yc + hh * 0.2)} ${r2(cx - d * L * 0.12)} ${r2(yc + hh * 0.55)}Q${r2(cx + d * L * 0.2)} ${r2(yc + hh * 1.25)} ${r2(nx)} ${r2(yc)}Z" fill="${c.accent}"/>`;
+        for (const s of [-1, 1]) o += `<path d="M${r2(cx + d * L * 0.16)} ${r2(yc + s * hh * 0.6)}L${r2(cx - d * L * 0.04)} ${r2(yc + s * hh * 1.35)}L${r2(cx + d * L * 0.02)} ${r2(yc + s * hh * 0.55)}Z" fill="${a2}"/>`;
+        o += `<ellipse cx="${r2(cx + d * L * 0.05)}" cy="${r2(yc - hh * 0.18)}" rx="${r2(L * 0.11)}" ry="${r2(hh * 0.42)}" fill="${a2}"/><ellipse cx="${r2(cx - d * L * 0.17)}" cy="${r2(yc + hh * 0.12)}" rx="${r2(L * 0.07)}" ry="${r2(hh * 0.3)}" fill="${a2}"/>`;
+        return o + `<circle cx="${r2(nx - d * L * 0.1)}" cy="${r2(yc - hh * 0.3)}" r="${r2(Math.max(0.45, hh * 0.16))}" fill="${INK}"/>`;
+      };
+      const L = Math.min(fl * 0.4, half(at(0.5)) * 3.6);
+      deco += `<path d="M${r2(at(0.08))} ${r2(y)}Q${r2(at(0.5))} ${r2(y - half(at(0.5)) * 0.9)} ${r2(at(0.92))} ${r2(y)}" stroke="${a2}" stroke-width=".6" fill="none"/>`;
+      deco += fish(at(0.32), y - half(at(0.32)) * 0.34, 1, L) + fish(at(0.7), y + half(at(0.7)) * 0.34, -1, L);
+      deco += vband(at(0.02), 1, c.accent) + vband(at(0.98), 1, c.accent);
+      break;
+    }
+    case 'fan': {
+      // an art-deco frieze: scallop fans opening toward the tip, each overlapping the last, with alternating ribs and a rim
+      const n = 5;
+      const R = Math.min(fl / (n + 0.6), half(at(0.5)) * 1.05);
+      for (let i = 0; i < n; i++) {
+        const cx = at(0.04) + i * ((fl * 0.92 - R) / (n - 1));
+        const ribs = 7;
+        const A = 1.25;
+        for (let k = 0; k < ribs; k++) {
+          const t0 = -A + (2 * A * k) / ribs;
+          const t1 = t0 + (2 * A) / ribs;
+          deco += `<path d="M${r2(cx)} ${r2(y)}L${r2(cx + Math.cos(t0) * R)} ${r2(y + Math.sin(t0) * R)}L${r2(cx + Math.cos(t1) * R)} ${r2(y + Math.sin(t1) * R)}Z" fill="${k % 2 ? a2 : c.accent}"/>`;
+        }
+        deco += `<path d="M${r2(cx + Math.cos(-A) * R)} ${r2(y + Math.sin(-A) * R)}A${r2(R)} ${r2(R)} 0 0 1 ${r2(cx + Math.cos(A) * R)} ${r2(y + Math.sin(A) * R)}" stroke="${c.accent}" stroke-width="1" fill="none"/>`;
+        deco += `<circle cx="${r2(cx)}" cy="${r2(y)}" r="${r2(R * 0.18)}" fill="${c.accent}"/>`;
+      }
+      deco += vband(at(0.995), 1.2, c.accent);
+      break;
+    }
+    case 'kintsugi': {
+      // golden repair: one jagged seam wanders down the forearm, with short branching cracks, picked out in gold
+      // (the accent) with an accent2 glint along the main seam
+      const P: [number, number][] = [[0, 0.1], [0.04, 0.02], [0.07, -0.25], [0.1, -0.2], [0.15, 0.05], [0.18, 0.1], [0.22, 0.42], [0.26, 0.36], [0.31, 0.2], [0.35, -0.05], [0.4, -0.3], [0.43, -0.22], [0.47, -0.12], [0.5, 0.08], [0.55, 0.35], [0.59, 0.28], [0.63, 0.1], [0.67, -0.12], [0.72, -0.45], [0.76, -0.36], [0.8, -0.2], [0.84, 0.12], [0.88, 0.3], [0.94, 0.22], [1, 0.05]].map(([k, v], i) => [k, v + (i % 3 === 1 ? 0.07 : i % 3 === 2 ? -0.05 : 0)]);
+      let d = '';
+      P.forEach(([k, v], i) => {
+        const x = at(k);
+        d += `${i ? 'L' : 'M'}${r2(x)} ${r2(y + v * half(x))}`;
+      });
+      deco += `<path d="${d}" stroke="${c.accent}" stroke-width="1.5" fill="none" stroke-linejoin="round"/>`;
+      for (const [i, s, l] of [[2, -1, 0.5], [6, 1, 0.45], [10, -1, 0.55], [14, 1, 0.4], [18, -1, 0.42], [22, 1, 0.5]] as [number, number, number][]) {
+        const [k, v] = P[i];
+        const x = at(k);
+        const y0 = y + v * half(x);
+        const y1 = y + s * half(x) * 0.98;
+        const mx = x + 2.4 * (i % 4 ? 1 : -1);
+        deco += `<path d="M${r2(x)} ${r2(y0)}L${r2(mx)} ${r2(y0 + (y1 - y0) * l)}L${r2(mx + 1.6)} ${r2(y1)}" stroke="${c.accent}" stroke-width=".8" fill="none" stroke-linejoin="round"/>`;
+      }
+      deco += `<path d="${d}" stroke="${a2}" stroke-width=".4" fill="none" stroke-linejoin="round"/>`;
+      break;
+    }
+    case 'bargello': {
+      // flame stitch: stepped zigzag bands stacked across the forearm, cycling accent, accent2 and two shades of them
+      const cols = [c.accent, a2, shadeHex(c.accent, 0.55), shadeHex(a2, 0.6)];
+      const x0 = at(0.03);
+      const x1 = at(0.97);
+      const hm = half(x0);
+      const P = 9;
+      const st = P / 6;
+      const zz = (off: number) => {
+        let d = '';
+        for (let x = x0, k = 0; x <= x1 + 0.01; x += st, k++) {
+          const ph = k % 6;
+          const v = ph <= 3 ? ph : 6 - ph;
+          d += `${k ? 'L' : 'M'}${r2(x)} ${r2(y + off - v * hm * 0.16)}`;
+        }
+        return d;
+      };
+      const bw = hm * 0.5;
+      for (let b = -3; b <= 2; b++) {
+        const top = zz(b * bw);
+        const bot = zz((b + 1) * bw);
+        const back = bot.replace(/^M/, 'L').split('L').filter(Boolean).reverse().map((p) => `L${p}`).join('');
+        deco += `<path d="${top}${back}Z" fill="${cols[(b + 3) % 4]}"/>`;
+      }
+      deco += vband(x0, 1, INK) + vband(x1, 1, INK);
+      break;
+    }
+    case 'nova': {
+      // a star going nova: a long four-point flare along the cue, a shorter diagonal one in accent2, a bright core,
+      // and a scatter of small sparkles
+      const cx = at(0.5);
+      const h = half(cx);
+      const star = (x: number, yy: number, rx: number, ry: number, w: number, fill: string) =>
+        `<path d="M${r2(x - rx)} ${r2(yy)}L${r2(x - w)} ${r2(yy - w)}L${r2(x)} ${r2(yy - ry)}L${r2(x + w)} ${r2(yy - w)}L${r2(x + rx)} ${r2(yy)}L${r2(x + w)} ${r2(yy + w)}L${r2(x)} ${r2(yy + ry)}L${r2(x - w)} ${r2(yy + w)}Z" fill="${fill}"/>`;
+      const dg = h * 0.62;
+      deco += `<path d="M${r2(cx - dg)} ${r2(y - dg)}L${r2(cx + h * 0.12)} ${r2(y - h * 0.04)}L${r2(cx + dg)} ${r2(y + dg)}L${r2(cx - h * 0.12)} ${r2(y + h * 0.04)}Z" fill="${a2}"/><path d="M${r2(cx + dg)} ${r2(y - dg)}L${r2(cx + h * 0.04)} ${r2(y + h * 0.12)}L${r2(cx - dg)} ${r2(y + dg)}L${r2(cx - h * 0.04)} ${r2(y - h * 0.12)}Z" fill="${a2}"/>`;
+      deco += star(cx, y, fl * 0.47, h * 0.98, h * 0.16, c.accent);
+      deco += `<circle cx="${r2(cx)}" cy="${r2(y)}" r="${r2(h * 0.3)}" fill="${a2}" stroke="${c.accent}" stroke-width=".8"/>`;
+      for (const [k, v, s] of [[0.14, -0.55, 0.3], [0.24, 0.6, 0.22], [0.36, -0.7, 0.18], [0.66, 0.66, 0.2], [0.77, -0.5, 0.28], [0.88, 0.45, 0.22]] as [number, number, number][]) {
+        const x = at(k);
+        const hh = half(x);
+        deco += star(x, y + v * hh, hh * s * 1.6, hh * s * 1.6, hh * s * 0.3, k < 0.3 || k > 0.7 ? a2 : c.accent);
+      }
+      break;
+    }
+    case 'mesa': {
+      // desert mesas on the horizon: a sun setting behind two flat-topped plateaus with strata, mirrored in still water below
+      const cx = at(0.5);
+      const h = half(cx);
+      const land = (s: number, col: string, top: number, from: number, to: number, slope: number) => {
+        const x0 = at(from);
+        const x1 = at(to);
+        return `<path d="M${r2(x0 - slope)} ${r2(y)}L${r2(x0)} ${r2(y + s * top * h)}L${r2(x1)} ${r2(y + s * top * h)}L${r2(x1 + slope)} ${r2(y)}Z" fill="${col}"/>`;
+      };
+      const back = shadeHex(c.accent, 0.62);
+      deco += `<path d="M${r2(cx - h * 0.6)} ${r2(y)}A${r2(h * 0.6)} ${r2(h * 0.6)} 0 0 1 ${r2(cx + h * 0.6)} ${r2(y)}Z" fill="${a2}"/>`;
+      for (const s of [-1, 1]) {
+        const g0 = land(s, back, 0.56, 0.1, 0.34, 5) + land(s, back, 0.42, 0.66, 0.86, 4);
+        const g1 = land(s, c.accent, 0.78, 0.26, 0.44, 3.5) + land(s, c.accent, 0.66, 0.56, 0.7, 3) + land(s, c.accent, 0.3, 0.02, 0.12, 2) + land(s, c.accent, 0.34, 0.88, 0.98, 2);
+        let strata = '';
+        for (const [f0, f1, top] of [[0.26, 0.44, 0.78], [0.56, 0.7, 0.66]] as [number, number, number][])
+          for (const k of [0.3, 0.55]) strata += `<path d="M${r2(at(f0) + 0.6)} ${r2(y + s * top * h * k)}L${r2(at(f1) - 0.6)} ${r2(y + s * top * h * k)}" stroke="${shadeHex(c.accent, 1.45)}" stroke-width=".55" fill="none"/>`;
+        deco += s < 0 ? g0 + g1 + strata : `<g opacity=".42" transform="translate(0 ${r2(y * 0.45)}) scale(1 .55)">${g0}${g1}</g>`;
+      }
+      deco += `<path d="M${r2(fa0)} ${r2(y)}L${r2(fa1)} ${r2(y)}" stroke="${a2}" stroke-width=".7" fill="none"/>`;
+      for (const [k, w] of [[0.2, 0.08], [0.5, 0.14], [0.78, 0.06]] as [number, number][]) deco += `<path d="M${r2(at(k - w / 2))} ${r2(y + h * 0.42)}L${r2(at(k + w / 2))} ${r2(y + h * 0.42)}" stroke="${a2}" stroke-width=".5" fill="none"/>`;
+      break;
+    }
+    case 'nautilus': {
+      // a nautilus shell: a logarithmic spiral in the accent, chamber walls in accent2, wave lines running off each side
+      const cx = at(0.5);
+      const h = half(cx);
+      const R = h * 0.94;
+      const b = 0.2;
+      const tMax = Math.PI * 5;
+      const rad = (t: number) => R * Math.exp(b * (t - tMax));
+      const pt = (t: number) => [cx + Math.cos(t) * rad(t), y + Math.sin(t) * rad(t) * 0.96] as const;
+      // the outer whorl, filled, then the inner ones on top
+      for (let w = 0; w < 2; w++) {
+        const ta = tMax - 2 * Math.PI * (w + 1);
+        const tb = tMax - 2 * Math.PI * w;
+        let d = '';
+        for (let i = 0; i <= 32; i++) {
+          const [px, py] = pt(ta + ((tb - ta) * i) / 32);
+          d += `${i ? 'L' : 'M'}${r2(px)} ${r2(py)}`;
+        }
+        for (let i = 32; i >= 0; i--) {
+          const [px, py] = pt(ta - 2 * Math.PI + ((tb - ta) * i) / 32);
+          d += `L${r2(px)} ${r2(py)}`;
+        }
+        deco += `<path d="${d}Z" fill="${w ? shadeHex(c.accent, 0.72) : c.accent}"/>`;
+      }
+      for (let i = 0; i < 14; i++) {
+        const t = tMax - 0.45 - i * 0.62;
+        const [ax, ay] = pt(t);
+        const [bx, by] = pt(t - 2 * Math.PI);
+        deco += `<path d="M${r2(ax)} ${r2(ay)}Q${r2((ax + bx) / 2 + Math.cos(t + 1.2) * rad(t) * 0.12)} ${r2((ay + by) / 2 + Math.sin(t + 1.2) * rad(t) * 0.12)} ${r2(bx)} ${r2(by)}" stroke="${a2}" stroke-width=".7" fill="none"/>`;
+      }
+      let sp = '';
+      for (let i = 0; i <= 60; i++) {
+        const [px, py] = pt(tMax - 3 * Math.PI + (3 * Math.PI * i) / 60);
+        sp += `${i ? 'L' : 'M'}${r2(px)} ${r2(py)}`;
+      }
+      deco += `<path d="${sp}" stroke="${a2}" stroke-width=".8" fill="none"/>`;
+      for (const s of [-1, 1])
+        for (const v of [-0.5, 0, 0.5]) {
+          const xa = s < 0 ? at(0.04) : cx + R * 1.15;
+          const xb = s < 0 ? cx - R * 1.15 : at(0.96);
+          const yy = y + v * h;
+          const n = Math.max(2, Math.round((xb - xa) / 5));
+          let d = `M${r2(xa)} ${r2(yy)}`;
+          for (let i = 0; i < n; i++) d += `Q${r2(xa + ((i + 0.5) * (xb - xa)) / n)} ${r2(yy + (i % 2 ? 1 : -1) * h * 0.14)} ${r2(xa + ((i + 1) * (xb - xa)) / n)} ${r2(yy)}`;
+          deco += `<path d="${d}" stroke="${v ? a2 : c.accent}" stroke-width="${v ? 0.55 : 0.75}" fill="none"/>`;
+        }
+      break;
+    }
+    case 'skyline': {
+      // a night skyline: towers in the accent rising from the lower edge, lit windows in accent2, a spire and a moon
+      const T: [number, number, number][] = [[0.02, 0.09, 0.2], [0.11, 0.07, 0.45], [0.18, 0.1, 0.05], [0.29, 0.06, 0.6], [0.35, 0.11, -0.15], [0.47, 0.08, -0.62], [0.555, 0.07, -0.1], [0.625, 0.1, 0.25], [0.725, 0.06, -0.3], [0.785, 0.09, 0.4], [0.875, 0.1, 0.0]];
+      for (const [k, w, top] of T) {
+        const x0 = at(k);
+        const x1 = at(k + w) - 0.5;
+        const hh = half(x0);
+        const yt = y + top * hh;
+        deco += `<path d="M${r2(x0)} ${r2(y + hh + 1)}L${r2(x0)} ${r2(yt)}L${r2(x1)} ${r2(yt)}L${r2(x1)} ${r2(y + hh + 1)}Z" fill="${top < -0.4 ? c.accent : top < 0.1 ? shadeHex(c.accent, 0.82) : shadeHex(c.accent, 0.66)}"/>`;
+        const cw = (x1 - x0) / 3;
+        for (let r = 0; yt + 1.3 + r * 2.1 < y + hh - 1; r++)
+          for (let q = 0; q < 2; q++) if ((r * 3 + q + Math.round(k * 40)) % 3) deco += `<rect x="${r2(x0 + cw * (q * 1.25 + 0.45))}" y="${r2(yt + 1.2 + r * 2.1)}" width="${r2(cw * 0.7)}" height=".9" fill="${a2}"/>`;
+        if (top < -0.5) deco += `<path d="M${r2((x0 + x1) / 2 - 0.9)} ${r2(yt)}L${r2((x0 + x1) / 2)} ${r2(yt - hh * 0.32)}L${r2((x0 + x1) / 2 + 0.9)} ${r2(yt)}Z" fill="${c.accent}"/>`;
+      }
+      const mx = at(0.2);
+      deco += `<circle cx="${r2(mx)}" cy="${r2(y - half(mx) * 0.55)}" r="${r2(half(mx) * 0.26)}" fill="${a2}"/>`;
+      for (const [k, v] of [[0.42, -0.75], [0.66, -0.7], [0.92, -0.6], [0.08, -0.4]]) deco += `<circle cx="${r2(at(k))}" cy="${r2(y + v * half(at(k)))}" r=".45" fill="${a2}"/>`;
+      break;
+    }
     case 'bubbles':
       for (let i = 0; i < 16; i++) {
         const x = at(((i * 0.618) % 1) * 0.94 + 0.03);
@@ -906,6 +1110,14 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
 <linearGradient id="${id('obs')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${shadeHex(c.butt, 0.7)}"/><stop offset=".3" stop-color="${shadeHex(c.accent, 0.42)}"/><stop offset=".55" stop-color="${shadeHex(c.butt, 0.55)}"/><stop offset=".8" stop-color="${shadeHex(c.accent, 0.32)}"/><stop offset="1" stop-color="${shadeHex(c.butt, 0.6)}"/></linearGradient>
 <pattern id="${id('pyt')}" width="3.4" height="4.8" patternUnits="userSpaceOnUse"><rect width="3.4" height="4.8" fill="${shadeHex(c.wrap, 0.45)}"/><path d="M1.7 .2L3.2 2.4L1.7 4.6L.2 2.4Z" fill="${shadeHex(c.wrap, 1.25)}" stroke="#000" stroke-width=".28" stroke-opacity=".5"/><path d="M1.7 .9L2.5 2.4L1.7 3.1L.9 2.4Z" fill="${shadeHex(c.wrap, 1.8)}" opacity=".4"/></pattern>
 <pattern id="${id('rib')}" width="2.2" height="${r2(H)}" patternUnits="userSpaceOnUse"><rect width="2.2" height="${r2(H)}" fill="${c.wrap}"/><rect width=".7" height="${r2(H)}" fill="${shadeHex(c.wrap, 1.7)}" opacity=".6"/><rect x="1.2" width=".9" height="${r2(H)}" fill="#000" opacity=".45"/></pattern>
+<pattern id="${id('mal')}" width="26" height="${r2(H)}" patternUnits="userSpaceOnUse"><rect width="26" height="${r2(H)}" fill="${shadeHex(c.butt, 0.86)}"/>${([[4, 0.28, 8, 1.15], [14, 0.78, 9, 0.95], [22, 0.18, 6, 1.05], [24, 0.95, 5, 0.9]] as const).map(([cx, fy, n, sq]) => { let o = ''; for (let i = n; i >= 1; i--) { const rx = i * 1.3 + (i % 3) * 0.25; o += `<path d="M${r2(cx - rx)} ${r2(H * fy)}Q${r2(cx - rx * 0.7)} ${r2(H * fy - rx * sq * 1.05)} ${r2(cx + rx * 0.15)} ${r2(H * fy - rx * sq * 0.92)}Q${r2(cx + rx * 1.05)} ${r2(H * fy - rx * sq * 0.6)} ${r2(cx + rx)} ${r2(H * fy + rx * 0.1)}Q${r2(cx + rx * 0.8)} ${r2(H * fy + rx * sq)} ${r2(cx - rx * 0.1)} ${r2(H * fy + rx * sq * 0.95)}Q${r2(cx - rx * 1.1)} ${r2(H * fy + rx * sq * 0.7)} ${r2(cx - rx)} ${r2(H * fy)}Z" fill="${shadeHex(c.butt, i % 2 ? 1.12 : 0.7)}"/>`; } return o; }).join('')}</pattern>
+<pattern id="${id('dm1')}" width="22" height="3.6" patternUnits="userSpaceOnUse"><path d="M0 .9Q5.5 -.5 11 .9T22 .9" stroke="#fff" stroke-width=".55" fill="none" opacity=".34"/><path d="M0 2.1Q5.5 .7 11 2.1T22 2.1" stroke="#000" stroke-width=".75" fill="none" opacity=".38"/><path d="M0 3.1Q5.5 1.7 11 3.1T22 3.1" stroke="#fff" stroke-width=".3" fill="none" opacity=".22"/></pattern>
+<pattern id="${id('dm2')}" width="15" height="${r2(H)}" patternUnits="userSpaceOnUse"><path d="M0 ${r2(H * 0.3)}C5 ${r2(H * 0.1)} 9 ${r2(H * 0.55)} 15 ${r2(H * 0.3)}" stroke="#fff" stroke-width=".7" fill="none" opacity=".2"/><path d="M0 ${r2(H * 0.72)}C4 ${r2(H * 0.9)} 10 ${r2(H * 0.5)} 15 ${r2(H * 0.72)}" stroke="#000" stroke-width=".9" fill="none" opacity=".25"/></pattern>
+<pattern id="${id('bey')}" width="11" height="6.6" patternUnits="userSpaceOnUse"><path d="M0 1.2Q5.5 .7 11 1.2M0 4.6Q5.5 5.1 11 4.6" stroke="${shadeHex(c.butt, 0.75)}" stroke-width=".3" fill="none" opacity=".5"/>${([[1.6, 1.9, 0.5], [6.3, 4.4, 0.42], [9.1, 1.4, 0.34], [3.8, 5.6, 0.3]] as const).map(([x, yy, r]) => `<ellipse cx="${x}" cy="${yy}" rx="${r2(r * 1.3)}" ry="${r}" fill="none" stroke="${shadeHex(c.butt, 0.6)}" stroke-width=".28" opacity=".8"/><circle cx="${x}" cy="${yy}" r="${r2(r * 0.35)}" fill="${shadeHex(c.butt, 0.7)}" opacity=".7"/>`).join('')}</pattern>
+${[0, 60, 120].map((a, k) => `<pattern id="${id(`mt${k}`)}" width="${[4.2, 5.4, 3.6][k]}" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(${a + 15})"><rect width="${[1.1, 1.5, 0.9][k]}" height="4" fill="#fff" opacity=".2"/><rect x="${[1.8, 2.4, 1.6][k]}" width=".7" height="4" fill="#000" opacity=".3"/></pattern>`).join('')}
+<pattern id="${id('shg')}" width="2.4" height="2.1" patternUnits="userSpaceOnUse"><rect width="2.4" height="2.1" fill="${shadeHex(c.wrap, 0.55)}"/>${[[0.6, 0.52], [1.8, 1.57], [-0.6, 1.57], [3, 0.52]].map(([x, yy]) => `<circle cx="${x}" cy="${yy}" r=".56" fill="${shadeHex(c.wrap, 1.45)}"/><circle cx="${r2(x - 0.17)}" cy="${r2(yy - 0.18)}" r=".2" fill="#fff" opacity=".45"/>`).join('')}</pattern>
+<pattern id="${id('rtn')}" width="4.8" height="4.8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4.8" height="4.8" fill="${shadeHex(c.wrap, 0.4)}"/><rect y=".5" width="4.8" height="1.5" fill="${shadeHex(c.wrap, 1.3)}"/><rect x="2.9" width="1.5" height="4.8" fill="${shadeHex(c.wrap, 1.1)}"/><rect x="2.9" y=".5" width="1.5" height="1.5" fill="${shadeHex(c.wrap, 1.3)}"/><rect y=".6" width="4.8" height=".35" fill="#fff" opacity=".25"/><rect x="0" y="2.9" width="4.8" height="1.5" fill="${shadeHex(c.wrap, 1.05)}" opacity=".55"/><rect x="2.9" y="2.9" width="1.5" height="1.5" fill="${shadeHex(c.wrap, 1.1)}"/></pattern>
+<pattern id="${id('qlt')}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="${shadeHex(c.wrap, 0.6)}"/><rect x=".35" y=".35" width="3.3" height="3.3" rx="1.1" fill="${c.wrap}"/><rect x=".8" y=".7" width="1.8" height="1.2" rx=".6" fill="${shadeHex(c.wrap, 1.5)}" opacity=".55"/><path d="M0 .12H4M.12 0V4" stroke="${a2}" stroke-width=".22" stroke-dasharray=".5 .4" opacity=".85"/></pattern>
 </defs>`;
 
   // wood grain: straight maple grain on the shaft (long, slightly wandering lines of varying length)
@@ -1004,6 +1216,19 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
       case 'obsidian':
         // volcanic glass: near-black with a violet sheen band and conchoidal fracture arcs
         return seg(f0, f1, `url(#${id('obs')})`) + `<path d="M${r2(X(f0 + (f1 - f0) * 0.12))} ${r2(y + buttHalf * 0.45)}Q${r2(X(f0 + (f1 - f0) * 0.3))} ${r2(y - buttHalf * 0.4)} ${r2(X(f0 + (f1 - f0) * 0.5))} ${r2(y + buttHalf * 0.2)}M${r2(X(f0 + (f1 - f0) * 0.5))} ${r2(y - buttHalf * 0.5)}Q${r2(X(f0 + (f1 - f0) * 0.7))} ${r2(y + buttHalf * 0.4)} ${r2(X(f0 + (f1 - f0) * 0.9))} ${r2(y - buttHalf * 0.2)}" stroke="${shadeHex(c.accent, 1.2)}" stroke-width=".45" fill="none" opacity=".5"/>`;
+      // ---- V20 materials (built from shades of the butt colour, so any colour works)
+      case 'malachite':
+        // banded stone: bull's-eye rings in light and deep shades of the butt colour, with botryoidal seams between them
+        return seg(f0, f1, `url(#${id('mal')})`) + lines(f0, f1, 2, shadeHex(c.butt, 0.4), 0.5, 0.45, 1.6, 0.9);
+      case 'damascus':
+        // folded steel: fine rippled laminations over broad swirled layers, with a satin metal sheen
+        return seg(f0, f1, `url(#${id('dm2')})`) + seg(f0, f1, `url(#${id('dm1')})`) + seg(f0, f1, `url(#${id('mtl')})`, 'opacity=".45"');
+      case 'birdseye':
+        // birdseye maple: tiny dark-ringed eyes scattered through soft, light grain
+        return lines(f0, f1, 3, shadeHex(c.butt, 1.3), 0.5, 0.3, 0.5) + seg(f0, f1, `url(#${id('bey')})`);
+      case 'meteorite':
+        // iron meteorite: Widmanstatten crosshatch (three lamella sets at 60 degrees) under a hard metal sheen
+        return seg(f0, f1, `url(#${id('mt0')})`) + seg(f0, f1, `url(#${id('mt1')})`) + seg(f0, f1, `url(#${id('mt2')})`) + seg(f0, f1, `url(#${id('mtl')})`, 'opacity=".55"');
       default:
         // maple: long, light, slightly wandering lines
         return lines(f0, f1, 4, shadeHex(c.butt, 1.4), 0.4, T === 0 ? 0.3 : 0.22, 0.6);
@@ -1034,7 +1259,7 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
   // inlay finish: basic cues have painted decals (flat, a little muted); premium inlays are pearl with a sheen;
   // legendary inlays are pearl framed in gold wire
   let inlay = deco;
-  const broad = ['velvet', 'relay', 'tile', 'slate', 'kiln', 'growth', 'deck', 'postcard', 'grain', 'eight', 'deco', 'sunburst'].includes(pattern ?? '');
+  const broad = ['velvet', 'relay', 'tile', 'slate', 'kiln', 'growth', 'deck', 'postcard', 'grain', 'eight', 'deco', 'sunburst', 'bargello', 'mesa', 'skyline'].includes(pattern ?? '');
   if (T === 0) inlay = `<g opacity=".82">${deco}</g>`;
   else if (T >= 2 && deco && !broad) {
     const sheen = deco.replace(/fill="(?!none)[^"]*"/g, `fill="url(#${id('pearl')})"`).replace(/stroke="[^"]*"/g, `stroke="url(#${id('pearl')})"`);
@@ -1084,7 +1309,7 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
     return seg(f0, f1, metal) + seg(f0 + (f1 - f0) * 0.4, f0 + (f1 - f0) * 0.6, c.accent, 'opacity=".9"');
   };
   // wrap: nylon on basic, Irish linen on standard and premium, stitched leather on legendary
-  const GRIP: Record<string, string> = { nylon: 'nyl', linen: 'lin', leather: 'lea', woven: 'wov', rope: 'rop', velvet: 'vel', cork: 'cor', braid: 'brd', gator: 'gat', python: 'pyt', ribbed: 'rib' };
+  const GRIP: Record<string, string> = { nylon: 'nyl', linen: 'lin', leather: 'lea', woven: 'wov', rope: 'rop', velvet: 'vel', cork: 'cor', braid: 'brd', gator: 'gat', python: 'pyt', ribbed: 'rib', shagreen: 'shg', rattan: 'rtn', quilted: 'qlt' };
   let wrapFill = `url(#${id(GRIP[grip] ?? 'lin')})`;
   let stitch = '';
   if (grip === 'wrapless') {
@@ -1142,7 +1367,7 @@ export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom,
   let layers = '';
   if (T >= 2) for (const k of [0.25, 0.45]) layers += seg(F.ferrule + (1 - F.ferrule) * k, F.ferrule + (1 - F.ferrule) * k + 0.0008, '#000', 'opacity=".35"');
   // gloss: lacquered butts read glossier the better the cue (a second, butt-only highlight)
-  const glossy = ['lacquer', 'ebony', 'glass', 'metal', 'stone', 'amber', 'obsidian', 'lapis'].includes(mat);
+  const glossy = ['lacquer', 'ebony', 'glass', 'metal', 'stone', 'amber', 'obsidian', 'lapis', 'malachite', 'meteorite'].includes(mat);
   const gloss2 =
     T >= 2 || glossy
       ? `<path d="M${r2(X(F.cap))} ${r2(y - half(X(F.cap)) * 0.3)}L${r2(X(F.forearm))} ${r2(y - half(X(F.forearm)) * 0.3)}" stroke="#fff" stroke-width="${r2(buttHalf * (glossy ? 0.13 : T >= 3 ? 0.16 : 0.1))}" stroke-linecap="round" opacity="${glossy ? 0.5 : T >= 3 ? 0.32 : 0.2}"/>`

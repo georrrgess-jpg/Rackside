@@ -10,7 +10,10 @@ import type { SaveData } from '../game/save';
 import { item } from '../game/data';
 import { RANKS, rankInfo, rankFloor, type Rank } from '../game/rating';
 import { TRACK, POOLS, SEASON_MAX, poolItem, type TrackTier } from '../game/chapters-v12-ranked';
-import { seasonView, seasonIndex, POINTS, trackReward, ladderRows, claimTier, claimAll, claimableCount, themeOf, syncSeason, type SeasonView, type V12Claim, type V12Summary } from '../game/v12';
+import { seasonView, seasonIndex, POINTS, trackReward, ladderRows, claimTier, claimAll, claimableCount, themeOf, syncSeason, cachesDue, cachePreview, claimCache, cacheFor, type SeasonView, type V12Claim, type V12Summary, type CacheView } from '../game/v12';
+import { CACHE, CACHE_MIN_RACKS, RANK_SETS, seasonEmblemId, seasonFrameId } from '../game/chapters-v20-ranked';
+import { burst, countUp, flyIn, calm } from './ranked-fx';
+import { ranksHidden } from './ranked-state';
 import { esc } from '../ui/screens';
 import { icon } from '../ui/icons';
 import { levelUpSheet } from './levelup';
@@ -52,6 +55,7 @@ export function seasonBanner(s: SaveData, v: SeasonView = seasonView(s)): string
     <div class="rk-s-name"><b>${esc(v.theme.name)}</b><span class="rk-s-pips" aria-hidden="true">${pips}</span></div>
     <p class="rk-s-tag">${esc(v.theme.tag)}</p>
     <div class="rk-s-time" role="img" aria-label="Day ${day} of ${days}"><span class="rk-s-tbar"><i style="--p:${into.toFixed(3)}"></i></span><span class="rk-s-dates tnum"><b>Day ${day}</b> of ${days} · ${esc(dateRange(v))}</span></div>
+    ${cacheLine(s)}
     <div class="rk-s-stats">
       <span class="rk-pill"><b class="tnum">${v.rec.pts}</b> points</span>
       <span class="rk-pill"><b class="tnum">${v.tier}</b> / ${TRACK.length} tiers</span>
@@ -153,6 +157,7 @@ export function ladderV12(s: SaveData, hide: boolean): string {
   const fl = rankFloor(rk.tiers);
   const floorId = fl > 0 ? RANKS.find((r) => r.min === fl)?.id : undefined;
   const shield = !hide && s.v12?.shield ? `<span class="rk-shield" title="Promotion shield">${icon('shield')}Shield ready</span>` : '';
+  const nextRow = hide ? undefined : rows.find((x) => x.next);
   const rungs = RANKS.slice()
     .reverse()
     .map((r) => {
@@ -179,16 +184,109 @@ export function ladderV12(s: SaveData, hide: boolean): string {
         })
         .join('');
       const within = isCur && r.max !== null && cur ? Math.max(0, Math.min(1, (rk.rating - r.min) / (r.max - r.min))) : isCur ? 1 : 0;
+      // V20: the rank's set as four thumbnails in the summary; owned pieces are lit
+      const set = RANK_SETS[r.id].items.map((id) => `<i class="${!hide && s.owned.includes(id) ? 'on' : ''}">${rewardThumb(id, 'mini')}</i>`).join('');
+      const open = isCur || (!!nextRow && nextRow.step.rank === r.id) || (hide && r.id === 'chalk');
       return `<li class="rk-rung${isCur ? ' cur' : ''}${reached ? ' reached' : ''}" style="${rc(r)}"${isCur ? ' aria-current="step"' : ''}>
-        <span class="rk-emb">${rankEmblem(r.id, 56, { locked: !reached, label: '', shine: isCur, pips: r.max === null ? undefined : reached ? lit : 0 })}</span>
+        <details${open ? ' open' : ''}><summary class="rk-rung-sum">
+        <span class="rk-emb">${rankEmblem(r.id, 48, { locked: !reached, label: '', shine: isCur, pips: r.max === null ? undefined : reached ? lit : 0 })}</span>
         <span class="rk-rung-main"><b>${esc(r.name)}</b><small class="tnum">${range}</small>${r.max === null ? '' : divPips(reached ? lit || 0 : 0)}</span>
-        <span class="rk-rung-st">${!hide && floorId === r.id ? `<i class="rk-lk" role="img" aria-label="Rank floor: you can't drop below ${esc(r.name)}" title="Rank floor">${icon('lock')}</i>` : ''}${isCur ? '<em>You</em>' : ''}</span>
+        <span class="rk-rung-set" aria-label="${esc(RANK_SETS[r.id].name)}">${set}</span>
+        <span class="rk-rung-st">${!hide && floorId === r.id ? `<i class="rk-lk" role="img" aria-label="Rank floor: you can't drop below ${esc(r.name)}" title="Rank floor">${icon('lock')}</i>` : ''}${isCur ? '<em>You</em>' : ''}<i class="rk-chev" aria-hidden="true">${icon('right')}</i></span>
         ${isCur ? `<span class="rk-rung-bar" aria-hidden="true" style="--p:${within.toFixed(3)}"><i></i></span>` : ''}
-        <ul class="rk-steps">${entry}${divs}</ul>
+        </summary>
+        <ul class="rk-steps">${entry}${divs}</ul></details>
       </li>`;
     })
     .join('');
-  return `<section class="card rk-ladder" aria-label="Rank ladder"><div class="rk-h"><span class="kicker">Rank ladder</span>${shield || '<span class="small muted">Every step pays once</span>'}</div><ol>${rungs}</ol><small class="muted">Divisions and rank-ups pay once, from your peak. Rewards and your peak stay yours if your rating drops.</small></section>`;
+  return `<section class="card rk-ladder" aria-label="Rank ladder"><div class="rk-h"><span class="kicker">Rank ladder</span>${shield || '<span class="small muted">Every step pays once</span>'}</div><ol>${rungs}</ol><button class="btn btn-secondary rk-track-btn" data-act="rk-track">${icon('star')}Rewards track</button><small class="muted">Divisions and rank-ups pay once, from your peak. Rewards and your peak stay yours if your rating drops.</small></section>`;
+}
+
+// ---------------------------------------------------------------- V20 Season Cache: preview, waiting card, unboxing
+const MONTH = (id: string): number => (Number(id.slice(5, 7)) || 1) - 1;
+/** a closed-lid chest in the season colour (--sc); the lid is its own group so it can open */
+export function chestArt(size = 120): string {
+  return `<svg class="rk-chest" viewBox="0 0 120 104" width="${size}" height="${Math.round(size * 0.87)}" aria-hidden="true" focusable="false">
+<ellipse cx="60" cy="98" rx="44" ry="5" fill="#000" opacity=".35"/>
+<path d="M14 50h92v38a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8Z" fill="#3a2410"/><path d="M14 50h92v38a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8Z" fill="currentColor" opacity=".38"/>
+<path d="M14 58h92M14 82h92" stroke="#ffd36b" stroke-width="4"/><path d="M30 50v46M90 50v46" stroke="#ffd36b" stroke-width="5"/>
+<path d="M18 52h84" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
+<rect x="50" y="56" width="20" height="22" rx="4" fill="#ffd36b" stroke="#7a4a10" stroke-width="2"/><circle cx="60" cy="65" r="3" fill="#5a3008"/><path d="M60 67v6" stroke="#5a3008" stroke-width="2.4" stroke-linecap="round"/>
+<g class="rk-chest-lid"><path d="M12 50V36c0-14 12-24 26-24h44c14 0 26 10 26 24v14Z" fill="#4a2e12"/><path d="M12 50V36c0-14 12-24 26-24h44c14 0 26 10 26 24v14Z" fill="currentColor" opacity=".45"/><path d="M30 14v36M90 14v36" stroke="#ffd36b" stroke-width="5"/><path d="M12 46h96" stroke="#ffd36b" stroke-width="4"/><path d="M22 30q38-16 76 0" stroke="#fff" stroke-opacity=".22" stroke-width="3" fill="none"/></g>
+</svg>`;
+}
+/** the cosmetics a cache tier holds this season (for previews) */
+const cacheItems = (id: string, rank: Rank['id']): string[] => [CACHE[rank].emblem ? seasonEmblemId(MONTH(id)) : '', CACHE[rank].frame ? seasonFrameId(MONTH(id)) : ''].filter(Boolean);
+/** one line on the season banner: what this season's cache holds right now, and the racks it still needs */
+export function cacheLine(s: SaveData): string {
+  const p = cachePreview(s);
+  if (!p.view || ranksHidden(s)) return `<p class="rk-s-cache">${icon('star')}<span><b>Season Cache</b> opens when the month ends: finish placement and play ${CACHE_MIN_RACKS} rated racks.</span></p>`;
+  const thumbs = cacheItems(p.view.id, p.view.rank).map((id) => `<i>${rewardThumb(id, 'mini')}</i>`).join('');
+  const need = p.need ? `<em class="tnum">${p.racks}/${CACHE_MIN_RACKS} racks</em>` : `<em class="ok">Qualified</em>`;
+  return `<button class="rk-s-cache" data-act="rk-track" aria-label="Season Cache so far: peak ${esc(p.peakLabel ?? '')}, ${p.view.coins} coins. Opens when the season ends."><span class="rk-s-chest">${chestArt(34)}</span><span class="rk-s-cache-t"><b>Season Cache · ${esc(rankInfo(RANKS.find((r) => r.id === p.view!.rank)!.min).rank.name)}</b><small class="tnum">${coin}${p.view.coins} · ${p.view.xp} XP${thumbs ? ' + ' : ''}</small></span><span class="rk-s-cache-pv">${thumbs}</span>${need}</button>`;
+}
+/** waiting caches of closed seasons (a card on the Ranked screen; nothing pops up by itself) */
+export function cacheCard(s: SaveData): string {
+  const due = cachesDue(s);
+  if (!due.length) return '';
+  const c = due[0];
+  const th = themeOf(c.id);
+  return `<section class="card rk-cache-card" style="--sc:${th.color};${rcOf(c.rank)}" aria-label="Season Cache ready">
+    <span class="rk-cache-ic">${chestArt(72)}</span>
+    <div><span class="kicker">Season Cache ready</span><b>${esc(th.name)} ${c.id.slice(0, 4)}</b><small>Peak ${esc(rankName(c.rank))} · ${c.coins} coins · ${c.xp} XP${c.items.length ? ` · ${c.items.length} season cosmetic${c.items.length === 1 ? '' : 's'}` : ''}</small></div>
+    <button class="btn btn-primary" data-act="rk-cache:${c.id}">${icon('star')}Open</button>
+  </section>`;
+}
+const rankName = (id: Rank['id']): string => RANKS.find((r) => r.id === id)!.name;
+const rcOf = (id: Rank['id']): string => rc(RANKS.find((r) => r.id === id)!);
+
+/** the unboxing sheet: closed (with Open) until claimed, then the open state with the rewards */
+export function cacheSheet(s: SaveData, c: CacheView, opened: boolean, still: boolean): string {
+  const th = themeOf(c.id);
+  const items = c.items.map((id) => item(id)).filter((x): x is NonNullable<ReturnType<typeof item>> => !!x);
+  const list = `<ul class="rk-claim-items rk-cache-items">${`<li class="rk-cache-coins"><span class="rk-sw"><span class="rk-pv coin s-rail"><span class="rk-pv-coin"><i class="coin" aria-hidden="true"></i></span></span></span><span><b class="tnum"><span class="rk-cache-n">${c.coins}</span> coins · ${c.xp} XP</b><small>Peak ${esc(rankName(c.rank))}${c.dups ? ` · ${c.dups} duplicate${c.dups === 1 ? '' : 's'} paid as coins` : ''}</small></span></li>`}${items.map((it) => `<li><span class="rk-sw">${rewardThumb(it.id, 'rail')}</span><span><b>${esc(it.name)}</b><small>Season exclusive · ${esc(th.name)}</small></span></li>`).join('')}<li class="rk-cache-title"><span class="rk-sw">${rankEmblem(c.rank, 44, { label: '' })}</span><span><b>${esc(rankName(c.rank))} · ${esc(th.name)} ${c.id.slice(0, 4)}</b><small>Season honour on your Ranked record</small></span></li></ul>`;
+  return `<div class="sheet-wrap rk-rev-wrap" data-sheet="rk-cache"><div class="card sheet rk-cache${opened ? ' open' : ''}${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(`${th.name} Season Cache`)}" style="--sc:${th.color};${rcOf(c.rank)}">
+    <span class="kicker">${esc(th.name)} ${c.id.slice(0, 4)} · Season Cache</span>
+    <div class="rk-cache-stage">${opened ? '<span class="rk-cache-rays" aria-hidden="true"></span>' : ''}<button class="rk-cache-box" data-act="${opened ? 'rk-cache-noop' : `rk-cache-claim:${c.id}`}" aria-label="${opened ? 'Opened' : 'Open the cache'}">${chestArt(150)}</button></div>
+    <h2>${opened ? 'Cache opened' : `Peak: ${esc(rankName(c.rank))}`}</h2>
+    ${opened ? list : `<p class="muted rk-cache-hint">Your best rank of the season sets what is inside. Tap the chest to open it.</p>`}
+    <button class="btn btn-primary rk-rv-go" data-act="${opened ? 'rk-cache-close' : `rk-cache-claim:${c.id}`}">${opened ? 'Continue' : 'Open cache'}</button>
+  </div></div>`;
+}
+
+// ---------------------------------------------------------------- V20 rewards track sheet
+/** every ladder reward in climbing order, with the next one marked, and the Season Cache table for this month */
+export function trackSheet(s: SaveData, hide: boolean): string {
+  const rows = ladderRows(s);
+  const v = seasonView(s);
+  const p0 = cachePreview(s);
+  const p = hide ? { ...p0, view: null } : p0;
+  const steps = rows
+    .map((x) => {
+      const r = RANKS.find((q) => q.id === x.step.rank)!;
+      const got = !hide && x.got;
+      const next = !hide && x.next;
+      const kind = x.step.div === 0 ? 'Rank up' : `Division ${x.step.div === 2 ? 'II' : 'I'}`;
+      const thumbs = x.step.items.map((id) => `<i class="rk-tk-pv">${rewardThumb(id, 'rail')}</i>`).join('');
+      return `<li class="rk-tk${got ? ' got' : ''}${next ? ' next' : ''}" style="${rc(r)}"><span class="rk-tk-node">${got ? icon('check') : rankEmblem(r.id, 30, { label: '', locked: !got && !next })}</span><div class="rk-tk-b"><span class="rk-tk-h"><b>${esc(x.step.label)}</b><small>${kind}${next ? ' · next' : got ? ' · earned' : ''}</small></span>${money(x.step.coins, x.step.xp)}<span class="rk-tk-items">${thumbs}</span></div></li>`;
+    })
+    .join('');
+  const cache = RANKS.map((r) => {
+    const t = CACHE[r.id];
+    const me = !!p.view && p.view.rank === r.id;
+    return `<li class="rk-ct${me ? ' me' : ''}" style="${rc(r)}"><span>${rankEmblem(r.id, 30, { label: '' })}</span><b>${esc(r.name)}</b>${money(t.coins, t.xp)}<span class="rk-ct-pv">${cacheItems(v.id, r.id).map((id) => `<i>${rewardThumb(id, 'mini')}</i>`).join('')}</span></li>`;
+  }).join('');
+  return `<div class="sheet-wrap" data-sheet="rk-track"><div class="card sheet rk-tsheet" role="dialog" aria-modal="true" aria-label="Rewards track">
+    <div class="rk-ts-head"><span class="kicker">Ranked</span><h2>Rewards track</h2></div>
+    <div class="rk-ts-body">
+      <p class="muted small">Every division and rank-up pays once, from your peak: coins, XP and a piece of that rank's set. A lower rating never takes one back.</p>
+      <ol class="rk-tk-list">${steps}</ol>
+      <span class="kicker rk-ts-k">Season Cache · ${esc(v.theme.name)}</span>
+      <p class="muted small">When the month ends, your best rank of the season opens one cache (${CACHE_MIN_RACKS} rated racks needed${p.view ? `; so far: <b>${p.need ? `${p.racks}/${CACHE_MIN_RACKS} racks` : 'qualified'}</b>` : ''}). The laurel and the gilt frame exist only for this season.</p>
+      <ul class="rk-ct-list">${cache}</ul>
+    </div>
+    <button class="btn btn-primary" data-act="rk-track-close">Close</button>
+  </div></div>`;
 }
 
 // ---------------------------------------------------------------- results feedback
@@ -321,3 +419,56 @@ export function rollSeason(app: PluginHost): boolean {
   return true;
 }
 export { claimableCount, SEASON_MAX, POOLS };
+
+// ---------------------------------------------------------------- V20 actions: rewards track, Season Cache
+registerAction('rk-track', (app) => {
+  if (app.root.querySelector('.sheet-wrap')) return;
+  app.root.insertAdjacentHTML('beforeend', trackSheet(app.data, ranksHidden(app.data)));
+  paintRankBalls(app.root);
+  const sh = app.root.querySelector<HTMLElement>('[data-sheet="rk-track"]');
+  sh?.querySelector<HTMLElement>('.rk-tk.next')?.scrollIntoView({ block: 'center' });
+  sh?.querySelector<HTMLElement>('.btn-primary')?.focus({ preventScroll: true });
+});
+registerAction('rk-track-close', (app) => app.root.querySelector('[data-sheet="rk-track"]')?.remove());
+registerAction('rk-cache', (app, [id]) => {
+  if (app.root.querySelector('.sheet-wrap')) return;
+  const c = cachesDue(app.data).find((x) => x.id === id);
+  if (!c) return;
+  app.root.insertAdjacentHTML('beforeend', cacheSheet(app.data, c, false, app.reducedMotion()));
+  app.root.querySelector<HTMLElement>('[data-sheet="rk-cache"] .rk-rv-go')?.focus({ preventScroll: true });
+});
+registerAction('rk-cache-noop', () => undefined);
+registerAction('rk-cache-claim', (app, [id]) => {
+  const rw = claimCache(app.data, id);
+  if (!rw.cache) return void app.root.querySelector('[data-sheet="rk-cache"]')?.remove();
+  app.persist();
+  pendingLevel.lvl = rw.levelUp ?? null;
+  const old = app.root.querySelector('[data-sheet="rk-cache"]');
+  const still = app.reducedMotion() || calm();
+  // the box shakes, the lid lifts, then the open state replaces it (the claim above is already committed)
+  const swap = (): void => {
+    if (!old?.isConnected) return;
+    old.outerHTML = cacheSheet(app.data, rw.cache!, true, still);
+    paintRankBalls(app.root);
+    const sh = app.root.querySelector<HTMLElement>('[data-sheet="rk-cache"] .rk-cache');
+    sh?.querySelector<HTMLElement>('.rk-rv-go')?.focus({ preventScroll: true });
+    if (!sh || still) return;
+    const stage = sh.querySelector<HTMLElement>('.rk-cache-stage');
+    if (stage) burst(stage, [getComputedStyle(sh).getPropertyValue('--sc').trim() || '#ffd36b', '#ffd36b', '#fff6e0', getComputedStyle(sh).getPropertyValue('--rc').trim() || '#fff'], { n: 64, y: 0.45 });
+    const rows = [...sh.querySelectorAll<HTMLElement>('.rk-cache-items li')];
+    if (stage) flyIn(rows, stage, 250, 130);
+    const n = sh.querySelector<HTMLElement>('.rk-cache-n');
+    if (n) countUp(n, 0, rw.cache!.coins, 900, 300);
+  };
+  if (still || !old) return swap();
+  old.querySelector('.rk-cache')?.classList.add('opening');
+  window.setTimeout(swap, 900);
+});
+registerAction('rk-cache-close', (app) => {
+  app.root.querySelector('[data-sheet="rk-cache"]')?.remove();
+  app.render();
+  const lvl = pendingLevel.lvl;
+  pendingLevel.lvl = null;
+  if (lvl && (lvl.levels.length || lvl.stars) && !app.root.querySelector('.sheet-wrap')) app.root.insertAdjacentHTML('beforeend', levelUpSheet({ levelUp: lvl } as never, app.data.xp));
+});
+export { cacheFor };

@@ -15,9 +15,11 @@ import { V11_ITEMS, V11_RIVALS } from './chapters-v11';
 import { V12_ITEMS } from './chapters-v12';
 import { V13_SHOP_ITEMS } from './chapters-v13-items';
 import { V17_ITEMS } from './chapters-v17-items';
+import { V20_ITEMS } from './chapters-v20-items';
 import { V13_ITEMS } from './chapters-v13';
-import { raisePrice, raiseAll, LEGACY_PRICE, PRICE_EXEMPT } from './prices';
+import { raisePrice, raiseAll, LEGACY_PRICE, PRICE_EXEMPT, PRICE_FINAL } from './prices';
 import { V12_RANKED_ITEMS } from './chapters-v12-ranked';
+import { V20_RANKED_ITEMS } from './chapters-v20-ranked';
 import { V12_LEVELS, V12_VENUES, V12_RIVALS, V12_VENUE_ITEMS, V12_CUPS, V12_TOURS, V12_ROOM, V12_CUP_BALLS } from './chapters-v12-venues';
 import { V12_LESSONS } from './drills12';
 const LEVELS = [...V2_LEVELS, ...V3_LEVELS, ...V8_LEVELS, ...V10_LEVELS, ...V12_LEVELS];
@@ -525,7 +527,7 @@ const RANKED_ITEMS: Item[] = [
   { id: 'cue-night-shift', name: 'Night Shift', slot: 'cue', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 35 steps.', pattern: 'circuit', colors: { butt: '#1c1430', wrap: '#0c0818', shaft: '#f2dfb4', accent: '#b68cff', accent2: '#49e4d2' }, earn: { kind: 'milestone', id: '35', text: 'Reach 35 Ranked Milestone steps' } },
   { id: 'trim-copper-crown', name: 'Copper Crown', slot: 'trim', price: -1, venue: 'neighborhood', desc: 'Ranked Milestones: 65 steps.', colors: { wood: '#3a1f14', wood2: '#1c0e08', metal: '#e8925a', dia: '#ffd76a' }, earn: { kind: 'milestone', id: '65', text: 'Reach 65 Ranked Milestone steps' } },
 ];
-export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS, ...DAILY_ITEMS, ...RANKED_ITEMS, ...V8_ITEMS, ...V10_ITEMS, ...V11_ITEMS, ...V12_VENUE_ITEMS, ...V12_ITEMS, ...V12_RANKED_ITEMS, ...V13_ITEMS, ...V13_SHOP_ITEMS, ...V17_ITEMS];
+export const ITEMS: Item[] = [...LEGACY_ITEMS, ...CHAPTER_ITEMS, ...V3_CUES, ...V3_TRIMS, ...DAILY_ITEMS, ...RANKED_ITEMS, ...V8_ITEMS, ...V10_ITEMS, ...V11_ITEMS, ...V12_VENUE_ITEMS, ...V12_ITEMS, ...V12_RANKED_ITEMS, ...V20_RANKED_ITEMS, ...V13_ITEMS, ...V13_SHOP_ITEMS, ...V17_ITEMS, ...V20_ITEMS];
 const ITEM_MAP = new Map(ITEMS.map((i) => [i.id, i]));
 // V10 legacy remaster: looks only (material, grip, weave, part colors); IDs, prices and routes are untouched
 for (const [id, look] of Object.entries(V10_REMASTER)) {
@@ -538,22 +540,29 @@ for (const [id, look] of Object.entries(V10_REMASTER)) {
 // V17 prices: every coin item authored before V17 is raised once, in place, by the tier-scaled rule in prices.ts
 // (earned items and free defaults are untouched; V17 items are authored on the new scale). Goals below read the new prices.
 for (const it of ITEMS) {
-  if (it.price <= 0 || LEGACY_PRICE.has(it.id)) continue;
+  if (it.price <= 0 || LEGACY_PRICE.has(it.id) || PRICE_FINAL(it.id)) continue;
   LEGACY_PRICE.set(it.id, it.price);
   it.price = PRICE_EXEMPT(it.id) ? raiseAll(it.price) : raisePrice(it.price);
 }
 
+/** V20 Cue Studio: forged player designs (ids cs-1..cs-8) resolve through item() without joining ITEMS */
+const CUSTOM_ITEMS = new Map<string, Item>();
+export function setCustomItems(list: readonly Item[]): void {
+  CUSTOM_ITEMS.clear();
+  for (const it of list) CUSTOM_ITEMS.set(it.id, it);
+}
+
 export function item(id: string): Item | undefined {
-  return ITEM_MAP.get(id);
+  return ITEM_MAP.get(id) ?? CUSTOM_ITEMS.get(id);
 }
 
 /** cue tip color in the match: the equipped chalk wins, then the cue's own colors.tip, then the house blue */
 export function tipColor(cueId: string | null | undefined, chalkId: string | null | undefined): string {
-  return (chalkId ? ITEM_MAP.get(chalkId)?.colors?.tip : undefined) ?? (cueId ? ITEM_MAP.get(cueId)?.colors?.tip : undefined) ?? '#3f78c8';
+  return (chalkId ? ITEM_MAP.get(chalkId)?.colors?.tip : undefined) ?? (cueId ? item(cueId)?.colors?.tip : undefined) ?? '#3f78c8';
 }
 /** ferrule color in the match: the equipped ferrule wins, then the cue's own colors.ferrule, then ivory */
 export function ferruleColor(cueId: string | null | undefined, ferruleId: string | null | undefined): string {
-  return (ferruleId ? ITEM_MAP.get(ferruleId)?.colors?.ferrule : undefined) ?? (cueId ? ITEM_MAP.get(cueId)?.colors?.ferrule : undefined) ?? '#f4efe4';
+  return (ferruleId ? ITEM_MAP.get(ferruleId)?.colors?.ferrule : undefined) ?? (cueId ? item(cueId)?.colors?.ferrule : undefined) ?? '#f4efe4';
 }
 
 /** V10: the house chalk and ivory ferrule are owned by every save (equipping them is optional) */

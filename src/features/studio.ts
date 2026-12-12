@@ -622,7 +622,7 @@ function studioScreen(app: PluginHost): string {
     ${screenHeader({ title: 'Studio', back: 'nav:club' })}
     ${stage(s)}
     ${loadouts(s)}
-    <h2 class="section-h" id="st-list-h">Collection <small class="tnum">${s.owned.filter((id) => item(id)).length}/${ITEMS.length} owned</small></h2>
+    <h2 class="section-h" id="st-list-h">Collection <small class="tnum">${s.owned.filter((id) => item(id) && !id.startsWith('cs-')).length}/${ITEMS.length} owned</small></h2>
     ${filtersHtml}
     <ul class="st-list" aria-labelledby="st-list-h">${head.map((it) => row(s, it)).join('') || '<li class="st-empty">Nothing matches. Try clearing a filter.</li>'}</ul>
     ${rest.length ? `<details class="more-locked st-more"${rest.some((it) => it.id === ui.sel) ? ' open' : ''}><summary class="row-btn collapsed"><span class="rb-ico" aria-hidden="true">${icon('brush')}</span><span><b class="tnum">Show ${rest.length} more</b><small>Or narrow the list with a filter or search</small></span>${icon('right')}</summary><ul class="st-list">${rest.map((it) => row(s, it)).join('')}</ul></details>` : ''}
@@ -710,7 +710,7 @@ function stageEl(app: PluginHost): HTMLElement | null {
 registerScreen('studio', { render: studioScreen, after: mount, tab: 'club' });
 
 registerSlot('club-top', (s) => {
-  const owned = s.owned.filter((id) => item(id)).length;
+  const owned = s.owned.filter((id) => item(id) && !id.startsWith('cs-')).length;
   return `<button class="card st-entry" data-act="nav:studio"><span class="st-entry-ico" aria-hidden="true">${icon('brush')}</span><span><b>Collection Studio</b><span>Preview, compare and save loadouts · <span class="tnum">${owned}/${ITEMS.length}</span> owned</span></span>${icon('right')}</button>`;
 });
 

@@ -736,7 +736,8 @@ function lockerArt(it: Item, lazy = false): string {
 /** what a tile says under its name (tier, Equipped, or a price chip), and its accessible label */
 export function lockerTileState(s: SaveData, it: Item): { eq: boolean; owned: boolean; html: string; label: string } {
   const st = itemState(s, it);
-  const tier = TIER_LABEL[lockerTier(it)];
+  // V20: a Cue Studio design (cs-N) is tagged Custom
+  const tier = /^cs-\d$/.test(it.id) ? 'Custom' : TIER_LABEL[lockerTier(it)];
   const eq = st.cls === 'eq';
   const owned = eq || st.cls === 'own';
   if (eq) return { eq, owned, html: `<em class="lk-eqb">${icon('check')}${esc(st.label)}</em>`, label: `${it.name}, ${tier}, ${st.label.toLowerCase()}${st.action === 'noop' ? '' : '. Tap to remove'}` };
@@ -839,7 +840,7 @@ export function lockerPicker(s: SaveData, g: LockerGroup): string {
   const los = [0, 1, 2].map((i) => s.loadouts[i]).map((lo, i) => (lo ? `<button class="lk-lo" data-act="st-lo-apply:${i}" aria-label="Wear saved look ${esc(lo.name)}">${icon('check')}<span>${esc(lo.name)}</span></button>` : '')).join('');
   const free = [0, 1, 2].find((i) => !s.loadouts[i]);
   const save = free !== undefined ? `<button class="lk-lo add" data-act="st-lo-save:${free}"><b aria-hidden="true">+</b><span>Save current look</span></button>` : `<button class="lk-lo add" data-act="nav:studio">${icon('brush')}<span>Manage looks</span></button>`;
-  return `${sub}<section class="lk-mine" aria-label="Your ${esc(plural)}"><div class="lk-ph"><h3>Your ${esc(plural)} <small class="tnum">${L.owned}</small></h3>${L.owned > 1 ? '<span class="lk-tip">Tap to equip</span>' : ''}</div>${hint}${mine}</section>
+  return `${sub}<section class="lk-mine" aria-label="Your ${esc(plural)}"><div class="lk-ph"><h3>Your ${esc(plural)} <small class="tnum">${L.owned}</small></h3>${L.owned > 1 ? '<span class="lk-tip">Tap to equip</span>' : ''}</div>${hint}${g.id === 'cue' ? slot('lk-cue-top', s) : ''}${mine}</section>
     ${more}${slot('club-ah', s)}
     <section class="lk-looks" aria-label="Saved looks"><div class="lk-ph"><h3>Saved looks</h3></div><div class="lk-los">${los}${save}</div></section>`;
 }

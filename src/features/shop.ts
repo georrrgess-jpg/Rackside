@@ -12,7 +12,7 @@
  * frames; a compact product sheet with one primary action and a quick purchase confirmation.
  * The pure parts (states, tiers, sorting, what is featured today) live in ui/shop-model.ts.
  */
-import { registerScreen, registerAction, registerSlot, registerHook, ACTIONS, type PluginHost } from '../ui/plugins';
+import { registerScreen, registerAction, registerSlot, registerHook, ACTIONS, slot, type PluginHost } from '../ui/plugins';
 import { ITEMS, item, venue, type Item } from '../game/data';
 import { buy, equip } from '../game/economy';
 import { v11BuyBlock } from '../game/v11';
@@ -328,7 +328,7 @@ function shopScreen(app: PluginHost): string {
     ${header(s)}
     <div class="sp-top"><div class="sp-tabs" role="tablist" aria-label="Shop shelves">${tabs}</div></div>
     ${ui.cat === 'featured' ? '' : chipsHtml(ui.cat)}
-    <div class="sp-body">${ui.cat === 'featured' ? featured(s) : category(s, ui.cat)}</div>
+    <div class="sp-body">${ui.cat === 'featured' || ui.cat === 'cue' ? slot('shop-studio', s) : ''}${ui.cat === 'featured' ? featured(s) : category(s, ui.cat)}</div>
   </div>${bottomNav('shop')}</div>`;
 }
 
@@ -671,8 +671,9 @@ registerAction('sp-reset', (app) => {
   ui.afford = false;
   rerender(app);
 });
-registerAction('sp-more', (app, [key]) => {
-  ui.open.add(key);
+registerAction('sp-more', (app, parts) => {
+  // section keys hold a colon ('cue:sale'), which the action router splits: join the parts back
+  ui.open.add(parts.join(':'));
   rerender(app);
 });
 registerAction('sp-see', (app, [what]) => {

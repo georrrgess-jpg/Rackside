@@ -3,8 +3,9 @@ import { ENGINE_VERSION } from '../core/table';
 import { newDaily, type DailyState } from './daily';
 import { newV11, repairV11, type V11State } from './v11';
 import { RATING, rankFloor } from './rating';
-import { newV12, repairV12, seedFromPeak, type V12State, type V12Summary } from './v12';
+import { newV12, repairV12, seedFromPeak, healSetItems, type V12State, type V12Summary } from './v12';
 import { DEFAULT_EQUIPPED, DEFAULT_OWNED, ITEMS, Slot, GOALS, LESSONS, CUPS, RIVALS, TRACKS, NIGHTS, TOURS, item } from './data';
+import { syncStudioItems } from './cuestudio';
 
 export const SAVE_VERSION = 9;
 export const SAVE_KEY = 'rackside.save';
@@ -404,6 +405,8 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
   s.created = num(o.created, now);
   s.coins = int(o.coins, 0);
   s.xp = int(o.xp, 0);
+  // V20 Cue Studio: forged designs resolve through item() before owned and equipped are checked
+  syncStudioItems(o.ext && typeof o.ext === 'object' ? (o.ext as Record<string, unknown>)['cue-studio'] : undefined);
   const owned = new Set([...DEFAULT_OWNED, ...strArr(o.owned).filter((id) => !!item(id))]);
   s.owned = [...owned];
   const eq = (o.equipped && typeof o.equipped === 'object' ? o.equipped : {}) as Record<string, unknown>;
@@ -508,6 +511,8 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     s.v12 = newV12(now);
     seedFromPeak(s.v12, s.ranked, s.owned);
   } else s.v12 = repairV12(o.v12, now);
+  // V20: ladder steps paid before the rank sets existed add their set pieces once (looks only)
+  healSetItems(s);
   s.tours = {};
   if (o.tours && typeof o.tours === 'object')
     for (const [k, v] of Object.entries(o.tours as Record<string, unknown>))

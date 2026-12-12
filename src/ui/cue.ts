@@ -42,8 +42,25 @@ function frame(it: Item, uid: string): string {
  * rasterised once by the browser, and each card holds a short URL.
  */
 const CUE_IMG = new Map<string, string>();
+/** V20: a Cue Studio design (cs-N) changes under the same id, so its art is cached by its look (the stale URL is freed) */
+const CUSTOM_ART = new Map<string, string>();
+function artKey(it: Item): string {
+  if (!/^cs-\d$/.test(it.id)) return it.id;
+  const k = `${it.id}|${JSON.stringify([it.colors, it.pattern, it.mat, it.grip, it.shaft, it.points, it.joint, it.sleeve, it.earn?.kind])}`;
+  const prev = CUSTOM_ART.get(it.id);
+  if (prev !== k) {
+    if (prev) {
+      const old = CUE_IMG.get(prev);
+      if (old) URL.revokeObjectURL?.(old);
+      CUE_IMG.delete(prev);
+    }
+    CUSTOM_ART.set(it.id, k);
+  }
+  return k;
+}
 function cueImageUrl(it: Item): string {
-  let u = CUE_IMG.get(it.id);
+  const key = artKey(it);
+  let u = CUE_IMG.get(key);
   if (u !== undefined) return u;
   u = '';
   try {
@@ -54,7 +71,7 @@ function cueImageUrl(it: Item): string {
   } catch {
     u = '';
   }
-  CUE_IMG.set(it.id, u);
+  CUE_IMG.set(key, u);
   return u;
 }
 

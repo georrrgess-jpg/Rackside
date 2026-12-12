@@ -8,6 +8,7 @@ import { ITEMS, item, type Item } from './data';
 import { V12_ITEMS } from './chapters-v12';
 import { V13_SHOP_ITEMS } from './chapters-v13-items';
 import { V17_ITEMS } from './chapters-v17-items';
+import { V20_ITEMS } from './chapters-v20-items';
 
 export interface Collection {
   id: string;
@@ -20,6 +21,12 @@ export interface Collection {
 const c = (id: string, name: string, blurb: string, ids: string[]): Collection => ({ id, name, blurb, ids });
 
 export const COLLECTIONS: Collection[] = [
+  // V20 outfits (coin-bought pieces only; trims follow the balls)
+  c('koi-garden', 'Koi Garden', 'Vermilion koi, gold-mended seams, jade shippo cloth and scaled balls, framed in mirror lacquer.', ['v20-cue-koi-pond', 'v20-cue-golden-seam', 'v20-cue-vermilion-fan', 'v20-felt-shippo-jade', 'v20-balls-koi-scale', 'v20-balls-golden-mend', 'v20-trim-vermilion-lacquer']),
+  c('velvet-hour', 'Velvet Hour', 'A supper club: champagne deco fans, an emerald skyline, oxblood leather and chrome rings.', ['v20-cue-skyline-club', 'v20-cue-fanfare', 'v20-cue-champagne-damask', 'v20-felt-emerald-fan', 'v20-felt-oxblood-waffle', 'v20-balls-champagne-chrome', 'v20-trim-oxblood-tufted']),
+  c('mesa-bloom', 'Mesa Bloom', 'Terracotta flame stitch, sunset mesas, turquoise stone and cut geodes.', ['v20-cue-flame-stitch', 'v20-cue-mesa-dusk', 'v20-cue-turquoise-trail', 'v20-felt-sage-waffle', 'v20-felt-rust-bargello', 'v20-balls-desert-geode', 'v20-balls-amethyst-geode', 'v20-trim-rattan-cane', 'v20-trim-turquoise-mosaic']),
+  c('deep-orbit', 'Deep Orbit', 'Meteorite iron, a pink nova, starfield cloth, comet smoke and chrome satellites.', ['v20-cue-iron-meteor', 'v20-cue-nova', 'v20-cue-event-horizon', 'v20-felt-navy-starfield', 'v20-felt-plum-nebula', 'v20-balls-comet-smoke', 'v20-balls-satellite', 'v20-trim-launch-stripe']),
+  c('tide-pool', 'Tide Pool', 'A coral nautilus, a Damascus current, lagoon cloth, pearl flakes and sea foam.', ['v20-cue-coral-shell', 'v20-cue-rip-current', 'v20-felt-lagoon-ripstop', 'v20-felt-tidewater-stitch', 'v20-balls-pearl-diver', 'v20-balls-sea-foam', 'v20-trim-sea-copper']),
   // V17 outfits (coin-bought pieces only; the level-earned V17 gear is not for sale)
   c('indigo-tide', 'Indigo Tide', 'Water rings, a silver crane plume, hand-stitched indigo and wave-arc cloth with opal-shell balls.', ['v17-cue-tideline', 'v17-cue-crane-feather', 'v17-felt-sashiko-indigo', 'v17-felt-wave-crest', 'v17-balls-opaline-tide']),
   c('naturalist', 'Naturalist', 'Scaled python, cut bamboo canes, tortoiseshell resin and contour-line trail maps.', ['v17-cue-rattler', 'v17-felt-bamboo-grove', 'v17-balls-tortoise-brass', 'v17-balls-topo-trail']),
@@ -73,14 +80,15 @@ export function collectionProgress(col: Collection, owned: readonly string[]): P
   return { owned: have.length, total: list.length, cost, done: have.length === list.length };
 }
 
-const NEW_IDS = new Set<string>([...V12_ITEMS, ...V13_SHOP_ITEMS, ...V17_ITEMS].map((i) => i.id));
-/** the "New" badge: the V12 catalog, the V13 outfits and the V17 stock */
+const NEW_IDS = new Set<string>([...V12_ITEMS, ...V13_SHOP_ITEMS, ...V17_ITEMS, ...V20_ITEMS].map((i) => i.id));
+const NEWEST_IDS = new Set<string>(V20_ITEMS.map((i) => i.id));
+/** the "New" badge: the V12 catalog, the V13 outfits, the V17 and the V20 stock */
 export function isNewStock(it: Pick<Item, 'id'>): boolean {
   return NEW_IDS.has(it.id);
 }
-/** the V17 stock gets the freshest badge (V12 and V13 are only "New") */
+/** the V20 stock gets the freshest badge (V12, V13 and V17 are only "New") */
 export function isNewest(it: Pick<Item, 'id'>): boolean {
-  return V17_ITEMS.some((i) => i.id === it.id);
+  return NEWEST_IDS.has(it.id);
 }
 
 /** every id in a collection must resolve (checked by the tests) */

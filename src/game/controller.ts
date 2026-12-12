@@ -9,6 +9,7 @@ import { guideGeometry, suggestPocket, castRail, nearestPocket, GuideGeom } from
 import type { Zone as LZone } from './data';
 import { mixSeed } from '../core/rng';
 import { Scene, CueLook, DrawState, Zone } from '../render/scene';
+import { isCustomId, customLook } from './cuestudio';
 import { rival, lesson as getLesson, item, tipColor, ferruleColor, cup as getCup, cupRival, lessonTarget, lessonSteps, lessonOn8, night as getNight, encounterLesson, tour as getTour, Lesson, Night } from './data';
 import { lessonBalls, judgeLesson } from './lessons';
 import { TUTORIAL } from './tutorial';
@@ -1209,6 +1210,8 @@ export class MatchController {
       tip: tipColor(eqd.cue, eqd.chalk),
       pattern: item(eqd.cue ?? 'cue-house')?.pattern,
       accent2: cueItem.accent2,
+      // V20 Cue Studio: a forged design carries its whole build (the scene can't find it in the catalog)
+      ...(isCustomId(eqd.cue) ? customLook(item(eqd.cue ?? '')) : null),
     };
     let pull = 0;
     let showCue = false;

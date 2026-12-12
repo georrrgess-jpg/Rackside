@@ -67,6 +67,9 @@ export const LEGACY_PRICE = new Map<string, number>();
 /** the V17 catalog is written directly on the first new scale, so it only gets the across-the-board raise (`raiseAll`), not the tier-scaled one */
 export const PRICE_EXEMPT = (id: string): boolean => id.startsWith('v17-');
 
+/** V20: the V20 shop catalog (game/chapters-v20-items.ts) is authored on the final scale, so it skips both raises */
+export const PRICE_FINAL = (id: string): boolean => /^v20-(cue|felt|balls|trim|chalk|ferrule|emblem|frame)-/.test(id);
+
 /** the starter pieces (legacy price up to 250) must stay within reach of the first few racks: this is their new ceiling */
 export const STARTER_LEGACY_MAX = 250;
 export const STARTER_CAP = 450;

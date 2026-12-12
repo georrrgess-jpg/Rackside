@@ -20,5 +20,6 @@ import './sheet-queue';
 import './afterhours';
 import './quests';
 import './locker';
+import './cuestudio';
 import './hud-polish';
 import './recording';

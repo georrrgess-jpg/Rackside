@@ -72,7 +72,7 @@ export function ballSpec(it?: Item | BallSetSpec | null): BallSetSpec {
 
 const specKey = (s: BallSetSpec) => `${s.finish}|${s.band ?? ''}|${s.edge ?? ''}|${s.pin ?? ''}|${s.spot ?? ''}|${s.cueBall ?? ''}|${s.numerals ?? ''}`;
 
-type Tex = '' | 'pearl' | 'marble' | 'crackle' | 'agate' | 'opal' | 'resin' | 'glass' | 'sunset' | 'tortoise' | 'ice' | 'speckle' | 'nebula' | 'abalone' | 'granite' | 'goldleaf' | 'etch' | 'galaxy' | 'hex' | 'pinline' | 'split' | 'glow' | 'checker' | 'carrara' | 'swirl' | 'weave' | 'camo' | 'halftone' | 'plaid' | 'stained' | 'magma' | 'zigzag' | 'tessera' | 'terrazzo' | 'topo' | 'vinyl' | 'lattice' | 'aurora';
+type Tex = '' | 'pearl' | 'marble' | 'crackle' | 'agate' | 'opal' | 'resin' | 'glass' | 'sunset' | 'tortoise' | 'ice' | 'speckle' | 'nebula' | 'abalone' | 'granite' | 'goldleaf' | 'etch' | 'galaxy' | 'hex' | 'pinline' | 'split' | 'glow' | 'checker' | 'carrara' | 'swirl' | 'weave' | 'camo' | 'halftone' | 'plaid' | 'stained' | 'magma' | 'zigzag' | 'tessera' | 'terrazzo' | 'topo' | 'vinyl' | 'lattice' | 'aurora' | 'kintsugi' | 'nacre' | 'smoke' | 'chrome' | 'geode' | 'scale';
 
 /** Material description for one finish. Lighting terms are screen fixed; `tex` rolls with the ball. */
 interface Finish {
@@ -163,14 +163,23 @@ export const FINISHES: Record<string, Finish> = {
   vinyl: fin({ spec: 1.5, pow: 330, sheen: 0.08, sheenPow: 24, fill: 0.26, env: 1.35, soft: 0.12, wrap: 0.3, depth: 0.92, tex: 'vinyl', texK: 1, rim: [190, 175, 230], rimK: 0.7 }),
   lattice: fin({ spec: 1.2, pow: 200, sheen: 0.16, env: 0.95, soft: 0.3, tex: 'lattice', texK: 1, specTint: [1, 0.97, 0.9], rim: [240, 210, 140], rimK: 0.55 }),
   aurora: fin({ spec: 1.4, pow: 280, env: 1.15, soft: 0.2, depth: 0.94, sat: 1.05, tex: 'aurora', texK: 1, rim: [130, 255, 220], rimK: 0.85 }),
+  // ---- V20 (cube-map finishes, same rules: baked once per size, never per frame)
+  kintsugi: fin({ spec: 0.9, pow: 110, sheen: 0.22, sheenPow: 9, env: 0.55, soft: 0.55, wrap: 0.44, tex: 'kintsugi', texK: 1, specTint: [1, 0.96, 0.88], rim: [240, 200, 120], rimK: 0.5 }),
+  nacre: fin({ spec: 1.3, pow: 220, sheen: 0.2, sheenPow: 10, env: 1.05, soft: 0.28, tex: 'nacre', texK: 1, rim: [230, 190, 255], rimK: 0.9 }),
+  smoke: fin({ spec: 1.35, pow: 260, env: 1.1, soft: 0.22, depth: 0.95, tex: 'smoke', texK: 1, rim: [200, 205, 230], rimK: 0.7 }),
+  chrome: fin({ spec: 1.65, pow: 380, sheen: 0.06, sheenPow: 28, fill: 0.3, env: 1.55, soft: 0.08, wrap: 0.28, depth: 0.93, sat: 1.08, tex: 'chrome', texK: 1, rim: [205, 220, 245], rimK: 1 }),
+  geode: fin({ spec: 1.3, pow: 230, env: 1.05, soft: 0.25, tex: 'geode', texK: 1, rim: [220, 200, 255], rimK: 0.7 }),
+  scale: fin({ spec: 1.25, pow: 210, sheen: 0.16, env: 1, soft: 0.3, tex: 'scale', texK: 1, rim: [255, 200, 150], rimK: 0.6 }),
 };
+/** the V20 finish patterns: gold-mended seams, mother-of-pearl flakes, drifting smoke, turned chrome rings, geode bands, koi scales */
+export const V20_FINISHES = ['kintsugi', 'nacre', 'smoke', 'chrome', 'geode', 'scale'] as const;
 /** the V17 finish patterns (same 8-ball and white-cap rules as V12 and V13) */
 export const V17_FINISHES = ['terrazzo', 'topo', 'vinyl', 'lattice', 'aurora'] as const;
 /** the V13 finish patterns (held to the same 8-ball and white-cap rules as V12) */
 export const V13_FINISHES = ['stained', 'magma', 'zigzag', 'tessera'] as const;
 /** the V12 finish patterns; on these the 8 ball is held near black (see buildTex) */
 export const V12_FINISHES = ['galaxy', 'hex', 'pinline', 'split', 'glow', 'checker', 'carrara', 'swirl', 'weave', 'camo', 'halftone', 'plaid'] as const;
-const V12_TEX = new Set<string>([...V12_FINISHES, ...V13_FINISHES, ...V17_FINISHES]);
+const V12_TEX = new Set<string>([...V12_FINISHES, ...V13_FINISHES, ...V17_FINISHES, ...V20_FINISHES]);
 
 /** truncated-icosahedron panel centres: 12 pentagons then 20 hexagons (unit vectors), built once on first use */
 let HEX_C: Float32Array | null = null;
@@ -1727,12 +1736,143 @@ export class BallPainter {
               hb += (tb - hb) * band * 0.1 * tk;
               break;
             }
+            case 'kintsugi': {
+              // gold-mended porcelain: a few cracks (cell edges, masked by noise so only some run) filled with gold
+              const cs = small ? 1.8 : 2.3;
+              const c2 = cell2(qx * cs + 2, qy * cs + 5, qz * cs + 8);
+              const lw = small ? 0.13 : 0.085;
+              const mask = smooth(0.5, 0.6, noise3(qx * 2.1 + 7, qy * 2.1 + 3, qz * 2.1 + 1));
+              const ln = (1 - smooth(lw * 0.45, lw, c2.d2 - c2.d1)) * mask * tk;
+              const core = (1 - smooth(0, lw * 0.4, c2.d2 - c2.d1)) * mask * tk;
+              const g0 = this.edgeC ?? [236, 190, 84];
+              const dk = Math.max(0, (1 - smooth(lw, lw * 2, c2.d2 - c2.d1)) * mask * tk - ln) * 0.45;
+              cr -= cr * dk;
+              cg -= cg * dk;
+              cb -= cb * dk;
+              cr += (g0[0] - cr) * ln * 0.95 + (255 - g0[0]) * core * 0.35;
+              cg += (g0[1] - cg) * ln * 0.95 + (245 - g0[1]) * core * 0.35;
+              cb += (g0[2] - cb) * ln * 0.95 + (200 - g0[2]) * core * 0.35;
+              hr += (g0[0] - hr) * ln * 0.75;
+              hg += (g0[1] - hg) * ln * 0.75;
+              hb += (g0[2] - hb) * ln * 0.75;
+              break;
+            }
+            case 'nacre': {
+              // mother of pearl: overlapping platelets, each catching a different pastel hue that drifts over the ball
+              const c0 = cell(qx * (small ? 6 : 9) + 1, qy * (small ? 6 : 9) + 4, qz * (small ? 6 : 9) + 2);
+              const ph = c0.h * 6.283 + 4 * qy + 3 * qx;
+              const ra = 165 + 90 * Math.sin(ph);
+              const ga = 165 + 90 * Math.sin(ph + 2.1);
+              const ba = 170 + 85 * Math.sin(ph + 4.2);
+              const k2 = (0.2 + 0.12 * c0.h) * tk;
+              cr += (ra - cr) * k2;
+              cg += (ga - cg) * k2;
+              cb += (ba - cb) * k2;
+              hr += (ra - hr) * k2 * 0.7;
+              hg += (ga - hg) * k2 * 0.7;
+              hb += (ba - hb) * k2 * 0.7;
+              const glint = c0.h > 0.82 && c0.d < 0.14 ? 0.35 * tk : 0;
+              cr += (255 - cr) * glint;
+              cg += (255 - cg) * glint;
+              cb += (255 - cb) * glint;
+              break;
+            }
+            case 'smoke': {
+              // drifting smoke: thin bright wisps (ridges of a warped noise field) over a body deepened between them
+              const wx = fbm(qx * 2.1 + 3, qy * 2.1, qz * 2.1 + 1);
+              const rv = fbm(qx * 2.4 + wx * 2.4, qy * 2.4 + 5, qz * 2.4 - wx * 1.6);
+              const ridge = 1 - Math.abs(2 * rv - 1);
+              const wisp = ridge ** (small ? 5 : 7) * tk;
+              cr = cr * (1 - 0.2 * (1 - ridge) * tk);
+              cg = cg * (1 - 0.2 * (1 - ridge) * tk);
+              cb = cb * (1 - 0.2 * (1 - ridge) * tk);
+              cr += (cr * 0.5 + 125 - cr) * wisp * 0.6;
+              cg += (cg * 0.5 + 125 - cg) * wisp * 0.6;
+              cb += (cb * 0.5 + 130 - cb) * wisp * 0.6;
+              hr -= 34 * wisp;
+              hg -= 32 * wisp;
+              hb -= 26 * wisp;
+              break;
+            }
+            case 'chrome': {
+              // turned metal: fine lathe lines around the number axis, a richer anodised colour, and two polished chrome rings
+              const ac = n >= 9 ? qx : qz;
+              const ph = Math.acos(Math.min(1, ac < 0 ? -ac : ac));
+              const lth = Math.sin(ph * (small ? 38 : 70));
+              const l0 = cr * 0.3 + cg * 0.59 + cb * 0.11;
+              cr = (l0 + (cr - l0) * 1.12) * (1 + 0.06 * lth * tk);
+              cg = (l0 + (cg - l0) * 1.12) * (1 + 0.06 * lth * tk);
+              cb = (l0 + (cb - l0) * 1.12) * (1 + 0.06 * lth * tk);
+              const w = small ? 0.075 : 0.05;
+              const ring = Math.max(1 - smooth(w * 0.5, w, Math.abs(ph - 0.72)), 1 - smooth(w * 0.5, w, Math.abs(ph - 1.2))) * tk;
+              const g0 = this.edgeC ?? [214, 222, 234];
+              const sh = 0.75 + 0.35 * Math.sin(ph * 40);
+              cr += (g0[0] * sh - cr) * ring;
+              cg += (g0[1] * sh - cg) * ring;
+              cb += (g0[2] * sh - cb) * ring;
+              hr += (g0[0] - hr) * ring * 0.8;
+              hg += (g0[1] - hg) * ring * 0.8;
+              hb += (g0[2] - hb) * ring * 0.8;
+              break;
+            }
+            case 'geode': {
+              // cut geode: agate bands ringing a few centres, a dark rind where the cells meet, sparkling crystal at each heart
+              const cs = small ? 0.95 : 1.15;
+              const c2 = cell2(qx * cs + 6, qy * cs + 2, qz * cs + 4);
+              const band = Math.sin(c2.d1 * (small ? 17 : 24) + c2.h * 6);
+              const core = 1 - smooth(0.18, 0.3, c2.d1);
+              const rind = (1 - smooth(0.02, small ? 0.08 : 0.05, c2.d2 - c2.d1)) * tk;
+              const kk = 1 + 0.2 * band * tk * (1 - core);
+              cr *= kk;
+              cg *= kk;
+              cb *= kk;
+              const sp = cell(qx * 22, qy * 22, qz * 22);
+              const cry = core * tk * (0.45 + (sp.h > 0.75 ? 0.4 : 0));
+              cr += (cr * 0.35 + 165 - cr) * cry;
+              cg += (cg * 0.35 + 160 - cg) * cry;
+              cb += (cb * 0.35 + 170 - cb) * cry;
+              cr -= cr * rind * 0.55;
+              cg -= cg * rind * 0.55;
+              cb -= cb * rind * 0.5;
+              hr -= 9 * (band + 1) * tk + 40 * rind;
+              hg -= 9 * (band + 1) * tk + 40 * rind;
+              hb -= 7 * (band + 1) * tk + 34 * rind;
+              break;
+            }
+            case 'scale': {
+              // koi scales: offset rows of rounded scales, lit toward the root and edged with a dark rim and a bright line
+              const nU = small ? 11 : 17;
+              const uu = (Math.atan2(qz, qx) / (2 * Math.PI) + 0.5) * nU;
+              const vv = (Math.asin(qy) / Math.PI + 0.5) * nU * 0.62;
+              const row = Math.floor(vv);
+              const fu = ((uu + (row & 1) * 0.5) % 1 + 1) % 1 - 0.5;
+              const fv = vv - row;
+              const d = Math.hypot(fu, fv * 0.95);
+              const d2 = Math.hypot(fu - (fu < 0 ? -0.5 : 0.5), (fv - 1) * 0.95);
+              const dd = d2 < 0.62 ? d2 : d;
+              const lit = 0.84 + 0.3 * Math.max(0, 1 - dd / 0.6);
+              const rim = Math.max(0, 1 - Math.abs(dd - 0.56) / (small ? 0.09 : 0.06)) * tk;
+              const g0 = this.edgeC;
+              cr = cr * (1 + (lit - 1) * tk) * (1 - 0.45 * rim);
+              cg = cg * (1 + (lit - 1) * tk) * (1 - 0.45 * rim);
+              cb = cb * (1 + (lit - 1) * tk) * (1 - 0.45 * rim);
+              if (g0) {
+                const gl = Math.max(0, 1 - Math.abs(dd - 0.47) / 0.04) * tk * 0.6;
+                cr += (g0[0] - cr) * gl;
+                cg += (g0[1] - cg) * gl;
+                cb += (g0[2] - cb) * gl;
+              }
+              hr -= 30 * rim;
+              hg -= 28 * rim;
+              hb -= 24 * rim;
+              break;
+            }
             default:
               break;
           }
           if (n === 8 && (V12_TEX.has(tex) || tex === 'tortoise' || tex === 'abalone')) {
             // the 8 ball stays clearly black under every V12 finish (and under tortoiseshell and abalone, whose flecks run bright)
-            const cap = tex === 'tortoise' || tex === 'abalone' ? 50 : 62;
+            const cap = tex === 'smoke' || tex === 'nacre' ? 46 : tex === 'tortoise' || tex === 'abalone' ? 50 : 62;
             cr = Math.min(cr, cap);
             cg = Math.min(cg, cap);
             cb = Math.min(cb, cap + 4);

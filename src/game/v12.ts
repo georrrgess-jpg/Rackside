@@ -21,6 +21,8 @@ import { item } from './data';
 import { clone, grantEarned, settleLevels, venuesOpenedBetween, type LevelUp } from './economy';
 import { RATING, rankInfo, rankOrder } from './rating';
 import { STEPS, TRACK, THEMES, DUP_COINS, BONUS_COIN_CAP, poolItem, V12_EARN, type StepDef, type TrackTier, type SeasonTheme } from './chapters-v12-ranked';
+import { CACHE, CACHE_DUP, CACHE_MIN_RACKS, V20_EARN, seasonEmblemId, seasonFrameId, type CacheTier } from './chapters-v20-ranked';
+import type { RankId } from './rating';
 
 // ---------------------------------------------------------------- state
 export interface SeasonRec {
@@ -35,6 +37,10 @@ export interface SeasonRec {
   bonus: number;
   /** best win streak reached this season */
   best: number;
+  /** V20: highest rating held this season once placed (0 = none yet); sizes the Season Cache */
+  peak: number;
+  /** V20: 1 once this season's cache was opened */
+  cache: number;
 }
 export interface RackLog {
   id: string;
@@ -77,7 +83,7 @@ export function seasonIndex(id: string): number {
   return y * 12 + (m - 1);
 }
 export const themeOf = (id: string): SeasonTheme => THEMES[(Number(id.slice(5, 7)) || 1) - 1];
-const newSeason = (id: string): SeasonRec => ({ id, pts: 0, racks: 0, wins: 0, claimed: [], bonus: 0, best: 0 });
+const newSeason = (id: string): SeasonRec => ({ id, pts: 0, racks: 0, wins: 0, claimed: [], bonus: 0, best: 0, peak: 0, cache: 0 });
 
 export function newV12(now = Date.now()): V12State {
   const t = Number.isFinite(now) && now > 0 ? now : 0;
@@ -96,7 +102,7 @@ function repairSeason(x: unknown): SeasonRec | null {
   const pts = int(o.pts, 0, 1e6);
   const reached = tierAt(pts);
   const claimed = [...new Set(Array.isArray(o.claimed) ? o.claimed.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= TRACK.length && n <= reached) : [])].sort((a, b) => a - b);
-  return { id: o.id, pts, racks: int(o.racks, 0, 1e6), wins: int(o.wins, 0, 1e6), claimed, bonus: int(o.bonus, 0, BONUS_COIN_CAP), best: int(o.best, 0, 1e4) };
+  return { id: o.id, pts, racks: int(o.racks, 0, 1e6), wins: int(o.wins, 0, 1e6), claimed, bonus: int(o.bonus, 0, BONUS_COIN_CAP), best: int(o.best, 0, 1e4), peak: o.peak === 0 || o.peak === undefined ? 0 : int(o.peak, RATING.floor, 4000), cache: o.cache === 1 ? 1 : 0 };
 }
 
 /** never throws: any garbage becomes a valid (possibly empty) namespace */
@@ -342,6 +348,8 @@ export function settleV12(
     sum.coins += bonus;
     v.log = [...v.log, { id: o.matchId, pts: sc.pts, tags: sc.tags }].slice(-12);
   }
+  // V20: the season's peak (sizes the Season Cache): only once placed; the rating held going into the rack counts too
+  if (s.ranked.placement >= RATING.placementRacks) rec0.peak = Math.max(rec0.peak, o.after, o.placement ? 0 : o.before);
   sum.gained = sc.pts;
   sum.parts = sc.parts;
   sum.tags = sc.tags;
@@ -419,7 +427,7 @@ export function seasonView(s: SaveData, now = Date.now()): SeasonView {
 /** how many tiers wait (current and past seasons) */
 export const claimableCount = (s: SaveData, now = Date.now()): number => {
   const v = seasonView(s, now);
-  return v.claimable.length + v.past.reduce((a, p) => a + p.claimable.length, 0);
+  return v.claimable.length + v.past.reduce((a, p) => a + p.claimable.length, 0) + cachesDue(s, now).length;
 };
 
 export interface V12Claim {
@@ -519,7 +527,100 @@ export function ladderRows(s: SaveData): LadderRow[] {
 // ---------------------------------------------------------------- shop gate (earned-only items)
 /** a refusal for a V12 item that can only be earned; null for every other item */
 export function v12BuyBlock(itemId: string): string | null {
-  if (!(itemId in V12_EARN)) return null;
+  if (!(itemId in V12_EARN) && !(itemId in V20_EARN)) return null;
   const it = item(itemId);
   return `Earned in Ranked: ${it?.earn?.text ?? 'Ranked rewards'}.`;
+}
+
+// ---------------------------------------------------------------- V20 Season Cache (closed seasons only, once each)
+export interface CacheView {
+  id: string;
+  rank: RankId;
+  tier: CacheTier;
+  coins: number;
+  xp: number;
+  /** cosmetics the cache holds that are not owned yet */
+  items: string[];
+  /** cosmetics already owned, paid as coins (included in coins) */
+  dups: number;
+}
+/** what a season's cache holds for this player (null when the season never reached a placed rank) */
+export function cacheFor(s: Pick<SaveData, 'owned'>, rec: Pick<SeasonRec, 'id' | 'peak'>): CacheView | null {
+  if (!rec.peak) return null;
+  const rank = rankInfo(rec.peak).rank.id;
+  const tier = CACHE[rank];
+  const month = (Number(rec.id.slice(5, 7)) || 1) - 1;
+  const out: CacheView = { id: rec.id, rank, tier, coins: tier.coins, xp: tier.xp, items: [], dups: 0 };
+  const add = (on: boolean, id: string, dup: number) => {
+    if (!on || !item(id)) return;
+    if (s.owned.includes(id)) {
+      out.coins += dup;
+      out.dups++;
+    } else out.items.push(id);
+  };
+  add(tier.emblem, seasonEmblemId(month), CACHE_DUP.emblem);
+  add(tier.frame, seasonFrameId(month), CACHE_DUP.frame);
+  return out;
+}
+/** closed seasons whose cache can be opened now, newest first: enough rated racks, a placed peak, not opened */
+export function cachesDue(s: SaveData, now = Date.now()): CacheView[] {
+  const v = repairV12(JSON.parse(JSON.stringify(st(s))), now);
+  syncSeason(v, now);
+  return [...v.archive]
+    .reverse()
+    .filter((r) => !r.cache && r.racks >= CACHE_MIN_RACKS && r.peak > 0)
+    .map((r) => cacheFor(s, r)!)
+    .filter(Boolean);
+}
+export interface CacheClaim extends V12Claim {
+  cache: CacheView | null;
+}
+/** open one closed season's cache (inside a commit). A second call, an open season or a season without a cache pays nothing. */
+export function claimCache(s: SaveData, id: string, now = Date.now()): CacheClaim {
+  let view: CacheView | null = null;
+  const rw = tx(s, now, (c, v, r) => {
+    const rec = v.archive.find((x) => x.id === id);
+    // the current season never pays: it has to close first (the clock only moves forward, see syncSeason)
+    if (!rec || rec.id >= v.season.id || rec.cache || rec.racks < CACHE_MIN_RACKS || !rec.peak) return;
+    const cv = cacheFor(c, rec);
+    if (!cv) return;
+    rec.cache = 1;
+    r.claimed.push(`cache:${rec.id}`);
+    r.coins += cv.coins;
+    r.xp += cv.xp;
+    r.dups += cv.dups;
+    for (const it of cv.items) if (!c.owned.includes(it)) (c.owned.push(it), r.items.push(it));
+    view = cv;
+  });
+  return { ...rw, cache: view };
+}
+/** the current season's cache as it stands now (what closing the season would pay), and how many racks it still needs */
+export function cachePreview(s: SaveData, now = Date.now()): { view: CacheView | null; racks: number; need: number; peakLabel: string | null } {
+  const v = repairV12(JSON.parse(JSON.stringify(st(s))), now);
+  syncSeason(v, now);
+  const r = v.season;
+  // a placed player who has not played this season yet: the cache starts from the rating they hold
+  const peak = r.peak || (s.ranked.placement >= RATING.placementRacks ? s.ranked.rating : 0);
+  const view = peak ? cacheFor(s, { id: r.id, peak }) : null;
+  return { view, racks: r.racks, need: Math.max(0, CACHE_MIN_RACKS - r.racks), peakLabel: peak ? rankInfo(peak).label : null };
+}
+/** past seasons whose cache was opened, newest first: the season honours ("Shark · Year End 2026") */
+export function seasonHonours(s: SaveData): { id: string; rank: RankId; label: string }[] {
+  return [...st(s).archive]
+    .reverse()
+    .filter((r) => r.cache && r.peak)
+    .map((r) => {
+      const rank = rankInfo(r.peak).rank;
+      return { id: r.id, rank: rank.id, label: `${rank.name} · ${themeOf(r.id).name} ${r.id.slice(0, 4)}` };
+    });
+}
+
+// ---------------------------------------------------------------- V20 set pieces for steps paid before V20
+/** steps paid before V20 added the rank-set pieces: add the missing pieces once (cosmetics only, no coins or XP) */
+export function healSetItems(s: Pick<SaveData, 'owned'> & { v12?: V12State }): string[] {
+  const v = s.v12;
+  if (!v) return [];
+  const got: string[] = [];
+  for (const x of STEPS) if (v.claims.includes(x.key)) for (const id of x.items) if (item(id) && !s.owned.includes(id)) (s.owned.push(id), got.push(id));
+  return got;
 }

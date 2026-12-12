@@ -97,7 +97,7 @@ describe('V17 catalog: render vocabulary', () => {
     }
     for (const f of V17_FINISHES) expect(V17_BALLS.some((b) => b.pattern === f), f).toBe(true);
     for (const t of V17_TRIMS) expect(TRIM_FINISHES as readonly string[], t.id).toContain(t.pattern);
-    expect(new Set(V17_TRIMS.map((t) => t.pattern))).toEqual(new Set(TRIM_FINISHES));
+    expect(new Set(V17_TRIMS.map((t) => t.pattern))).toEqual(new Set(TRIM_FINISHES.slice(0, 6)));
     expect(new Set(V17_EMBLEMS.map((e) => e.pattern))).toEqual(new Set(ART_EMBLEMS));
     expect(new Set(V17_FRAMES.map((e) => e.pattern))).toEqual(new Set(ART_FRAMES));
   });
@@ -256,11 +256,11 @@ describe('V17 collections', () => {
       }
     }
   });
-  it('places every coin cue, cloth and ball set in an outfit, and marks the whole drop as newest', () => {
+  it('places every coin cue, cloth and ball set in an outfit, and marks the whole drop as new', () => {
     for (const i of bought([...V17_CUES, ...V17_FELTS, ...V17_BALLS])) expect(collectionOf(i), i.id).toBeTruthy();
     for (const i of V17_ITEMS) {
       expect(isNewStock(i), i.id).toBe(true);
-      expect(isNewest(i), i.id).toBe(true);
+      expect(isNewest(i), `${i.id} (V20 is the newest drop)`).toBe(false);
     }
   });
 });

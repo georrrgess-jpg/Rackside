@@ -223,10 +223,11 @@ describe('Shop collections', () => {
     expect(p.cost).toBe(list.slice(1).reduce((a, i) => a + i.price, 0));
     expect(collectionProgress(col, list.map((i) => i.id))).toMatchObject({ done: true, cost: 0 });
   });
-  it('marks V12, V13 and V17 stock as new, V17 as the newest', () => {
+  it('marks V12, V13 and V17 stock as new (V20 is now the newest)', () => {
     for (const i of V12_ITEMS) expect(isNewStock(i), i.id).toBe(true);
     for (const i of V13_SHOP_ITEMS) expect(isNewStock(i), i.id).toBe(true);
-    for (const i of V17_ITEMS) expect(isNewest(i), i.id).toBe(true);
+    for (const i of V17_ITEMS) expect(isNewStock(i), i.id).toBe(true);
+    expect(isNewest(V17_ITEMS[0])).toBe(false);
     expect(isNewStock(item('cue-house')!)).toBe(false);
     expect(isNewest(V12_ITEMS[0])).toBe(false);
     expect(isNewest(V13_SHOP_ITEMS[0])).toBe(false);

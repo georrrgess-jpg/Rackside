@@ -7,7 +7,9 @@
  */
 import { registerAction, registerHook, type PluginHost } from '../ui/plugins';
 import type { SaveData, ResultSummary } from '../game/save';
-import { RANKS, rankInfo, rankOrder, rankById, type Rank } from '../game/rating';
+import { RANKS, rankInfo, rankOrder, rankById, cushionOf, type Rank } from '../game/rating';
+import { RANK_SETS } from '../game/chapters-v20-ranked';
+import { burst, countUp, flyIn, fillPips } from './ranked-fx';
 import { item } from '../game/data';
 import { stepsDue, collectSteps, type V12Claim } from '../game/v12';
 import { esc } from '../ui/screens';
@@ -97,6 +99,7 @@ export function showReveal(app: PluginHost): boolean {
   if (app.root.querySelector('.sheet-wrap')) return false;
   app.root.insertAdjacentHTML('beforeend', revealSheet(s, app.reducedMotion()));
   paintRankBalls(app.root);
+  if (!app.reducedMotion()) animateSheet(app.root.querySelector('[data-sheet="rk-reveal"]'), null);
   (app.root.querySelector('[data-sheet="rk-reveal"] .rk-rv-go') as HTMLElement | null)?.focus({ preventScroll: true });
   return true;
 }
@@ -132,8 +135,18 @@ registerAction('rk-reveal-close', (app) => {
 });
 
 // ---------------------------------------------------------------- the rank-up / division-up reveal
+/** three division pips (III to I), `n` lit; `live` pips light one at a time when the sheet opens */
+const pipRow = (n: number): string => `<span class="rk-div rk-pips-live" aria-hidden="true">${[1, 2, 3].map((i) => `<i${i <= n ? ' class="on"' : ''}></i>`).join('')}</span>`;
+
+/** "Shark set 2 of 4" with the four pieces, owned ones lit (shown on a promotion) */
+function setLine(owned: readonly string[], rank: Rank): string {
+  const set = RANK_SETS[rank.id];
+  const got = set.items.filter((id) => owned.includes(id)).length;
+  return `<li class="rk-rv-set"><span class="rk-set-pcs">${set.items.map((id) => `<i class="${owned.includes(id) ? 'on' : ''}">${rewardThumb(id, 'mini')}</i>`).join('')}</span><span><b>${esc(set.name)}</b><small class="tnum">${got} of ${set.items.length} pieces</small></span></li>`;
+}
+
 /** the sheet for a promotion made by a result (rank or division), with what it paid */
-export function promoSheet(r: ResultSummary, still: boolean): string {
+export function promoSheet(r: ResultSummary, still: boolean, owned: readonly string[] = []): string {
   const k = r.ranked;
   if (!k) return '';
   const a = rankInfo(k.after);
@@ -153,41 +166,102 @@ export function promoSheet(r: ResultSummary, still: boolean): string {
     }
   }
   const shield = k.v12?.shield === 'gained' ? `<li class="rk-rv-it"><span class="rk-rv-pv"><span class="rk-pv coin s-rail"><span class="rk-pv-coin">${icon('shield')}</span></span></span><span><b>Promotion shield</b><small>Your next loss stops at this floor</small></span></li>` : '';
+  const set = owned.length && steps.some((p) => p.items.some((id) => RANK_SETS[a.rank.id].items.includes(id))) ? setLine(owned, a.rank) : '';
   const label = `${title}: ${a.label}, rating ${k.after}`;
-  return `<div class="sheet-wrap rk-rev-wrap rk-promo" data-sheet="rk-promo"><div class="card sheet rk-rev${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}" style="${rc(a.rank)}">
+  const gain = Math.max(0, k.after - k.before);
+  return `<div class="sheet-wrap rk-rev-wrap rk-promo" data-sheet="rk-promo"><div class="card sheet rk-rev ${rankUp ? 'rk-up' : 'rk-dup'}${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}" style="${rc(a.rank)}">
     ${still ? '' : `<button class="rk-skip" data-act="rk-skip" aria-label="Skip the animation">Skip</button>`}
     <div class="rk-rv-hero" data-act="rk-skip">
       <span class="kicker rk-rv-k">${title}</span>
-      ${stage(b.rank.id, a.rank.id, 148, pipsOf(a), pipsOf(b))}
+      ${stage(b.rank.id, a.rank.id, rankUp ? 148 : 112, pipsOf(a), pipsOf(b))}
       <h2 class="rk-rv-name">${esc(a.rank.name)}${a.divName ? ` <span>${a.divName}</span>` : ''}</h2>
+      ${a.div === 0 ? '' : pipRow(4 - a.div)}
       <p class="rk-pr-from"><span>${esc(b.label)}</span>${icon('right')}<b>${esc(a.label)}</b></p>
-      <p class="rk-rv-rating"><b class="tnum">${k.after}</b> rating <span class="up tnum">+${Math.max(0, k.after - k.before)}</span></p>
+      <p class="rk-rv-rating"><b class="tnum rk-rv-num" data-from="${k.before}">${k.after}</b> rating <span class="up tnum">+${gain}</span></p>
     </div>
     <div class="rk-rv-body">
       <span class="kicker rk-rv-h">${rows.length || shield ? 'Paid for this step' : 'Keep climbing'}</span>
-      <ul class="rk-rv-list">${rows.join('')}${shield}${rows.length || shield ? '' : `<li class="rk-rv-it plain"><span>${esc(a.rank.tag)}. Every rack from here moves your rating.</span></li>`}</ul>
+      <ul class="rk-rv-list">${rows.join('')}${set}${shield}${rows.length || shield ? '' : `<li class="rk-rv-it plain"><span>${esc(a.rank.tag)}. Every rack from here moves your rating.</span></li>`}</ul>
     </div>
     <button class="btn btn-primary rk-rv-go" data-act="rk-promo-close">Continue</button>
   </div></div>`;
 }
 
-/** show the promotion sheet once per result */
+/**
+ * V20 demotion: a short, kind card for a result that drops a rank. No red, no "demoted": it says what stays (every
+ * reward, set piece and the peak), how far it is back up, and what softens the next loss (cushion, shield).
+ */
+export function demoteSheet(s: SaveData, r: ResultSummary, still: boolean): string {
+  const k = r.ranked;
+  if (!k) return '';
+  const a = rankInfo(k.after);
+  const b = rankInfo(k.before);
+  const back = Math.max(1, b.rank.min - k.after);
+  const c = cushionOf(s.ranked.games, s.ranked.history.map((h) => h.r));
+  const help: string[] = [];
+  if (c.mult < 1) help.push(`${icon('shield')}<span><b>Comeback cushion:</b> your next loss costs ${Math.round(c.mult * 100)}% of a normal loss.</span>`);
+  if (s.v12?.shield) help.push(`${icon('shield')}<span><b>Shield ready:</b> your next loss stops at this division's floor.</span>`);
+  if (s.ranked.lossStreak >= 1) help.push(`${icon('target')}<span><b>Easier pairing:</b> lose again and your next opponent eases off a little.</span>`);
+  help.push(`${icon('star')}<span><b>Nothing is taken back:</b> ladder rewards, set pieces and your peak (${esc(rankInfo(s.ranked.peak).label)}) stay yours.</span>`);
+  return `<div class="sheet-wrap rk-rev-wrap rk-demote" data-sheet="rk-demote"><div class="card sheet rk-dm${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(`New rank: ${a.label}, rating ${k.after}`)}" style="${rc(a.rank)};--rb:${b.rank.color}">
+    <span class="kicker rk-dm-k">New rank</span>
+    <div class="rk-dm-stage" aria-hidden="true"><span class="rk-dm-old">${rankEmblem(b.rank.id, 72, { label: '', pips: pipsOf(b) })}</span><span class="rk-dm-arrow">${icon('right')}</span><span class="rk-dm-new">${rankEmblem(a.rank.id, 88, { label: '', pips: pipsOf(a), shine: true })}</span></div>
+    <h2 class="rk-dm-name">${esc(a.label)}</h2>
+    <p class="rk-dm-back tnum"><b>${back}</b> rating back to ${esc(b.rank.name)}${b.div ? ' III' : ''}</p>
+    <ul class="rk-dm-help">${help.map((h) => `<li>${h}</li>`).join('')}</ul>
+    <button class="btn btn-primary rk-rv-go" data-act="rk-demote-close">Got it</button>
+  </div></div>`;
+}
+
+/** the motion on an opened promotion or reveal sheet: a particle burst, the rating counting up, pips and rewards flying in */
+function animateSheet(sheet: Element | null, before: number | null): void {
+  const card = sheet?.querySelector<HTMLElement>('.rk-rev');
+  if (!card || card.classList.contains('still')) return;
+  const st = card.querySelector<HTMLElement>('.rk-stage');
+  const cs = getComputedStyle(card);
+  const col = [cs.getPropertyValue('--rc').trim() || '#ffd36b', cs.getPropertyValue('--ra').trim() || '#fff', '#ffd36b', '#fff6e0'];
+  const up = card.classList.contains('rk-up') || !card.classList.contains('rk-dup');
+  if (st) burst(st, col, { delay: 640, n: up ? 56 : 30, power: up ? 1 : 0.7 });
+  const num = card.querySelector<HTMLElement>('.rk-rv-num');
+  const to = num ? Number(num.textContent) : NaN;
+  if (num && before !== null && Number.isFinite(to)) countUp(num, before, to, 1000, 900);
+  fillPips(card, 1000);
+  const rows = [...card.querySelectorAll<HTMLElement>('.rk-rv-it, .rk-rv-set')];
+  if (st && rows.length) {
+    card.classList.add('fx');
+    flyIn(rows, st, 1250, 120);
+  }
+  // the Skip control has nothing left to skip once the show is over
+  window.setTimeout(() => card.querySelector('.rk-skip')?.remove(), 1400 + rows.length * 120 + 700);
+}
+
+/** a result that moved up a division or rank, or down a whole rank (the two results that open a sheet) */
+const moved = (k: NonNullable<ResultSummary['ranked']>): 'up' | 'down' | '' => (rankOrder(k.after) > rankOrder(k.before) ? 'up' : rankInfo(k.after).index < rankInfo(k.before).index ? 'down' : '');
+
+/** show the promotion (or the V20 rank-drop) sheet once per result */
 export function showPromo(app: PluginHost): boolean {
   const s = app.data;
   const r = s.lastResult;
   const k = r?.ranked;
   if (!r || !k || !k.rated || k.placement || s.ext[TOAST_KEY] === r.id) return false;
-  if (rankOrder(k.after) <= rankOrder(k.before)) return false;
+  const m = moved(k);
+  if (!m) return false;
   if (revealPending(s) || app.root.querySelector('.sheet-wrap')) return false;
   s.ext[TOAST_KEY] = r.id;
   app.persist();
-  app.root.insertAdjacentHTML('beforeend', promoSheet(r, app.reducedMotion()));
+  const still = app.reducedMotion();
+  app.root.insertAdjacentHTML('beforeend', m === 'up' ? promoSheet(r, still, s.owned) : demoteSheet(s, r, still));
   paintRankBalls(app.root);
-  (app.root.querySelector('[data-sheet="rk-promo"] .rk-rv-go') as HTMLElement | null)?.focus({ preventScroll: true });
+  const sheet = app.root.querySelector(m === 'up' ? '[data-sheet="rk-promo"]' : '[data-sheet="rk-demote"]');
+  (sheet?.querySelector('.rk-rv-go') as HTMLElement | null)?.focus({ preventScroll: true });
+  if (m === 'up' && !still) animateSheet(sheet, k.before);
   return true;
 }
 registerAction('rk-promo-close', (app) => {
   app.root.querySelector('[data-sheet="rk-promo"]')?.remove();
+});
+registerAction('rk-demote-close', (app) => {
+  app.root.querySelector('[data-sheet="rk-demote"]')?.remove();
 });
 
 /** other sheets (a level-up, a venue unlock) go first; the promotion plays as soon as the screen is clear */
@@ -204,5 +278,5 @@ registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
   const r = s.lastResult;
   const k = r?.ranked;
   if (!r || !k || !k.rated || k.placement || s.ext[TOAST_KEY] === r.id) return;
-  if (rankOrder(k.after) > rankOrder(k.before)) whenClear(app, r.id, 12);
+  if (moved(k)) whenClear(app, r.id, 12);
 });

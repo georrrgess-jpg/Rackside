@@ -66,19 +66,21 @@ function clothNoise(): HTMLCanvasElement {
 }
 
 /** every cloth weave the table can draw; V12 adds check .. moire (large-scale motifs, still under ~8% alpha) */
-export const WEAVES = ['plain', 'twill', 'herringbone', 'fine', 'wool', 'baize', 'tweed', 'speed', 'check', 'pinstripe', 'cord', 'houndstooth', 'argyle', 'basket', 'chevron', 'tartan', 'quilt', 'denim', 'velour', 'moire', 'brocade', 'scallop', 'seersucker', 'trellis', 'seigaiha', 'honeycomb', 'meander', 'sashiko', 'bamboo'] as const;
+export const WEAVES = ['plain', 'twill', 'herringbone', 'fine', 'wool', 'baize', 'tweed', 'speed', 'check', 'pinstripe', 'cord', 'houndstooth', 'argyle', 'basket', 'chevron', 'tartan', 'quilt', 'denim', 'velour', 'moire', 'brocade', 'scallop', 'seersucker', 'trellis', 'seigaiha', 'honeycomb', 'meander', 'sashiko', 'bamboo', 'shippo', 'decofan', 'bargello', 'starfield', 'ripstop', 'waffle'] as const;
+/** the V20 weaves: shippo (interlocking circles), decofan (art-deco fans), bargello (flame stitch), starfield (a sparse star print), ripstop (reinforced grid), waffle (recessed cells) */
+export const V20_WEAVES = ['shippo', 'decofan', 'bargello', 'starfield', 'ripstop', 'waffle'] as const;
 /** the V17 weaves: seigaiha (wave arcs), honeycomb (wax cells), meander (Greek key), sashiko (running stitch), bamboo (cut canes) */
 export const V17_WEAVES = ['seigaiha', 'honeycomb', 'meander', 'sashiko', 'bamboo'] as const;
 /** the V13 weaves: brocade (damask medallions), scallop (overlapping arcs), seersucker (puckered stripes), trellis (woven slats) */
 export const V13_WEAVES = ['brocade', 'scallop', 'seersucker', 'trellis'] as const;
 /** V12 tile sizes (px); the rest keep the V10 rule below */
-const V12_TILE: Record<string, number> = { check: 32, pinstripe: 32, cord: 32, houndstooth: 32, argyle: 32, basket: 32, chevron: 32, tartan: 96, quilt: 48, denim: 32, velour: 64, moire: 128, brocade: 64, scallop: 32, seersucker: 32, trellis: 48, seigaiha: 32, honeycomb: 84, meander: 24, sashiko: 32, bamboo: 32 };
+const V12_TILE: Record<string, number> = { check: 32, pinstripe: 32, cord: 32, houndstooth: 32, argyle: 32, basket: 32, chevron: 32, tartan: 96, quilt: 48, denim: 32, velour: 64, moire: 128, brocade: 64, scallop: 32, seersucker: 32, trellis: 48, seigaiha: 32, honeycomb: 84, meander: 24, sashiko: 32, bamboo: 32, shippo: 32, decofan: 32, bargello: 32, starfield: 96, ripstop: 24, waffle: 16 };
 /** V12 and V13 motifs are drawn at 2 texels per device pixel step so the pattern reads on a phone (older weaves stay 1:1) */
 const MOTIF_ZOOM = 2;
 /** tartan bands along one axis: a wide dark band, a hair line, a mid band, a second hair line */
 const tartanBand = (t: number): number => (t < 20 ? -0.55 : t < 26 ? 0 : t < 28 ? 0.8 : t < 46 ? 0 : t < 56 ? -0.3 : t < 58 ? 0.7 : 0);
 /** V12 tile strengths (alpha out of 255); every one stays under ~8% so guides, balls and pockets read the same */
-const WEAVE_A: Record<string, number> = { check: 20, pinstripe: 22, cord: 17, houndstooth: 20, argyle: 20, basket: 17, chevron: 18, tartan: 20, quilt: 20, denim: 17, velour: 13, moire: 15, brocade: 22, scallop: 21, seersucker: 20, trellis: 21, seigaiha: 20, honeycomb: 19, meander: 20, sashiko: 19, bamboo: 20 };
+const WEAVE_A: Record<string, number> = { check: 20, pinstripe: 22, cord: 17, houndstooth: 20, argyle: 20, basket: 17, chevron: 18, tartan: 20, quilt: 20, denim: 17, velour: 13, moire: 15, brocade: 22, scallop: 21, seersucker: 20, trellis: 21, seigaiha: 20, honeycomb: 19, meander: 20, sashiko: 19, bamboo: 20, shippo: 20, decofan: 20, bargello: 19, starfield: 26, ripstop: 18, waffle: 19 };
 const weaveTiles = new Map<string, HTMLCanvasElement>();
 /**
  * A restrained weave over the felt colour, one texel per device pixel. Light and dark threads only
@@ -304,6 +306,72 @@ export function weaveTile(weave: string): HTMLCanvasElement | null {
           else if (yy < 12 && nx === 2) v = 0.8;
           break;
         }
+        // ---- V20 weaves
+        case 'shippo': {
+          // seven treasures: circles of radius 8 on two offset grids, interlocking into petals; the rings lit, a shadow inside
+          let dm = 99;
+          for (const [ox, oy] of [[0, 0], [8, 8]])
+            for (let j = -1; j <= 2; j++)
+              for (let i = -1; i <= 2; i++) dm = Math.min(dm, Math.abs(Math.hypot(x - (i * 16 + ox), y - (j * 16 + oy)) - 8));
+          v = dm < 0.8 ? 0.85 : dm < 1.8 ? -0.55 : ((x >> 1) + (y >> 1)) % 2 ? 0.05 : -0.05;
+          break;
+        }
+        case 'decofan': {
+          // art-deco fans: rows of scallop fans opening upward, ribbed, each row lying over the one behind it
+          v = 0;
+          const j0 = Math.floor(y / 8);
+          for (let j = j0 + 2; j >= j0; j--) {
+            const off = (j & 1) * 8;
+            const i = Math.round((x - off) / 16);
+            const dx = x - (i * 16 + off);
+            const dy = j * 8 + 8 - y;
+            const d = Math.hypot(dx, dy);
+            if (d < 15 && dy >= -0.5) {
+              const ang = Math.atan2(dy, dx);
+              v = d > 13.4 ? -0.9 : d > 12 ? 0.65 : d < 2.6 ? 0.75 : Math.floor(ang / (Math.PI / 9)) % 2 ? 0.35 : -0.2;
+              break;
+            }
+          }
+          break;
+        }
+        case 'bargello': {
+          // flame stitch: stepped zigzag bands (2 px steps) cycling through four tones
+          const tri = (xx: number) => {
+            const t = (xx >> 1) % 16;
+            return t < 8 ? t : 16 - t;
+          };
+          const band = Math.floor((y + tri(x) * 2) / 8) % 4;
+          v = [0.65, 0.18, -0.3, -0.7][band];
+          if ((y + tri(x) * 2) % 8 === 0) v = -0.85;
+          break;
+        }
+        case 'starfield': {
+          // a sparse star print: a few four-point sparkles and pin dots scattered over the cloth, nothing else
+          v = 0;
+          const S: [number, number, number][] = [[12, 18, 3], [58, 9, 2], [80, 44, 3], [30, 60, 2], [70, 78, 2], [8, 86, 1], [44, 34, 1], [88, 14, 1], [22, 40, 1], [52, 62, 1], [64, 26, 1], [36, 90, 1], [90, 66, 1]];
+          for (const [sx, sy, sz] of S) {
+            const ddx = Math.min(Math.abs(x - sx), 96 - Math.abs(x - sx));
+            const ddy = Math.min(Math.abs(y - sy), 96 - Math.abs(y - sy));
+            if (sz === 1) {
+              if (ddx + ddy < 1) v = 0.9;
+            } else if ((ddx === 0 && ddy <= sz + 1) || (ddy === 0 && ddx <= sz + 1) || (ddx <= 1 && ddy <= 1 && sz === 3)) v = ddx + ddy <= 1 ? 1 : 0.7;
+          }
+          break;
+        }
+        case 'ripstop': {
+          // ripstop: a fine plain weave crossed by a reinforced double thread every 12 px
+          const gx = x % 12;
+          const gy = y % 12;
+          v = gx === 0 || gy === 0 ? 0.75 : gx === 1 || gy === 1 ? -0.5 : (x + y) % 2 ? 0.14 : -0.14;
+          break;
+        }
+        case 'waffle': {
+          // waffle weave: square recessed cells with lit upper-left ridges and shadowed lower-right ones
+          const gx = x % 8;
+          const gy = y % 8;
+          v = gx === 0 || gy === 0 ? 0.7 : gx === 7 || gy === 7 ? -0.75 : gx === 1 || gy === 1 ? -0.45 : -0.12;
+          break;
+        }
         case 'trellis': {
           // woven slats on the diagonal: the over strand is lit, the under strand shadowed, a bright rivet where they cross
           const u = (x + y) % 24;
@@ -334,7 +402,10 @@ export function weaveTile(weave: string): HTMLCanvasElement | null {
 }
 
 /** V17 trim finishes drawn over the rail wood (the cloth, cushions and pockets are painted after, so only the rail shows them) */
-export const TRIM_FINISHES = ['burl', 'zebra', 'carbon', 'brushed', 'inlay', 'marble'] as const;
+export const V17_TRIM_FINISHES = ['burl', 'zebra', 'carbon', 'brushed', 'inlay', 'marble'] as const;
+/** V20 trim finishes: verdigris (copper patina), rattan (woven cane), tufted (buttoned leather), piano (gloss lacquer), mosaic (tesserae), racing (twin stripes) */
+export const V20_TRIM_FINISHES = ['verdigris', 'rattan', 'tufted', 'piano', 'mosaic', 'racing'] as const;
+export const TRIM_FINISHES = [...V17_TRIM_FINISHES, ...V20_TRIM_FINISHES] as const;
 function paintTrimFinish(g: CanvasRenderingContext2D, kind: string, x0: number, y0: number, w: number, h: number, metal: string): void {
   const r = rng(kind.length * 97 + 5);
   const band = RAIL - CUSH;
@@ -477,6 +548,170 @@ function paintTrimFinish(g: CanvasRenderingContext2D, kind: string, x0: number, 
         g.fill();
       }
       break;
+    // ---- V20 finishes
+    case 'verdigris':
+      // weathered copper: bright metal worn through on the edges, teal-green patina blooming in clouds and drips
+      for (let i = 0; i < 360; i++) {
+        const side = i % 4;
+        const t = r();
+        const u = r() * band;
+        const px = side < 2 ? x0 + t * w : side === 2 ? x0 + u : x0 + w - u;
+        const py = side < 2 ? (side ? y0 + h - u : y0 + u) : y0 + t * h;
+        const k = r();
+        g.fillStyle = k < 0.55 ? `rgba(74,190,160,${(0.16 + r() * 0.22).toFixed(3)})` : k < 0.8 ? `rgba(150,230,200,${(0.1 + r() * 0.16).toFixed(3)})` : `rgba(255,170,110,${(0.12 + r() * 0.16).toFixed(3)})`;
+        g.beginPath();
+        g.ellipse(px, py, 2 + r() * 7, 1.2 + r() * 3, r() * 3, 0, 6.3);
+        g.fill();
+      }
+      g.strokeStyle = 'rgba(255,200,150,0.35)';
+      g.lineWidth = 1;
+      roundRect(g, x0 + 3.5, y0 + 3.5, w - 7, h - 7, 13);
+      g.stroke();
+      break;
+    case 'rattan': {
+      // woven cane: the classic open octagon weave of chair seats, as a repeating tile (light cane, dark holes)
+      const c = document.createElement('canvas');
+      c.width = c.height = 12;
+      const k = c.getContext('2d')!;
+      k.fillStyle = 'rgba(255,236,190,0.32)';
+      k.fillRect(0, 4, 12, 4);
+      k.fillRect(4, 0, 4, 12);
+      k.fillStyle = 'rgba(255,240,200,0.2)';
+      k.save();
+      k.translate(6, 6);
+      k.rotate(Math.PI / 4);
+      k.fillRect(-9, -1.2, 18, 2.4);
+      k.rotate(Math.PI / 2);
+      k.fillRect(-9, -1.2, 18, 2.4);
+      k.restore();
+      k.fillStyle = 'rgba(10,4,0,0.55)';
+      for (const [cx, cy] of [[0, 0], [12, 0], [0, 12], [12, 12]]) {
+        k.beginPath();
+        k.arc(cx, cy, 2.6, 0, 6.3);
+        k.fill();
+      }
+      k.strokeStyle = 'rgba(40,18,4,0.45)';
+      k.lineWidth = 0.6;
+      k.strokeRect(0.3, 4, 11.4, 4);
+      k.strokeRect(4, 0.3, 4, 11.4);
+      const p = g.createPattern(c, 'repeat');
+      if (p) {
+        p.setTransform(new DOMMatrix().scale(0.75));
+        g.fillStyle = p;
+        g.fillRect(x0, y0, w, h);
+      }
+      break;
+    }
+    case 'tufted': {
+      // chesterfield leather: a diamond grid of buttons down every rail, creases running between them, a puff in each diamond
+      const step = band * 0.62;
+      const rails: [number, number, number, number, boolean][] = [[x0, y0, w, band, true], [x0, y0 + h - band, w, band, true], [x0, y0, band, h, false], [x0 + w - band, y0, band, h, false]];
+      for (const [rx, ry, rw2, rh, horiz] of rails) {
+        const len = horiz ? rw2 : rh;
+        const pts: [number, number][] = [];
+        for (let t = step * 0.5, k = 0; t < len; t += step / 2, k++) {
+          const a = k % 2 ? 0.28 : 0.72;
+          pts.push(horiz ? [rx + t, ry + rh * a] : [rx + rw2 * a, ry + t]);
+        }
+        for (let k = 0; k < pts.length; k++) {
+          const [px, py] = pts[k];
+          const gr = g.createRadialGradient(px - 1, py - 1, 0, px, py, step * 0.5);
+          gr.addColorStop(0, 'rgba(255,230,200,0.16)');
+          gr.addColorStop(1, 'rgba(255,230,200,0)');
+          g.fillStyle = gr;
+          g.fillRect(px - step, py - step, step * 2, step * 2);
+          if (k + 1 < pts.length) {
+            g.strokeStyle = 'rgba(0,0,0,0.42)';
+            g.lineWidth = 0.9;
+            seg(px, py, pts[k + 1][0], pts[k + 1][1]);
+            if (k + 2 < pts.length) seg(px, py, pts[k + 2][0], pts[k + 2][1]);
+          }
+        }
+        for (const [px, py] of pts) {
+          g.fillStyle = 'rgba(0,0,0,0.5)';
+          g.beginPath();
+          g.arc(px, py, 1.9, 0, 6.3);
+          g.fill();
+          g.fillStyle = metal;
+          g.beginPath();
+          g.arc(px - 0.2, py - 0.2, 1.25, 0, 6.3);
+          g.fill();
+        }
+      }
+      break;
+    }
+    case 'piano': {
+      // piano lacquer: a deep, mirror-black gloss with long soft reflections and one sharp highlight near the outer edge
+      g.fillStyle = 'rgba(0,0,0,0.28)';
+      g.fillRect(x0, y0, w, h);
+      for (const [ax, ay, aw, ah, horiz] of [[x0, y0, w, band, true], [x0, y0 + h - band, w, band, true], [x0, y0, band, h, false], [x0 + w - band, y0, band, h, false]] as [number, number, number, number, boolean][]) {
+        const gr = horiz ? g.createLinearGradient(0, ay, 0, ay + ah) : g.createLinearGradient(ax, 0, ax + aw, 0);
+        gr.addColorStop(0, 'rgba(255,255,255,0)');
+        gr.addColorStop(0.16, 'rgba(255,255,255,0.32)');
+        gr.addColorStop(0.24, 'rgba(255,255,255,0.05)');
+        gr.addColorStop(0.55, 'rgba(255,255,255,0.12)');
+        gr.addColorStop(0.7, 'rgba(255,255,255,0)');
+        g.fillStyle = gr;
+        g.fillRect(ax, ay, aw, ah);
+      }
+      // two diagonal window reflections slanting across each long rail
+      g.fillStyle = 'rgba(255,255,255,0.08)';
+      for (const yy of [y0, y0 + h - band])
+        for (const f of [0.18, 0.62]) {
+          const xx = x0 + w * f;
+          g.beginPath();
+          g.moveTo(xx, yy);
+          g.lineTo(xx + 26, yy);
+          g.lineTo(xx + 14, yy + band);
+          g.lineTo(xx - 12, yy + band);
+          g.fill();
+        }
+      break;
+    }
+    case 'mosaic': {
+      // tesserae: rows of small square tiles in tints of the rail with metal-coloured accents, set in pale grout
+      const ts = 4.2;
+      for (const [ax, ay, aw, ah] of [[x0, y0, w, band], [x0, y0 + h - band, w, band], [x0, y0 + band, band, h - 2 * band], [x0 + w - band, y0 + band, band, h - 2 * band]] as [number, number, number, number][])
+        for (let yy = ay; yy < ay + ah - 0.5; yy += ts)
+          for (let xx = ax; xx < ax + aw - 0.5; xx += ts) {
+            const k = r();
+            g.fillStyle = k < 0.12 ? metal : k < 0.5 ? `rgba(255,255,255,${(0.06 + r() * 0.14).toFixed(3)})` : `rgba(0,0,0,${(0.05 + r() * 0.2).toFixed(3)})`;
+            g.globalAlpha = k < 0.12 ? 0.75 : 1;
+            g.fillRect(xx + 0.5, yy + 0.5, ts - 1, ts - 1);
+            g.globalAlpha = 1;
+          }
+      g.strokeStyle = 'rgba(240,232,214,0.35)';
+      g.lineWidth = 0.5;
+      for (let xx = x0; xx < x0 + w; xx += ts) {
+        seg(xx, y0, xx, y0 + band);
+        seg(xx, y0 + h - band, xx, y0 + h);
+      }
+      for (let yy = y0; yy < y0 + h; yy += ts) {
+        seg(x0, yy, x0 + band, yy);
+        seg(x0 + w - band, yy, x0 + w, yy);
+      }
+      break;
+    }
+    case 'racing': {
+      // twin racing stripes in the metal colour down the middle of every rail, with a chequer flag at each corner
+      const m = band * 0.5;
+      for (const [off, lw] of [[-2.6, 2.4], [2.6, 2.4]] as [number, number][]) {
+        g.strokeStyle = metal;
+        g.lineWidth = lw;
+        g.strokeRect(x0 + m + off, y0 + m + off, w - 2 * (m + off), h - 2 * (m + off));
+      }
+      g.strokeStyle = 'rgba(0,0,0,0.5)';
+      g.lineWidth = 0.6;
+      for (const off of [-4, -1.2, 1.2, 4]) g.strokeRect(x0 + m + off, y0 + m + off, w - 2 * (m + off), h - 2 * (m + off));
+      const q = 2.6;
+      for (const [cx, cy] of [[x0 + m, y0 + m], [x0 + w - m, y0 + m], [x0 + m, y0 + h - m], [x0 + w - m, y0 + h - m]])
+        for (let j = -2; j < 2; j++)
+          for (let i = -2; i < 2; i++) {
+            g.fillStyle = (i + j) & 1 ? 'rgba(10,10,12,0.9)' : 'rgba(250,250,245,0.92)';
+            g.fillRect(cx + i * q, cy + j * q, q, q);
+          }
+      break;
+    }
   }
 }
 

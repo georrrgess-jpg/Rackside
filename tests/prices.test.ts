@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { ITEMS } from '../src/game/data';
-import { raiseAll, LEGACY_PRICE, PRICE_EXEMPT, STARTER_CAP, STARTER_LEGACY_MAX, TIER_EDGE, CUE_EDGE, raiseFactor, raisePrice, tierOfPrice } from '../src/game/prices';
+import { raiseAll, LEGACY_PRICE, PRICE_EXEMPT, PRICE_FINAL, STARTER_CAP, STARTER_LEGACY_MAX, TIER_EDGE, CUE_EDGE, raiseFactor, raisePrice, tierOfPrice } from '../src/game/prices';
 
 const coin = ITEMS.filter((i) => i.price > 0);
-const raised = coin.filter((i) => !PRICE_EXEMPT(i.id));
+// the V20 shop catalog is authored on the final scale (PRICE_FINAL) and is never raised
+const raised = coin.filter((i) => !PRICE_EXEMPT(i.id) && !PRICE_FINAL(i.id));
 
 describe('V17 price scale: the function', () => {
   it('raises every coin price, by more at higher tiers, in round numbers', () => {

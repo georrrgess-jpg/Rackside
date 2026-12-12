@@ -7,7 +7,7 @@
  *
  * Economy (per the V12 runbook: keep payouts modest). Ranked racks themselves pay exactly what every
  * rack pays (125/60 win, 75/40 loss). On top of that, V12 adds:
- *   - one-time ladder steps (divisions and rank-ups): 555 coins and 335 XP over the whole ladder;
+ *   - one-time ladder steps (divisions and rank-ups): 555 coins and 335 XP over the whole ladder (V20: 1,680 / 890);
  *   - a Season Track (20 tiers): 905 coins and 525 XP per season, plus a duplicate fallback of
  *     50/80/120 coins when a cosmetic tier holds an item the player already owns (380 coins at most);
  *   - streak and Clutch coin bonuses: a hard cap of 300 coins per season.
@@ -18,6 +18,7 @@
  */
 import type { Item } from './data';
 import { RANKS, divisionMin, type RankId } from './rating';
+import { V20_STEP_ITEMS } from './chapters-v20-ranked';
 
 // ---------------------------------------------------------------- items
 type C = Record<string, string>;
@@ -78,21 +79,27 @@ export interface StepDef {
   xp: number;
   items: string[];
 }
-/** [rank, rank-up coins, xp, items] and [division II coins, xp, items], [division I ...]; chalk has no rank-up (it is the start) */
+/**
+ * [rank, rank-up coins, xp, items] and [division II coins, xp, items], [division I ...]; chalk has no rank-up (it is the start).
+ * V20: every step pays more (555 coins / 335 XP over the ladder -> 1,680 / 890) and carries a piece of the rank's
+ * exclusive set (chapters-v20-ranked RANK_SETS), so every division and rank-up pays coins, XP and a cosmetic.
+ */
 const STEP_TABLE: Record<RankId, { up?: [number, number, string[]]; d2: [number, number, string[]]; d1: [number, number, string[]] }> = {
-  chalk: { d2: [15, 10, []], d1: [15, 10, ['v12-emblem-dust-mark']] },
-  hustler: { up: [50, 30, ['v12-felt-pewter-baize']], d2: [20, 12, []], d1: [20, 12, []] },
-  shark: { up: [75, 45, ['v12-balls-shark-fin']], d2: [25, 15, []], d1: [25, 15, []] },
-  phantom: { up: [100, 60, ['v12-cue-phantom-lace']], d2: [30, 18, []], d1: [30, 18, ['v12-emblem-peak-seal']] },
-  legend: { up: [150, 90, ['v12-frame-legend-gilt']], d2: [0, 0, []], d1: [0, 0, []] },
+  chalk: { d2: [40, 25, []], d1: [40, 25, ['v12-emblem-dust-mark']] },
+  hustler: { up: [150, 80, ['v12-felt-pewter-baize']], d2: [60, 35, []], d1: [60, 35, []] },
+  shark: { up: [220, 110, ['v12-balls-shark-fin']], d2: [80, 45, []], d1: [80, 45, []] },
+  phantom: { up: [300, 150, ['v12-cue-phantom-lace']], d2: [100, 60, []], d1: [100, 60, ['v12-emblem-peak-seal']] },
+  legend: { up: [450, 220, ['v12-frame-legend-gilt']], d2: [0, 0, []], d1: [0, 0, []] },
 };
+/** a step's items: the V12 piece(s) then the V20 set pieces it pays */
+const withSet = (key: string, items: string[]): string[] => [...items, ...(V20_STEP_ITEMS[key] ?? [])];
 export const STEPS: StepDef[] = RANKS.flatMap((r) => {
   const t = STEP_TABLE[r.id];
   const out: StepDef[] = [];
-  if (t.up) out.push({ key: `rk:${r.id}`, rank: r.id, div: 0, rating: r.min, label: `${r.name}`, coins: t.up[0], xp: t.up[1], items: t.up[2] });
+  if (t.up) out.push({ key: `rk:${r.id}`, rank: r.id, div: 0, rating: r.min, label: `${r.name}`, coins: t.up[0], xp: t.up[1], items: withSet(`rk:${r.id}`, t.up[2]) });
   if (r.max !== null) {
-    out.push({ key: `dv:${r.id}:2`, rank: r.id, div: 2, rating: divisionMin(r, 2), label: `${r.name} II`, coins: t.d2[0], xp: t.d2[1], items: t.d2[2] });
-    out.push({ key: `dv:${r.id}:1`, rank: r.id, div: 1, rating: divisionMin(r, 1), label: `${r.name} I`, coins: t.d1[0], xp: t.d1[1], items: t.d1[2] });
+    out.push({ key: `dv:${r.id}:2`, rank: r.id, div: 2, rating: divisionMin(r, 2), label: `${r.name} II`, coins: t.d2[0], xp: t.d2[1], items: withSet(`dv:${r.id}:2`, t.d2[2]) });
+    out.push({ key: `dv:${r.id}:1`, rank: r.id, div: 1, rating: divisionMin(r, 1), label: `${r.name} I`, coins: t.d1[0], xp: t.d1[1], items: withSet(`dv:${r.id}:1`, t.d1[2]) });
   }
   return out;
 });
