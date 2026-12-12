@@ -724,3 +724,7 @@ p.rk-s-cache svg { width: 18px; height: 18px; flex: none; color: var(--sc); }
 .reduced .rk-hero-emb .rk-svg, .reduced .rk-hero-rays, .reduced .rk-cache-ic .rk-chest, .reduced .rk-cache .rk-chest, .reduced .rk-cache-rays, .rk-cache.still *, .rk-rev.still .rk-rv-set, .rk-rev.still .rk-stage::after { animation: none !important; }
 
 .rk-s-stats .rk-pill.claim { min-height: 44px; }
+/* V20.1: the gold star glyph reads as dark ink on gold primary buttons; the reward list always scrolls clear of Continue */
+.screen.ranked .btn-primary svg path[fill="#ffc45f"], [data-sheet^="rk-"] .btn-primary svg path[fill="#ffc45f"], .rk-res .btn-primary svg path[fill="#ffc45f"], .rk-sres .btn svg path[fill="#ffc45f"] { fill: currentColor; }
+.rk-rv-body { padding-bottom: 14px; scroll-padding-bottom: 14px; }
+.rk-rv-list > li:last-child { scroll-margin-bottom: 14px; }
