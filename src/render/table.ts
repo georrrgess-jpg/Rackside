@@ -74,7 +74,7 @@ export const V17_WEAVES = ['seigaiha', 'honeycomb', 'meander', 'sashiko', 'bambo
 /** the V13 weaves: brocade (damask medallions), scallop (overlapping arcs), seersucker (puckered stripes), trellis (woven slats) */
 export const V13_WEAVES = ['brocade', 'scallop', 'seersucker', 'trellis'] as const;
 /** V12 tile sizes (px); the rest keep the V10 rule below */
-const V12_TILE: Record<string, number> = { check: 32, pinstripe: 32, cord: 32, houndstooth: 32, argyle: 32, basket: 32, chevron: 32, tartan: 96, quilt: 48, denim: 32, velour: 64, moire: 128, brocade: 64, scallop: 32, seersucker: 32, trellis: 48, seigaiha: 32, honeycomb: 84, meander: 24, sashiko: 32, bamboo: 32, shippo: 32, decofan: 32, bargello: 32, starfield: 96, ripstop: 24, waffle: 16 };
+const V12_TILE: Record<string, number> = { check: 32, pinstripe: 32, cord: 32, houndstooth: 32, argyle: 32, basket: 32, chevron: 32, tartan: 96, quilt: 48, denim: 32, velour: 64, moire: 128, brocade: 64, scallop: 32, seersucker: 32, trellis: 48, seigaiha: 32, honeycomb: 84, meander: 24, sashiko: 32, bamboo: 32, shippo: 32, decofan: 32, bargello: 32, starfield: 64, ripstop: 24, waffle: 16 };
 /** V12 and V13 motifs are drawn at 2 texels per device pixel step so the pattern reads on a phone (older weaves stay 1:1) */
 const MOTIF_ZOOM = 2;
 /** tartan bands along one axis: a wide dark band, a hair line, a mid band, a second hair line */
@@ -348,12 +348,12 @@ export function weaveTile(weave: string): HTMLCanvasElement | null {
         case 'starfield': {
           // a sparse star print: a few four-point sparkles and pin dots scattered over the cloth, nothing else
           v = 0;
-          const S: [number, number, number][] = [[12, 18, 3], [58, 9, 2], [80, 44, 3], [30, 60, 2], [70, 78, 2], [8, 86, 1], [44, 34, 1], [88, 14, 1], [22, 40, 1], [52, 62, 1], [64, 26, 1], [36, 90, 1], [90, 66, 1]];
+          const S: [number, number, number][] = [[8, 12, 3], [39, 6, 2], [53, 29, 3], [20, 40, 2], [47, 52, 2], [5, 57, 1], [29, 23, 1], [59, 9, 1], [15, 27, 1], [35, 41, 1], [43, 17, 1], [24, 60, 1], [60, 44, 1]];
           for (const [sx, sy, sz] of S) {
-            const ddx = Math.min(Math.abs(x - sx), 96 - Math.abs(x - sx));
-            const ddy = Math.min(Math.abs(y - sy), 96 - Math.abs(y - sy));
+            const ddx = Math.min(Math.abs(x - sx), 64 - Math.abs(x - sx));
+            const ddy = Math.min(Math.abs(y - sy), 64 - Math.abs(y - sy));
             if (sz === 1) {
-              if (ddx + ddy < 1) v = 0.9;
+              if (ddx + ddy <= 1) v = ddx + ddy ? 0.55 : 0.95;
             } else if ((ddx === 0 && ddy <= sz + 1) || (ddy === 0 && ddx <= sz + 1) || (ddx <= 1 && ddy <= 1 && sz === 3)) v = ddx + ddy <= 1 ? 1 : 0.7;
           }
           break;
