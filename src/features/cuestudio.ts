@@ -294,14 +294,25 @@ const PART_TABS: Partial<Record<TabId, { k: PartKey; title?: string }[]>> = {
 };
 const OPTS: Record<PartKey, readonly (string | number)[]> = { mat: MATS, pattern: PATTERNS, grip: GRIPS, points: POINTS, sleeve: SLEEVES, trim: TRIMS, joint: JOINTS, shaft: SHAFTS };
 const PREVIEW: Record<PartKey, [number, number]> = {
-  mat: [0.262, 0.476],
+  mat: [0.272, 0.445],
   pattern: [0.262, 0.476],
   grip: [0.1, 0.27],
   points: [0.262, 0.494],
   sleeve: [0.0, 0.13],
   trim: [0.0, 0.13],
   joint: [0.44, 0.53],
-  shaft: [0.44, 0.7],
+  shaft: [0.455, 0.64],
+};
+/** natural colouring per butt material and wrap, for the chip previews (unknown ones use the design's colour) */
+const MAT_TONE: Record<string, string> = {
+  maple: '#d9b47a', ash: '#e6d2a8', walnut: '#6a3f22', ebony: '#16131a', lacquer: '#9a1f2e', birch: '#ead9b4', cedar: '#a8552e', teak: '#9a6232',
+  metal: '#8d96a4', stone: '#b9b4ad', glass: '#5fa8b8', burl: '#7a4424', zebra: '#c9a878', koa: '#a5652e', carbon: '#26282e', flame: '#b5652a',
+  rosewood: '#5a1f1a', opal: '#cfd8e8', amber: '#d8892a', lapis: '#23408a', snakewood: '#8a3a1e', obsidian: '#100d16', malachite: '#1f7a52',
+  damascus: '#6d7078', birdseye: '#e3c58e', meteorite: '#4a4a52',
+};
+const GRIP_TONE: Record<string, string> = {
+  nylon: '#3a3648', linen: '#d9ccb0', leather: '#6a3a20', woven: '#4a5060', rope: '#b89a6a', velvet: '#6a1f44', stacked: '#7a4a28', cork: '#b8875a',
+  braid: '#3e2e66', gator: '#3a6a34', python: '#9a8a62', ribbed: '#4a4258', shagreen: '#4d7a70', rattan: '#c9a66b', quilted: '#4a3874',
 };
 /** the swatch colours a part tab offers beside its parts */
 const TAB_ROLES: Partial<Record<TabId, ColorRole[]>> = { mat: ['butt'], pattern: ['accent', 'accent2'], grip: ['wrap'], points: ['accent', 'accent2'], shaft: ['shaft'], tip: ['ferrule', 'tip'] };
@@ -450,8 +461,12 @@ function fillArt(app: PluginHost, root: ParentNode): void {
     const raw = el.dataset.v ?? '';
     const v = k === 'points' ? (Number(raw) as 0 | 4 | 6) : raw;
     const dv = { ...d, [k]: v } as CueDesign;
-    // a material reads on the forearm: show it under thin rings rather than the current inlay
-    if (k === 'mat') Object.assign(dv, { pattern: 'rings', points: 0 });
+    // each chip shows what makes its part distinct: a material in its own natural colour with its grain,
+    // a wrap in its own natural colour, the rest on the current design
+    if (k === 'mat') Object.assign(dv, { pattern: 'grain', points: 0, colors: { ...d.colors, butt: MAT_TONE[String(v)] ?? d.colors.butt } });
+    if (k === 'grip') dv.colors = { ...d.colors, wrap: GRIP_TONE[String(v)] ?? d.colors.wrap };
+    // a stained shaft chip shows a stain even while the design's shaft colour is natural maple
+    if (k === 'shaft' && v === 'stained' && d.shaft !== 'stained') dv.colors = { ...d.colors, shaft: '#8a5a32' };
     queueArt(el, dv, crop(PREVIEW[k], k === 'joint'));
   });
   const st = storeOf(app.data);
