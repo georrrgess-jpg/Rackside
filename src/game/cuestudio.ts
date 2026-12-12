@@ -55,6 +55,10 @@ export interface StudioStore {
   cur: number;
   /** the unsaved work in progress */
   draft: CueDesign | null;
+  /** V21: the guided first build was finished or skipped (optional in older saves) */
+  guided?: boolean;
+  /** V21: unlocked part count when the studio was last opened (-1 = never counted); drives "new parts" */
+  known?: number;
 }
 
 // ---------------------------------------------------------------- part catalogs
@@ -189,7 +193,7 @@ export function repairDesign(raw: unknown, n = 1): CueDesign | null {
   };
 }
 export function newStore(): StudioStore {
-  return { v: 1, slots: FREE_SLOTS, designs: [null, null, null], forges: 0, seen: false, cur: 0, draft: null };
+  return { v: 1, slots: FREE_SLOTS, designs: [null, null, null], forges: 0, seen: false, cur: 0, draft: null, guided: false, known: -1 };
 }
 /** repair the stored studio (anything malformed falls back; never throws) */
 export function readStore(raw: unknown): StudioStore {
@@ -207,6 +211,10 @@ export function readStore(raw: unknown): StudioStore {
   const c = Number(o.cur);
   s.cur = Number.isFinite(c) ? Math.max(0, Math.min(s.slots - 1, Math.floor(c))) : 0;
   s.draft = repairDesign(o.draft, s.cur + 1);
+  // V21 fields (absent in V20 saves): a player who already forged never gets the guided build pushed at them
+  s.guided = o.guided === true || s.forges > 0;
+  const k = Number(o.known);
+  s.known = Number.isFinite(k) && k >= 0 ? Math.min(1e4, Math.floor(k)) : -1;
   return s;
 }
 
@@ -502,4 +510,104 @@ export function inspire(c: UnlockCtx, rnd: () => number = Math.random, name?: st
     colors: { butt: th[0], wrap: th[1], accent: th[2], accent2: th[3], shaft: shaft === 'stained' ? '#5a3420' : '#e9c98f', ferrule: '#f4efe4', tip: '#3f78c8' },
   };
   return d;
+}
+
+// ---------------------------------------------------------------- V21: presets, colour schemes, slot actions
+export interface Preset {
+  id: string;
+  name: string;
+  tag: string;
+  d: Omit<CueDesign, 'name'>;
+}
+const C = (butt: string, wrap: string, accent: string, accent2: string, shaft: string, ferrule: string, tip: string): Record<ColorRole, string> => ({ butt, wrap, accent, accent2, shaft, ferrule, tip });
+/** style starting points: most use only free parts; Royal and Stealth each carry one collected part (the lock flow) */
+export const PRESETS: Preset[] = [
+  { id: 'classic', name: 'Classic', tag: 'Walnut, pearl points', d: { mat: 'walnut', pattern: 'classic', grip: 'linen', shaft: 'maple', points: 4, joint: 'steel', sleeve: 'plain', trim: 'pearl', colors: C('#3a2214', '#171127', '#ffc45f', '#fff1b8', '#e9c98f', '#f4efe4', '#3f78c8') } },
+  { id: 'neon', name: 'Neon', tag: 'Night-club glow', d: { mat: 'ebony', pattern: 'chevron', grip: 'nylon', shaft: 'maple', points: 4, joint: 'black', sleeve: 'plain', trim: 'pearl', colors: C('#1c1430', '#0c0818', '#49e4d2', '#ff8ac2', '#e9c98f', '#ffffff', '#b68cff') } },
+  { id: 'royal', name: 'Royal', tag: 'Plum and gold crowns', d: { mat: 'ebony', pattern: 'crown', grip: 'leather', shaft: 'maple', points: 4, joint: 'brass', sleeve: 'plain', trim: 'pearl', colors: C('#4f3b72', '#171127', '#ffd76a', '#fff1b8', '#e9c98f', '#f4efe4', '#b68cff') } },
+  { id: 'stealth', name: 'Stealth', tag: 'Black on black, carbon', d: { mat: 'ebony', pattern: 'stripe', grip: 'nylon', shaft: 'carbon', points: 0, joint: 'black', sleeve: 'plain', trim: 'plain', colors: C('#14121c', '#0c0818', '#ffffff', '#c9c3d6', '#e9c98f', '#2d2a3a', '#14121c') } },
+  { id: 'ember', name: 'Ember', tag: 'Oxblood and fire', d: { mat: 'lacquer', pattern: 'chevron', grip: 'leather', shaft: 'maple', points: 4, joint: 'black', sleeve: 'plain', trim: 'pearl', colors: C('#2a0d12', '#120406', '#ff5a2a', '#ffc45f', '#e9c98f', '#14121c', '#ff5a2a') } },
+  { id: 'ocean', name: 'Ocean', tag: 'Cobalt and ice bands', d: { mat: 'ash', pattern: 'bands', grip: 'linen', shaft: 'maple', points: 4, joint: 'steel', sleeve: 'plain', trim: 'pearl', colors: C('#1f4f8a', '#081220', '#9fd0ff', '#ffffff', '#e9c98f', '#ffffff', '#49e4d2') } },
+  { id: 'tuxedo', name: 'Tuxedo', tag: 'Ivory with ebony rings', d: { mat: 'maple', pattern: 'rings', grip: 'leather', shaft: 'maple', points: 4, joint: 'black', sleeve: 'plain', trim: 'pearl', colors: C('#f2f0ea', '#0c0818', '#14121c', '#7a1f2b', '#f4e4bc', '#14121c', '#2a5fa8') } },
+  { id: 'garden', name: 'Garden', tag: 'Forest green, brass', d: { mat: 'walnut', pattern: 'dots', grip: 'linen', shaft: 'maple', points: 0, joint: 'brass', sleeve: 'plain', trim: 'pearl', colors: C('#2f5a2a', '#173a1f', '#ffd76a', '#fff1b8', '#e9c98f', '#f4efe4', '#5fd16b') } },
+  { id: 'sunset', name: 'Sunset', tag: 'Magenta, sun and teal', d: { mat: 'ash', pattern: 'stripe', grip: 'nylon', shaft: 'maple', points: 4, joint: 'steel', sleeve: 'plain', trim: 'pearl', colors: C('#c2457a', '#2e214b', '#ffc45f', '#49e4d2', '#f0d9a8', '#ffffff', '#ff8ac2') } },
+];
+export const presetOf = (id: string): Preset | undefined => PRESETS.find((p) => p.id === id);
+/** a preset applied over a design (the name is kept) */
+export function applyPreset(d: CueDesign, p: Preset): CueDesign {
+  return { ...p.d, colors: { ...p.d.colors }, name: d.name };
+}
+export interface Scheme {
+  id: string;
+  name: string;
+  c: Record<ColorRole, string>;
+}
+/** "Palettes": harmonised colour schemes that set every colour role at once (all from the role swatch lists) */
+export const SCHEMES: Scheme[] = [
+  { id: 'tournament', name: 'Tournament', c: C('#3a2214', '#171127', '#ffc45f', '#fff1b8', '#e9c98f', '#f4efe4', '#3f78c8') },
+  { id: 'midnight', name: 'Midnight gold', c: C('#1c1430', '#0c0818', '#ffd76a', '#fff1b8', '#e9c98f', '#14121c', '#ffc45f') },
+  { id: 'neon', name: 'Neon night', c: C('#1c1430', '#171127', '#49e4d2', '#ff8ac2', '#e9c98f', '#ffffff', '#b68cff') },
+  { id: 'crimson', name: 'Crimson', c: C('#7a1f2b', '#120406', '#ffd76a', '#ffffff', '#e9c98f', '#f4efe4', '#ff5a2a') },
+  { id: 'arctic', name: 'Arctic', c: C('#0d1f33', '#081220', '#9fd0ff', '#ffffff', '#f4e4bc', '#ffffff', '#2a5fa8') },
+  { id: 'emerald', name: 'Emerald', c: C('#2f5a2a', '#173a1f', '#ffd76a', '#fff1b8', '#f0d9a8', '#f4e4bc', '#5fd16b') },
+  { id: 'sunset', name: 'Sunset', c: C('#c2457a', '#2e214b', '#ffc45f', '#49e4d2', '#f0d9a8', '#ffffff', '#ff8ac2') },
+  { id: 'tuxedo', name: 'Tuxedo', c: C('#f2f0ea', '#0c0818', '#14121c', '#7a1f2b', '#f4e4bc', '#14121c', '#14121c') },
+  { id: 'velvet', name: 'Velvet', c: C('#4f3b72', '#2e214b', '#b68cff', '#fff1b8', '#e9c98f', '#f4efe4', '#b68cff') },
+  { id: 'copper', name: 'Copper', c: C('#c2662a', '#2a1810', '#fff1b8', '#14121c', '#d9b47a', '#f4efe4', '#8a5a32') },
+];
+export function applyScheme(d: CueDesign, sc: Scheme): CueDesign {
+  return { ...d, colors: { ...sc.c } };
+}
+/** every part value and swatch that is open now (the studio compares it with store.known for "new parts") */
+export function unlockedCount(c: UnlockCtx): number {
+  let n = 0;
+  for (const p of PARTS) for (const v of PART_OPTIONS[p]) if (partLock(c, p, v).open) n++;
+  for (const m of METALLICS) if (swatchLock(c, m).open) n++;
+  return n;
+}
+/** parts opened since the studio was last visited (0 when it was never counted) */
+export function newParts(s: SaveData): number {
+  const st = storeOf(s);
+  if (st.known === undefined || st.known < 0) return 0;
+  return Math.max(0, unlockedCount(unlockCtx(s)) - st.known);
+}
+/** clear a design slot: the design, its owned item and (when equipped) the equipped cue, which falls back to the default */
+export function deleteDesign(s: SaveData, slot: number, fallbackCue: string): boolean {
+  const st = storeOf(s);
+  if (slot < 0 || slot >= st.slots || !st.designs[slot]) return false;
+  st.designs[slot] = null;
+  if (st.cur === slot) st.draft = null;
+  writeStore(s, st);
+  const id = customId(slot);
+  s.owned = s.owned.filter((x) => x !== id);
+  if (s.equipped.cue === id) s.equipped.cue = fallbackCue;
+  return true;
+}
+/** copy a forged design into the first empty slot as an unforged draft ("<name> II"); -1 when no slot is free */
+export function duplicateDesign(s: SaveData, from: number): number {
+  const st = storeOf(s);
+  const d = st.designs[from];
+  const to = st.designs.findIndex((x) => !x);
+  if (!d || to < 0) return -1;
+  st.cur = to;
+  st.draft = { ...d, colors: { ...d.colors }, name: cleanName(`${d.name.slice(0, NAME_MAX - 3)} II`, `My cue ${to + 1}`) };
+  writeStore(s, st);
+  return to;
+}
+// ---------------------------------------------------------------- V21: the turntable roll
+/** fraction of the roll period [0, 1): 0 at the hero angle; the drawn face spans half a turn */
+export function rollFrac(roll: number, hero: number): number {
+  const f = (roll - hero) / Math.PI;
+  return f - Math.floor(f);
+}
+/** the nearest hero angle (snap target) */
+export function heroSnap(roll: number, hero: number): number {
+  return hero + Math.round((roll - hero) / Math.PI) * Math.PI;
+}
+/**
+ * The shear that scrolls the butt's surface by `frac` of its circumference on a tapered butt whose half thickness is
+ * a + b * x: y' = y + 2 * frac * (a + b * x). Two copies (frac and frac - 1) tile the face with no seam at any x.
+ */
+export function rollMatrix(frac: number, a: number, b: number): [number, number, number, number, number, number] {
+  return [1, 2 * frac * b, 0, 1, 0, 2 * frac * a];
 }

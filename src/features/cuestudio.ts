@@ -11,7 +11,8 @@
 import { registerScreen, registerAction, registerSlot, registerHook, type PluginHost } from '../ui/plugins';
 import { icon } from '../ui/icons';
 import { esc, screenHeader, lockerTile } from '../ui/screens';
-import { item } from '../game/data';
+import { cueSvg } from '../ui/cue';
+import { item, DEFAULT_EQUIPPED } from '../game/data';
 import { cueMarkup, cueTier, cueBuildOf, CUE_SECTIONS } from '../render/cuemodel';
 import { sfx } from '../audio/engine';
 import {
@@ -28,6 +29,17 @@ import {
   SLEEVES,
   TRIMS,
   NAME_MAX,
+  PRESETS,
+  SCHEMES,
+  applyPreset,
+  applyScheme,
+  deleteDesign,
+  duplicateDesign,
+  heroSnap,
+  rollFrac,
+  rollMatrix,
+  unlockedCount,
+  newParts,
   buySlot,
   cleanName,
   customId,
@@ -46,6 +58,8 @@ import {
   storeOf,
   suggestName,
   swatchLock,
+  isCustomId,
+  presetOf,
   syncStudioItems,
   unlockCtx,
   writeStore,
@@ -93,8 +107,20 @@ function band(s: number, w: number): string {
   return `M${a.join('L')}L${b.join('L')}Z`;
 }
 
+/** the turntable: the butt (cap to joint) is a straight taper, half thickness RA + RB * x */
+const RA = G.buttHalf;
+const RB = ((G.tipHalf - G.buttHalf) * 0.35) / (F.joint * G.len);
+/** the roll angle the cue rests at (its designed face toward the viewer) */
+const HERO = 0.9;
+function rollClip(): string {
+  const x0 = F.cap * G.len;
+  const x1 = F.joint * G.len;
+  return `M${r2(x0)} ${r2(CY - half(x0))}L${r2(x1)} ${r2(CY - half(x1))}L${r2(x1)} ${r2(CY + half(x1))}L${r2(x0)} ${r2(CY + half(x0))}Z`;
+}
+const ROLL_CLIP = rollClip();
+
 // ---------------------------------------------------------------- tabs and regions
-type TabId = 'mat' | 'pattern' | 'grip' | 'points' | 'sleeve' | 'joint' | 'shaft' | 'tip' | 'colors' | 'name';
+type TabId = 'style' | 'mat' | 'pattern' | 'grip' | 'points' | 'sleeve' | 'joint' | 'shaft' | 'tip' | 'colors' | 'name';
 interface Tab {
   id: TabId;
   name: string;
@@ -102,6 +128,7 @@ interface Tab {
   r: [number, number];
 }
 const TABS: Tab[] = [
+  { id: 'style', name: 'Style', r: [0, 1] },
   { id: 'mat', name: 'Butt', r: [0, 0.49] },
   { id: 'pattern', name: 'Inlay', r: [0.255, 0.5] },
   { id: 'grip', name: 'Wrap', r: [0.09, 0.285] },
@@ -153,7 +180,7 @@ function crop(r: [number, number], tight = false): string {
 
 // ---------------------------------------------------------------- session state
 const ui = {
-  tab: 'mat' as TabId,
+  tab: 'style' as TabId,
   role: 'butt' as ColorRole,
   draft: null as CueDesign | null,
   undo: [] as CueDesign[],
@@ -167,6 +194,16 @@ const ui = {
   lock: null as null | { text: string; via?: string },
   slotConfirm: false,
   hinted: false,
+  /** roll velocity (rad/s) while the cue spins on after a flick */
+  rollV: 0,
+  /** guided first build: the step shown (-1 = off) */
+  guide: -1,
+  /** the cue rack (gallery) is open, and the slot picked in it */
+  gallery: false,
+  galSel: 0,
+  galConfirm: false,
+  /** a slot tapped while the current design has unsaved changes (the next tap on it leaves them) */
+  slotLeave: -1,
 };
 let ctxMemo: { s: unknown; xp: number; n: number; c: UnlockCtx } | null = null;
 function ctxOf(app: PluginHost): UnlockCtx {
@@ -195,26 +232,36 @@ function keepDraft(app: PluginHost): void {
 }
 
 // ---------------------------------------------------------------- SVG
-const markCache = new Map<string, string>();
 function sig(d: CueDesign): string {
   return JSON.stringify([d.mat, d.pattern, d.grip, d.shaft, d.points, d.joint, d.sleeve, d.trim, d.colors]);
 }
 let uidN = 0;
-/** the cue body for a design (cached by look; each cached body has its own gradient ids) */
-function body(d: CueDesign): string {
+type Mark = { body: string; unlit: string; light: string };
+const splitCache = new Map<string, Mark>();
+/** the cue markup for a design (cached by look; each cached body has its own gradient ids) */
+function mark(d: CueDesign): Mark {
   const k = sig(d);
-  let m = markCache.get(k);
+  let m = splitCache.get(k);
   if (m) return m;
   const it = designItem(d, 0);
   const c = d.colors;
-  m = cueMarkup({ butt: c.butt, wrap: c.wrap, shaft: c.shaft, accent: c.accent, accent2: c.accent2, ferrule: c.ferrule, tip: c.tip }, it.pattern, G, `cs${(uidN++).toString(36)}`, cueTier(it), cueBuildOf(it)).body;
-  markCache.set(k, m);
-  if (markCache.size > 60) markCache.delete(markCache.keys().next().value as string);
+  const r = cueMarkup({ butt: c.butt, wrap: c.wrap, shaft: c.shaft, accent: c.accent, accent2: c.accent2, ferrule: c.ferrule, tip: c.tip }, it.pattern, G, `cs${(uidN++).toString(36)}`, cueTier(it), cueBuildOf(it));
+  m = { body: r.body, unlit: r.unlit, light: r.light };
+  splitCache.set(k, m);
+  if (splitCache.size > 60) splitCache.delete(splitCache.keys().next().value as string);
   return m;
 }
+const body = (d: CueDesign): string => mark(d).body;
 const JX = F.joint * G.len;
+/**
+ * One version of the hero cue: the unlit body (butt and shaft halves, for the assembly intro), the roll band (two
+ * sheared copies of the butt that scroll around its circumference; hidden at the hero angle, so idle costs nothing)
+ * and the fixed light on top (shading, highlights, outline).
+ */
+const UNSHIFT = `matrix(1 ${r2(-2 * RB * 1e4) / 1e4} 0 1 0 ${-2 * RA})`;
 function version(d: CueDesign, n: number): string {
-  return `<g class="cs-ver"><defs><g id="csv${n}">${body(d)}</g></defs><use href="#csv${n}" class="cs-b" clip-path="url(#csClB)"/><use href="#csv${n}" class="cs-s" clip-path="url(#csClS)"/></g>`;
+  const m = mark(d);
+  return `<g class="cs-ver" id="csg${n}" data-n="${n}"><defs><g id="csv${n}">${m.unlit}</g><g id="csl${n}">${m.light}</g></defs><use href="#csv${n}" class="cs-b" clip-path="url(#csClB)"/><use href="#csv${n}" class="cs-s" clip-path="url(#csClS)"/><g class="cs-rb" clip-path="url(#csRoll)" style="display:none"><g class="cs-rt"><use href="#csv${n}"/><use href="#csv${n}" transform="${UNSHIFT}"/></g></g><use href="#csl${n}" class="cs-b" clip-path="url(#csClB)"/><use href="#csl${n}" class="cs-s" clip-path="url(#csClS)"/></g>`;
 }
 let verN = 0;
 function heroSvg(d: CueDesign): string {
@@ -224,21 +271,28 @@ function heroSvg(d: CueDesign): string {
       <clipPath id="csClB"><rect x="-2" y="-4" width="${r2(JX + 0.25)}" height="${H + 8}"/></clipPath>
       <clipPath id="csClS"><rect x="${r2(JX - 0.25)}" y="-4" width="${r2(G.len - JX + 4)}" height="${H + 8}"/></clipPath>
       <linearGradient id="csSwG" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <clipPath id="csRoll"><path d="${ROLL_CLIP}"/></clipPath>
+      <clipPath id="csReg"><rect class="cs-reg" x="0" y="-40" width="0" height="${H + 80}"/></clipPath>
+      <clipPath id="csHole"><rect class="cs-h0" x="-4" y="-40" width="0" height="${H + 80}"/><rect class="cs-h1" x="0" y="-40" width="0" height="${H + 80}"/></clipPath>
     </defs>
     <g class="cs-vers">${version(d, verN++)}</g>
+    <g class="cs-swap"></g>
     <g clip-path="url(#csSil)" class="cs-light">
       <path class="cs-shade" d="${band(0.78, 0.5)}"/>
       <path class="cs-spec" d="${band(-0.45, 0.22)}"/>
       <rect class="cs-pulse" x="0" y="0" width="0" height="${H}"/>
       <rect class="cs-sweep" x="-90" y="-6" width="90" height="${H + 12}" fill="url(#csSwG)"/>
       <rect class="cs-flash" x="${r2(JX - 3)}" y="0" width="6" height="${H}"/>
+      <rect class="cs-ripple" x="0" y="-2" width="16" height="${H + 4}" fill="url(#csSwG)"/>
     </g>
+    <rect class="cs-focus" x="0" y="${r2(CY - G.buttHalf - 2.2)}" width="0" height="${r2(2 * G.buttHalf + 4.4)}" rx="3"/>
   </svg>`;
 }
 
 // ---------------------------------------------------------------- swatch previews (lazy, cached image URLs)
 const artUrls = new Map<string, string>();
-let artQueue: { el: HTMLElement; d: CueDesign; vb: string; key: string }[] = [];
+type ArtJob = { d: CueDesign; vb: string; key: string; size: string; rot?: boolean };
+let artQueue: (ArtJob & { el: HTMLElement })[] = [];
 let artRaf = 0;
 function pumpArt(): void {
   artRaf = 0;
@@ -248,7 +302,7 @@ function pumpArt(): void {
     if (!j.el.isConnected) continue;
     let u = artUrls.get(j.key);
     if (!u) {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${j.vb}" width="240" height="96" preserveAspectRatio="xMidYMid meet">${body(j.d)}</svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${j.vb}" ${j.size} preserveAspectRatio="xMidYMid meet">${j.rot ? `<g transform="rotate(-90)">${body(j.d)}</g>` : body(j.d)}</svg>`;
       u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
       artUrls.set(j.key, u);
       if (artUrls.size > 400) {
@@ -262,15 +316,16 @@ function pumpArt(): void {
   if (artQueue.length) artRaf = requestAnimationFrame(pumpArt);
 }
 let artIo: IntersectionObserver | null = null;
-const pending = new WeakMap<Element, { d: CueDesign; vb: string; key: string }>();
-function queueArt(el: HTMLElement, d: CueDesign, vb: string): void {
-  const key = `${sig(d)}|${vb}`;
+const pending = new WeakMap<Element, ArtJob>();
+/** a lazily built, cached image of a design (a crop, at a size; `rot` stands the whole cue upright for the rack) */
+function queueArt(el: HTMLElement, d: CueDesign, vb: string, size = 'width="240" height="96"', rot = false): void {
+  const key = `${sig(d)}|${vb}|${size}|${rot ? 1 : 0}`;
   const u = artUrls.get(key);
   if (u) {
     el.innerHTML = `<img src="${u}" alt="" draggable="false">`;
     return;
   }
-  pending.set(el, { d, vb, key });
+  pending.set(el, { d, vb, key, size, rot });
   if (artIo) artIo.observe(el);
   else start(el);
 }
@@ -321,7 +376,7 @@ function chip(c: UnlockCtx, d: CueDesign, k: PartKey, v: string | number): strin
   const lk = partLock(c, k, v);
   const on = d[k] === v;
   const nm = partName(k, v);
-  return `<button class="cs-chip${on ? ' on' : ''}${lk.open ? '' : ' locked'}" data-act="cs-part:${k}:${v}" aria-pressed="${on}" aria-label="${esc(nm)}${lk.open ? '' : `, locked. ${esc(lk.how)}`}"><span class="cs-chip-art" data-k="${k}" data-v="${esc(String(v))}"></span><span class="cs-chip-nm">${esc(nm)}</span>${lk.open ? '' : `<i class="cs-lk" aria-hidden="true">${icon('lock')}</i>`}${on ? `<i class="cs-ok" aria-hidden="true">${icon('check')}</i>` : ''}</button>`;
+  return `<button class="cs-chip${on ? ' on' : ''}${lk.open ? '' : ' locked'}" data-act="cs-part:${k}:${v}" aria-pressed="${on}" aria-label="${esc(nm)}${lk.open ? '' : `, locked. ${esc(lk.how)}`}"><span class="cs-chip-art" data-k="${k}" data-v="${esc(String(v))}"></span><span class="cs-chip-nm" title="${esc(nm)}">${esc(nm)}</span>${lk.open ? '' : `<i class="cs-lk" aria-hidden="true">${icon('lock')}</i>`}${on ? `<i class="cs-ok" aria-hidden="true">${icon('check')}</i>` : ''}</button>`;
 }
 function swatches(c: UnlockCtx, d: CueDesign, role: ColorRole): string {
   const list: Swatch[] = [...PALETTES[role], ...METALLICS];
@@ -345,12 +400,67 @@ function lockBar(): string {
   const via = ui.lock.via ? item(ui.lock.via) : undefined;
   return `<div class="cs-lockbar" role="status">${icon('lock')}<span>${esc(ui.lock.text)}</span>${via ? `<button class="cs-see" data-act="sp-open:${esc(via.id)}">See cue${icon('right')}</button>` : ''}</div>`;
 }
+// ---------------------------------------------------------------- V21: presets, palettes, the picked part, the guide
+/** a whole cue at its natural shape (preset cards) */
+const FULL_VB = `-2 ${r2(CY - 12.5)} 404 25`;
+const FULL_SIZE = 'width="404" height="25"';
+function presetCards(app: PluginHost): string {
+  const c = ctxOf(app);
+  const d = draftOf(app);
+  return `<div class="cs-presets">${PRESETS.map((p, i) => {
+    const pd = applyPreset(d, p);
+    const locked = lockedParts(c, pd);
+    const on = same(pd, d);
+    return `<button class="cs-preset${on ? ' on' : ''}" style="--i:${i}" data-act="cs-preset:${p.id}" aria-pressed="${on}" aria-label="${esc(p.name)}: ${esc(p.tag)}${locked.length ? `. Uses locked parts: ${esc(locked.join(', '))}` : ''}"><span class="cs-preset-art" data-preset="${p.id}"></span><span class="cs-preset-tx"><b>${esc(p.name)}</b><small>${esc(p.tag)}</small></span>${locked.length ? `<i class="cs-lk" aria-hidden="true">${icon('lock')}</i>` : ''}${on ? `<i class="cs-ok" aria-hidden="true">${icon('check')}</i>` : ''}</button>`;
+  }).join('')}</div>`;
+}
+const SCHEME_ROLES: ColorRole[] = ['butt', 'wrap', 'accent', 'accent2', 'tip'];
+function schemeCards(d: CueDesign): string {
+  return `<div class="cs-schemes" role="group" aria-label="Palettes">${SCHEMES.map((sc, i) => {
+    const on = COLOR_ROLES.every((r) => d.colors[r] === sc.c[r]);
+    return `<button class="cs-scheme${on ? ' on' : ''}" style="--i:${i}" data-act="cs-scheme:${sc.id}" aria-pressed="${on}"><span class="cs-scheme-bar" aria-hidden="true">${SCHEME_ROLES.map((r) => `<i style="--c:${sc.c[r]}"></i>`).join('')}</span><b>${esc(sc.name)}</b></button>`;
+  }).join('')}</div>`;
+}
+const BLURB: Record<PartKey, string> = {
+  mat: 'The wood or stone of the butt',
+  pattern: 'The forearm inlay above the wrap',
+  grip: 'The wrap under your back hand',
+  points: 'Spliced points running to the joint',
+  sleeve: 'The sleeve at the butt end',
+  trim: 'Ring finish; it sets the cue tier',
+  joint: 'The collar where the shaft screws in',
+  shaft: 'The playing shaft',
+};
+/** the part being edited, big: its art, name and state (the chips below pick another) */
+function pickCard(app: PluginHost, k: PartKey): string {
+  const d = draftOf(app);
+  const v = d[k];
+  const lk = partLock(ctxOf(app), k, v);
+  return `<div class="cs-pick${lk.open ? '' : ' locked'}"><span class="cs-pick-art" data-k="${k}" data-v="${esc(String(v))}"></span><span class="cs-pick-tx"><small>${esc(PART_TABS[ui.tab]?.[0].k === k ? tabOf(ui.tab).name : 'Selected')}</small><b>${esc(partName(k, v))}</b><span>${lk.open ? esc(BLURB[k]) : `${icon('lock')}${esc(lk.how)}`}</span></span></div>`;
+}
+const GUIDE: { tab: TabId; t: string; p: string }[] = [
+  { tab: 'style', t: 'Pick a style', p: 'Start from a preset. Every part stays editable.' },
+  { tab: 'mat', t: 'Choose the wood', p: 'The butt material sets the look. Try locked ones on too.' },
+  { tab: 'colors', t: 'Pick a palette', p: 'One tap sets every colour. Fine-tune any of them below.' },
+  { tab: 'name', t: 'Name it', p: 'The name is engraved on the plate when you forge.' },
+  { tab: 'name', t: 'Forge it', p: 'Tap Forge below to make it yours.' },
+];
+function coach(app: PluginHost): string {
+  if (ui.guide < 0) return '';
+  const g = GUIDE[ui.guide];
+  const last = ui.guide === GUIDE.length - 1;
+  const free = storeOf(app.data).forges === 0;
+  return `<div class="cs-coach" role="note" aria-label="Quick build, step ${ui.guide + 1} of ${GUIDE.length}"><div class="cs-coach-top"><span class="cs-coach-dots" aria-hidden="true">${GUIDE.map((_, i) => `<i class="${i < ui.guide ? 'done' : i === ui.guide ? 'on' : ''}"></i>`).join('')}</span><small class="tnum">Quick build · ${ui.guide + 1} of ${GUIDE.length}</small></div><b>${g.t}</b><p>${last && free ? 'Your first forge is free. Tap Forge below to make it yours.' : g.p}</p><div class="cs-coach-acts"><button class="btn btn-ghost btn-sm" data-act="cs-guide:skip">${last ? 'Close' : 'Skip'}</button>${last ? '' : `<button class="btn btn-primary btn-sm" data-act="cs-guide:next">Next${icon('right')}</button>`}</div></div>`;
+}
+
 function panel(app: PluginHost): string {
   const c = ctxOf(app);
   const d = draftOf(app);
   const t = ui.tab;
-  let html = lockBar();
+  let html = coach(app) + lockBar();
+  if (t === 'style') html += `<section class="cs-sec"><h3 class="cs-h">Start from a style<small>Keeps your name</small></h3>${presetCards(app)}</section>`;
   const parts = PART_TABS[t];
+  if (parts) html += pickCard(app, parts[0].k);
   if (parts)
     for (const p of parts) {
       const n = OPTS[p.k].filter((v) => partLock(c, p.k, v).open).length;
@@ -361,7 +471,8 @@ function panel(app: PluginHost): string {
     const role = roles.includes(ui.role) ? ui.role : roles[0];
     const title = t === 'points' ? 'Points & veneer' : t === 'tip' ? 'Ferrule & tip' : t === 'colors' ? 'Colours' : 'Colour';
     const note = t === 'shaft' && d.shaft !== 'stained' ? `<p class="cs-note">Shaft colour shows on a stained shaft.</p>` : '';
-    html += `<section class="cs-sec"><h3 class="cs-h">${title}</h3>${roles.length > 1 ? roleBar(d, roles, role) : ''}${note}${swatches(c, d, role)}</section>`;
+    if (t === 'colors') html += `<section class="cs-sec"><h3 class="cs-h">Palettes<small>Sets every colour</small></h3>${schemeCards(d)}</section>`;
+    html += `<section class="cs-sec"><h3 class="cs-h">${t === 'colors' ? 'Fine-tune' : title}</h3>${roles.length > 1 ? roleBar(d, roles, role) : ''}${note}${swatches(c, d, role)}</section>`;
   }
   if (t === 'name')
     html += `<section class="cs-sec"><h3 class="cs-h">Name your cue</h3><div class="cs-name"><input class="cs-in" type="text" maxlength="${NAME_MAX}" value="${esc(d.name)}" aria-label="Cue name" autocomplete="off" spellcheck="false" enterkeyhint="done"><button class="btn btn-secondary btn-sm" data-act="cs-suggest">${icon('star')}Suggest</button></div><p class="cs-note">Up to ${NAME_MAX} letters. It is engraved when you forge.</p></section>`;
@@ -400,12 +511,15 @@ function slots(app: PluginHost, where: 'top' | 'in' = 'top'): string {
     .map((d, i) => {
       const on = i === st.cur;
       const isEq = eq === customId(i);
-      return `<button class="cs-slot${on ? ' on' : ''}${d ? '' : ' empty'}" data-act="cs-slot:${i}" aria-pressed="${on}" aria-label="Design slot ${i + 1}${d ? `: ${esc(d.name)}` : ', empty'}${isEq ? ', equipped' : ''}"><b class="tnum">${i + 1}</b>${d ? `<span class="cs-slot-art" data-slot="${i}"></span>` : '<span class="cs-slot-e">Empty</span>'}${isEq ? `<i class="cs-slot-eq" aria-hidden="true">${icon('check')}</i>` : ''}</button>`;
+      const dirty = on && !!d && !same(d, draftOf(app));
+      const leave = ui.slotLeave === i;
+      return `<button class="cs-slot${on ? ' on' : ''}${d ? '' : ' empty'}${dirty ? ' dirty' : ''}" data-act="cs-slot:${i}" aria-pressed="${on}" aria-label="Design slot ${i + 1}${d ? `: ${esc(d.name)}` : ', empty'}${isEq ? ', equipped' : ''}${dirty ? ', unsaved changes' : ''}"><b class="tnum">${i + 1}</b>${leave ? '<span class="cs-slot-e leave">Leave?</span>' : d ? `<span class="cs-slot-art" data-slot="${i}"></span>` : '<span class="cs-slot-e">Empty</span>'}${isEq ? `<i class="cs-slot-eq" aria-hidden="true">${icon('check')}</i>` : ''}</button>`;
     })
     .join('');
   const p = slotPrice(st);
   const add = p === null ? '' : `<button class="cs-slot add${ui.slotConfirm ? ' confirm' : ''}" data-act="cs-buyslot" aria-label="${ui.slotConfirm ? `Confirm: buy design slot ${st.slots + 1} for ${p} coins` : `Buy design slot ${st.slots + 1}, ${p} coins`}"><b aria-hidden="true">+</b><span class="tnum">${ui.slotConfirm ? 'Buy?' : ''}<i class="coin sm" aria-hidden="true"></i>${p.toLocaleString()}</span></button>`;
-  return `<div class="cs-slots ${where}" role="group" aria-label="Design slots">${b}${add}</div>`;
+  const rack = `<button class="cs-slot rack" data-act="cs-gallery" aria-label="Open your cue rack: every design">${RACK}<span>Rack</span></button>`;
+  return `<div class="cs-slots ${where}" role="group" aria-label="Design slots">${rack}${b}${add}</div>`;
 }
 function foot(app: PluginHost): string {
   const st = storeOf(app.data);
@@ -425,32 +539,90 @@ function foot(app: PluginHost): string {
 function tabsBar(): string {
   return `<div class="cs-tabs" role="tablist" aria-label="Cue parts">${TABS.map((t) => `<button class="cs-tab${t.id === ui.tab ? ' on' : ''}" role="tab" aria-selected="${t.id === ui.tab}" data-act="cs-tab:${t.id}">${t.name}</button>`).join('')}</div>`;
 }
+/** saved state of the work in progress: forged as is, changed since the forge, or never forged */
+function stateOf(app: PluginHost): 'forged' | 'dirty' | 'new' {
+  const st = storeOf(app.data);
+  const saved = st.designs[st.cur];
+  return !saved ? 'new' : same(saved, draftOf(app)) ? 'forged' : 'dirty';
+}
+function statePill(app: PluginHost): string {
+  const k = stateOf(app);
+  const txt = k === 'forged' ? `${icon('check')}Forged` : k === 'dirty' ? '<i></i>Unsaved<span class="cs-wide"> changes</span>' : '<i></i>Not forged';
+  return `<span class="cs-state ${k}" role="status">${txt}</span>`;
+}
+/** the detail inset: the part being edited, magnified (it renders the live version through a <use>) */
+function loupe(): string {
+  const r = loupeRegion();
+  return `<figure class="cs-loupe${r ? '' : ' off'}" aria-hidden="true"><svg viewBox="${crop(r ?? [0.27, 0.47], true)}" preserveAspectRatio="xMidYMid slice"><use class="lv" href="#csv${verN - 1}"/><use class="ll" href="#csl${verN - 1}"/></svg><figcaption>${esc(tabOf(ui.tab).name)}</figcaption></figure>`;
+}
+function loupeRegion(): [number, number] | null {
+  const r = PART_TABS[ui.tab] ? PREVIEW[PART_TABS[ui.tab]![0].k] : ui.tab === 'tip' ? ([0.93, 1] as [number, number]) : null;
+  return r;
+}
 function stage(app: PluginHost): string {
   const d = draftOf(app);
-  return `<section class="cs-stage" aria-label="Cue preview. Drag up or down to roll it, pinch or use the wheel to zoom, tap a part to edit it.">
-    <div class="cs-bg" aria-hidden="true"><i class="cs-lamp"></i><i class="cs-bench"></i></div>
-    <div class="cs-rig"><div class="cs-float"><div class="cs-spin"><i class="cs-cast" aria-hidden="true"></i>${heroSvg(d)}</div></div></div>
+  const motes = Array.from({ length: 7 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+  const hero = heroSvg(d);
+  return `<section class="cs-stage" aria-label="Cue preview. Drag up or down to roll it, flick to spin, pinch or use the wheel to zoom, tap a part to edit it.">
+    <div class="cs-bg" aria-hidden="true"><i class="cs-wall"></i><i class="cs-lamp"></i><i class="cs-bench"></i><i class="cs-pool"></i><span class="cs-motes">${motes}</span></div>
+    <div class="cs-rig"><div class="cs-float"><div class="cs-spin"><i class="cs-cast" aria-hidden="true"></i>${hero}</div></div></div>
     <canvas class="cs-fx" aria-hidden="true"></canvas>
+    ${loupe()}
     <div class="cs-plate" aria-live="polite"><span class="cs-plate-nm">${esc(d.name)}</span></div>
     <div class="cs-tools l"><button class="cs-tool" data-act="cs-undo" aria-label="Undo"${ui.undo.length ? '' : ' aria-disabled="true"'}>${UNDO}</button><button class="cs-tool" data-act="cs-redo" aria-label="Redo"${ui.redo.length ? '' : ' aria-disabled="true"'}>${REDO}</button></div>
-    <div class="cs-tools r"><button class="cs-tool cs-insp" data-act="cs-inspire" aria-label="Inspire me: a random design">${DICE}<span>Inspire me</span></button></div>
+    ${statePill(app)}
+    <div class="cs-tools r"><button class="cs-tool cs-qb" data-act="cs-guide:start" aria-label="Quick build: a guided design in four steps">${WAND}</button><button class="cs-tool cs-insp" data-act="cs-inspire" aria-label="Inspire me: a random design" title="Inspire me">${DICE}</button></div>
     <button class="cs-tool cs-fit" data-act="cs-fit" aria-label="Show the whole cue"${ui.zoom > 1.05 ? '' : ' hidden'}>${FIT}</button>
-    <p class="cs-hint${ui.hinted ? ' gone' : ''}" aria-hidden="true">Drag to roll · pinch to zoom · tap a part</p>
+    <p class="cs-hint${ui.hinted ? ' gone' : ''}" aria-hidden="true">Drag to roll · flick to spin · tap a part</p>
   </section>`;
 }
 const UNDO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7H15a5 5 0 0 1 0 10H9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M10 3L5.5 7 10 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const REDO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7H9a5 5 0 0 0 0 10h6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M14 3l4.5 4L14 11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const DICE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="8.5" cy="8.5" r="1.6" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.6" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.6" fill="currentColor"/></svg>';
+const WAND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 15 9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M15 9l2.2-2.2" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M18 2.5v3M16.5 4h3M21 8.5v2M20 9.5h2M11.5 3v2M10.5 4h2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+const RACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 19h18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7 5.5 6.5 18.5M12 5.5v13M17 5.5l.5 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="6.5" cy="18.5" r="1.3" fill="currentColor"/><circle cx="12" cy="18.5" r="1.3" fill="currentColor"/><circle cx="17.5" cy="18.5" r="1.3" fill="currentColor"/></svg>';
 const FIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+const CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 5.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9.5A1.5 1.5 0 0 0 5 16h.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const BIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 3.5h4M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/** the cue rack: every design slot as a cue standing in a wall rack; pick one to load, equip, copy or clear it */
+function gallery(app: PluginHost): string {
+  const st = storeOf(app.data);
+  const eq = app.data.equipped.cue;
+  const sel = Math.max(0, Math.min(st.slots - 1, ui.galSel));
+  const n = st.designs.filter(Boolean).length;
+  const cues = st.designs
+    .map((d, i) => {
+      const on = i === sel;
+      const isEq = eq === customId(i);
+      return `<button class="cs-gslot${on ? ' on' : ''}${d ? '' : ' empty'}" style="--i:${i}" data-act="cs-gsel:${i}" aria-pressed="${on}" aria-label="Slot ${i + 1}${d ? `: ${esc(d.name)}` : ', empty'}${isEq ? ', equipped' : ''}"><span class="cs-gcue" data-gslot="${i}"></span><span class="cs-gnum tnum">${i + 1}</span>${isEq ? `<i class="cs-geq" aria-hidden="true">${icon('check')}</i>` : ''}</button>`;
+    })
+    .join('');
+  const d = st.designs[sel];
+  const isEq = eq === customId(sel);
+  let det: string;
+  if (d && ui.galConfirm)
+    det = `<div class="cs-gdet confirm" role="alertdialog" aria-label="Delete ${esc(d.name)}?"><p>Delete <b>${esc(d.name)}</b>? Slot ${sel + 1} becomes empty${isEq ? ' and your starter cue is equipped' : ''}. This can't be undone.</p><div class="cs-gacts"><button class="btn btn-secondary btn-sm" data-act="cs-gdel:no">Keep it</button><button class="btn btn-sm cs-danger" data-act="cs-gdel:yes">${BIN}Delete</button></div></div>`;
+  else if (d) {
+    const free = st.designs.some((x) => !x);
+    det = `<div class="cs-gdet"><div class="cs-gname"><b>${esc(d.name)}</b><small>${esc(`${partName('mat', d.mat)} · ${partName('pattern', d.pattern)} · ${partName('trim', d.trim)} trim`)}</small></div><div class="cs-gacts">${isEq ? `<button class="btn btn-ghost btn-sm" aria-disabled="true">${icon('check')}Equipped</button>` : `<button class="btn btn-primary btn-sm" data-act="cs-gequip:${sel}">${icon('cue')}Equip</button>`}<button class="btn btn-secondary btn-sm" data-act="cs-gedit:${sel}">${icon('brush')}Edit</button><button class="btn btn-ghost btn-sm cs-gic" data-act="cs-gdup:${sel}" title="Copy into an empty slot" aria-label="Duplicate ${esc(d.name)} into an empty slot"${free ? '' : ' aria-disabled="true"'}>${COPY}<span>Copy</span></button><button class="btn btn-ghost btn-sm cs-gic" data-act="cs-gdel:ask" title="Delete" aria-label="Delete ${esc(d.name)}">${BIN}<span>Delete</span></button></div></div>`;
+  } else det = `<div class="cs-gdet"><div class="cs-gname"><b>Slot ${sel + 1} is empty</b><small>Design a cue and forge it here.</small></div><div class="cs-gacts"><button class="btn btn-primary btn-sm" data-act="cs-gedit:${sel}">${icon('brush')}Design here</button></div></div>`;
+  return `<div class="cs-gal" role="dialog" aria-modal="true" aria-label="Your cue rack"><div class="cs-gal-in">
+    <header class="cs-gal-hd"><div><h2>Your rack</h2><small class="tnum">${n} of ${st.slots} slots forged</small></div><button class="cs-tool cs-gal-x" data-act="cs-gallery-close" aria-label="Close the rack">${CLOSE}</button></header>
+    <div class="cs-wallrack"><i class="cs-rackbar top" aria-hidden="true"></i><div class="cs-gslots">${cues}</div><i class="cs-rackbar base" aria-hidden="true"></i></div>
+    ${det}
+  </div></div>`;
+}
 
 function studioScreen(app: PluginHost): string {
   const s = app.data;
   syncStudioItems(s.ext['cue-studio']);
-  return `<div class="screen cs" data-tab="${ui.tab}"><div class="column cs-col">
+  return `<div class="screen cs${ui.entered ? '' : ' cs-enter'}" data-tab="${ui.tab}"><div class="column cs-col">
     ${screenHeader({ title: 'Cue Studio', back: 'back', right: 'wallet', coins: s.coins, walletStatic: true })}
     <div class="cs-main">${stage(app)}${slots(app)}</div>
     <div class="cs-side">${tabsBar()}<div class="cs-panel" role="tabpanel" aria-label="${esc(tabOf(ui.tab).name)}">${panel(app)}</div>${foot(app)}</div>
-  </div></div>`;
+  </div>${ui.gallery ? gallery(app) : ''}</div>`;
 }
 
 // ---------------------------------------------------------------- live patches (no re-render)
@@ -469,10 +641,24 @@ function fillArt(app: PluginHost, root: ParentNode): void {
     if (k === 'shaft' && v === 'stained' && d.shaft !== 'stained') dv.colors = { ...d.colors, shaft: '#8a5a32' };
     queueArt(el, dv, crop(PREVIEW[k], k === 'joint'));
   });
+  // the picked part, big and in the design's own colours
+  root.querySelectorAll<HTMLElement>('.cs-pick-art').forEach((el) => {
+    const k = el.dataset.k as PartKey;
+    queueArt(el, d, crop(PREVIEW[k], k === 'joint'), 'width="480" height="192"');
+  });
+  root.querySelectorAll<HTMLElement>('.cs-preset-art').forEach((el) => {
+    const p = PRESETS.find((x) => x.id === el.dataset.preset);
+    if (p) queueArt(el, applyPreset(d, p), FULL_VB, FULL_SIZE);
+  });
   const st = storeOf(app.data);
   root.querySelectorAll<HTMLElement>('.cs-slot-art').forEach((el) => {
     const dd = st.designs[Number(el.dataset.slot)];
     if (dd) queueArt(el, dd, `0 ${r2(CY - 11.5)} ${r2(G.len * 0.56)} 23`);
+  });
+  // the rack: whole cues standing upright (butt down)
+  root.querySelectorAll<HTMLElement>('.cs-gcue').forEach((el) => {
+    const dd = st.designs[Number(el.dataset.gslot)];
+    if (dd) queueArt(el, dd, `0 -400 ${H} 400`, `width="${H * 3}" height="1200"`, true);
   });
 }
 function refreshPanel(app: PluginHost, keepScroll = true): void {
@@ -511,29 +697,91 @@ function refreshChrome(app: PluginHost): void {
   });
   const nm = sc.querySelector('.cs-plate-nm');
   if (nm) nm.textContent = draftOf(app).name;
+  const pill = sc.querySelector('.cs-state');
+  if (pill) pill.outerHTML = statePill(app);
 }
-/** swap the hero to the current draft: the new version fades in over the old, the changed region pulses */
-function morph(app: PluginHost, region: [number, number] | null): void {
+type MorphKind = 'part' | 'color' | 'all';
+let swapSeq = 0;
+/**
+ * Swap the hero to the current draft. A part change lifts the old segment off and drops the new one in; a colour
+ * change cross-fades with a light ripple running out from the changed region; anything else cross-fades with a
+ * sweep. The old version's markup stays only for the length of the animation.
+ */
+function morph(app: PluginHost, region: [number, number] | null, kind: MorphKind = 'all'): void {
   const sc = live(app);
   const vers = sc?.querySelector('.cs-vers');
   if (!sc || !vers) return;
   const d = draftOf(app);
-  const old = [...vers.querySelectorAll('.cs-ver')];
-  vers.insertAdjacentHTML('beforeend', version(d, verN++));
+  const old = [...vers.querySelectorAll<SVGGElement>('.cs-ver')];
+  const n = verN++;
+  vers.insertAdjacentHTML('beforeend', version(d, n));
   const nu = vers.lastElementChild as SVGGElement;
+  sc.querySelector('.cs-loupe .lv')?.setAttribute('href', `#csv${n}`);
+  sc.querySelector('.cs-loupe .ll')?.setAttribute('href', `#csl${n}`);
+  applyRoll(sc);
   const rm = reduced(app);
-  for (const o of old) {
-    if (rm) o.remove();
-    else {
-      o.classList.add('out');
-      window.setTimeout(() => o.remove(), 380);
+  const swap = sc.querySelector('.cs-swap');
+  if (rm || !region) {
+    for (const o of old) o.remove();
+    if (!rm) {
+      nu.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+      sweep(sc);
     }
+    return;
   }
-  if (!rm) {
-    nu.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+  if (kind === 'part' && swap && old.length) {
+    // the segment lifts off the old cue and the new one drops into the gap
+    const o = old[old.length - 1];
+    const on = o.dataset.n;
+    const x0 = r2(region[0] * G.len - 0.6);
+    const x1 = r2(region[1] * G.len + 0.6);
+    sc.querySelector('.cs-reg')?.setAttribute('x', String(x0));
+    sc.querySelector('.cs-reg')?.setAttribute('width', String(r2(x1 - x0)));
+    sc.querySelector('.cs-h0')?.setAttribute('width', String(r2(x0 + 4)));
+    sc.querySelector('.cs-h1')?.setAttribute('x', String(x1));
+    sc.querySelector('.cs-h1')?.setAttribute('width', String(r2(G.len + 4 - x1)));
+    for (const x of old) if (x !== o) x.remove();
+    // the old version keeps only its defs (the lifting piece is drawn from them)
+    for (const ch of [...o.children]) if (ch.tagName.toLowerCase() !== 'defs') ch.remove();
+    nu.setAttribute('clip-path', 'url(#csHole)');
+    swap.innerHTML = `<g clip-path="url(#csReg)"><g class="cs-lift"><use href="#csv${on}"/><use href="#csl${on}"/></g><g class="cs-drop"><use href="#csv${n}"/><use href="#csl${n}"/></g></g>`;
+    const lift = swap.querySelector('.cs-lift') as SVGGElement;
+    const drop = swap.querySelector('.cs-drop') as SVGGElement;
+    lift.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-9px)', opacity: 0.9, offset: 0.5 }, { transform: 'translateY(-15px)', opacity: 0 }], { duration: 300, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'forwards' });
+    drop.animate([{ transform: 'translateY(-16px)', opacity: 0 }, { transform: 'translateY(1.2px)', opacity: 1, offset: 0.7 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 380, delay: 170, easing: 'cubic-bezier(.3,.9,.3,1.15)', fill: 'backwards' });
+    const sid = ++swapSeq;
+    later(570, () => {
+      if (sid !== swapSeq) return;
+      nu.removeAttribute('clip-path');
+      o.remove();
+      if (swap.isConnected) swap.innerHTML = '';
+      restart(sc.querySelector('.cs-flash'), 'go');
+    });
+    pulse(sc, region);
+    return;
+  }
+  // a previous swap still in flight: settle it now
+  swapSeq++;
+  if (swap) swap.innerHTML = '';
+  nu.removeAttribute('clip-path');
+  for (const o of old) {
+    o.classList.add('out');
+    window.setTimeout(() => o.remove(), 380);
+  }
+  nu.animate([{ opacity: 0 }, { opacity: 1 }], { duration: kind === 'color' ? 420 : 320, easing: 'ease-out' });
+  if (kind === 'color') ripple(sc, region);
+  else {
     sweep(sc);
-    if (region) pulse(sc, region);
+    pulse(sc, region);
   }
+}
+/** a band of light that spreads out along the cue from the changed region */
+function ripple(sc: Element, r: [number, number]): void {
+  const el = sc.querySelector('.cs-ripple') as SVGRectElement | null;
+  if (!el) return;
+  const cx = ((r[0] + r[1]) / 2) * G.len;
+  el.setAttribute('x', String(r2(cx - 8)));
+  el.animate([{ transform: 'scaleX(1)', opacity: 0.85 }, { transform: 'scaleX(9)', opacity: 0.5, offset: 0.45 }, { transform: 'scaleX(26)', opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.2,.7,.3,1)' });
 }
 function restart(el: Element | null, cls: string): void {
   if (!el) return;
@@ -583,14 +831,48 @@ function clampFocus(): void {
   ui.focus = Math.max(halfView - 0.04, Math.min(1.04 - halfView, ui.focus));
   if (ui.zoom <= 1.001) ui.focus = 0.5;
 }
+let lastSpec = '';
+/**
+ * The turntable. The butt's surface (inlay, points, wrap, sleeve) scrolls around its circumference through the roll
+ * band's shear (one transform attribute per frame, no markup rebuilt); the light stays put, and the specular only
+ * stretches and glints with the spin speed. At the hero angle the band hides, so a resting cue paints once.
+ */
 function applyRoll(sc: Element): void {
-  // the light follows the roll: the highlight slides across the cylinder and the shade sits opposite it
-  const s = Math.sin(ui.roll);
-  const spec = sc.querySelector('.cs-spec');
-  const shade = sc.querySelector('.cs-shade');
-  spec?.setAttribute('d', band(-0.78 * s, 0.2 + 0.08 * Math.abs(Math.cos(ui.roll))));
-  shade?.setAttribute('d', band(0.72 * s, 0.55));
-  (spec as SVGElement | null)?.style.setProperty('opacity', String(0.12 + 0.3 * Math.max(0, Math.cos(ui.roll - 0.9))));
+  const f = rollFrac(ui.roll, HERO);
+  const on = f > 0.0004 && f < 0.9996;
+  const m = rollMatrix(f, RA, RB);
+  const tf = `matrix(${m.map((v) => r2(v * 1e3) / 1e3).join(' ')})`;
+  sc.querySelectorAll<SVGGElement>('.cs-rb').forEach((g) => {
+    const want = on ? '' : 'none';
+    if (g.style.display !== want) g.style.display = want;
+    if (on) g.firstElementChild?.setAttribute('transform', tf);
+  });
+  const v = Math.min(1, Math.abs(ui.rollV) / 14);
+  const key = v.toFixed(2);
+  if (key === lastSpec) return;
+  lastSpec = key;
+  const spec = sc.querySelector('.cs-spec') as SVGPathElement | null;
+  spec?.setAttribute('d', band(-0.5 + 0.12 * Math.sign(ui.rollV) * v, 0.22 + 0.18 * v));
+  spec?.style.setProperty('opacity', String(0.34 + 0.3 * v));
+}
+/** the selected part: a soft bracket on the hero and the magnified loupe */
+function applyFocus(sc: Element): void {
+  const r = loupeRegion();
+  const fr = sc.querySelector('.cs-focus') as SVGRectElement | null;
+  if (fr) {
+    fr.classList.toggle('on', !!r);
+    if (r) {
+      fr.setAttribute('x', String(r2(r[0] * G.len - 1)));
+      fr.setAttribute('width', String(r2((r[1] - r[0]) * G.len + 2)));
+    }
+  }
+  const lp = sc.querySelector('.cs-loupe') as HTMLElement | null;
+  if (lp) {
+    lp.classList.toggle('off', !r);
+    if (r) lp.querySelector('svg')?.setAttribute('viewBox', crop(r, true));
+    const cap = lp.querySelector('figcaption');
+    if (cap) cap.textContent = tabOf(ui.tab).name;
+  }
 }
 
 // ---------------------------------------------------------------- particles (rAF only while alive)
@@ -749,13 +1031,12 @@ function clearTimers(): void {
 function intro(app: PluginHost): void {
   const sc = live(app);
   if (!sc || reduced(app)) return;
-  const b = sc.querySelector('.cs-ver .cs-b') as SVGElement | null;
-  const s = sc.querySelector('.cs-ver .cs-s') as SVGElement | null;
+  const v = sc.querySelector('.cs-ver');
   const spin = sc.querySelector('.cs-spin') as HTMLElement | null;
-  if (!b || !s || !spin) return;
+  if (!v || !spin) return;
   const ease = 'cubic-bezier(.2,.9,.25,1)';
-  b.animate([{ transform: 'translateX(-150px)', opacity: 0 }, { transform: 'translateX(-6px)', opacity: 1, offset: 0.75 }, { transform: 'translateX(0)' }], { duration: 640, easing: ease, delay: 120, fill: 'backwards' });
-  s.animate([{ transform: 'translateX(190px)', opacity: 0 }, { transform: 'translateX(6px)', opacity: 1, offset: 0.75 }, { transform: 'translateX(0)' }], { duration: 640, easing: ease, delay: 120, fill: 'backwards' });
+  v.querySelectorAll(':scope > .cs-b').forEach((b) => b.animate([{ transform: 'translateX(-150px)', opacity: 0 }, { transform: 'translateX(-6px)', opacity: 1, offset: 0.75 }, { transform: 'translateX(0)' }], { duration: 640, easing: ease, delay: 120, fill: 'backwards' }));
+  v.querySelectorAll(':scope > .cs-s').forEach((s) => s.animate([{ transform: 'translateX(190px)', opacity: 0 }, { transform: 'translateX(6px)', opacity: 1, offset: 0.75 }, { transform: 'translateX(0)' }], { duration: 640, easing: ease, delay: 120, fill: 'backwards' }));
   later(700, () => {
     if (!live(app)) return;
     // the collar screws in: two quick twists, a flash on the joint
@@ -771,7 +1052,7 @@ function intro(app: PluginHost): void {
   });
   later(1040, () => live(app) && sweep(sc));
 }
-function forgeSeq(app: PluginHost, name: string, done: () => void): void {
+function forgeSeq(app: PluginHost, name: string, done: () => void, first = false): void {
   const sc = live(app);
   const st = sc?.querySelector('.cs-stage') as HTMLElement | null;
   const spin = sc?.querySelector('.cs-spin') as HTMLElement | null;
@@ -817,15 +1098,70 @@ function forgeSeq(app: PluginHost, name: string, done: () => void): void {
     restart(sc.querySelector('.cs-plate'), 'engrave');
     const r = st.getBoundingClientRect();
     burst(app, r.width / 2, r.height * 0.5, 40, 'spark');
-    burst(app, r.width / 2, r.height * 0.45, 46, 'confetti');
+    burst(app, r.width / 2, r.height * 0.45, first ? 90 : 46, 'confetti');
     sweep(sc);
     sfx.outcome('unlock');
-    buzz([20, 40, 30]);
+    buzz(first ? [20, 40, 30, 40, 60] : [20, 40, 30]);
+    if (first) {
+      // the first forge gets its own moment: light rays, a banner with the name, a second confetti wave
+      st.insertAdjacentHTML('beforeend', `<div class="cs-first" role="status"><i class="cs-rays" aria-hidden="true"></i><span class="cs-first-card"><small>Your first cue</small><b>${esc(name)}</b><em>Forged in the Cue Studio</em></span></div>`);
+      later(650, () => live(app) && burst(app, r.width * 0.25, r.height * 0.3, 30, 'confetti'));
+      later(800, () => live(app) && burst(app, r.width * 0.75, r.height * 0.3, 30, 'confetti'));
+    }
   });
-  later(2300, () => {
+  later(first ? 3300 : 2300, () => {
     st.classList.remove('landed');
+    const fc = st.querySelector('.cs-first');
+    if (fc) {
+      fc.classList.add('out');
+      later(360, () => fc.remove());
+    }
     done();
   });
+}
+
+// ---------------------------------------------------------------- turntable momentum (rAF only while it moves)
+let spinRaf = 0;
+function stopSpin(): void {
+  if (spinRaf) cancelAnimationFrame(spinRaf);
+  spinRaf = 0;
+}
+function spin(app: PluginHost, sc: Element): void {
+  stopSpin();
+  if (reduced(app)) {
+    ui.rollV = 0;
+    ui.roll = heroSnap(ui.roll, HERO);
+    applyRoll(sc);
+    return;
+  }
+  let coast = Math.abs(ui.rollV) > 2.5;
+  let last = performance.now();
+  const step = (now: number): void => {
+    spinRaf = 0;
+    if (!sc.isConnected) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (coast) {
+      ui.roll += ui.rollV * dt;
+      ui.rollV *= Math.exp(-2.4 * dt);
+      if (Math.abs(ui.rollV) < 2.5) coast = false;
+    } else {
+      // a critically damped spring into the nearest hero angle ahead of the spin
+      const target = heroSnap(ui.roll + ui.rollV * 0.08, HERO);
+      const acc = 110 * (target - ui.roll) - 21 * ui.rollV;
+      ui.rollV += acc * dt;
+      ui.roll += ui.rollV * dt;
+      if (Math.abs(target - ui.roll) < 0.002 && Math.abs(ui.rollV) < 0.05) {
+        ui.roll = target;
+        ui.rollV = 0;
+        applyRoll(sc);
+        return;
+      }
+    }
+    applyRoll(sc);
+    spinRaf = requestAnimationFrame(step);
+  };
+  spinRaf = requestAnimationFrame(step);
 }
 
 // ---------------------------------------------------------------- input wiring
@@ -837,6 +1173,8 @@ function wireStage(app: PluginHost, sc: HTMLElement): void {
   let start: { x: number; y: number; t: number; zoom: number; focus: number; tilt: number; roll: number; dist: number } | null = null;
   let moved = false;
   let raf = 0;
+  /** recent (time, roll) samples: the flick speed on release */
+  let samples: [number, number][] = [];
   const frame = (): void => {
     raf = 0;
     applyView(app, false);
@@ -853,6 +1191,9 @@ function wireStage(app: PluginHost, sc: HTMLElement): void {
   st.addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('button') || ui.forging) return;
     st.setPointerCapture?.(e.pointerId);
+    stopSpin();
+    ui.rollV = 0;
+    samples = [];
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const [a, b] = [...pts.values()];
     start = { x: e.clientX, y: e.clientY, t: performance.now(), zoom: ui.zoom, focus: ui.focus, tilt: ui.tilt, roll: ui.roll, dist: b ? Math.hypot(a.x - b.x, a.y - b.y) : 0 };
@@ -879,7 +1220,10 @@ function wireStage(app: PluginHost, sc: HTMLElement): void {
     if (!moved && Math.hypot(dx, dy) < 7) return;
     moved = true;
     hideHint();
-    ui.roll = start.roll + dy / 38;
+    ui.roll = start.roll + dy / 30;
+    const now = performance.now();
+    samples.push([now, ui.roll]);
+    while (samples.length > 2 && now - samples[0][0] > 110) samples.shift();
     if (ui.zoom > 1.05) {
       ui.focus = start.focus - dx / (W * ui.zoom);
       clampFocus();
@@ -892,7 +1236,16 @@ function wireStage(app: PluginHost, sc: HTMLElement): void {
     if (pts.size) return;
     const tap = !moved && start && performance.now() - start.t < 500;
     start = null;
-    if (!tap) return;
+    if (!tap) {
+      // let go: a flick spins on and eases into the hero angle; a slow drag just settles there
+      const a = samples[0];
+      const b = samples[samples.length - 1];
+      const v = a && b && b[0] - a[0] > 8 && performance.now() - b[0] < 90 ? ((b[1] - a[1]) / (b[0] - a[0])) * 1000 : 0;
+      ui.rollV = Math.max(-40, Math.min(40, v));
+      samples = [];
+      spin(app, sc);
+      return;
+    }
     // a tap on the cue: edit that part (zoom to it); a tap off the cue: back to the whole cue
     const m = svg.getScreenCTM();
     if (!m) return;
@@ -905,13 +1258,18 @@ function wireStage(app: PluginHost, sc: HTMLElement): void {
     }
     hideHint();
     const id = tabAt(f);
-    if (id === ui.tab && ui.zoom > 1.05) fit(app);
-    else setTab(app, id, true);
+    if (ui.zoom > 1.05 && id === ui.tab) fit(app);
+    else setTab(app, id);
+    pulse(sc, PART_REGION[id === 'tip' ? 'tip' : id === 'mat' ? 'mat' : (id as PartKey)] ?? [0, 1]);
   };
   st.addEventListener('pointerup', up);
   st.addEventListener('pointercancel', (e) => {
     pts.delete(e.pointerId);
-    if (!pts.size) start = null;
+    if (!pts.size) {
+      start = null;
+      ui.rollV = 0;
+      spin(app, sc);
+    }
   });
   st.addEventListener(
     'wheel',
@@ -958,10 +1316,31 @@ function mount(app: PluginHost): void {
   const sc = live(app);
   if (!sc) return;
   const st = storeOf(app.data);
-  if (!st.seen) {
-    st.seen = true;
-    writeStore(app.data, st);
-    app.persist();
+  const fresh = !ui.entered;
+  if (fresh) {
+    // parts opened since the last visit (a new catalog cue) are counted, announced once, then remembered
+    const nu = newParts(app.data);
+    const known = unlockedCount(ctxOf(app));
+    if (!st.seen || st.known !== known) {
+      st.seen = true;
+      st.known = known;
+      writeStore(app.data, st);
+      app.persist();
+    }
+    if (nu > 0) later(900, () => live(app) && app.toast(`${nu} new part${nu === 1 ? '' : 's'} unlocked in your studio.`));
+    // the guided build offers itself once, to a player who has never forged
+    if (!st.guided && st.forges === 0 && !st.designs.some(Boolean) && ui.guide < 0) {
+      ui.guide = 0;
+      ui.tab = 'style';
+      (sc as HTMLElement).dataset.tab = 'style';
+      const p = sc.querySelector('.cs-panel');
+      if (p) p.innerHTML = panel(app);
+      sc.querySelectorAll<HTMLElement>('.cs-tab').forEach((b) => {
+        const on = b.dataset.act === 'cs-tab:style';
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+    }
   }
   io?.disconnect();
   artIo = io =
@@ -980,12 +1359,15 @@ function mount(app: PluginHost): void {
   wireStage(app, sc);
   wirePanel(app, sc.querySelector('.cs-panel') as HTMLElement);
   applyView(app, false);
+  lastSpec = '';
   applyRoll(sc);
+  applyFocus(sc);
   // previews after the screen's first frame (the swap animation keeps the main thread)
   requestAnimationFrame(() => requestAnimationFrame(() => fillArt(app, sc)));
   if (!ui.entered) {
     ui.entered = true;
     later(160, () => intro(app));
+    later(1200, () => live(app)?.classList.remove('cs-enter'));
   }
 }
 
@@ -995,7 +1377,7 @@ function pushUndo(prev: CueDesign): void {
   if (ui.undo.length > 40) ui.undo.shift();
   ui.redo = [];
 }
-function change(app: PluginHost, fn: (d: CueDesign) => void, region: [number, number] | null): void {
+function change(app: PluginHost, fn: (d: CueDesign) => void, region: [number, number] | null, kind: MorphKind = 'all'): void {
   if (ui.forging) return;
   const d = draftOf(app);
   const before = clone(d);
@@ -1003,11 +1385,11 @@ function change(app: PluginHost, fn: (d: CueDesign) => void, region: [number, nu
   if (same(before, d)) return;
   pushUndo(before);
   keepDraft(app);
-  morph(app, region);
+  morph(app, region, kind);
   refreshPanel(app);
   refreshChrome(app);
 }
-function setTab(app: PluginHost, id: TabId, zoom = true): void {
+function setTab(app: PluginHost, id: TabId, zoom = false): void {
   const sc = live(app);
   if (!sc) return;
   const changed = ui.tab !== id;
@@ -1027,7 +1409,9 @@ function setTab(app: PluginHost, id: TabId, zoom = true): void {
     }
   });
   if (changed) refreshPanel(app, false);
+  applyFocus(sc);
   if (zoom) zoomTo(app, tabOf(id).r);
+  else if (ui.zoom > 1.05) fit(app);
 }
 function fit(app: PluginHost): void {
   ui.zoom = 1;
@@ -1035,9 +1419,22 @@ function fit(app: PluginHost): void {
   ui.tilt = -9;
   applyView(app);
 }
-function loadSlot(app: PluginHost, i: number): void {
+function loadSlot(app: PluginHost, i: number, force = false): void {
   const st = storeOf(app.data);
   if (i < 0 || i >= st.slots || i === st.cur) return;
+  // unsaved changes to a forged design: the first tap asks, the second leaves them
+  if (!force && stateOf(app) === 'dirty' && ui.slotLeave !== i) {
+    ui.slotLeave = i;
+    refreshChrome(app);
+    app.toast(`Slot ${st.cur + 1} has unsaved changes. Tap slot ${i + 1} again to leave them, or forge first.`);
+    later(3500, () => {
+      if (ui.slotLeave !== i) return;
+      ui.slotLeave = -1;
+      refreshChrome(app);
+    });
+    return;
+  }
+  ui.slotLeave = -1;
   const prev = clone(draftOf(app));
   st.cur = i;
   ui.draft = clone(st.designs[i] ?? { ...defaultDesign(i + 1), colors: { ...prev.colors }, name: `My cue ${i + 1}` });
@@ -1066,14 +1463,15 @@ registerAction('cs-part', (app, [k, raw]) => {
   if (!OPTS[key].includes(v)) return;
   const lk = partLock(ctxOf(app), key, v);
   ui.lock = lk.open ? null : { text: `${partName(key, v)}: ${lk.how}${lk.via ? ` (${lk.via.name} has it)` : ''}. Try it here; forge it once unlocked.`, via: lk.via?.id };
-  change(app, (d) => ((d as unknown as Record<string, unknown>)[key] = v), PART_REGION[key]);
+  change(app, (d) => ((d as unknown as Record<string, unknown>)[key] = v), PART_REGION[key], key === 'trim' ? 'all' : 'part');
   if (!lk.open) refreshPanel(app);
 });
 registerAction('cs-role', (app, [r]) => {
   if (!COLOR_ROLES.includes(r as ColorRole)) return;
   ui.role = r as ColorRole;
   refreshPanel(app);
-  if (ui.tab === 'colors') zoomTo(app, PART_REGION[ui.role]);
+  const sc = live(app);
+  if (sc && !reduced(app)) pulse(sc, PART_REGION[ui.role]);
 });
 registerAction('cs-col', (app, [r, hex]) => {
   const role = r as ColorRole;
@@ -1083,7 +1481,7 @@ registerAction('cs-col', (app, [r, hex]) => {
   ui.role = role;
   const lk = swatchLock(ctxOf(app), sw);
   ui.lock = lk.open ? null : { text: `${sw.name}: ${lk.how}. Try it here; forge it once unlocked.` };
-  change(app, (d) => (d.colors[role] = h), PART_REGION[role]);
+  change(app, (d) => (d.colors[role] = h), PART_REGION[role], 'color');
   if (!lk.open) refreshPanel(app);
 });
 registerAction('cs-suggest', (app) => {
@@ -1159,6 +1557,7 @@ registerAction('cs-forge', (app) => {
   const st = storeOf(app.data);
   const d = draftOf(app);
   d.name = cleanName(d.name, `My cue ${st.cur + 1}`);
+  const first = st.forges === 0;
   const r = forgeDesign(app.data, st.cur, d);
   if (!r.ok) {
     if (r.reason === 'locked') app.toast(`Unlock first: ${r.parts?.join(', ')}.`);
@@ -1166,6 +1565,12 @@ registerAction('cs-forge', (app) => {
     return;
   }
   ui.draft = repairDesign(d, st.cur + 1);
+  if (ui.guide >= 0 || !storeOf(app.data).guided) {
+    ui.guide = -1;
+    const s2 = storeOf(app.data);
+    s2.guided = true;
+    writeStore(app.data, s2);
+  }
   app.persist();
   ui.forging = true;
   ui.lock = null;
@@ -1177,7 +1582,7 @@ registerAction('cs-forge', (app) => {
     refreshPanel(app);
     app.toast(r.price ? `${draftOf(app).name} forged for ${r.price} coins.` : `${draftOf(app).name} forged. The first one is free.`);
     (live(app)?.querySelector('.cs-equip') as HTMLElement | null)?.focus({ preventScroll: true });
-  });
+  }, first);
 });
 registerAction('cs-equip', (app) => {
   const st = storeOf(app.data);
@@ -1203,6 +1608,13 @@ registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
     ui.slotConfirm = false;
     clearTimers();
     stopFx();
+    stopSpin();
+    ui.rollV = 0;
+    ui.roll = HERO;
+    ui.gallery = false;
+    ui.galConfirm = false;
+    ui.slotLeave = -1;
+    if (ui.guide >= 0) ui.guide = -1;
     io?.disconnect();
     io = artIo = null;
     artQueue = [];
@@ -1233,3 +1645,221 @@ registerSlot('lk-cue-top', (s) => {
   return `${entry(s, 'locker')}${tiles.length ? `<section class="lk-sec cs-mine" aria-label="Your designs"><h4 class="lk-h t-custom">Your designs<small class="tnum">${tiles.length}</small></h4><div class="lk-grid">${tiles.join('')}</div></section>` : ''}`;
 });
 registerSlot('shop-studio', (s) => entry(s, 'shop'));
+
+// ---------------------------------------------------------------- V21: the studio as a headline feature
+/** the cue the Home card shows: the equipped custom cue, else the latest design, else a showcase build */
+function showcase(s: PluginHost['data']): { it: ReturnType<typeof item>; own: 'eq' | 'latest' | 'none' } {
+  syncStudioItems(s.ext['cue-studio']);
+  const eq = isCustomId(s.equipped.cue) ? item(s.equipped.cue ?? '') : undefined;
+  if (eq) return { it: eq, own: 'eq' };
+  const st = storeOf(s);
+  for (let i = st.designs.length - 1; i >= 0; i--) if (st.designs[i] && s.owned.includes(customId(i))) return { it: item(customId(i)), own: 'latest' };
+  const p = presetOf('royal')!;
+  return { it: { ...designItem({ ...p.d, colors: { ...p.d.colors }, name: 'Royal' }, 0), id: 'cs-showcase' }, own: 'none' };
+}
+function cueWithShine(it: NonNullable<ReturnType<typeof item>>): string {
+  const art = cueSvg(it);
+  // the slow shine is masked to the cue's own pixels, so only the cue gleams
+  const src = /src="([^"]+)"/.exec(art)?.[1];
+  return `<span class="cs-home-cue"${src ? ` style="--cue-mask:url('${src}') center / contain no-repeat"` : ''}>${art}</span>`;
+}
+registerSlot('home-studio', (s) => {
+  if (s.onboarding.tutorial === 'pending') return '';
+  const st = storeOf(s);
+  const { it, own } = showcase(s);
+  if (!it) return '';
+  const n = st.designs.filter(Boolean).length;
+  const fresh = isNew(s);
+  const np = newParts(s);
+  const kicker = own === 'eq' ? 'Your cue' : own === 'latest' ? 'Your latest design' : 'Design your own';
+  const sub = np ? `${np} new part${np === 1 ? '' : 's'} unlocked · ${n ? `${n} design${n === 1 ? '' : 's'}` : 'start your first'}` : own === 'eq' ? `${it.name} · ${n} design${n === 1 ? '' : 's'} in your rack` : own === 'latest' ? `${it.name} · tap to equip or refine it` : 'Pick a style, wood and colours, then forge it';
+  return `<button class="cs-home${fresh ? ' new' : ''}" data-act="nav:cuestudio" aria-label="Cue Studio. ${esc(kicker)}. ${esc(sub)}">${cueWithShine(it)}<span class="cs-home-tx"><small>${esc(kicker)}</small><b>Cue Studio${fresh ? '<em class="cs-new">New</em>' : np ? `<em class="cs-new">+${np}</em>` : ''}</b><span>${esc(sub)}</span></span><span class="cs-home-go" aria-hidden="true">${n ? 'Open' : 'Create'}${icon('right')}</span></button>`;
+});
+registerSlot('results-links', (s) => {
+  const np = newParts(s);
+  return np ? `<button class="btn btn-ghost btn-sm cs-res" data-act="nav:cuestudio" aria-label="Cue Studio: ${np} new part${np === 1 ? '' : 's'} unlocked">${icon('brush')}New parts <b class="tnum">${np}</b></button>` : '';
+});
+registerSlot('ci-cue', (s) => {
+  if (!isCustomId(s.equipped.cue)) return '';
+  syncStudioItems(s.ext['cue-studio']);
+  const it = item(s.equipped.cue ?? '');
+  return it ? `<span class="ci-cue"><small>Your cue</small>${cueSvg(it)}<b>${esc(it.name)}</b></span>` : '';
+});
+
+// ---------------------------------------------------------------- V21 actions: presets, palettes, guide, rack
+function guideTo(app: PluginHost, step: number): void {
+  if (step >= GUIDE.length || step < 0) {
+    endGuide(app);
+    return;
+  }
+  ui.guide = step;
+  const t = GUIDE[step].tab;
+  if (ui.tab !== t) setTab(app, t);
+  else refreshPanel(app, false);
+  const f = live(app)?.querySelector('.cs-forge');
+  f?.classList.toggle('cs-nudge', step === GUIDE.length - 1);
+}
+function endGuide(app: PluginHost): void {
+  ui.guide = -1;
+  live(app)?.querySelector('.cs-forge')?.classList.remove('cs-nudge');
+  const st = storeOf(app.data);
+  if (!st.guided) {
+    st.guided = true;
+    writeStore(app.data, st);
+    app.persist();
+  }
+  refreshPanel(app);
+}
+registerAction('cs-guide', (app, [k]) => {
+  if (ui.forging) return;
+  if (k === 'start') guideTo(app, 0);
+  else if (k === 'next') guideTo(app, ui.guide + 1);
+  else endGuide(app);
+});
+/** in the guided build, picking a style or a palette moves on by itself */
+function guideAdvance(app: PluginHost, from: number): void {
+  if (ui.guide !== from) return;
+  later(reduced(app) ? 0 : 650, () => ui.guide === from && live(app) && guideTo(app, from + 1));
+}
+registerAction('cs-preset', (app, [id]) => {
+  const p = PRESETS.find((x) => x.id === id);
+  if (!p) return;
+  const locked = lockedParts(ctxOf(app), applyPreset(draftOf(app), p));
+  ui.lock = locked.length ? { text: `${p.name} uses ${locked.join(', ')}: try it here, forge it once unlocked.` } : null;
+  change(app, (d) => Object.assign(d, applyPreset(d, p)), [0, 1], 'all');
+  const pt = cuePoint(app, 0.3);
+  if (pt) burst(app, pt.x, pt.y, 14, 'dust');
+  guideAdvance(app, 0);
+});
+registerAction('cs-scheme', (app, [id]) => {
+  const sc0 = SCHEMES.find((x) => x.id === id);
+  const sc = live(app);
+  if (!sc0 || !sc) return;
+  // remember the old colours so every swatch dot can glide to its new one
+  const before = { ...draftOf(app).colors };
+  ui.lock = null;
+  change(app, (d) => Object.assign(d, applyScheme(d, sc0)), [0.3, 0.5], 'color');
+  if (!reduced(app)) {
+    live(app)
+      ?.querySelectorAll<HTMLElement>('.cs-role i, .cs-dots i')
+      .forEach((el, i) => {
+        const to = el.style.getPropertyValue('--c');
+        const role = el.closest('.cs-role')?.getAttribute('data-act')?.split(':')[1] as ColorRole | undefined;
+        const from = role ? before[role] : before[COLOR_ROLES[i % COLOR_ROLES.length]];
+        if (from && to && from !== to) el.animate([{ background: from, transform: 'scale(.6)' }, { background: to, transform: 'scale(1.25)', offset: 0.6 }, { background: to, transform: 'scale(1)' }], { duration: 520, delay: (i % 7) * 45, easing: 'cubic-bezier(.3,.8,.3,1)' });
+      });
+  }
+  guideAdvance(app, 2);
+});
+function galEl(app: PluginHost): HTMLElement | null {
+  return live(app)?.querySelector('.cs-gal') as HTMLElement | null;
+}
+function openGallery(app: PluginHost): void {
+  const sc = live(app);
+  if (!sc || ui.forging) return;
+  ui.gallery = true;
+  ui.galConfirm = false;
+  ui.galSel = storeOf(app.data).cur;
+  galEl(app)?.remove();
+  sc.insertAdjacentHTML('beforeend', gallery(app));
+  const g = galEl(app)!;
+  if (reduced(app)) g.classList.add('still');
+  fillArt(app, g);
+  (g.querySelector('.cs-gslot.on') as HTMLElement | null)?.focus({ preventScroll: true });
+  sfx.tap();
+}
+function refreshGallery(app: PluginHost): void {
+  const g = galEl(app);
+  if (!g) return;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = gallery(app);
+  const n = tpl.content.firstElementChild as HTMLElement;
+  n.classList.add('still');
+  g.replaceWith(n);
+  fillArt(app, n);
+}
+function closeGallery(app: PluginHost): void {
+  ui.gallery = false;
+  ui.galConfirm = false;
+  const g = galEl(app);
+  if (!g) return;
+  if (reduced(app)) g.remove();
+  else {
+    g.classList.add('closing');
+    window.setTimeout(() => g.remove(), 320);
+  }
+  (live(app)?.querySelector('.cs-slot.rack') as HTMLElement | null)?.focus({ preventScroll: true });
+}
+registerAction('cs-gallery', (app) => openGallery(app));
+registerAction('cs-gallery-close', (app) => closeGallery(app));
+registerAction('cs-gsel', (app, [i]) => {
+  const n = Number(i);
+  if (!Number.isInteger(n) || n < 0 || n >= storeOf(app.data).slots) return;
+  ui.galSel = n;
+  ui.galConfirm = false;
+  refreshGallery(app);
+  const c = galEl(app)?.querySelector('.cs-gslot.on .cs-gcue');
+  if (c && !reduced(app)) c.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-10px)' }, { transform: 'translateY(-6px)' }], { duration: 260, easing: 'ease-out' });
+  (galEl(app)?.querySelector('.cs-gslot.on') as HTMLElement | null)?.focus({ preventScroll: true });
+});
+registerAction('cs-gequip', (app, [i]) => {
+  const n = Number(i);
+  if (!equipDesign(app.data, n)) return;
+  app.persist();
+  buzz(12);
+  refreshGallery(app);
+  refreshChrome(app);
+  app.toast(`${item(customId(n))?.name ?? 'Your cue'} equipped.${app.data.live ? ' Your rack in progress keeps its cue.' : ''}`);
+});
+registerAction('cs-gedit', (app, [i]) => {
+  const n = Number(i);
+  closeGallery(app);
+  if (n !== storeOf(app.data).cur) loadSlot(app, n, true);
+});
+registerAction('cs-gdup', (app, [i]) => {
+  const to = duplicateDesign(app.data, Number(i));
+  if (to < 0) {
+    app.toast('Every slot is in use. Clear one or buy a new slot first.');
+    return;
+  }
+  const st = storeOf(app.data);
+  ui.draft = clone(st.draft!);
+  ui.undo = [];
+  ui.redo = [];
+  ui.lock = null;
+  app.persist();
+  closeGallery(app);
+  morph(app, [0, 1], 'all');
+  refreshPanel(app);
+  refreshChrome(app);
+  app.toast(`Copied into slot ${to + 1}. Change it and forge it to keep it.`);
+});
+registerAction('cs-gdel', (app, [k]) => {
+  const st = storeOf(app.data);
+  const sel = ui.galSel;
+  if (k === 'ask') ui.galConfirm = true;
+  else if (k === 'no') ui.galConfirm = false;
+  else if (k === 'yes') {
+    const name = st.designs[sel]?.name ?? 'Design';
+    const wasEq = app.data.equipped.cue === customId(sel);
+    const go = (): void => {
+      if (!deleteDesign(app.data, sel, DEFAULT_EQUIPPED.cue ?? 'cue-house')) return;
+      ui.galConfirm = false;
+      app.persist();
+      refreshGallery(app);
+      refreshChrome(app);
+      app.toast(`${name} deleted.${wasEq ? ' Your starter cue is equipped.' : ''}`);
+    };
+    const c = galEl(app)?.querySelector('.cs-gslot.on .cs-gcue');
+    if (c && !reduced(app)) {
+      c.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-14px)', opacity: 1, offset: 0.3 }, { transform: 'translateY(115%)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.5,0,.7,.4)', fill: 'forwards' });
+      later(400, go);
+    } else go();
+    return;
+  }
+  refreshGallery(app);
+  (galEl(app)?.querySelector(k === 'ask' ? '[data-act="cs-gdel:no"]' : '.cs-gslot.on') as HTMLElement | null)?.focus({ preventScroll: true });
+});
+
+// test surface
+export const __cuestudio = { ui, gallery, presetCards, schemeCards, stateOf, HERO, RA, RB };

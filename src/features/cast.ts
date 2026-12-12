@@ -3,7 +3,7 @@
  * states (pleased, rueful) shown briefly on meaningful moments. Skippable, quiet, and static under
  * reduced motion. Art: Higgsfield (see assets/art/ASSETS.md).
  */
-import { registerHook, type PluginHost } from '../ui/plugins';
+import { registerHook, slot, type PluginHost } from '../ui/plugins';
 import type { TurnShot } from '../game/controller';
 import type { LiveMatch } from '../game/save';
 import { rival, venue } from '../game/data';
@@ -60,7 +60,7 @@ function showIntro(app: PluginHost, live: LiveMatch): void {
   el.style.setProperty('--rc', rv.color);
   el.innerHTML = `<div class="ci-card">
     <div class="ci-art${big ? '' : ' sq'}" style="background-image:url('${big || art(rv.portrait)}')"></div>
-    <div class="ci-text"><span class="kicker">${esc(sub)}</span><b>${esc(rv.name)}</b><span class="ci-tag">${esc(rv.tag)}</span><p>${esc(rv.style)}</p>${chip ? `<div class="ci-chip">${chip}</div>` : ''}</div>
+    <div class="ci-text"><span class="kicker">${esc(sub)}</span><b>${esc(rv.name)}</b><span class="ci-tag">${esc(rv.tag)}</span><p>${esc(rv.style)}</p>${chip ? `<div class="ci-chip">${chip}</div>` : ''}${slot('ci-cue', app.data)}</div>
     <button class="btn btn-primary ci-go">Let's play</button>
   </div>`;
   el.addEventListener('click', (e) => {

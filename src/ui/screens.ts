@@ -325,6 +325,7 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
     <div class="column">
       ${wallet(s)}
       ${upNext}
+      ${slot('home-studio', s)}
       ${slot('home-ah', s)}
       ${today}
       ${modes}

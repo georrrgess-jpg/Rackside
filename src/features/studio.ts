@@ -20,6 +20,7 @@ import { Scene, type CueLook } from '../render/scene';
 import { drawBallPreview } from '../render/balls';
 import { cueInspectSvg } from '../ui/cue';
 import { cueTier } from '../render/cuemodel';
+import { isCustomId, customLook, customId, storeOf, syncStudioItems } from '../game/cuestudio';
 import { rack } from '../core/physics';
 import { HEAD_STRING, PHY } from '../core/table';
 import { RAIL } from '../render/view';
@@ -311,7 +312,7 @@ registerHook('rack-settled', (p: { live?: LiveMatch; app?: PluginHost }) => {
 export type CueView = 'full' | 'grip' | 'inlay' | 'tip';
 const CUE_VIEWS: readonly CueView[] = ['full', 'grip', 'inlay', 'tip'];
 
-function cueLookFor(id: string, chalk?: string | null, ferrule?: string | null): CueLook {
+export function cueLookFor(id: string, chalk?: string | null, ferrule?: string | null): CueLook {
   const it = item(id) ?? item('cue-house')!;
   const c = it.colors ?? {};
   return {
@@ -326,7 +327,19 @@ function cueLookFor(id: string, chalk?: string | null, ferrule?: string | null):
     tier: cueTier(it),
     mat: it.mat,
     grip: it.grip,
+    // V21: a Cue Studio design carries its full build (shaft, points, joint, sleeve), as in a match
+    ...(isCustomId(it.id) ? customLook(it) : null),
   };
+}
+
+/** V21: the player's forged Cue Studio designs (owned cs-N items), for the list and the preview */
+export function customCues(s: SaveData): Item[] {
+  syncStudioItems(s.ext['cue-studio']);
+  const st = storeOf(s);
+  return st.designs.flatMap((d, i) => {
+    const it = d ? item(customId(i)) : undefined;
+    return it && s.owned.includes(it.id) ? [it] : [];
+  });
 }
 
 /** a large close-up of ball n in a ball set on a felt (drawBallPreview caches its sprites per set and size) */
@@ -522,6 +535,7 @@ function detail(s: SaveData, it: Item): string {
     acts.push(`<button class="btn btn-secondary btn-sm" data-act="st-pv:${it.id}" aria-pressed="${previewing}">${icon('target')}${previewing ? 'Previewing · stop' : 'Preview on table'}</button>`);
   if (owned && !eqd) acts.push(`<button class="btn btn-primary btn-sm" data-act="st-equip:${it.id}">${icon('check')}Equip</button>`);
   if (eqd) acts.push(`<span class="chip open sm">${icon('check')}Equipped</span>`);
+  if (isCustomId(it.id)) acts.push(`<button class="btn btn-ghost btn-sm" data-act="nav:cuestudio">${icon('brush')}Edit in Cue Studio</button>`);
   if (!owned && it.price > 0) {
     if (!open) acts.push(`<span class="st-why">${icon('lock')}Opens with ${esc(venue(it.venue).name)} at ${venue(it.venue).xp.toLocaleString()} XP</span>`);
     else if (s.coins < it.price) acts.push(`<span class="st-why tnum">Needs ${(it.price - s.coins).toLocaleString()} more coins</span>`);
@@ -554,7 +568,7 @@ function row(s: SaveData, it: Item): string {
   const pv = ui.pv[it.slot as LoadoutSlot] === it.id;
   return `<li class="st-item${open ? ' open' : ''}"><button class="st-row ${st.cls}" data-act="st-sel:${it.id}" aria-expanded="${open}" aria-controls="st-detail-${it.id}">
       ${rowSwatch(it)}
-      <span class="st-rt"><b>${esc(it.name)}</b><span class="st-sub">${esc(CAT_LABEL[catOf(it)])} · ${esc(venue(it.venue).name)}${pv ? ' · <em>previewing</em>' : ''}</span><span class="st-cnd">${it.price > 0 ? `${it.price.toLocaleString()} coins` : esc(conditionText(it))}</span></span>
+      <span class="st-rt"><b>${esc(it.name)}</b><span class="st-sub">${esc(CAT_LABEL[catOf(it)])} · ${isCustomId(it.id) ? 'Cue Studio design' : esc(venue(it.venue).name)}${pv ? ' · <em>previewing</em>' : ''}</span><span class="st-cnd">${it.price > 0 ? `${it.price.toLocaleString()} coins` : esc(conditionText(it))}</span></span>
       <span class="st-st ${st.cls}">${st.cls === 'eq' ? icon('check') : st.cls === 'locked' ? icon('lock') : ''}${esc(st.cls === 'price' ? (s.coins >= it.price ? 'Buy' : 'Save up') : st.label)}</span>
     </button>${open ? detail(s, it) : ''}</li>`;
 }
@@ -602,6 +616,16 @@ function loadouts(s: SaveData): string {
     <button class="btn btn-ghost btn-sm" data-act="st-default">${icon('retry')}Restore default look</button><p class="st-hint">Default look: ${esc(item(DEFAULT_EQUIPPED.balls!)?.name ?? '')} balls on ${esc(item(DEFAULT_EQUIPPED.felt!)?.name ?? '')} felt.</p></section>`;
 }
 
+/** V21: forged designs, first in the list whenever cues are shown (they never join ITEMS or the counts) */
+function customSection(s: SaveData): string {
+  const f = ui.f;
+  if ((f.cat !== 'all' && f.cat !== 'cue') || f.own === 'not' || (f.src !== 'all' && f.src !== 'other') || f.venue !== 'all') return '';
+  const q = f.q.trim().toLowerCase();
+  const mine = customCues(s).filter((it) => !q || it.name.toLowerCase().includes(q));
+  if (!mine.length) return '';
+  return `<h2 class="section-h" id="st-mine-h">Your Cue Studio designs <small class="tnum">${mine.length}</small></h2><ul class="st-list st-mine" aria-labelledby="st-mine-h">${mine.map((it) => row(s, it)).join('')}</ul>`;
+}
+
 function studioScreen(app: PluginHost): string {
   const s = app.data;
   const list = filterItems(s, ui.f);
@@ -622,6 +646,7 @@ function studioScreen(app: PluginHost): string {
     ${screenHeader({ title: 'Studio', back: 'nav:club' })}
     ${stage(s)}
     ${loadouts(s)}
+    ${customSection(s)}
     <h2 class="section-h" id="st-list-h">Collection <small class="tnum">${s.owned.filter((id) => item(id) && !id.startsWith('cs-')).length}/${ITEMS.length} owned</small></h2>
     ${filtersHtml}
     <ul class="st-list" aria-labelledby="st-list-h">${head.map((it) => row(s, it)).join('') || '<li class="st-empty">Nothing matches. Try clearing a filter.</li>'}</ul>
@@ -718,7 +743,7 @@ registerAction('st-sel', (app, [id]) => {
   if (!item(id)) return;
   ui.sel = ui.sel === id ? null : id;
   // make sure the item is in the list (objectives can point past the current filters)
-  if (ui.sel && !filterItems(app.data, ui.f).some((x) => x.id === id)) ui.f = { ...DEFAULT_FILTERS };
+  if (ui.sel && !isCustomId(id) && !filterItems(app.data, ui.f).some((x) => x.id === id)) ui.f = { ...DEFAULT_FILTERS };
   rerender(app, `st-sel:${id}`);
   if (ui.sel)
     app.root

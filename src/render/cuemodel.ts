@@ -156,7 +156,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
  * Inner SVG for a cue (defs + shapes) in a box of len x (2 * (buttHalf + pad)).
  * Returns the markup and the box height.
  */
-export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom, uid: string, tier: CueTier = 'standard', build: CueBuild = {}): { body: string; h: number } {
+export function cueMarkup(c: CueColors, pattern: string | undefined, g: CueGeom, uid: string, tier: CueTier = 'standard', build: CueBuild = {}): { body: string; h: number; unlit: string; light: string } {
   const T = tier === 'basic' ? 0 : tier === 'standard' ? 1 : tier === 'premium' ? 2 : 3;
   const mat = build.mat ?? (T >= 3 ? 'ebony' : T === 2 ? 'walnut' : 'maple');
   const grip = build.grip ?? (T === 0 ? 'nylon' : T >= 3 ? 'leather' : 'linen');
@@ -1373,7 +1373,7 @@ ${[0, 60, 120].map((a, k) => `<pattern id="${id(`mt${k}`)}" width="${[4.2, 5.4, 
       ? `<path d="M${r2(X(F.cap))} ${r2(y - half(X(F.cap)) * 0.3)}L${r2(X(F.forearm))} ${r2(y - half(X(F.forearm)) * 0.3)}" stroke="#fff" stroke-width="${r2(buttHalf * (glossy ? 0.13 : T >= 3 ? 0.16 : 0.1))}" stroke-linecap="round" opacity="${glossy ? 0.5 : T >= 3 ? 0.32 : 0.2}"/>`
       : '';
   const bumper = T >= 3 ? seg(0, F.bumper, '#121014') + seg(F.bumper - 0.002, F.bumper, `url(#${id('gold')})`) : seg(0, F.bumper, T === 0 ? '#2a2628' : '#121014');
-  const body = `${defs}
+  const unlit = `${defs}
 <g clip-path="url(#${id('c')})">
 ${bumper}
 ${seg(F.bumper, F.cap, T === 0 ? shadeHex(c.butt, 0.7) : shadeHex(c.butt, 0.55))}
@@ -1401,12 +1401,16 @@ ${T === 0 ? seg(F.cap + 0.004, F.cap + 0.0075, c.accent, 'opacity=".8"') : ''}
 ${seg(F.cap + 0.0095, F.cap + 0.0112, shadeHex(c.accent, 0.55), 'opacity=".7"')}
 ${layers}
 ${chalk}
-<path d="${sil}" fill="url(#${id('cyl')})"/>
+`;
+  const lightIn = `<path d="${sil}" fill="url(#${id('cyl')})"/>
 <path d="M${r2(X(F.cap))} ${r2(y - half(X(F.cap)) * 0.55)}L${r2(len - 2)} ${r2(y - half(len - 2) * 0.55)}" stroke="#fff" stroke-width="${r2(Math.max(0.45, tipHalf * 0.22))}" stroke-linecap="round" opacity="${T === 0 ? 0.4 : 0.55}"/>
 ${gloss2}
-</g>
-<path d="${sil}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".45"/>`;
-  return { body, h: H };
+`;
+  const edge = `<path d="${sil}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".45"/>`;
+  const body = `${unlit}${lightIn}</g>
+${edge}`;
+  // V21: the Cue Studio rolls the unlit body under a fixed light (the shading, highlights and outline stay put)
+  return { body, h: H, unlit: `${unlit}</g>`, light: `<g clip-path="url(#${id('c')})">${lightIn}</g>${edge}` };
 }
 
 /** full standalone SVG (for rasterising into the match sprite) */
