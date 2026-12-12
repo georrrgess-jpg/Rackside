@@ -27,6 +27,8 @@ Details: `docs/V20_CUE_STUDIO.md`, `docs/V20_CONTENT.md`, `docs/V20_RANKED.md`. 
 - tsc clean; vitest 1001/1001 (52 new tests in three files). One placement-screen test in `v12-ranked.test.ts` failed once in an agent run and passed on rerun (the known flaky one).
 - `release/rackside-mobile.html`: 15,088,184 bytes (911,816 under the limit).
 - Built-file smoke test at 390x844, 320x568, 844x390: 0 errors.
+- Layout sweep (core, match, sheets): 660 states; the only issue (the Cue Studio tile subtitle cut off at 320 px) was fixed and rechecked (no clipping, no overflow).
+- Final size after the fix: 15,088,142 bytes.
 
 ## Open items
 - Real-device touch (pinch zoom, drag) in the Cue Studio not tested on a phone.
