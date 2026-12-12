@@ -330,11 +330,10 @@ describe('ranked settlement', () => {
     expect(s.owned.filter((x) => x === 'frame-brushed-silver').length).toBe(1);
     const peak = s.ranked.peak;
     guard = 0;
-    // V18: a held rank is a floor, so losses can no longer drop the rating out of it
+    // V18.1: ranks can be lost again (no rank floors), so a long losing run drops the rating out of the rank
     while (guard++ < 12) ({ s } = play(s, false));
-    expect(s.ranked.rating).toBeGreaterThanOrEqual(650);
-    // an older save (before the floors) can still be below the rank it holds: the rewards and peak stay, and nothing is paid again
-    s.ranked.rating = 600;
+    expect(s.ranked.rating).toBeLessThan(650);
+    // the rewards and peak stay, and nothing is paid again on the way back
     expect(s.owned).toContain('frame-brushed-silver');
     expect(s.ranked.peak).toBe(peak);
     const before = s.owned.length;

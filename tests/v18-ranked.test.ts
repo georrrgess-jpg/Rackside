@@ -1,5 +1,5 @@
 /** V18 Ranked: rank floors, the comeback cushion, the faster climb, easier pairing after losses, the Rough patch card. */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { newSave, repair, type SaveData, type LiveMatch } from '../src/game/save';
 import { settleRack } from '../src/game/economy';
 import { newRack, type RackResult } from '../src/core/match';
@@ -49,6 +49,10 @@ function rng(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// V18.1 ships with rank floors off (ranks can be lost); this file keeps the floor machinery honest with the switch on
+beforeAll(() => { (RATING as { rankFloors: boolean }).rankFloors = true; });
+afterAll(() => { (RATING as { rankFloors: boolean }).rankFloors = false; });
 
 describe('V18 rank floors', () => {
   it('rankFloor is the first rating of the highest rank held', () => {
@@ -406,5 +410,30 @@ describe('V18 Rough patch, floor marker and notes', () => {
     expect(__ranked.rankedScreen(host(s))).toContain('Rank restored');
     (s.ext['rk-restore'] as { seen: number }).seen = 1;
     expect(__ranked.rankedScreen(host(s))).not.toContain('Rank restored');
+  });
+});
+
+describe('V18.1 ranks can be lost', () => {
+  beforeAll(() => { (RATING as { rankFloors: boolean }).rankFloors = false; });
+  afterAll(() => { (RATING as { rankFloors: boolean }).rankFloors = true; });
+  it('rankFloor is 0 while the floors are off', () => {
+    expect(rankFloor(['chalk', 'hustler', 'shark'])).toBe(0);
+  });
+  it('a long losing run takes the rating out of the rank, softened by the cushion', () => {
+    let s = repair(newSave()).save;
+    s.ranked.games = 30; s.ranked.placement = RATING.placementRacks; s.ranked.rating = 860; s.ranked.peak = 860;
+    s.ranked.tiers = ['chalk', 'hustler', 'shark']; s.ranked.placedId = 'shark';
+    const start = s.ranked.rating;
+    for (let i = 0; i < 6; i++) s = play(s, 'loss').s;
+    expect(s.ranked.rating).toBeLessThan(850);
+    expect(start - s.ranked.rating).toBeLessThanOrEqual(60);
+  });
+  it('a veteran saved below a rank they hold is not lifted on load', () => {
+    const s0 = repair(newSave()).save;
+    s0.ranked.games = 30; s0.ranked.placement = RATING.placementRacks; s0.ranked.rating = 700; s0.ranked.peak = 900;
+    s0.ranked.tiers = ['chalk', 'hustler', 'shark'];
+    const s = repair(JSON.parse(JSON.stringify(s0))).save;
+    expect(s.ranked.rating).toBe(700);
+    expect(s.ext['rk-restore']).toBeUndefined();
   });
 });

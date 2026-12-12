@@ -40,3 +40,9 @@ Legend is slightly harder than before on purpose.
 - The simulation holds skill constant, so it does not model tilting or improving players.
 - A pre-ladder save holding a mapped Phantom or Legend is lifted to 1050 or 1200 on load; a lucky 5-0 placement sets a high floor permanently.
 - Layout sweep of the final build (core screens and sheets): 564 states, 0 issues. It uses its own fixtures, so the Rough patch and Rank restored cards were checked separately at 320 and 390 px.
+
+## V18.1: ranks can be lost again
+- Rank floors are switched off (`RATING.rankFloors = false` in `src/game/rating.ts`; `rankFloor()` returns 0). A rating that falls below a rank's first rating drops you to the rank below. The comeback cushion, the faster climb, easier pairing after losses and the division shield stay.
+- Old saves are no longer lifted back to a floor on load; the "Rank restored" card never appears. The floor marker, "Safe at" line, ladder lock and "Rank floor held" lines are hidden because they only show when a floor exists. The Rough patch card says "A bad run costs less each time." and the rules sheet explains how a rank is lost.
+- Simulation with floors off (1,000 careers per skill): 5 straight losses cost at most 44 points, 10 at most 75, and from a rank's lowest division 5 losses can drop a rank (one rank, one or two ladder steps). Ratings still settle above true skill (about +125 mid-ladder), so falling a rank takes a real losing run rather than a bad night.
+- Tests: the floor tests in `tests/v18-ranked.test.ts` run with the switch on; new tests cover floors off. 947 tests pass.

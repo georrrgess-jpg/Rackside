@@ -237,7 +237,7 @@ export function roughRun(s: SaveData): number {
 function roughPatch(s: SaveData): string {
   if (ranksHidden(s) || roughRun(s) < 3) return '';
   const fl = rankFloor(s.ranked.tiers);
-  const safe = fl > 0 ? `Your rank is safe: you can't drop below ${esc(rankInfo(fl).label)}. ` : '';
+  const safe = fl > 0 ? `Your rank is safe: you can't drop below ${esc(rankInfo(fl).label)}. ` : 'A bad run costs less each time. ';
   return `<section class="card rk-warm rk-rough" aria-label="Rough patch"><span class="kicker">Rough patch · ${roughRun(s)} losses in a row</span><p>${safe}Losses are now cushioned.</p><div class="row"><button class="btn btn-secondary" data-act="practice">${icon('cue')}Practice</button><button class="btn btn-secondary" data-act="nav:breaklab">${icon('target')}Break Lab</button></div></section>`;
 }
 
@@ -330,7 +330,7 @@ function rulesSheet(): string {
       <li><b>Fair opponents.</b> Every Ranked rival plays at a fixed, measured skill in their own style. Nobody misses on purpose or gets lucky on purpose.</li>
       <li><b>Placement.</b> Your first ${RATING.placementRacks} racks are matched to you at even odds. Your rating stays hidden until the fifth, then your rank is revealed with every rank reward up to it.</li>
       <li><b>Ranks.</b> Chalk, Hustler, Shark, Phantom and Legend. Each rank except Legend has three divisions (III, II, I).</li>
-      <li><b>Rank floors.</b> Once you earn a rank, it is yours. You can lose divisions inside it, but your rating never drops below its first division. The ladder and your rank card show where you are safe.</li>
+      <li><b>Losing a rank.</b> Ranks are held by rating. If your rating falls below a rank's first rating, you drop to the rank below, and you can earn it back. The comeback cushion and the division shield soften every fall, and your ladder rewards stay yours.</li>
       <li><b>Comeback cushion.</b> After placement, each loss in a row costs less: 85%, 70%, 50%, then 30% of the normal loss. A win resets it. A concession gets no cushion. The stakes card always shows what a loss really costs.</li>
       <li><b>Climbing.</b> It starts at ${RATING.start}. New ratings move fast and settle with every rack. After placement a win earns a climb bonus, and a win streak adds more. Beating a stronger player earns more. Near the top the bonus and cushion fade, so Legend stays hard. Rating never drops below ${RATING.floor}.</li>
       <li><b>Pairing.</b> The next opponent is set before you play and shown with an honest difficulty. Leaving before anyone shoots costs nothing and keeps the pairing.</li>

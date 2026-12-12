@@ -22,6 +22,8 @@ export const RATING = {
   /** per-streak-step momentum, and its cap (win streaks) */
   streakStep: 0.2,
   streakCap: 0.6,
+  /** V18.1: rank floors are off. A rating that falls below a rank's first rating loses that rank (the cushion and the division shield still soften the fall) */
+  rankFloors: false,
   /** V18: climb bonus on rated wins after placement; placement stays an honest measurement */
   climb: 1.2,
   /**
@@ -154,8 +156,9 @@ export function stakes(player: number, opponent: number, games: number, form: Fo
   return { win: rate(player, opponent, true, games, form, o).delta, lose: l.delta, cushion: l.cushion, raw: l.raw, floorHeld: l.floorHeld };
 }
 
-/** the rating a held rank guarantees: the highest rank in `tiers` sets it (0 when none is held) */
+/** the rating a held rank guarantees: the highest rank in `tiers` sets it (0 when none is held, and always 0 while RATING.rankFloors is off) */
 export function rankFloor(tiers: readonly string[]): number {
+  if (!RATING.rankFloors) return 0;
   let f = 0;
   for (const r of RANKS) if (tiers.includes(r.id)) f = Math.max(f, r.min);
   return f;
