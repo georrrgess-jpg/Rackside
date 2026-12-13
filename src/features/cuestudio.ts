@@ -10,7 +10,7 @@
  */
 import { registerScreen, registerAction, registerSlot, registerHook, type PluginHost } from '../ui/plugins';
 import { icon } from '../ui/icons';
-import { esc, screenHeader, lockerTile } from '../ui/screens';
+import { esc, screenHeader, lockerTile, chalkSwatch, ferruleSwatch } from '../ui/screens';
 import { cueSvg } from '../ui/cue';
 import { item, DEFAULT_EQUIPPED } from '../game/data';
 import { cueMarkup, cueTier, cueBuildOf, CUE_SECTIONS } from '../render/cuemodel';
@@ -480,6 +480,15 @@ function panel(app: PluginHost): string {
   // short screens: the design slots scroll with the panel instead of taking a fixed row
   return slots(app, 'in') + html;
 }
+/** V22: the ferrule and tip rows of the build sheet carry their colour: a ferrule swatch and a chalk cube */
+function finishRows(d: CueDesign): string {
+  const nameOf = (role: ColorRole): string => [...(PALETTES[role] ?? []), ...METALLICS].find((x) => x.hex === d.colors[role])?.name ?? d.colors[role];
+  const row = (k: string, sw: string, v: string) => `<div class="cs-row-sw"><dt>${k}</dt><dd>${sw}<span>${esc(v)}</span></dd></div>`;
+  return (
+    row('Ferrule', ferruleSwatch(d.colors.ferrule, `${nameOf('ferrule')} ferrule`, d.colors.tip), nameOf('ferrule')) +
+    row('Tip', chalkSwatch(d.colors.tip, `${nameOf('tip')} tip`), nameOf('tip'))
+  );
+}
 function summary(app: PluginHost): string {
   const d = draftOf(app);
   const st = storeOf(app.data);
@@ -498,7 +507,7 @@ function summary(app: PluginHost): string {
   const price = forgePrice(st, d);
   const locked = lockedParts(ctxOf(app), d);
   return `<section class="cs-sum card" aria-label="Build sheet"><h3 class="cs-h">Build sheet<small>Slot ${st.cur + 1}</small></h3>
-    <dl class="cs-rows">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    <dl class="cs-rows">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}${finishRows(d)}</dl>
     <div class="cs-dots" aria-label="Colours">${COLOR_ROLES.map((r) => `<i style="--c:${d.colors[r]}" title="${ROLE_NAMES[r]}"></i>`).join('')}</div>
     <dl class="cs-bill tnum">${lines.map((l) => `<div><dt>${esc(l.label)}</dt><dd>${l.coins}</dd></div>`).join('')}<div class="tot"><dt>${forged ? 'Forged' : 'Forge price'}</dt><dd>${forged ? `${icon('check')}In slot ${st.cur + 1}` : price ? `<i class="coin sm" aria-hidden="true"></i>${price}` : 'Free'}</dd></div></dl>${forged ? '<p class="cs-note">Change any part to forge a new version into this slot.</p>' : ''}
     ${st.forges === 0 ? '<p class="cs-note">Your first forge is on the house.</p>' : ''}${locked.length ? `<p class="cs-note warn">${icon('lock')}Unlock first: ${esc(locked.join(', '))}</p>` : ''}

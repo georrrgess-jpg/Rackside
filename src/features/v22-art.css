@@ -1,26 +1,29 @@
 /*
  * V22 art overrides (CSS only; the markup is rendered by ui/screens.ts):
- * - chalk swatches as a chalk cube (top face, cup recess, shaded sides) in the item's own colour,
+ * - chalk swatches as a chalk cube (top face, cup recess, shaded sides) in the item's own colour, Shop icon included,
  * - the Club Locker "More" tile icon,
  * - Settings: an animated shot-control demo, a clear teal Haptics/switch on state, equal-width segments.
  * Animation lives inside the demo SVGs and honours prefers-reduced-motion; the app's Reduced motion swaps in stills.
  */
 
 /* ---------------------------------------------------------------- chalk cube */
-/* The swatch's inline background (the item colour) paints the front face; ::before re-uses it, lightened, as the top
-   face and ::after cuts the cup recess; a clip-path gives the cube its silhouette. The Shop's own icon styling wins. */
-.chalk-sw:not(.sp-ico .chalk-sw) {
+/* Every chalk swatch is this cube (markup: chalkSwatch in ui/screens.ts). The swatch's inline background (the item
+   colour) paints the front face; ::before re-uses it, lightened, as the top face and ::after cuts the cup recess;
+   a clip-path gives the cube its silhouette. Places size it with --chalk-sz (the Shop icon, the Studio rows);
+   because the clip-path also clips a box-shadow, a drop shadow goes on the swatch's parent. */
+span.chalk-sw {
   position: relative;
   display: inline-block;
+  flex: none;
   box-sizing: border-box;
-  width: 28px;
-  height: 28px;
-  border-radius: 0 0 3px 3px;
+  width: var(--chalk-sz, 28px);
+  height: var(--chalk-sz, 28px);
+  border-radius: 0 0 calc(var(--chalk-sz, 28px) * 0.11) calc(var(--chalk-sz, 28px) * 0.11);
   /* the cube's silhouette: a top face in perspective over a square front */
   clip-path: polygon(0 34%, 14% 0, 86% 0, 100% 34%, 100% 100%, 0 100%);
-  box-shadow: inset -5px -3px 0 rgba(0, 0, 0, 0.24), inset 3px 0 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: inset calc(var(--chalk-sz, 28px) * -0.18) calc(var(--chalk-sz, 28px) * -0.1) 0 rgba(0, 0, 0, 0.24), inset calc(var(--chalk-sz, 28px) * 0.1) 0 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
 }
-.chalk-sw:not(.sp-ico .chalk-sw)::before {
+span.chalk-sw::before {
   content: '';
   position: absolute;
   left: 0;
@@ -32,7 +35,7 @@
   clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%);
   filter: brightness(1.35) saturate(0.85);
 }
-.chalk-sw:not(.sp-ico .chalk-sw)::after {
+span.chalk-sw::after {
   content: '';
   position: absolute;
   left: 27%;
@@ -48,8 +51,10 @@
 .lk-slot.s-more .lk-th:has(> svg)::before {
   content: "";
   display: block;
-  width: 34px;
-  height: 28px;
+  /* fit the thumb row, whatever its height (28px tall phones, 20px at 320x568): never over the label */
+  height: min(28px, 100%);
+  aspect-ratio: 48 / 40;
+  max-width: 100%;
   background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 40'%3E%3Cpath d='M31 3l12 4.2v10.2c0 8-5.6 13.4-12 16.6-6.4-3.2-12-8.6-12-16.6V7.2z' fill='%23ffc45f' stroke='%238a5512' stroke-width='1.4'/%3E%3Cpath d='M31 6.5l9 3.1v8c0 6-4.2 10.3-9 12.9-4.8-2.6-9-6.9-9-12.9v-8z' fill='%23f29b2f'/%3E%3Cpath d='M31 10.5l2.1 4.3 4.7.7-3.4 3.3.8 4.7-4.2-2.2-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z' fill='%23fff2d8'/%3E%3Cpath d='M3 23.5l11-4.6 11 4.6-11 4.6z' fill='%239ff5ea'/%3E%3Cpath d='M3 23.5v10.3l11 4.7V28.1z' fill='%233ad8c6'/%3E%3Cpath d='M25 23.5v10.3l-11 4.7V28.1z' fill='%2315998b'/%3E%3Cellipse cx='14' cy='23.5' rx='4.6' ry='1.9' fill='%230c6a61'/%3E%3Cellipse cx='14' cy='24' rx='3.4' ry='1.2' fill='%232bb3a2'/%3E%3C/svg%3E");
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
 }
@@ -140,4 +145,100 @@
 .screen.settings .switch[aria-checked='true']::after {
   background-color: #fff;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.4 2.4 4.6-5' fill='none' stroke='%23169d8f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---------------------------------------------------------------- V22 wave 2: zero-coin wallet */
+/* An empty wallet reads as an invitation: a calm teal-edged pill, "Earn coins" and a play mark that starts a quick rack */
+.hd-wallet.hd-earn,
+.screen .wallet .coin-btn.coin-earn {
+  gap: 6px;
+  border-color: rgba(73, 228, 210, 0.5);
+  background: linear-gradient(180deg, rgba(36, 70, 82, 0.92), rgba(22, 30, 52, 0.94));
+  color: var(--cream);
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.hd-wallet.hd-earn {
+  font-size: 16px;
+}
+.screen .wallet .coin-btn.coin-earn {
+  padding: 0 8px 0 10px;
+  font-size: 14px;
+}
+:is(.hd-earn, .coin-earn) .coin {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  opacity: 0.9;
+}
+:is(.hd-earn, .coin-earn) .earn-go {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--turq);
+  color: #0b2a27;
+  box-shadow: 0 2px 0 #17776d;
+}
+:is(.hd-earn, .coin-earn) .earn-go svg {
+  width: 13px;
+  height: 13px;
+  margin-left: 2px;
+}
+/* the Home wallet pill is narrow: "Earn" over "coins" */
+.screen .wallet .coin-earn .earn-t {
+  display: grid;
+  line-height: 0.95;
+  text-align: left;
+}
+.screen .wallet .coin-earn .earn-x {
+  font-size: 11px;
+  letter-spacing: 0.8px;
+  color: var(--turq);
+}
+/* the header pill stays compact so the centred title keeps its place: the play mark first, then "Earn" */
+.hd-wallet.hd-earn {
+  padding: 0 14px 0 6px;
+}
+.hd-earn .coin,
+.hd-earn .earn-x {
+  display: none;
+}
+.hd-earn .earn-go {
+  order: -1;
+}
+.screen .wallet .coin-btn.coin-earn {
+  justify-content: center;
+}
+
+/* ---------------------------------------------------------------- V22 wave 2: Cue Studio build sheet colour rows */
+/* Ferrule and Tip carry a small swatch beside the colour name (markup: finishRows in features/cuestudio.ts) */
+.cs-rows .cs-row-sw dd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.cs-rows .cs-row-sw dd > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cs-rows .cs-row-sw .chalk-sw {
+  --chalk-sz: 15px;
+}
+.cs-rows .cs-row-sw .cue-mini {
+  display: block;
+  flex: none;
+  width: 26px;
+  height: 7px;
+  border-radius: 4px;
+  transform: none;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -1px 1px rgba(0, 0, 0, 0.3);
 }

@@ -52,6 +52,48 @@
   .ci-text p { display: none; }
   .ci-text b { font-size: 30px; }
 }
+/* V22 polish: the rival's colour frames the card and the portrait; the name wears the game's italic display caps */
+.ci-card::before {
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: -1px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, transparent, var(--rc), transparent);
+  opacity: 0.9;
+}
+.ci-art {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rc) 55%, transparent), 0 14px 30px rgba(0, 0, 0, 0.45);
+}
+.ci-text .kicker { letter-spacing: 1.6px; }
+.ci-text b {
+  font-style: italic;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 22px color-mix(in srgb, var(--rc) 40%, transparent);
+}
+.ci-tag {
+  border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent);
+  color: color-mix(in srgb, var(--rc) 70%, #fff);
+}
+.ci-text p { color: var(--cream); opacity: 0.86; }
+/* short portrait phones (320x568): a smaller portrait so the card sits clear of the HUD */
+@media (max-width: 480px) and (max-height: 620px) {
+  .ci-card { padding: 14px; gap: 10px; }
+  .ci-art { width: 46%; }
+  .ci-text b { font-size: 30px; }
+  .ci-text p { font-size: 13px; }
+}
+/* landscape phones: a compact card, the portrait beside the text and the button under the text (no dead half) */
+@media (max-height: 430px) {
+  .ci-card { max-width: 500px; grid-template-columns: 132px minmax(0, 1fr); align-items: center; padding: 14px; gap: 6px 16px; }
+  .ci-art { grid-row: 1 / span 2; }
+  .ci-text p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; font-size: 13px; }
+  .ci-go { grid-column: 2; justify-self: stretch; min-width: 0; min-height: 48px; }
+}
 @keyframes ci-fade { from { opacity: 0; } }
 @keyframes ci-rise { from { opacity: 0; transform: translateY(18px) scale(0.97); } }
 

@@ -117,7 +117,7 @@ function label(c: PickCard): string {
 /** a small progress ring with the completed count inside */
 function ring(done: number, total: number, cls = 'vp-ring'): string {
   const full = total > 0 && done >= total;
-  return `<span class="${cls}${full ? ' full' : ''}" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${((94.2 * done) / Math.max(1, total)).toFixed(1)} 94.2"/></svg><b class="tnum">${full ? icon('check') : done}</b></span>`;
+  return `<span class="${cls}${full ? ' full' : ''}" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${((94.2 * done) / Math.max(1, total)).toFixed(1)} 94.2"/></svg><b class="tnum">${full ? icon('check') : done || ''}</b></span>`;
 }
 
 /** the three rivals as portraits; a beaten rival carries a tick, an unbeaten one a glowing ring */
@@ -141,10 +141,10 @@ function openCard(c: PickCard): string {
   const flav = FLAVOR[c.id];
   return `<li class="vp-item"><button class="vp-card${c.selected ? ' sel' : ''}${c.complete ? ' done' : ''}" style="${roomStyle(c.id)}"${vk ? ` data-vk="${vk}"` : ''} data-act="venue:${c.id}" aria-pressed="${c.selected}" aria-label="${esc(label(c))}">
     <span class="vp-art" style="background:${bg(venue(c.id).art)}"></span><span class="vp-shade"></span>
-    <span class="vp-top">${tag}<span class="vp-led tnum" aria-hidden="true">${ring(c.ledgerDone, c.ledgerTotal)}<span>${c.ledgerDone}/${c.ledgerTotal}</span></span></span>
+    <span class="vp-top">${tag}<span class="vp-led tnum" aria-hidden="true">${ring(c.ledgerDone, c.ledgerTotal)}<span>${c.ledgerDone ? `${c.ledgerDone}/${c.ledgerTotal}` : `${c.ledgerTotal} goals`}</span></span></span>
     <span class="vp-bot">
       <span class="vp-title">${isNewVenue(c.id) ? crest(c.id, 'v-crest') : ''}<span class="vp-tt"><b class="vp-name">${esc(c.name)}</b>${flav ? `<small class="vp-flav">${esc(flav)}</small>` : ''}</span></span>
-      <span class="vp-meta">${portraits(c)}<span class="tnum vp-rv">${c.rivalsBeaten}/${c.rivalsTotal}<small> rivals</small></span>${cupChip}</span>
+      <span class="vp-meta">${portraits(c)}<span class="tnum vp-rv">${c.rivalsBeaten ? `${c.rivalsBeaten}/${c.rivalsTotal}<small> rivals</small>` : `${c.rivalsTotal}<small> to beat</small>`}</span>${cupChip}</span>
       ${shelfRow(c)}
     </span>
   </button></li>`;
@@ -179,10 +179,12 @@ export function detailHtml(s: SaveData, id: string): string {
   const led = venueLedger(s, id);
   const r = led.complete ? icon('check') : `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${((94.2 * led.done) / Math.max(1, led.total)).toFixed(1)} 94.2"/></svg>`;
   const vk = venueKey(id);
-  const kick = FLAVOR[id] ?? `Level gate · ${v.xp.toLocaleString()} XP`;
+  // V22: the first venue has no gate; before any progress it reads as an invitation, not "0 XP" and "0 of 4"
+  const fresh = led.done === 0;
+  const kick = FLAVOR[id] ?? (v.xp === 0 ? (s.xp === 0 ? 'First venue · play to earn XP' : 'First venue · open from the start') : `Level gate · ${v.xp.toLocaleString()} XP`);
   return `<div class="vp-detail${vk ? ` v-${vk}` : ''}" style="${roomStyle(id)}"><span class="vb-art" style="background:${heroBg(v.id)}" aria-hidden="true"></span><span class="vb-wash" aria-hidden="true"></span>
     <span class="vb-body">${isNewVenue(id) ? `<span class="vb-crest" aria-hidden="true">${crest(id, 'v-crest')}</span>` : ''}<span class="vb-txt"><small class="vb-kick">${esc(kick)}</small><b class="vb-name">${esc(v.name)}</b><p class="vp-blurb" title="${esc(v.blurb)}">${esc(v.blurb)}</p></span></span>
-    <button class="ledger-pill${led.complete ? ' complete' : ''}" data-act="ledger:${id}" aria-label="Venue completion ${led.done} of ${led.total}">${r}<span class="tnum">${led.done} of ${led.total}</span></button></div>`;
+    <button class="ledger-pill${led.complete ? ' complete' : ''}" data-act="ledger:${id}" aria-label="Venue completion ${led.done} of ${led.total}">${r}<span class="tnum">${fresh ? `${led.total} goals` : `${led.done} of ${led.total}`}</span></button></div>`;
 }
 
 registerSlot('career-picker', (s) => pickerHtml(s, careerVenueId) + detailHtml(s, careerVenueId));

@@ -4331,6 +4331,36 @@ body {
 .progress-card .tip {
   margin: 8px 0 0;
 }
+/* V22 polish: the hero line stays readable on bright venue art, the tip sits apart from the news it follows,
+   and "Daily quest done" is a teal tertiary row instead of a second heavy button */
+.screen.results .hero::after {
+  background: linear-gradient(180deg, rgba(23, 17, 39, 0.12), rgba(23, 17, 39, 0.5) 52%, #2a1e46 98%);
+}
+.res-head p {
+  color: var(--cream);
+  text-shadow: 0 1px 2px rgba(10, 6, 18, 0.9), 0 0 14px rgba(10, 6, 18, 0.7);
+}
+.res-head .kicker {
+  text-shadow: 0 1px 2px rgba(10, 6, 18, 0.9), 0 0 10px rgba(10, 6, 18, 0.6);
+}
+.progress-card .pc-h {
+  margin-bottom: 10px;
+}
+.progress-card .tip {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(157, 140, 196, 0.28);
+  font-style: italic;
+}
+/* a quiet extra (tertiary role), in teal so it still reads as good news */
+.screen.results .btn.daily-done {
+  --btn-3-ink: var(--turq);
+  min-height: 44px;
+  font-size: 16px;
+}
+.screen.results .btn.daily-done svg {
+  color: var(--amber);
+}
 .res-foot {
   /* V13: no fixed footer. The links flow at the end of the page and only the primary action sticks to the thumb
    * zone (one 56 px button, about 10% of a phone), so nothing is ever covered at the end of the scroll. */
@@ -4388,6 +4418,10 @@ body {
   }
   .res-foot > .res-links {
     margin-top: 6px;
+  }
+  /* V22: a short screen: the feature thumbnail stays a thumbnail, not half the view */
+  .screen.results .feature {
+    grid-template-columns: 168px minmax(0, 1fr);
   }
 }
 
@@ -4649,9 +4683,9 @@ body {
 
 /* ---------------------------------------------------------------- V22 section header
  * One header: display italic caps in lavender with the amber-to-teal bar (.section-h).
- * The Shop shelves, the Locker pickers and the Cue Studio panel headers wear it too.
+ * The Shop shelves, the Locker pickers, the Cue Studio panel headers, Quests "Today" and Results "This rack" wear it too.
  */
-.screen :is(.sp-h, .lk-ph h3),
+.screen :is(.sp-h, .lk-ph h3, .qs-sec h2, .progress-card .pc-h),
 .screen.cs .cs-h {
   position: relative;
   padding-left: 12px;
@@ -4667,7 +4701,7 @@ body {
 .screen.cs .cs-h {
   font-size: 16px;
 }
-.screen :is(.sp-h, .lk-ph h3)::before,
+.screen :is(.sp-h, .lk-ph h3, .qs-sec h2, .progress-card .pc-h)::before,
 .screen.cs .cs-h::before {
   content: '';
   position: absolute;

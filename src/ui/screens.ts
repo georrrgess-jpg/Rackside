@@ -68,9 +68,19 @@ export function screenHeader(o: HeaderOpts): string {
   let right = '<span class="hd-slot" aria-hidden="true"></span>';
   if (o.right === 'wallet' && o.coins !== undefined) {
     const n = o.coins.toLocaleString();
-    right = o.walletStatic ? `<span class="hd-wallet tnum" aria-label="${o.coins} coins"><i class="coin"></i>${n}</span>` : `<button class="hd-wallet tnum" data-act="nav:shop" aria-label="${o.coins} coins. Open the Shop"><i class="coin"></i>${n}</button>`;
+    // V22: an empty wallet is an invitation, not a zero: a gentle Earn pill that starts a quick rack
+    right = o.walletStatic
+      ? `<span class="hd-wallet tnum" aria-label="${o.coins} coins"><i class="coin"></i>${n}</span>`
+      : o.coins === 0
+        ? earnPill('hd-wallet hd-earn')
+        : `<button class="hd-wallet tnum" data-act="nav:shop" aria-label="${o.coins} coins. Open the Shop"><i class="coin"></i>${n}</button>`;
   } else if (o.right === 'info' && o.info) right = `<button class="icon-btn" data-act="${esc(o.info.act)}" aria-label="${esc(o.info.label)}">${icon('info')}</button>`;
   return `<header class="top-bar">${left}<h1 class="screen-title">${esc(o.title)}</h1>${right}</header>`;
+}
+
+/** the zero-coin wallet: a coin, "Earn coins" and a play mark; it starts a quick rack (the economy is unchanged) */
+function earnPill(cls: string): string {
+  return `<button class="${cls}" data-act="quick" aria-label="No coins yet. Play a quick rack to earn coins"><i class="coin" aria-hidden="true"></i><span class="earn-t">Earn<span class="earn-x"> coins</span></span><span class="earn-go" aria-hidden="true">${icon('play')}</span></button>`;
 }
 
 function wallet(s: SaveData): string {
@@ -79,7 +89,7 @@ function wallet(s: SaveData): string {
   const pct = lv.next === null ? 100 : Math.max(2, Math.min(100, ((s.xp - lv.start) / Math.max(1, lv.next - lv.start)) * 100));
   const to = lv.next === null ? (stars ? `Club Mastery ★${stars}` : 'Top level') : `${(lv.next - s.xp).toLocaleString()} to go`;
   const label = `Level ${lv.level}${stars ? `, ${stars} Club Mastery stars` : ''}. ${s.xp.toLocaleString()} XP${lv.next === null ? '' : `, ${(lv.next - s.xp).toLocaleString()} XP to level ${lv.level + 1}`}`;
-  return `<div class="wallet"><div class="wl-level" role="group" aria-label="${esc(label)}"><span class="wl-badge tnum" aria-hidden="true"><small>LV</small><b>${lv.level}</b></span><span class="wl-body" aria-hidden="true"><span class="wl-row"><b class="tnum">${s.xp.toLocaleString()}</b><em>XP</em><small class="tnum">${esc(to)}</small></span><span class="wl-bar"><i style="width:${pct.toFixed(1)}%"></i></span></span></div><button class="pill tnum coin-btn" data-act="nav:shop" aria-label="${s.coins} coins. Open the Pro Shop"><i class="coin"></i>${s.coins.toLocaleString()}<span class="coin-plus" aria-hidden="true">${icon('bag')}</span></button></div>`;
+  return `<div class="wallet"><div class="wl-level" role="group" aria-label="${esc(label)}"><span class="wl-badge tnum" aria-hidden="true"><small>LV</small><b>${lv.level}</b></span><span class="wl-body" aria-hidden="true"><span class="wl-row"><b class="tnum">${s.xp.toLocaleString()}</b><em>XP</em><small class="tnum">${esc(to)}</small></span><span class="wl-bar"><i style="width:${pct.toFixed(1)}%"></i></span></span></div>${s.coins === 0 ? earnPill('pill coin-btn coin-earn') : `<button class="pill tnum coin-btn" data-act="nav:shop" aria-label="${s.coins} coins. Open the Pro Shop"><i class="coin"></i>${s.coins.toLocaleString()}<span class="coin-plus" aria-hidden="true">${icon('bag')}</span></button>`}</div>`;
 }
 
 function bar(value: number, need: number): string {
@@ -751,6 +761,18 @@ function weaveBg(weave?: string): string {
   return u;
 }
 
+/**
+ * A chalk cube in a colour (V22): every chalk swatch in the game is this markup; v22-art.css draws the cube
+ * (lit top face, cup recess, shaded front) from the inline background, and each place only sizes it.
+ */
+export function chalkSwatch(color: string, label: string): string {
+  return `<span class="chalk-sw" role="img" aria-label="${esc(label)}" style="background:linear-gradient(135deg,color-mix(in srgb,${color} 70%,#fff),${color})"></span>`;
+}
+/** a ferrule on a short cue end: tip, the ferrule in its colour, then the maple shaft */
+export function ferruleSwatch(color: string, label: string, tip = '#3f78c8'): string {
+  return `<span class="cue-mini" role="img" aria-label="${esc(label)}" style="background:linear-gradient(90deg,${tip} 0 6%,${color} 6% 22%,#f0d9a8 22%)"></span>`;
+}
+
 export function swatch(it: Item): string {
   if (it.slot === 'cue') return cueSvg(it);
   if (it.slot === 'trim') return trimPreview(it);
@@ -761,8 +783,8 @@ export function swatch(it: Item): string {
   if (it.slot === 'prop' && it.art) return `<img src="${art(it.art)}" alt="" class="sw-img">`;
   if (it.slot === 'shelf') return `<span class="shelf-sw"><i class="trophy"></i><i class="trophy silver"></i></span>`;
   // V10: chalk and ferrule swatches show the item's own color (colors.tip / colors.ferrule)
-  if (it.slot === 'ferrule') return `<span class="cue-mini" role="img" aria-label="${esc(it.name)} ferrule" style="background:linear-gradient(90deg,#3f78c8 0 6%,${it.colors?.ferrule ?? '#d9b36a'} 6% 22%,#f0d9a8 22%)"></span>`;
-  if (it.slot === 'chalk') return `<span class="chalk-sw" role="img" aria-label="${esc(it.name)} chalk"${it.colors?.tip ? ` style="background:linear-gradient(135deg,color-mix(in srgb,${it.colors.tip} 70%,#fff),${it.colors.tip})"` : ''}></span>`;
+  if (it.slot === 'ferrule') return ferruleSwatch(it.colors?.ferrule ?? '#d9b36a', `${it.name} ferrule`);
+  if (it.slot === 'chalk') return chalkSwatch(it.colors?.tip ?? '#d9b36a', `${it.name} chalk`);
   if (it.slot === 'rail') return `<span class="felt-sw" style="background:#137d73;border-color:#d9b36a"></span>`;
   return '';
 }
@@ -1106,7 +1128,7 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
   for (const rec of r.records ?? []) details.push(`New personal best · ${esc(rec)}`);
   if (r.rivalFirstWin && rv) details.push(`First win over ${esc(rv.name)}`);
   if (r.badge) details.push('New badge earned');
-  if (r.daily?.length) details.push(`Daily quest${r.daily.length > 1 ? 's' : ''} complete · claim ${r.daily.length > 1 ? 'them' : 'it'} in Quests`);
+  // (a finished daily quest has its own button below the feature card, so it is not repeated here)
   if (r.levelAfter && r.levelBefore && r.levelAfter > r.levelBefore && !feature.includes('Level up')) details.push(`Level ${r.levelAfter} reached`);
   // primary and paths
   let primary = `<button class="btn btn-primary" data-act="again">${icon('play')}Next rack</button>`;
@@ -1129,7 +1151,7 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
     ${slot('results-top', s, r)}
     ${feature}
     ${featureAct}
-    ${r.daily?.length ? `<button class="btn btn-secondary daily-done" data-act="nav:quests">${icon('star')}Daily quest done · claim in Quests</button>` : ''}
+    ${r.daily?.length ? `<button class="btn btn-ghost daily-done" data-act="nav:quests">${icon('star')}Daily quest done · claim in Quests</button>` : ''}
     ${slot('results-detail', s, r)}
     ${progress}
   </div>

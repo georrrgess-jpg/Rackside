@@ -181,6 +181,37 @@
   font-size: 13px;
   color: var(--lav);
 }
+/* V22: chalk and ferrule rows carry their colour (a chalk cube, a ferrule on a cue end) on the right */
+.st-slots li.has-sw {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+}
+.st-slots li.has-sw > :not(.st-sw) {
+  grid-column: 1;
+}
+.st-slots li .st-sw {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 34px;
+}
+.st-slots li .st-sw .chalk-sw {
+  /* the cube's clip-path would cut its own shadow: the box above casts it */
+  --chalk-sz: 26px;
+}
+.st-slots li .st-sw:has(.chalk-sw) {
+  filter: drop-shadow(0 3px 3px rgba(6, 2, 16, 0.5));
+}
+.st-slots li .st-sw .cue-mini {
+  width: 40px;
+  height: 9px;
+  transform: rotate(-24deg);
+  box-shadow: 0 3px 4px rgba(6, 2, 16, 0.45), inset 0 2px 2px rgba(255, 255, 255, 0.4), inset 0 -2px 2px rgba(0, 0, 0, 0.3);
+}
 .st-slots li.pv {
   border: 1px dashed var(--amber);
 }

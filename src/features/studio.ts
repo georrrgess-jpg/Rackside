@@ -25,7 +25,7 @@ import { rack } from '../core/physics';
 import { HEAD_STRING, PHY } from '../core/table';
 import { RAIL } from '../render/view';
 import { icon } from '../ui/icons';
-import { esc, screenHeader, bottomNav } from '../ui/screens';
+import { esc, screenHeader, bottomNav, chalkSwatch, ferruleSwatch } from '../ui/screens';
 import './studio.css';
 
 // ---------------------------------------------------------------- catalog model (pure, tested)
@@ -580,7 +580,11 @@ function stage(s: SaveData): string {
     const it = item(eq[sl]);
     const isPv = !!ui.pv[sl] && ui.pv[sl] !== s.equipped[sl];
     const owned = it ? s.owned.includes(it.id) : false;
-    return `<li class="${isPv ? 'pv' : ''}"><span>${SLOT_NAME[sl]}</span><b>${esc(it?.name ?? '')}</b>${isPv ? `<em>${owned ? 'preview · owned' : 'preview · not owned'}</em>` : '<em>equipped</em>'}</li>`;
+    // V22: chalk and ferrule are optional; empty, the cue's own tip and ferrule show, so say so and show the colour
+    const sw = sl === 'chalk' ? chalkSwatch(tipColor(eq.cue, eq.chalk), `${it?.name ?? 'Cue tip'} chalk colour`) : sl === 'ferrule' ? ferruleSwatch(ferruleColor(eq.cue, eq.ferrule), `${it?.name ?? 'Cue'} ferrule colour`, tipColor(eq.cue, eq.chalk)) : '';
+    const nm = it?.name ?? (sw ? "Cue's own" : '');
+    const cls = [isPv ? 'pv' : '', sw ? 'has-sw' : ''].filter(Boolean).join(' ');
+    return `<li${cls ? ` class="${cls}"` : ''}><span>${SLOT_NAME[sl]}</span><b>${esc(nm)}</b>${isPv ? `<em>${owned ? 'preview · owned' : 'preview · not owned'}</em>` : '<em>equipped</em>'}${sw ? `<i class="st-sw">${sw}</i>` : ''}</li>`;
   }).join('');
   const live = s.live ? `<p class="st-note">${icon('info')} Rack in progress: it keeps the look it started with. Changes here apply from your next rack.</p>` : '';
   const cueId = eq.cue;
