@@ -107,9 +107,17 @@ function pumpLoupes(): void {
     }
   }
   if (!loupeQueue.length) return;
-  // never while a finger is scrolling or a sheet is opening: the swap waits for a still moment
+  // never while a finger is scrolling or a sheet is opening: the bake waits for a still moment.
+  // But a loupe on screen is never left empty meanwhile: it shows its SVG straight away (the bitmap replaces it later)
   if (!inputQuiet(350) || document.querySelector('[data-sheet="shop"][data-item]')) {
-    loupeTimer = window.setTimeout(pumpLoupes, 250);
+    for (const el of document.querySelectorAll<HTMLImageElement>('img[data-lk]:not([src])')) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.bottom < -vh * 0.25 || r.top > vh * 1.25) continue;
+      const j = loupeQueue.find((q) => q.key === el.dataset.lk);
+      const u = j ? loupeSvgUrl(j.it, j.region) : '';
+      if (u) el.src = u;
+    }
+    loupeTimer = window.setTimeout(pumpLoupes, 120);
     return;
   }
   // the one nearest the top of the screen first, and only what is on or close to the screen
@@ -269,7 +277,7 @@ function cardCtx(cv: HTMLCanvasElement): CanvasRenderingContext2D {
 function near(cv: HTMLCanvasElement): boolean {
   const r = cv.getBoundingClientRect();
   const vh = window.innerHeight || 800;
-  return r.bottom > -vh * 0.5 && r.top < vh * 1.5 && (r.width > 0 || r.height > 0);
+  return r.bottom > -vh * 1 && r.top < vh * 3 && (r.width > 0 || r.height > 0);
 }
 
 function pumpCards(): void {
@@ -277,7 +285,12 @@ function pumpCards(): void {
   cardQueue = cardQueue.filter((j) => j.cv.isConnected);
   if (!cardQueue.length) return;
   // the ball in progress first, then whichever waiting card is closest to the screen
-  const job = cardQueue.find((j) => j.k > 0 && near(j.cv)) ?? cardQueue.find((j) => near(j.cv));
+  // (the card nearest the screen first, so a scroll never outruns the bake)
+  const dist = (j: { cv: HTMLCanvasElement }): number => {
+    const r = j.cv.getBoundingClientRect();
+    return r.bottom < 0 ? -r.bottom + (window.innerHeight || 800) : Math.max(0, r.top);
+  };
+  const job = cardQueue.find((j) => j.k > 0 && near(j.cv)) ?? cardQueue.filter((j) => near(j.cv)).sort((a, b) => dist(a) - dist(b))[0];
   if (job) {
     // the bake is sliced (a new set's painter and cube maps are the cost), the paint is one drawImage
     if (!warmBallPreview(item(job.set) ?? null, CARD_BALLS[job.k], 21, dprOf(), { shadow: false }, 5)) {
@@ -299,7 +312,7 @@ function pumpCards(): void {
     cardRaf = requestAnimationFrame(pumpCards);
   } else {
     // nothing visible: look again shortly (the player may scroll)
-    cardRaf = window.setTimeout(pumpCards, 220) as unknown as number;
+    cardRaf = window.setTimeout(pumpCards, 100) as unknown as number;
   }
 }
 
