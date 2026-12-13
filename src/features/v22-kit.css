@@ -277,3 +277,8 @@
   .lh-shade { background: linear-gradient(90deg, rgba(23, 17, 39, 0.05) 40%, rgba(37, 26, 62, 0.95) 100%); }
   .lh-body { padding: 14px 16px; align-content: center; }
 }
+.lh-acts .btn-primary { white-space: normal; line-height: 1.05; text-wrap: balance; }
+@media (max-width: 360px) {
+  .lh-acts .btn-primary { font-size: 19px; padding-left: 12px; padding-right: 12px; }
+  .lh-body { padding-left: 12px; padding-right: 12px; }
+}

@@ -662,8 +662,19 @@ function pumpTrims(): void {
   try {
     const cv = bakeTrimCanvas(it);
     // a blob: URL keeps the multi-hundred-KB PNG out of every Club render's HTML string
-    if (typeof cv.toBlob === 'function' && typeof URL?.createObjectURL === 'function') cv.toBlob((b) => finish(b ? URL.createObjectURL(b) : ''), 'image/png');
-    else finish(toBlobUrl(cv.toDataURL('image/png')));
+    const encode = (): void => {
+      try {
+        if (typeof cv.toBlob === 'function' && typeof URL?.createObjectURL === 'function') cv.toBlob((b) => finish(b ? URL.createObjectURL(b) : ''), 'image/png');
+        else finish(toBlobUrl(cv.toDataURL('image/png')));
+      } catch {
+        finish('');
+      }
+    };
+    // V22: the canvas is rasterised and read back inside toBlob, so that runs in an idle task of its own rather than
+    // stacking onto the table draw (together they made the Club's idle long tasks)
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(encode, { timeout: best <= vh ? 100 : 300 });
+    else encode();
   } catch {
     finish('');
   }
