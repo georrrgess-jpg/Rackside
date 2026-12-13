@@ -2512,6 +2512,15 @@ export class MatchController {
   get isHeld(): boolean {
     return this.held;
   }
+  /**
+   * V22: the table is at rest and nothing on it can change without input: the player's own aim, no gesture, and
+   * the scene has skipped (nothing new to draw) for half a second. The app's frame loop may sleep while this holds.
+   */
+  restful(): boolean {
+    if (this.suspended || this.held || this.phase !== 'aim' || this.drag || !this.scene) return false;
+    if (this.core && !this.isHuman(this.core.rules.turn)) return false;
+    return this.scene.idleFrames >= 30;
+  }
 
   suspend(on: boolean): void {
     if (on) this.cancelGestures();

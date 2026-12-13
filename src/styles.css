@@ -4569,3 +4569,185 @@ body {
     margin-left: 0;
   }
 }
+
+/* ---------------------------------------------------------------- V22 button system
+ * Three roles, one set of tokens. Every equivalent action uses the same role on every screen:
+ *   primary   (.btn-primary)   gold, the one next action
+ *   secondary (.btn-secondary) outlined plum, an alternate action
+ *   tertiary  (.btn-ghost)     text only, leave / cancel / a quiet extra
+ * components.css keeps the shared shape (.btn); these rules map each role onto the tokens.
+ * Selection (.on, aria-pressed) and danger keep their own looks.
+ */
+:root {
+  --btn-r: var(--r-pill);
+  --btn-h-sm: 44px;
+  --btn-fs-sm: 16px;
+  --btn-edge-w: 1.5px;
+  --btn-1-bg: linear-gradient(180deg, #ffe08a 0%, var(--amber) 46%, var(--amber-2) 100%);
+  --btn-1-ink: #241536;
+  --btn-1-edge: rgba(255, 236, 190, 0.9);
+  --btn-1-lip: #a8551a;
+  --btn-2-bg: linear-gradient(180deg, rgba(58, 42, 92, 0.85) 0%, rgba(47, 34, 80, 0.85) 100%);
+  --btn-2-ink: var(--cream);
+  --btn-2-edge: rgba(160, 130, 220, 0.7);
+  --btn-2-lip: #1b1230;
+  --btn-3-ink: var(--lav);
+  --btn-3-press: rgba(201, 189, 230, 0.1);
+}
+/* shape: one radius and edge for every role (sizes stay md 52 / sm 44 / lg 60, set in components.css) */
+:root .btn {
+  border-radius: var(--btn-r);
+  border-width: var(--btn-edge-w);
+}
+.btn.btn-primary:not(.on):not([aria-pressed='true']) {
+  --lip: var(--btn-1-lip);
+  color: var(--btn-1-ink);
+  border-color: var(--btn-1-edge);
+  background: var(--btn-1-bg);
+}
+.btn.btn-secondary:not(.on):not([aria-pressed='true']) {
+  --lip: var(--btn-2-lip);
+  color: var(--btn-2-ink);
+  border-color: var(--btn-2-edge);
+  background: var(--btn-2-bg);
+}
+/* tertiary: no fill, no outline; the label carries it and a press tints it */
+.btn.btn-ghost:not(.on):not([aria-pressed='true']):not(.danger):not(.confirming) {
+  color: var(--btn-3-ink);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.btn.btn-ghost:not(.on):not([aria-pressed='true']):not(.danger):not(.confirming):active {
+  background: var(--btn-3-press);
+}
+.btn.btn-ghost:not(.on):not([aria-pressed='true']):not(.danger):not(.confirming):focus-visible {
+  box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--turq);
+}
+/* bespoke buttons that do a primary job wear the primary role */
+.screen .sp-empty-go,
+.screen .cs-home-go {
+  border: var(--btn-edge-w) solid var(--btn-1-edge);
+  border-radius: var(--btn-r);
+  background: var(--btn-1-bg);
+  color: var(--btn-1-ink);
+  box-shadow: 0 3px 0 var(--btn-1-lip), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.screen .sp-empty-go {
+  min-height: var(--btn-h-sm);
+  font-family: var(--display);
+  font-style: italic;
+  font-size: var(--btn-fs-sm);
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.screen .sp-empty-go:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--btn-1-lip), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* ---------------------------------------------------------------- V22 section header
+ * One header: display italic caps in lavender with the amber-to-teal bar (.section-h).
+ * The Shop shelves, the Locker pickers and the Cue Studio panel headers wear it too.
+ */
+.screen :is(.sp-h, .lk-ph h3),
+.screen.cs .cs-h {
+  position: relative;
+  padding-left: 12px;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: 0.4px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: var(--lav);
+}
+.screen.cs .cs-h {
+  font-size: 16px;
+}
+.screen :is(.sp-h, .lk-ph h3)::before,
+.screen.cs .cs-h::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 4px;
+  height: 0.95em;
+  transform: translateY(-50%);
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--amber), var(--turq));
+}
+.screen.cs .cs-h small {
+  font-style: normal;
+}
+
+/* ---------------------------------------------------------------- V22 Club Nights reward legend */
+.nt-legend {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: -2px 2px 2px;
+  font-size: 13px;
+  color: var(--lav);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.nt-li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.nt-li em {
+  font-style: normal;
+  font-size: 12px;
+  letter-spacing: -1px;
+}
+.nt-li.t1 em { color: #e7a866; }
+.nt-li.t2 em { color: #dcd8ee; }
+.nt-li.t3 em { color: var(--amber); }
+.nt-li b {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--cream);
+  font-weight: 700;
+}
+.nt-li + .nt-li::before {
+  content: '';
+  width: 3px;
+  height: 3px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: var(--lav-2);
+  opacity: 0.6;
+}
+@media (max-width: 360px) {
+  .nt-legend {
+    gap: 4px 10px;
+    font-size: 12.5px;
+  }
+  .nt-li + .nt-li::before {
+    margin-right: 5px;
+  }
+}
+/* narrow phones: the stars carry the tier; the name stays for screen readers */
+@media (max-width: 380px) {
+  .nt-li .nt-nm {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .nt-legend::before {
+    content: 'Rewards';
+    margin-right: 2px;
+    font-weight: 700;
+    color: var(--lav-2);
+  }
+}

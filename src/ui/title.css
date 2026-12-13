@@ -232,7 +232,10 @@
 .ts-black {
   inset: 0;
   z-index: 20;
-  background: #07040d;
+  /* V22: the first frame is the logo on a lamp-lit gradient (never a black screen); the art fades in under it */
+  background:
+    radial-gradient(70% 45% at 50% 46%, rgba(255, 196, 120, 0.16), rgba(255, 196, 120, 0) 70%),
+    radial-gradient(120% 80% at 50% 40%, #2a1c46 0%, #150d26 55%, #07040d 100%);
   display: grid;
   place-items: center;
 }
@@ -240,15 +243,21 @@
   font-family: var(--display);
   font-style: italic;
   font-weight: 800;
-  font-size: 22px;
-  letter-spacing: 8px;
-  color: rgba(255, 226, 170, 0.5);
-  opacity: 0;
-  animation: ts-wait 1.4s ease-in-out 0.8s infinite alternate;
+  font-size: 30px;
+  letter-spacing: 9px;
+  padding-left: 9px;
+  color: #ffe2aa;
+  text-shadow: 0 0 18px rgba(255, 190, 110, 0.45), 0 2px 0 rgba(0, 0, 0, 0.5);
+  opacity: 0.82;
+  animation: ts-wait 1.6s ease-in-out 0.6s infinite alternate;
 }
+/* once the art runs, the logo goes with the gradient as it fades (the live renderer sets its opacity per frame) */
 .title-screen.run .ts-black b {
   animation: none;
-  opacity: 0;
+}
+/* the film path hands over with a short fade rather than a cut */
+.title-screen.film .ts-black {
+  transition: opacity 0.45s ease-out;
 }
 @keyframes ts-wait {
   to {

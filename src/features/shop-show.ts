@@ -15,6 +15,7 @@ import { weaveTile } from '../render/table';
 import { tableLook } from '../render/look';
 import { cueSvg, cueInspectSvg } from '../ui/cue';
 import { swatch, esc, inputQuiet } from '../ui/screens';
+import { BlobCache } from '../ui/blob-cache';
 
 const dprOf = (): number => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
 
@@ -72,9 +73,12 @@ const LOUPES: { region: 'grip' | 'inlay' | 'tip'; label: string }[] = [
  * A close-up of one part of a cue as a cached image (built once per cue and part, like the locker's cue art), so a
  * grid of 60 cue cards carries short URLs instead of 14 KB of inline SVG each. The image is cropped to fill its box.
  */
-const LOUPE_URL = new Map<string, string>();
-/** key -> baked bitmap URL (an SVG image is rasterised on the main thread every time it scrolls into view; a bitmap decodes off-thread) */
-const LOUPE_BMP = new Map<string, string>();
+const LOUPE_URL = new BlobCache(96);
+/**
+ * key -> baked bitmap URL (an SVG image is rasterised on the main thread every time it scrolls into view; a bitmap
+ * decodes off-thread). V22: capped; the SVG a bitmap replaces is freed.
+ */
+const LOUPE_BMP = new BlobCache(240);
 const loupeQueue: { key: string; it: Item; region: 'grip' | 'inlay' | 'tip' }[] = [];
 const loupeQueued = new Set<string>();
 let loupeTimer = 0;
@@ -161,12 +165,25 @@ function pumpLoupes(): void {
         c.height = Math.max(8, Math.round(ah * k));
         c.getContext('2d')?.drawImage(im, 0, 0, c.width, c.height);
         c.toBlob((blob) => {
-          if (blob) {
-            const u = URL.createObjectURL(blob);
-            LOUPE_BMP.set(job.key, u);
-            for (const el of document.querySelectorAll<HTMLImageElement>('img[data-lk]')) if (el.dataset.lk === job.key) el.src = u;
-          } else showSvg();
-          done();
+          if (!blob) {
+            showSvg();
+            done();
+            return;
+          }
+          const u = URL.createObjectURL(blob);
+          // decoded before any card switches to it, so a loupe showing its SVG never flashes empty
+          const pre = new Image();
+          pre.src = u;
+          void pre
+            .decode()
+            .catch(() => undefined)
+            .then(() => {
+              LOUPE_BMP.set(job.key, u);
+              for (const el of document.querySelectorAll<HTMLImageElement>('img[data-lk]')) if (el.dataset.lk === job.key) el.src = u;
+              // the SVG is no longer needed (freed once nothing shows it)
+              LOUPE_URL.delete(job.key);
+              done();
+            });
         }, 'image/webp', 0.9);
       } catch {
         showSvg();
@@ -224,7 +241,9 @@ export function cueLoupe(it: Item, region: 'grip' | 'inlay' | 'tip', cls = 'cue-
   if (bmp) return `<img class="${cls}" src="${bmp}" alt="" aria-hidden="true" decoding="async" draggable="false">`;
   if (cls === 'cue-zoom' && typeof document !== 'undefined' && typeof window !== 'undefined' && typeof URL?.createObjectURL === 'function') {
     queueLoupe(key, it, region);
-    return `<img class="${cls}" data-lk="${key}" alt="" aria-hidden="true" decoding="async" draggable="false">`;
+    // V22: an SVG already built (shown while scrolling) goes straight in; only an unbuilt one waits for the pump
+    const svg = LOUPE_URL.get(key);
+    return `<img class="${cls}" data-lk="${key}"${svg ? ` src="${svg}"` : ''} alt="" aria-hidden="true" decoding="async" draggable="false">`;
   }
   const u = loupeSvgUrl(it, region);
   if (!u) return cueInspectSvg(it, region, cls).replace('xMidYMid meet', 'xMidYMid slice');
@@ -259,7 +278,7 @@ const CARD_W = 150;
 const CARD_H = 48;
 const CARD_BALLS = [1, 10, 8];
 const cardDone = new Map<string, HTMLCanvasElement>();
-let cardQueue: { cv: HTMLCanvasElement; set: string; k: number; off: HTMLCanvasElement }[] = [];
+let cardQueue: CardJob[] = [];
 let cardRaf = 0;
 
 function cardCtx(cv: HTMLCanvasElement): CanvasRenderingContext2D {
@@ -280,59 +299,114 @@ function near(cv: HTMLCanvasElement): boolean {
   return r.bottom > -vh * 1 && r.top < vh * 3 && (r.width > 0 || r.height > 0);
 }
 
+type CardJob = { cv: HTMLCanvasElement; set: string; k: number; off: HTMLCanvasElement };
+/** bake (a slice of) one card; true once its three balls are painted */
+function stepCard(job: CardJob, budget: number): boolean {
+  // the bake is sliced (a new set's painter and cube maps are the cost), the paint is one drawImage
+  if (!warmBallPreview(item(job.set) ?? null, CARD_BALLS[job.k], 21, dprOf(), { shadow: false }, budget)) return false;
+  const g = cardCtx(job.off);
+  if (job.k === 0) g.clearRect(0, 0, CARD_W, CARD_H);
+  drawBallPreview(g, item(job.set) ?? null, CARD_BALLS[job.k], 25 + job.k * 50, CARD_H / 2, 21, undefined, { shadow: false });
+  job.k++;
+  // show progress as each ball lands
+  if (job.cv.isConnected) {
+    const t = cardCtx(job.cv);
+    t.clearRect(0, 0, CARD_W, CARD_H);
+    t.drawImage(job.off, 0, 0, CARD_W, CARD_H);
+  }
+  if (job.k >= CARD_BALLS.length) {
+    cardDone.set(job.set, job.off);
+    cardQueue.splice(cardQueue.indexOf(job), 1);
+    return true;
+  }
+  return false;
+}
+
+let cardIdle = 0;
 function pumpCards(): void {
   cardRaf = 0;
   cardQueue = cardQueue.filter((j) => j.cv.isConnected);
   if (!cardQueue.length) return;
   // the ball in progress first, then whichever waiting card is closest to the screen
   // (the card nearest the screen first, so a scroll never outruns the bake)
+  const vh = window.innerHeight || 800;
   const dist = (j: { cv: HTMLCanvasElement }): number => {
     const r = j.cv.getBoundingClientRect();
-    return r.bottom < 0 ? -r.bottom + (window.innerHeight || 800) : Math.max(0, r.top);
+    return r.bottom < 0 ? -r.bottom + vh : Math.max(0, r.top);
   };
-  const job = cardQueue.find((j) => j.k > 0 && near(j.cv)) ?? cardQueue.filter((j) => near(j.cv)).sort((a, b) => dist(a) - dist(b))[0];
-  if (job) {
-    // the bake is sliced (a new set's painter and cube maps are the cost), the paint is one drawImage
-    if (!warmBallPreview(item(job.set) ?? null, CARD_BALLS[job.k], 21, dprOf(), { shadow: false }, 5)) {
-      cardRaf = requestAnimationFrame(pumpCards);
-      return;
-    }
-    const g = cardCtx(job.off);
-    if (job.k === 0) g.clearRect(0, 0, CARD_W, CARD_H);
-    drawBallPreview(g, item(job.set) ?? null, CARD_BALLS[job.k], 25 + job.k * 50, CARD_H / 2, 21, undefined, { shadow: false });
-    job.k++;
-    // show progress as each ball lands
-    const t = cardCtx(job.cv);
-    t.clearRect(0, 0, CARD_W, CARD_H);
-    t.drawImage(job.off, 0, 0, CARD_W, CARD_H);
-    if (job.k >= CARD_BALLS.length) {
-      cardDone.set(job.set, job.off);
-      cardQueue.splice(cardQueue.indexOf(job), 1);
-    }
-    cardRaf = requestAnimationFrame(pumpCards);
-  } else {
-    // nothing visible: look again shortly (the player may scroll)
-    cardRaf = window.setTimeout(pumpCards, 100) as unknown as number;
+  const t0 = performance.now();
+  // V22: several balls a frame when they are quick (a cached painter), still one slice at a time when not
+  for (let guard = 0; guard < 6 && performance.now() - t0 < 7; guard++) {
+    const job = cardQueue.find((j) => j.k > 0 && near(j.cv)) ?? cardQueue.filter((j) => near(j.cv)).sort((a, b) => dist(a) - dist(b))[0];
+    if (!job) break;
+    stepCard(job, Math.max(1, 7 - (performance.now() - t0)));
   }
+  // V22: the rest of the tab is baked ahead of a fast fling in idle time (alongside the near cards)
+  if (cardQueue.length && !cardIdle) idleCards();
+  if (cardQueue.some((j) => near(j.cv))) {
+    cardRaf = requestAnimationFrame(pumpCards);
+    return;
+  }
+  // nothing near: look again shortly (the player may scroll)
+  if (cardQueue.length) cardRaf = window.setTimeout(pumpCards, 100) as unknown as number;
+}
+
+/** ahead-of-time card bakes in idle periods (a fling can outrun a bake that only starts once a card is near) */
+function idleCards(): void {
+  const ric = (window as unknown as { requestIdleCallback?: (cb: (d: { timeRemaining(): number; didTimeout: boolean }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (!ric) return;
+  cardIdle = ric(
+    (d) => {
+      cardIdle = 0;
+      cardQueue = cardQueue.filter((j) => j.cv.isConnected);
+      if (!cardQueue.length) return;
+      // only the time the browser says is spare in this frame (a scroll keeps its budget), the card in progress first
+      // and then in list order (the list is laid out top to bottom, so that is nearest the top first)
+      const t0 = performance.now();
+      while (cardQueue.length && d.timeRemaining() > 3 && performance.now() - t0 < 12) {
+        const job = cardQueue.find((j) => j.k > 0) ?? cardQueue[0];
+        stepCard(job, Math.max(1, Math.min(8, d.timeRemaining() - 2)));
+      }
+      if (cardQueue.length) idleCards();
+    },
+    { timeout: 2000 },
+  );
 }
 
 /** paint every ball-set card canvas under `root`: cached sets copy instantly, new ones take one ball per frame */
-export function paintCardBalls(root: ParentNode): void {
+export function paintCardBalls(root: ParentNode, only?: (cv: HTMLCanvasElement) => boolean): void {
   for (const cv of root.querySelectorAll<HTMLCanvasElement>('canvas.sp-ball-cv[data-set]')) {
+    if (only && !only(cv)) continue;
     const set = cv.dataset.set ?? '';
     const hit = cardDone.get(set);
     if (hit) {
+      if (cv.dataset.painted === set) continue;
       const g = cardCtx(cv);
       g.clearRect(0, 0, CARD_W, CARD_H);
       g.drawImage(hit, 0, 0, CARD_W, CARD_H);
+      cv.dataset.painted = set;
       continue;
     }
     if (cardQueue.some((j) => j.cv === cv)) continue;
+    // V22: a re-render keeps a bake in progress (its half-painted canvas moves to the new card)
+    const old = cardQueue.find((j) => j.set === set && !j.cv.isConnected);
+    if (old) {
+      old.cv = cv;
+      if (old.k > 0) {
+        const t = cardCtx(cv);
+        t.clearRect(0, 0, CARD_W, CARD_H);
+        t.drawImage(old.off, 0, 0, CARD_W, CARD_H);
+      }
+      continue;
+    }
     const off = document.createElement('canvas');
     cardQueue.push({ cv, set, k: 0, off });
   }
   if (cardQueue.length && !cardRaf) cardRaf = requestAnimationFrame(pumpCards);
 }
+
+/** is a ball set's card art already baked? */
+export const cardBaked = (set: string): boolean => cardDone.has(set);
 
 // ---------------------------------------------------------------- sheet painters
 

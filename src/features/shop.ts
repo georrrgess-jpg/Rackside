@@ -21,7 +21,7 @@ import { COLLECTIONS, collectionOf, collectionItems, collectionProgress, isNewSt
 import { bottomNav, esc, swatch } from '../ui/screens';
 import { icon } from '../ui/icons';
 import { paintBallSwatches, paintLook } from './studio';
-import { showcaseHtml, cardBallsHtml, paintCardBalls, paintShowcase, cueLoupe } from './shop-show';
+import { showcaseHtml, cardBallsHtml, paintCardBalls, paintShowcase, cueLoupe, cardBaked } from './shop-show';
 import { closeSheetAnimated, deferPastSwap } from '../ui/fx';
 import { sfx } from '../audio/engine';
 import {
@@ -250,7 +250,7 @@ function featured(s: SaveData): string {
   const empty = can
     ? ''
     : cheapest
-      ? `<div class="sp-empty"><span class="sp-empty-ico" aria-hidden="true">${icon('coins')}</span><span><b>Win racks, earn coins</b><span class="tnum">Cheapest here: ${coins(cheapest.price)}</span></span><button class="sp-empty-go" data-act="quick">${icon('play')}Play</button></div>`
+      ? `<div class="sp-empty"><span class="sp-empty-ico" aria-hidden="true">${icon('coins')}</span><span><b>Win racks, earn coins</b><span class="sp-empty-from tnum">Cheapest: ${coins(cheapest.price)}</span></span><button class="sp-empty-go" data-act="quick">${icon('play')}Play</button></div>`
       : '';
   return `${spotlightHtml(s, slides)}${empty}
     ${section('picks', "Today's picks", picks, s, { sub: 'A fresh selection every day', cap: true, fold: false })}
@@ -328,7 +328,7 @@ function shopScreen(app: PluginHost): string {
     ${header(s)}
     <div class="sp-top"><div class="sp-tabs" role="tablist" aria-label="Shop shelves">${tabs}</div></div>
     ${ui.cat === 'featured' ? '' : chipsHtml(ui.cat)}
-    <div class="sp-body">${ui.cat === 'featured' || ui.cat === 'cue' ? slot('shop-studio', s) : ''}${ui.cat === 'featured' ? featured(s) : category(s, ui.cat)}</div>
+    <div class="sp-body">${ui.cat === 'cue' ? slot('shop-studio', s) : ''}${ui.cat === 'featured' ? featured(s) : category(s, ui.cat)}</div>
   </div>${bottomNav('shop')}</div>`;
 }
 
@@ -623,7 +623,18 @@ registerScreen('shop', {
   after: (app) => {
     markSeen(app);
     wireCarousel(app);
-    // the cached card stills are ~100 ms of canvas draws at 4x throttle: let the tab's first frame out first
+    // V22: cached sets on the first screenful are copied in now, so the swap's first frame already shows them
+    // (a few drawImage calls); the rest of the cached stills (~100 ms at 4x throttle) and every bake wait
+    const sc = shopEl(app);
+    if (sc?.querySelector('canvas.sp-ball-cv[data-set]')) {
+      const vh = window.innerHeight || 800;
+      let n = 0;
+      paintCardBalls(sc, (cv) => {
+        if (n >= 8 || !cardBaked(cv.dataset.set ?? '')) return false;
+        const r = cv.getBoundingClientRect();
+        return r.bottom > 0 && r.top < vh && ++n > 0;
+      });
+    }
     deferPastSwap(() => {
       paintCardBalls(app.root);
       // keep the chosen pill in view if the bar ever scrolls (read after the first frame: no forced layout in the swap)
@@ -775,6 +786,11 @@ function decorateLocker(app: PluginHost): void {
 // a small dot on the Shop tab when something newly affordable is waiting
 registerHook('screen-render', ({ app }: { app: PluginHost }) => {
   if (!app?.data) return;
+  // V22: the spotlight timer stops when the Shop is left (it used to tick on, unseen, until its next slide)
+  if (app.screen !== 'shop' && autoTimer) {
+    window.clearInterval(autoTimer);
+    autoTimer = 0;
+  }
   if (app.screen === 'club') decorateLocker(app);
   const btn = app.root.querySelector('.screen:not(.leaving) .bottom-nav .nav-btn[data-act="nav:shop"]') as HTMLElement | null;
   if (!btn || app.screen === 'shop') return;

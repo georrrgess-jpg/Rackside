@@ -14,6 +14,7 @@ import { art, bg } from '../art';
 import { icon } from '../ui/icons';
 import { esc, careerVenueId, screenHeader, modeTile, bottomNav } from '../ui/screens';
 import { cueSvg } from '../ui/cue';
+import { ruleChips, lockPill } from './v22-kit';
 import './tours.css';
 
 export const POINTS_TEXT = 'Eligible loss 1 · win 2 · win with the bonus 3 · concession or ineligible finish 0';
@@ -75,6 +76,19 @@ function lockText(s: SaveData, t: Tour): string {
   return waiting.length ? `Opens when ${t.opensWith.map((id) => esc(venue(id).name)).join(' and ')} are both open · ${waiting.map((v) => `${esc(v.name)} at ${v.xp.toLocaleString()} XP`).join(', ')}` : '';
 }
 
+/** V22: the lock pill's short form: each venue still to open, with its XP */
+function lockShort(s: SaveData, t: Tour): string {
+  const waiting = t.opensWith.map((id) => venue(id)).filter((v) => !isVenueOpen(s, v.id));
+  return waiting.length ? `Opens with ${waiting.map((v) => `${esc(v.name)} <b class="tnum">${v.xp.toLocaleString()} XP</b>`).join(' + ')}` : 'Locked';
+}
+
+const LIST_CHIPS = [
+  { ic: 'sign', t: '3 stops' },
+  { ic: 'play', t: 'Free rack, no clock' },
+  { ic: 'star', t: 'Up to 3 points a stop' },
+  { ic: 'replay', t: 'Best score counts' },
+];
+
 // ---------------------------------------------------------------- Tours list
 function toursScreen(app: PluginHost): string {
   const s = app.data;
@@ -86,17 +100,17 @@ function toursScreen(app: PluginHost): string {
     const pics = t.stops.map((st) => `<span class="tr-pic" style="background:${bg(venue(st.venue).art)}" role="img" aria-label="${esc(venue(st.venue).name)}"></span>`).join('');
     const state = open
       ? `<span class="tr-total tnum">${tot} / 9 points</span><span class="muted small">${b.map((x, i) => `Stop ${i + 1}: ${x}`).join(' · ')}${got.length ? ` · ${got.length} of 3 patches` : ''}</span>`
-      : `<span class="chip locked sm">${icon('lock')}Locked</span><span class="muted small">${lockText(s, t)}</span>`;
+      : lockPill(lockShort(s, t));
     return `<button class="card tr-card${open ? '' : ' locked'}" data-act="tr-open:${t.id}" aria-label="${esc(t.name)}${open ? `, ${tot} of 9 points` : ', locked'}">
       <span class="tr-pics">${pics}</span>
       <span class="tr-card-body"><span class="kicker">District Tour · ${esc(guideLabel(t))}</span><b class="tr-name">${esc(t.name)}</b><span class="small">${esc(t.blurb)}</span>${state}</span>
-      ${icon(open ? 'right' : 'lock')}
+      ${open ? icon('right') : ''}
     </button>`;
   }).join('');
   const openN = TOURS.filter((t) => tourOpen(s, t)).length;
   return `<div class="screen tours-screen has-nav"><div class="column">
     ${screenHeader({ title: 'District Tours', back: 'nav:home' })}
-    <section class="card tr-intro"><p>Three stops per Tour, each one free rack with no shot clock. Replay any stop whenever you like: only your best counts.</p><p class="muted small">${POINTS_TEXT}.</p><p class="muted small">${openN} of ${TOURS.length} Tours open. Each opens once both of its new venues are open.</p></section>
+    <section class="card tr-intro"><div class="tr-intro-top"><span class="kicker">${openN ? `${openN} of ${TOURS.length} Tours open` : `${TOURS.length} Tours to open`}</span></div>${ruleChips(LIST_CHIPS, `<p>Three stops per Tour, each one free rack with no shot clock. Replay any stop whenever you like: only your best counts.</p><p>${POINTS_TEXT}.</p><p>Each Tour opens once both of its new venues are open.</p>`, 'How Tours work')}</section>
     ${cards}
   </div>${bottomNav('play')}</div>`;
 }
@@ -115,11 +129,11 @@ function stopCard(s: SaveData, t: Tour, i: number, open: boolean): string {
       ? `<li class="tr-rw"><span class="tr-cue">${cueSvg(cueIt)}</span><span><b>${esc(cueIt.name)} cue</b> · 2+ points at this stop · <span class="${s.owned.includes(cueIt.id) ? 'tr-own' : ''}">${s.owned.includes(cueIt.id) ? `${icon('check')}Owned` : 'Not yet earned'}</span></span></li>`
       : '';
   const btn = !open
-    ? `<button class="btn btn-secondary btn-sm" data-act="noop" aria-disabled="true">${icon('lock')}Locked</button>`
+    ? ''
     : live
       ? `<button class="btn btn-primary btn-sm" data-act="tr-play:${t.id}:${i}">${icon('play')}Resume rack</button>`
       : `<button class="btn ${best ? 'btn-secondary' : 'btn-primary'} btn-sm" data-act="tr-play:${t.id}:${i}" aria-label="${best ? 'Replay' : 'Play'} stop ${i + 1}: ${esc(v.name)} against ${esc(r.name)}">${icon(best ? 'retry' : 'play')}${best ? 'Replay stop' : 'Play stop'}</button>`;
-  return `<section class="card tr-stop" style="--room:${v.accent ?? '#49e4d2'}" aria-label="Stop ${i + 1}: ${esc(v.name)}">
+  return `<section class="card tr-stop${open ? '' : ' locked'}" style="--room:${v.accent ?? '#49e4d2'}" aria-label="Stop ${i + 1}: ${esc(v.name)}">
     <div class="tr-stop-art" style="background:${bg(v.art)}"><span class="tr-stop-n">Stop ${i + 1}${st.guest ? ' · guest' : ''}</span></div>
     <div class="tr-stop-body">
       <div class="tr-stop-head"><span class="avatar" style="background-image:url('${art(r.portrait)}')" role="img" aria-label="${esc(r.name)}"></span><span><span class="kicker">${esc(v.name)}</span><b class="tr-rival">vs ${esc(r.name)}</b><small class="muted">${esc(r.tag)}</small></span><span class="tr-best"><small>Best</small>${points(best)}</span></div>
@@ -159,15 +173,24 @@ function tourScreen(app: PluginHost): string {
     <section class="card tr-head">
       <h2 class="tr-name">${esc(t.name)}</h2>
       <p>${esc(t.blurb)}</p>
-      <div class="tr-total-row"><span class="tr-total tnum" aria-label="Total ${tot} of 9 points">${tot}<small> / 9</small></span><span class="muted small">Total of your best at each stop</span></div>
-      ${open ? '' : `<p class="tr-lock">${icon('lock')}<span>${lockText(s, t)}</span></p>`}
-      <ul class="tr-rules">
+      <div class="tr-total-row"><span class="tr-total tnum" aria-label="Total ${tot} of 9 points">${tot}<small> / 9</small></span><span class="muted small">${tot ? 'Total of your best at each stop' : open ? '<span class="zero-hint">First stop is waiting</span> · up to 9 points' : 'Up to 9 points across three stops'}</span></div>
+      ${open ? '' : lockPill(lockShort(s, t))}
+      ${ruleChips(
+        [
+          { ic: 'play', t: '1 free rack a stop' },
+          { ic: 'eye', t: guideLabel(t) },
+          { ic: 'star', t: 'Win +bonus = 3' },
+          { ic: 'replay', t: 'Best counts' },
+        ],
+        `<ul class="tr-rules">
         <li><b>Format</b> Single free rack per stop, no shot clock</li>
         <li><b>Guide</b> ${esc(guideLabel(t))}</li>
         <li><b>Points</b> ${POINTS_TEXT}</li>
         <li><b>Replays</b> Any stop, any time. Only your best counts</li>
         <li><b>Counts for</b> ${COUNTS_TEXT}</li>
-      </ul>
+      </ul>${open ? '' : `<p>${lockText(s, t)}.</p>`}`,
+        'Tour rules',
+      )}
       ${pinBtn}
     </section>
     <h2 class="section-h">Destinations</h2>

@@ -28,6 +28,7 @@ import { spark, rewardThumb, paintRankBalls } from './ranked-art';
 import { rankedUnlocked, revealPending, ranksHidden, REVEAL_KEY } from './ranked-state';
 import { showReveal, revealSheet, promoSheet, revealHooks } from './ranked-reveal';
 import { seasonView, shieldedLoss, claimableCount, winStreak, ladderRows, seasonHonours, cachePreview } from '../game/v12';
+import { lockedHero, lockedPreview, toGo } from './v22-kit';
 import './ranked.css';
 
 export { rankEmblem, rankInfo };
@@ -317,11 +318,33 @@ function playLabel(s: SaveData): string {
   return p?.placement ? `Play placement rack ${Math.min(rk.placement + 1, RATING.placementRacks)}` : 'Play ranked rack';
 }
 
+/** V22: the locked ladder: hero art with three ranked rivals, the one step left, and a dimmed look at the ladder */
+function lockedRanked(s: SaveData): string {
+  const faces = ['mia', 'noor', 'dex'].map((id) => art(rival(id).portrait));
+  const hero = lockedHero({
+    bg: `url('${art('venue_meridian')}') center 40%/cover no-repeat, linear-gradient(160deg,#4f3b72,#171127)`,
+    faces,
+    kicker: 'Ranked Rivals',
+    title: 'The ladder opens soon',
+    lead: 'Finish one Career or Quick rack to open the Ranked ladder.',
+    done: Math.min(1, s.stats.racks),
+    need: 1,
+    line: toGo(1, 'rack'),
+    cta: { act: 'quick', label: 'Quick rack' },
+    alt: { act: 'nav:career', label: 'Or play a Career rival' },
+    tone: '#49e4d2',
+  });
+  const ladder = `<div class="card rk-lp-ladder">${RANKS.map((r) => `<span class="rk-lp-r" style="${rc(r)}">${rankEmblem(r.id, 44, { locked: true, label: '' })}<b>${esc(r.name)}</b></span>`).join('')}</div>`;
+  const place = `<div class="card rk-lp-place"><span class="kicker">Placement</span><b>Five racks, then your rank is revealed</b><span class="rk-lp-pips">${Array.from({ length: RATING.placementRacks }, () => '<i></i>').join('')}</span></div>`;
+  const season = `<div class="card rk-lp-season blur"><span class="kicker">Season track</span><b>Monthly rewards: cues, frames and emblems</b><span class="rk-lp-track"><i></i><i></i><i></i><i></i><i></i></span></div>`;
+  return hero + lockedPreview('What opens', ladder + place + season);
+}
+
 function rankedScreen(app: PluginHost): string {
   const s = app.data;
   const top = screenHeader({ title: 'Ranked Rivals', back: 'nav:home', right: 'info', info: { act: 'rk-rules', label: 'Ranked rules' } });
   if (!rankedUnlocked(s)) {
-    return `<div class="screen ranked has-nav">${top}<div class="column"><section class="card rk-lock"><span class="kicker">Locked</span><p>Finish one Career or Quick rack to open the Ranked ladder.</p><button class="btn btn-primary" data-act="quick">${icon('play')}Quick rack</button></section></div>${bottomNav('play')}</div>`;
+    return `<div class="screen ranked has-nav">${top}<div class="column">${lockedRanked(s)}</div>${bottomNav('play')}</div>`;
   }
   const broken = !!s.ranked.pending && !pendingOk(s.ranked.pending);
   // the only fixed control is the Play button; the next reward lives inside the Season Track card

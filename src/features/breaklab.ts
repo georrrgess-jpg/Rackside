@@ -20,6 +20,8 @@ import { PHY, FOOT_SPOT, HEAD_STRING } from '../core/table';
 import { rival } from '../game/data';
 import { icon } from '../ui/icons';
 import { esc, screenHeader, bottomNav } from '../ui/screens';
+import { tableSvg, ballSvg } from './afterhours-art';
+import { ruleChips } from './v22-kit';
 import './breaklab.css';
 
 const { R, W, H } = PHY;
@@ -401,14 +403,42 @@ function readoutHtml(p: Preset, r: BreakReport, best: BreakReport | null, newBes
   </section>`;
 }
 
+/** V22: each preset's setup as a small table: the seeded rack, the cue ball spot, its zone and the head string */
+let diagN = 0;
+export function presetDiagram(p: Preset): string {
+  const m = presetRack(p);
+  const clip = `bld${++diagN}`;
+  const rk = m.balls.filter((b) => b.n !== 0 && b.on);
+  const rack = rk.map((b) => ballSvg(b.n, b.x, b.y, clip, R * 1.15)).join('');
+  const cue = p.start;
+  const z = p.zone;
+  const zone = z
+    ? z.r > 0
+      ? `<circle cx="${z.x}" cy="${z.y}" r="${z.r + R}" fill="rgba(73,228,210,.18)" stroke="#49e4d2" stroke-width="4" stroke-dasharray="9 7"/>`
+      : ''
+    : `<rect x="4" y="4" width="${HEAD_STRING - 8}" height="${H - 8}" rx="8" fill="rgba(73,228,210,.12)" stroke="#49e4d2" stroke-width="4" stroke-dasharray="9 7"/>`;
+  const head = `<path d="M${HEAD_STRING} 0V${H}" stroke="#fff" stroke-opacity=".28" stroke-width="3" stroke-dasharray="10 10"/>`;
+  const apex = rk.reduce((a, b) => (b.x < a.x ? b : a), rk[0]);
+  const aim = apex ? `<path d="M${cue.x + R * 1.6} ${cue.y}L${apex.x - R * 2} ${apex.y + (cue.y - apex.y) * 0.08}" stroke="#ffc45f" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 12"/>` : '';
+  return tableSvg(`${zone}${head}${aim}${rack}${ballSvg(0, cue.x, cue.y, clip, R * 1.3)}`, { cls: 'bl-diag', label: `${p.name} setup`, clip });
+}
+
+const LAB_CHIPS = [
+  { ic: 'cue', t: 'Full seeded rack' },
+  { ic: 'target', t: 'Place, aim, shoot' },
+  { ic: 'shield', t: 'Practice only' },
+  { ic: 'star', t: 'Best legal break kept' },
+];
+
 function labScreen(app: PluginHost): string {
   const st = readLab(app.data);
   const top = screenHeader({ title: 'Break Lab', back: 'nav:academy' });
   const cards = PRESETS.map((p) => {
     const b = st.best[p.id];
     const l = st.last[p.id];
-    const best = b ? `Best: ${b.potted} potted${b.eight ? ' (8)' : ''} · spread ${b.spread === null ? 'not measured' : b.spread.toFixed(2)}` : 'No legal break saved yet';
+    const best = b ? `Best: ${b.potted} potted${b.eight ? ' (8)' : ''} · spread ${b.spread === null ? 'not measured' : b.spread.toFixed(2)}` : 'No best yet · set the first';
     return `<button class="card bl-preset" data-act="bl-start:${p.id}">
+      <span class="bl-p-diag" aria-hidden="true">${presetDiagram(p)}</span>
       <span class="bl-p-head"><span class="kicker">${esc(p.focus)}</span><b>${esc(p.name)}</b></span>
       <small class="bl-p-goal">${esc(p.goal)}</small>
       <small class="bl-p-best tnum">${esc(best)}${l && l !== b ? ` · last ${l.legal ? 'legal' : 'not legal'}${l.scratch ? ', scratch' : ''}` : ''}</small>
@@ -416,7 +446,7 @@ function labScreen(app: PluginHost): string {
     </button>`;
   }).join('');
   return `<div class="screen breaklab has-nav">${top}<div class="column">
-    <section class="card bl-intro"><p>Practise the opening break on a full, seeded rack. Set the cue ball behind the line, aim, choose power and spin, then shoot. Same cloth, rules and physics as a real rack.</p><p class="muted small">Practice only: no coins, XP, technique marks, Tour points or rank. Your best per preset is kept for legal, scratch-free breaks.</p></section>
+    <section class="card bl-intro">${ruleChips(LAB_CHIPS, '<p>Practise the opening break on a full, seeded rack. Set the cue ball behind the line, aim, choose power and spin, then shoot. Same cloth, rules and physics as a real rack.</p><p>Practice only: no coins, XP, technique marks, Tour points or rank. Your best per preset is kept for legal, scratch-free breaks.</p>', 'How Break Lab works')}</section>
     <div class="bl-list stagger">${cards}</div>
   </div>${bottomNav('play')}</div>`;
 }

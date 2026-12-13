@@ -234,7 +234,7 @@ function homeView(app: PluginHost): string {
     <h2 class="section-h">Play a friend's table</h2>
     <section class="card ws-import">
       <label for="ws-code" class="ws-label">Paste a table code</label>
-      <textarea id="ws-code" class="ws-code" rows="2" maxlength="${LIMITS.codeMax + 40}" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="RW1-…">${esc(ui.importText)}</textarea>
+      <div class="ws-code-row"><input id="ws-code" class="ws-code ws-code-in" type="text" inputmode="text" enterkeyhint="go" maxlength="${LIMITS.codeMax + 40}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="RW1-…" value="${esc(ui.importText)}"><button class="btn btn-secondary btn-sm ws-paste" type="button" data-act="ws-paste" aria-label="Paste a table code from the clipboard">Paste</button></div>
       <button class="btn btn-secondary" data-act="ws-import" ${ui.importBusy ? 'aria-disabled="true"' : ''}>${ui.importBusy ? 'Checking…' : 'Check and add table'}</button>
       ${msg}
     </section>
@@ -739,9 +739,39 @@ registerAction('ws-del', (app, args) => {
   save(app, s);
   app.render();
 });
+// V22: Paste fills the one-line code field from the clipboard; where reading is blocked, it focuses the field
+registerAction('ws-paste', (app) => {
+  const inp = app.root.querySelector('#ws-code') as HTMLInputElement | null;
+  if (!inp) return;
+  const manual = (): void => {
+    inp.focus();
+    inp.select();
+    app.toast('Clipboard blocked here: long-press the box and choose Paste.');
+  };
+  const fill = (raw: string): void => {
+    const text = raw.trim().slice(0, LIMITS.codeMax + 40);
+    if (!text) {
+      app.toast('Your clipboard is empty. Copy a table code first.');
+      return;
+    }
+    inp.value = text;
+    ui.importText = text;
+    ui.importMsg = null;
+    inp.focus();
+  };
+  try {
+    if (navigator.clipboard?.readText) {
+      navigator.clipboard.readText().then(fill, manual);
+      return;
+    }
+  } catch {
+    /* fall through */
+  }
+  manual();
+});
 registerAction('ws-import', (app) => {
   if (ui.importBusy) return;
-  const ta = app.root.querySelector('#ws-code') as HTMLTextAreaElement | null;
+  const ta = app.root.querySelector('#ws-code') as HTMLInputElement | null;
   const text = (ta?.value ?? '').trim();
   ui.importText = text.slice(0, LIMITS.codeMax + 40);
   if (!text) {
@@ -795,8 +825,15 @@ registerScreen('workshop', {
     } else {
       editorCleanup?.();
       editorCleanup = null;
-      const ta = app.root.querySelector('#ws-code') as HTMLTextAreaElement | null;
+      const ta = app.root.querySelector('#ws-code') as HTMLInputElement | null;
       ta?.addEventListener('input', () => (ui.importText = ta.value.slice(0, LIMITS.codeMax + 40)));
+      // Enter (the keyboard's Go) checks the code, like the button
+      ta?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          app.root.querySelector<HTMLElement>('[data-act="ws-import"]')?.click();
+        }
+      });
     }
   },
 });

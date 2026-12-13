@@ -47,3 +47,24 @@
 .bl-tip { margin: 0; padding: 8px 10px; border-radius: 12px; background: rgba(73, 228, 210, 0.1); border-left: 3px solid var(--turq); font-size: 14px; line-height: 1.4; }
 .bl-note { margin: 0; }
 .bl-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* V22: chips intro and a small table diagram on each preset */
+.bl-intro { padding: 10px; }
+.bl-preset { grid-template-columns: 104px minmax(0, 1fr) auto; column-gap: 12px; }
+.bl-p-diag { grid-column: 1; grid-row: 1 / span 3; align-self: center; width: 104px; }
+.bl-p-diag svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35)); }
+.bl-p-head, .bl-p-goal, .bl-p-best { grid-column: 2; min-width: 0; }
+.bl-preset > svg { grid-column: 3; }
+@media (max-width: 360px) {
+  .bl-preset { grid-template-columns: 84px minmax(0, 1fr) auto; column-gap: 10px; }
+  .bl-p-diag { width: 84px; }
+}
+/* the play cue moves into the corner so the goal text gets the width */
+.bl-preset { position: relative; grid-template-columns: 116px minmax(0, 1fr); padding-right: 40px; }
+.bl-p-diag { width: 116px; }
+.bl-preset > svg { position: absolute; right: 12px; top: 50%; margin-top: -11px; }
+@media (max-width: 360px) {
+  .bl-preset { grid-template-columns: 88px minmax(0, 1fr); padding-right: 34px; }
+  .bl-p-diag { width: 88px; }
+  .bl-preset > svg { right: 8px; }
+}

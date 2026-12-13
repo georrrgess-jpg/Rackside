@@ -728,3 +728,15 @@ p.rk-s-cache svg { width: 18px; height: 18px; flex: none; color: var(--sc); }
 .screen.ranked .btn-primary svg path[fill="#ffc45f"], [data-sheet^="rk-"] .btn-primary svg path[fill="#ffc45f"], .rk-res .btn-primary svg path[fill="#ffc45f"], .rk-sres .btn svg path[fill="#ffc45f"] { fill: currentColor; }
 .rk-rv-body { padding-bottom: 14px; scroll-padding-bottom: 14px; }
 .rk-rv-list > li:last-child { scroll-margin-bottom: 14px; }
+
+/* V22: locked ladder preview (rank row, placement pips, season track) */
+.rk-lp-ladder { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 12px 8px; }
+.rk-lp-r { display: grid; justify-items: center; gap: 4px; min-width: 0; }
+.rk-lp-r svg { width: 44px; height: 44px; }
+.rk-lp-r b { font: 700 13px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--rc, var(--lav)); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.rk-lp-place, .rk-lp-season { display: grid; gap: 6px; padding: 12px 14px; }
+.rk-lp-place b, .rk-lp-season b { font: 700 18px/1.1 var(--display); color: var(--cream); }
+.rk-lp-pips { display: flex; gap: 8px; }
+.rk-lp-pips i { width: 22px; height: 22px; border-radius: 50%; border: 2px dashed var(--lav-2); }
+.rk-lp-track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.rk-lp-track i { height: 34px; border-radius: 10px; background: linear-gradient(160deg, rgba(255, 196, 95, 0.35), rgba(73, 228, 210, 0.2)); }

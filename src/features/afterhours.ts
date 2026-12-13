@@ -20,6 +20,8 @@ import type { SandboxResult } from '../game/controller';
 import { levelUpSheet } from './levelup';
 import { hubArt, layoutTable, shotTable, ghostTable, cardGlyph, medalDisc, medalLadder } from './afterhours-art';
 import type { ReviewShot } from '../ui/review';
+import { nextObjective as storyNext } from '../game/story';
+import { lockedHero, lockedPreview } from './v22-kit';
 
 type Host = PluginHost & { lastShot?: ReviewShot | null; clubUi?: { tab: string; sel: string | null; filter: string } };
 type Enc = Encounter & { snapshot?: RackSnap };
@@ -175,10 +177,32 @@ function collectionCard(s: SaveData): string {
   return `<section class="ah-col"><h2 class="section-h">Collection<small class="tnum">After Hours ${c.owned} / ${c.total}</small></h2><div class="bar" role="progressbar" aria-valuenow="${c.owned}" aria-valuemax="${c.total}"><i style="width:${(c.owned / c.total) * 100}%"></i></div><div class="grid-items lk-grid ah-grid">${tiles}</div></section>`;
 }
 
+/** V22: the locked hub: Velvet over the late-night room, the one step left, and a dimmed look at the Leave Lines */
+function lockedHub(s: SaveData): string {
+  const o = storyNext(s);
+  const hero = lockedHero({
+    bg: `url('${art('venue_neighborhood')}') center 30%/cover no-repeat, linear-gradient(160deg,#3a2a5c,#120c22)`,
+    faces: [art('coach_velvet')],
+    kicker: 'After Hours',
+    title: 'Velvet keeps a table late',
+    lead: 'Finish the first lesson or your first rack to open After Hours.',
+    done: 0,
+    need: 1,
+    line: '1 lesson or rack to go',
+    cta: { act: o.act, label: o.label },
+    tone: '#ffc45f',
+  });
+  const lines = LEAVE_LAYOUTS.slice(0, 2)
+    .map((l) => `<div class="card ah-lp-line"><span class="ah-lp-tbl">${layoutTable(l, 0, '')}</span><span><span class="kicker">Leave Line</span><b>${esc(l.name)}</b><small>Pot it, then park the white in the gold ring</small></span></div>`)
+    .join('');
+  const more = `<div class="card ah-lp-more"><span class="ah-lp-medals">${medalDisc(1)}${medalDisc(2)}${medalDisc(3)}</span><span><b>Midnight Board · Velvet's Comeback Racks</b><small>Bronze, Silver and Gold on every line</small></span></div>`;
+  return hero + lockedPreview('What opens', lines + more);
+}
+
 export function hubScreen(app: PluginHost): string {
   const s = app.data;
   const head = screenHeader({ title: 'After Hours', back: 'nav:home', right: 'info', info: { act: 'ah-info', label: 'How After Hours works' } });
-  if (!leaveUnlocked(s)) return `<div class="screen afterhours has-nav"><div class="column">${head}<section class="card ah-obj done"><span class="kicker">Locked</span><b>Finish the first lesson or your first rack to open After Hours.</b></section></div>${bottomNav('play')}</div>`;
+  if (!leaveUnlocked(s)) return `<div class="screen afterhours has-nav"><div class="column">${head}${lockedHub(s)}</div>${bottomNav('play')}</div>`;
   const o = nextObjective(s, Date.now());
   const tabs: [typeof ahUi.tab, string][] = [['lines', 'Leave Lines'], ['board', 'Midnight Board'], ['velvet', 'Velvet']];
   const body = ahUi.tab === 'board' ? boardTab(s, o) : ahUi.tab === 'velvet' ? velvetTab(s, o) : linesTab(s, o);

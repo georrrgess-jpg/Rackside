@@ -44,6 +44,13 @@ export class App implements Host {
   settingsUi: { exportText: string | null; msg: string } = { exportText: null, msg: '' };
   private raf = 0;
   private lastT = 0;
+  /** V22 idle match: the heartbeat timer while the frame loop sleeps, and what wakes it */
+  private sleepTimer = 0;
+  private loopFn: ((t: number) => void) | null = null;
+  private inputAt = 0;
+  private pointersDown = 0;
+  private keysDown = new Set<string>();
+  private wakeWired = false;
   private resultsAt = 0;
   private pendingConfirm: (() => void) | null = null;
   private toastTimer = 0;
@@ -393,6 +400,9 @@ export class App implements Host {
   render(): void {
     this.musicFor();
     if (this.screen === 'match') return;
+    // V22: any other screen replaces the table, so a match still running here would loop on a detached canvas
+    // (seen after Home taps that start a match, when a screen was opened without the nav action that ends it)
+    if (this.ctl) this.endMatch();
     const s = this.data;
     let html = '';
     switch (this.screen) {
@@ -546,21 +556,92 @@ export class App implements Host {
     this.musicFor();
     this.lastT = performance.now();
     cancelAnimationFrame(this.raf);
+    this.wireWake();
     const loop = (t: number) => {
+      this.raf = 0;
       const ctl = this.ctl;
       if (!ctl) return;
-      const dt = (t - this.lastT) / 1000;
+      const dt = Math.max(0, (t - this.lastT) / 1000);
       this.lastT = t;
       ctl.frame(dt);
       if (this.ctl !== ctl) return;
       ctl.slowTick(dt);
-      this.raf = requestAnimationFrame(loop);
+      // V22: a table at rest with no input stops the frame loop (no frames, no canvas uploads); any input restarts
+      // it in the same task, so the first frame after a touch is no later than with the loop running
+      if (this.canSleep(ctl, t)) this.sleepLoop(ctl);
+      else this.raf = requestAnimationFrame(loop);
     };
+    this.loopFn = loop;
     this.raf = requestAnimationFrame(loop);
+  }
+
+  /** the table is still, nothing is held down, and the last input was a second ago */
+  private canSleep(ctl: MatchController, now: number): boolean {
+    return !document.hidden && now - this.inputAt > 1000 && this.pointersDown === 0 && this.keysDown.size === 0 && ctl.restful();
+  }
+  /** while asleep, a 10 Hz heartbeat runs the frame (shot clock, anything not started by input) and wakes the loop when the scene moves */
+  private sleepLoop(ctl: MatchController): void {
+    const beat = (): void => {
+      this.sleepTimer = 0;
+      if (this.ctl !== ctl) return;
+      const now = performance.now();
+      const dt = Math.max(0, (now - this.lastT) / 1000);
+      this.lastT = now;
+      ctl.frame(dt);
+      if (this.ctl !== ctl) return;
+      ctl.slowTick(dt);
+      if (this.canSleep(ctl, now)) this.sleepTimer = window.setTimeout(beat, 100);
+      else if (this.loopFn && !this.raf) this.raf = requestAnimationFrame(this.loopFn);
+    };
+    this.sleepTimer = window.setTimeout(beat, 100);
+  }
+  private wake(): void {
+    if (!this.sleepTimer) return;
+    clearTimeout(this.sleepTimer);
+    this.sleepTimer = 0;
+    if (this.ctl && this.loopFn && !this.raf) this.raf = requestAnimationFrame(this.loopFn);
+  }
+  /** input anywhere marks the time and wakes a sleeping match loop (capture phase: before the table's own handlers) */
+  private wireWake(): void {
+    if (this.wakeWired || typeof window === 'undefined') return;
+    this.wakeWired = true;
+    const mark = (): void => {
+      this.inputAt = performance.now();
+      this.wake();
+    };
+    const opt = { capture: true, passive: true };
+    window.addEventListener('pointerdown', () => {
+      this.pointersDown++;
+      mark();
+    }, opt);
+    const up = (): void => {
+      this.pointersDown = Math.max(0, this.pointersDown - 1);
+      mark();
+    };
+    window.addEventListener('pointerup', up, opt);
+    window.addEventListener('pointercancel', up, opt);
+    for (const ev of ['pointermove', 'wheel', 'touchstart', 'touchmove', 'resize']) window.addEventListener(ev, mark, opt);
+    window.addEventListener('keydown', (e) => {
+      this.keysDown.add(e.code || e.key);
+      mark();
+    }, opt);
+    window.addEventListener('keyup', (e) => {
+      this.keysDown.delete(e.code || e.key);
+      mark();
+    }, opt);
+    window.addEventListener('blur', () => {
+      this.pointersDown = 0;
+      this.keysDown.clear();
+      mark();
+    });
+    document.addEventListener('visibilitychange', mark);
   }
 
   private endMatch(): void {
     cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    clearTimeout(this.sleepTimer);
+    this.sleepTimer = 0;
     if (this.ctl) emit('match-end', { app: this });
     if (this.ctl) {
       this.ctl.destroy();

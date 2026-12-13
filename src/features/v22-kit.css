@@ -1,0 +1,279 @@
+/* ---------------------------------------------------------------- V22 locked hero (Ranked, After Hours, Story) */
+.lh {
+  --lh-tone: var(--turq);
+  padding: 0;
+  overflow: hidden;
+  display: grid;
+  border-color: color-mix(in srgb, var(--lh-tone) 40%, var(--line));
+}
+.lh-art {
+  position: relative;
+  height: clamp(132px, 34vw, 196px);
+  background-size: cover;
+  background-position: center;
+  isolation: isolate;
+}
+.lh-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 50% 10%, transparent 30%, rgba(23, 17, 39, 0.55) 70%),
+    linear-gradient(180deg, rgba(23, 17, 39, 0.05) 0%, rgba(23, 17, 39, 0.35) 55%, rgba(37, 26, 62, 0.98) 100%);
+  z-index: 1;
+}
+.lh-art > svg.lh-deco {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+}
+.lh-faces {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  z-index: 3;
+}
+.lh-face {
+  width: clamp(58px, 17vw, 76px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top;
+  border: 3px solid #2a1e46;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lh-tone) 70%, transparent), 0 8px 18px rgba(0, 0, 0, 0.5);
+  background: #3a2a5c;
+  filter: saturate(0.85);
+}
+.lh-face.f0,
+.lh-face.f2 {
+  transform: translateY(8px) scale(0.86);
+  filter: saturate(0.6) brightness(0.8);
+}
+.lh-face.f0 { margin-right: -14px; }
+.lh-face.f2 { margin-left: -14px; }
+.lh-face.f1 { position: relative; z-index: 1; }
+.lh-lock {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px 5px 8px;
+  border-radius: 999px;
+  background: rgba(14, 9, 26, 0.78);
+  border: 1px solid rgba(255, 196, 95, 0.55);
+  color: var(--amber);
+  font: 700 13px/1 var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lh-lock svg { width: 14px; height: 14px; }
+.lh-body {
+  display: grid;
+  gap: 8px;
+  padding: 4px 16px 16px;
+  text-align: center;
+  justify-items: center;
+}
+.lh-title {
+  margin: 0;
+  font: italic 800 clamp(24px, 7vw, 30px) / 1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #fff2d8 30%, #ffc45f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.lh-lead {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--lav);
+}
+.lh-prog {
+  width: min(100%, 300px);
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  margin-top: 2px;
+}
+.lh-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(10, 6, 20, 0.55);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(201, 189, 230, 0.16);
+  overflow: hidden;
+}
+.lh-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--turq), var(--amber));
+}
+.lh-prog b {
+  font: 700 16px/1 var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cream);
+}
+.lh-acts {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  justify-items: stretch;
+  margin-top: 4px;
+}
+.lh-acts .btn-ghost { justify-self: center; }
+
+/* the dimmed preview of what opens */
+.lh-prev {
+  display: grid;
+  gap: 8px;
+  position: relative;
+}
+.lh-prev-k {
+  margin: 4px 2px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: italic 800 18px/1 var(--display);
+  text-transform: uppercase;
+  color: var(--lav);
+}
+.lh-prev-k svg { width: 18px; height: 18px; color: var(--lav-2); }
+.lh-prev-body {
+  display: grid;
+  gap: 10px;
+  pointer-events: none;
+  user-select: none;
+  filter: saturate(0.55) brightness(0.72);
+  opacity: 0.8;
+  -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 45%, transparent 100%);
+}
+.lh-prev-body .blur { filter: blur(2.5px); }
+
+/* ---------------------------------------------------------------- V22 rule chips with an (i) sheet */
+.rx-rules {
+  border-radius: 14px;
+  background: rgba(14, 9, 26, 0.32);
+  border: 1px solid rgba(201, 189, 230, 0.16);
+}
+.rx-rules > summary {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0 6px 8px;
+  cursor: pointer;
+  border-radius: inherit;
+}
+.rx-rules > summary::-webkit-details-marker { display: none; }
+.rx-rules > summary:focus-visible { outline: 2px solid var(--turq); outline-offset: 2px; }
+.rx-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.rx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px 3px 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(73, 228, 210, 0.14), rgba(73, 228, 210, 0.06));
+  border: 1px solid rgba(73, 228, 210, 0.3);
+  color: var(--cream);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.rx-chip svg { width: 15px; height: 15px; flex: none; color: var(--turq); }
+.rx-i {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(201, 189, 230, 0.3);
+  color: var(--lav);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.rx-i svg { width: 18px; height: 18px; }
+.rx-rules[open] .rx-i { background: var(--turq); color: var(--ink); border-color: var(--turq); }
+.rx-full {
+  padding: 4px 12px 12px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--lav);
+  border-top: 1px solid rgba(201, 189, 230, 0.12);
+  margin: 0 8px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.rx-full p, .rx-full ul { margin: 6px 0 0; }
+.rx-full ul { padding-left: 18px; display: grid; gap: 4px; }
+.rx-full b { color: var(--cream); }
+.rx-rules[open] .rx-full { animation: rx-in 0.18s ease-out; }
+@keyframes rx-in { from { opacity: 0; transform: translateY(-4px); } }
+
+/* one lock pill per card */
+.rx-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 11px 5px 8px;
+  border-radius: 999px;
+  background: rgba(255, 196, 95, 0.1);
+  border: 1px solid rgba(255, 196, 95, 0.4);
+  color: #ffd998;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  justify-self: start;
+  text-align: left;
+}
+.rx-lock svg { width: 14px; height: 14px; flex: none; color: var(--amber); }
+.rx-lock b { color: var(--cream); font-weight: 700; }
+
+/* gentle zero states: invitations, not errors */
+.zero-hint {
+  color: var(--turq);
+  font-weight: 700;
+}
+
+.reduced .rx-rules[open] .rx-full { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rx-rules[open] .rx-full { animation: none; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .lh-art { height: 120px; }
+}
+
+/* Career: chips replace the intro paragraph (the paragraph is rendered by screens.ts) */
+.screen:has(.rx-career) > .column > .screen-hint { display: none; }
+.rx-career { margin: 2px 0 0; }
+
+/* chips that sit directly in a card drop their own box: the card is the frame */
+.card > .rx-rules,
+.card .rx-career > .rx-rules { background: none; border: 0; }
+.card > .rx-rules > summary { padding: 0; }
+.card > .rx-rules > .rx-full { margin: 8px 0 0; padding: 8px 0 0; }
+/* landscape phones: art beside the text so the call to action stays above the fold */
+@media (orientation: landscape) and (max-height: 500px) {
+  .lh { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+  .lh-art { height: auto; min-height: 220px; }
+  .lh-shade { background: linear-gradient(90deg, rgba(23, 17, 39, 0.05) 40%, rgba(37, 26, 62, 0.95) 100%); }
+  .lh-body { padding: 14px 16px; align-content: center; }
+}

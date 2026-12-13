@@ -135,10 +135,10 @@ function hero(s: SaveData, w: WeeklyView, nx: Next, now: number): string {
   return `<section class="card qs-hero${lit ? ' lit' : ''}${all ? ' all-done' : ''}${waiting ? ' hot' : ''}" aria-label="Today's progress">
     <i class="qs-hero-fx" aria-hidden="true"></i>
     <div class="qs-hero-top">
-      <div class="qs-ring${claimed === 3 ? ' all' : ''}" role="img" aria-label="${claimed} of 3 quests claimed${ready ? `, ${ready} ready to claim` : ''}">${dayRing(d.quests)}<span class="qs-ring-c"><b class="tnum">${claimed}<small>/3</small></b><span>${ready ? `${ready} ready` : claimed === 3 ? 'All done' : 'claimed'}</span></span></div>
+      <div class="qs-ring${claimed === 3 ? ' all' : ''}" role="img" aria-label="${claimed} of 3 quests claimed${ready ? `, ${ready} ready to claim` : ''}">${dayRing(d.quests)}<span class="qs-ring-c">${claimed || ready ? `<b class="tnum">${claimed}<small>/3</small></b><span>${ready ? `${ready} ready` : claimed === 3 ? 'All done' : 'claimed'}</span>` : `<b class="tnum qs-zero">3</b><span>to play today</span>`}</span></div>
       <div class="qs-streak${lit ? ' lit' : ''}">
         <span class="qs-flame">${flameSvg('qs-flame-svg', lit)}</span>
-        <span class="qs-streak-t"><b class="tnum" aria-label="${d.streak} day streak">${d.streak}</b><span>day streak</span></span>
+        <span class="qs-streak-t">${d.streak ? `<b class="tnum" aria-label="${d.streak} day streak">${d.streak}</b><span>day streak</span>` : `<b class="qs-zero qs-day1" aria-label="Day 1 of your streak: start today">Day 1</b><span>start today</span>`}</span>
       </div>
     </div>
     ${calendar(s)}
@@ -173,7 +173,7 @@ function card(o: CardOpts): string {
     <div class="qs-head" aria-hidden="true">${questScene(o.kind)}<span class="qs-tag"><i>${o.tag} · </i>${QTAG[o.kind] ?? 'Quest'}</span></div>
     <div class="qs-main">
       ${pring(o.progress, o.need, o.kind, o.text)}
-      <span class="qs-body"><b class="qs-title">${esc(o.text)}</b><span class="qs-meta"><small class="tnum"><b>${at}</b> / ${o.need}</small>${chips(o.coins, o.xp)}</span></span>
+      <span class="qs-body"><b class="qs-title">${esc(o.text)}</b><span class="qs-meta">${at || o.state !== 'open' ? `<small class="tnum"><b>${at}</b> / ${o.need}</small>` : `<small class="qs-new">New</small>`}${chips(o.coins, o.xp)}</span></span>
       ${o.state === 'claimed' ? `<span class="qs-stamp" role="img" aria-label="Claimed">${icon('check')}</span>` : ''}
     </div>
     ${o.state === 'ready' ? `<button class="btn btn-primary qs-claim" data-act="${o.act}">Claim<span class="qs-claim-r"><i class="coin sm" aria-hidden="true"></i>+${o.coins}</span></button>` : ''}
@@ -188,7 +188,7 @@ function questCard(q: Quest, i: number): string {
 function today(s: SaveData, now: number): string {
   const d = s.daily;
   const claimed = d.quests.filter((q) => q.claimed).length;
-  const right = claimed === 3 ? `New set in ${leftText(dayLeft(now))}` : `${claimed} of 3 claimed`;
+  const right = claimed === 3 ? `New set in ${leftText(dayLeft(now))}` : claimed ? `${claimed} of 3 claimed` : 'Three fresh quests';
   return `<section class="qs-today" aria-label="Daily quests"><header class="qs-sec"><h2>Today</h2><span class="tnum">${right}</span></header><ul class="qs-list">${d.quests.map((q, i) => questCard(q, i)).join('')}</ul></section>`;
 }
 

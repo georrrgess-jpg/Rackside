@@ -1,0 +1,143 @@
+/*
+ * V22 art overrides (CSS only; the markup is rendered by ui/screens.ts):
+ * - chalk swatches as a chalk cube (top face, cup recess, shaded sides) in the item's own colour,
+ * - the Club Locker "More" tile icon,
+ * - Settings: an animated shot-control demo, a clear teal Haptics/switch on state, equal-width segments.
+ * Animation lives inside the demo SVGs and honours prefers-reduced-motion; the app's Reduced motion swaps in stills.
+ */
+
+/* ---------------------------------------------------------------- chalk cube */
+/* The swatch's inline background (the item colour) paints the front face; ::before re-uses it, lightened, as the top
+   face and ::after cuts the cup recess; a clip-path gives the cube its silhouette. The Shop's own icon styling wins. */
+.chalk-sw:not(.sp-ico .chalk-sw) {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border-radius: 0 0 3px 3px;
+  /* the cube's silhouette: a top face in perspective over a square front */
+  clip-path: polygon(0 34%, 14% 0, 86% 0, 100% 34%, 100% 100%, 0 100%);
+  box-shadow: inset -5px -3px 0 rgba(0, 0, 0, 0.24), inset 3px 0 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+}
+.chalk-sw:not(.sp-ico .chalk-sw)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 34%;
+  background: inherit;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+  clip-path: polygon(14% 0, 86% 0, 100% 100%, 0 100%);
+  filter: brightness(1.35) saturate(0.85);
+}
+.chalk-sw:not(.sp-ico .chalk-sw)::after {
+  content: '';
+  position: absolute;
+  left: 27%;
+  right: 27%;
+  top: 6%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 70%, rgba(0, 0, 0, 0.5) 0 45%, rgba(0, 0, 0, 0.18) 70%, rgba(255, 255, 255, 0.35) 72% 100%);
+}
+
+/* ---------------------------------------------------------------- Club Locker: the More tile */
+.lk-slot.s-more .lk-th:has(> svg) > svg { display: none; }
+.lk-slot.s-more .lk-th:has(> svg)::before {
+  content: "";
+  display: block;
+  width: 34px;
+  height: 28px;
+  background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 40'%3E%3Cpath d='M31 3l12 4.2v10.2c0 8-5.6 13.4-12 16.6-6.4-3.2-12-8.6-12-16.6V7.2z' fill='%23ffc45f' stroke='%238a5512' stroke-width='1.4'/%3E%3Cpath d='M31 6.5l9 3.1v8c0 6-4.2 10.3-9 12.9-4.8-2.6-9-6.9-9-12.9v-8z' fill='%23f29b2f'/%3E%3Cpath d='M31 10.5l2.1 4.3 4.7.7-3.4 3.3.8 4.7-4.2-2.2-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z' fill='%23fff2d8'/%3E%3Cpath d='M3 23.5l11-4.6 11 4.6-11 4.6z' fill='%239ff5ea'/%3E%3Cpath d='M3 23.5v10.3l11 4.7V28.1z' fill='%233ad8c6'/%3E%3Cpath d='M25 23.5v10.3l-11 4.7V28.1z' fill='%2315998b'/%3E%3Cellipse cx='14' cy='23.5' rx='4.6' ry='1.9' fill='%230c6a61'/%3E%3Cellipse cx='14' cy='24' rx='3.4' ry='1.2' fill='%232bb3a2'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
+}
+
+/* ---------------------------------------------------------------- Settings */
+.screen.settings {
+  --v22-demo-pull: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 72'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='40%25' r='70%25'%3E%3Cstop offset='0' stop-color='%232bb3a2' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%230b4a43' stop-opacity='.6'/%3E%3C/radialGradient%3E%3ClinearGradient id='p' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232bd2c0'/%3E%3Cstop offset='1' stop-color='%23ffc45f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cstyle%3E @keyframes h{0%25,12%25{transform:translateY(-36px)}55%25,60%25{transform:translateY(0)}64%25,100%25{transform:translateY(-36px)}} @keyframes f{0%25,12%25{transform:scaleY(0)}55%25,60%25{transform:scaleY(1)}64%25,100%25{transform:scaleY(0)}} @keyframes c{0%25,12%25{transform:translateX(8px)}55%25,60%25{transform:translateX(0)}66%25{transform:translateX(12px)}80%25,100%25{transform:translateX(8px);opacity:0}} @keyframes w{0%25,62%25{transform:translateX(0);opacity:1}76%25{transform:translateX(30px)}90%25{transform:translateX(31px);opacity:1}96%25{opacity:0}100%25{transform:translateX(0);opacity:0}} @keyframes o{0%25,72%25{transform:translateX(0);opacity:1}86%25{transform:translate(19px,-19px);opacity:1}92%25{opacity:0}100%25{transform:translateX(0);opacity:0}} .h{animation:h 2.8s ease-in-out infinite}.f{transform-box:fill-box;transform-origin:top;animation:f 2.8s ease-in-out infinite} .c{animation:c 2.8s ease-in-out infinite}.w{animation:w 2.8s ease-out infinite}.o{animation:o 2.8s ease-out infinite} @media (prefers-reduced-motion:reduce){*{animation:none!important}}%3C/style%3E%3Crect x='2' y='6' width='94' height='60' rx='9' fill='%235a2f22'/%3E%3Crect x='6' y='10' width='86' height='52' rx='6' fill='%23137d73'/%3E%3Crect x='6' y='10' width='86' height='52' rx='6' fill='url(%23g)'/%3E%3Cg fill='%230b0814'%3E%3Ccircle cx='8' cy='12' r='3'/%3E%3Ccircle cx='49' cy='11' r='2.6'/%3E%3Ccircle cx='90' cy='12' r='3'/%3E%3Ccircle cx='8' cy='60' r='3'/%3E%3Ccircle cx='49' cy='61' r='2.6'/%3E%3Ccircle cx='90' cy='60' r='3'/%3E%3C/g%3E%3Ccircle class='o' cx='68' cy='36' r='4' fill='%23ffc45f' stroke='%236b3f00' stroke-width='.8'/%3E%3Ccircle class='w' cx='36' cy='36' r='4' fill='%23fbfbf8' stroke='%23555' stroke-width='.6'/%3E%3Cg class='c'%3E%3Cpath d='M4 36H29' stroke='%23e9cf98' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M27 36h2.4' stroke='%233f78c8' stroke-width='2.6'/%3E%3C/g%3E%3Crect x='101' y='6' width='15' height='60' rx='7.5' fill='%23160f2b' stroke='%23c9bde6' stroke-opacity='.6'/%3E%3Crect class='f' x='103.5' y='9' width='10' height='44' rx='5' fill='url(%23p)'/%3E%3Cg class='h'%3E%3Crect x='100' y='48' width='17' height='8' rx='4' fill='%23fff2d8'/%3E%3Ccircle cx='108.5' cy='52' r='7' fill='%23fff' fill-opacity='.22'/%3E%3C/g%3E%3C/svg%3E");
+  --v22-demo-pull-still: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 72'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='40%25' r='70%25'%3E%3Cstop offset='0' stop-color='%232bb3a2' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%230b4a43' stop-opacity='.6'/%3E%3C/radialGradient%3E%3ClinearGradient id='p' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232bd2c0'/%3E%3Cstop offset='1' stop-color='%23ffc45f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='6' width='94' height='60' rx='9' fill='%235a2f22'/%3E%3Crect x='6' y='10' width='86' height='52' rx='6' fill='%23137d73'/%3E%3Crect x='6' y='10' width='86' height='52' rx='6' fill='url(%23g)'/%3E%3Cg fill='%230b0814'%3E%3Ccircle cx='8' cy='12' r='3'/%3E%3Ccircle cx='49' cy='11' r='2.6'/%3E%3Ccircle cx='90' cy='12' r='3'/%3E%3Ccircle cx='8' cy='60' r='3'/%3E%3Ccircle cx='49' cy='61' r='2.6'/%3E%3Ccircle cx='90' cy='60' r='3'/%3E%3C/g%3E%3Ccircle class='o' cx='68' cy='36' r='4' fill='%23ffc45f' stroke='%236b3f00' stroke-width='.8'/%3E%3Ccircle class='w' cx='36' cy='36' r='4' fill='%23fbfbf8' stroke='%23555' stroke-width='.6'/%3E%3Cg class='c'%3E%3Cpath d='M4 36H29' stroke='%23e9cf98' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M27 36h2.4' stroke='%233f78c8' stroke-width='2.6'/%3E%3C/g%3E%3Crect x='101' y='6' width='15' height='60' rx='7.5' fill='%23160f2b' stroke='%23c9bde6' stroke-opacity='.6'/%3E%3Crect class='f' x='103.5' y='9' width='10' height='44' rx='5' fill='url(%23p)'/%3E%3Cg class='h'%3E%3Crect x='100' y='48' width='17' height='8' rx='4' fill='%23fff2d8'/%3E%3Ccircle cx='108.5' cy='52' r='7' fill='%23fff' fill-opacity='.22'/%3E%3C/g%3E%3C/svg%3E");
+  --v22-demo-shoot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 72'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='40%25' r='70%25'%3E%3Cstop offset='0' stop-color='%232bb3a2' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%230b4a43' stop-opacity='.6'/%3E%3C/radialGradient%3E%3ClinearGradient id='p' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232bd2c0'/%3E%3Cstop offset='1' stop-color='%23ffc45f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cstyle%3E @keyframes b{0%25,50%25{transform:scale(1)}56%25{transform:scale(.9)}62%25,100%25{transform:scale(1)}} @keyframes r{0%25,50%25{opacity:0}56%25{opacity:.9}80%25,100%25{opacity:0}} @keyframes c{0%25,54%25{transform:translateX(0)}60%25{transform:translateX(12px)}80%25,100%25{transform:translateX(8px);opacity:0}} @keyframes w{0%25,58%25{transform:translateX(0);opacity:1}72%25{transform:translateX(30px)}88%25{opacity:1}94%25,100%25{transform:translateX(0);opacity:0}} @keyframes o{0%25,68%25{transform:translateX(0);opacity:1}82%25{transform:translate(19px,-19px);opacity:1}90%25,100%25{transform:translateX(0);opacity:0}} .b{transform-box:fill-box;transform-origin:center;animation:b 2.8s ease-in-out infinite}.r{animation:r 2.8s ease-out infinite} .c{animation:c 2.8s ease-in-out infinite}.w{animation:w 2.8s ease-out infinite}.o{animation:o 2.8s ease-out infinite} @media (prefers-reduced-motion:reduce){*{animation:none!important}}%3C/style%3E%3Crect x='2' y='6' width='94' height='60' rx='9' fill='%235a2f22'/%3E%3Crect x='6' y='10' width='86' height='52' rx='6' fill='%23137d73'/%3E%3Crect x='6' y='10' width='86' height='52' rx='6' fill='url(%23g)'/%3E%3Cg fill='%230b0814'%3E%3Ccircle cx='8' cy='12' r='3'/%3E%3Ccircle cx='49' cy='11' r='2.6'/%3E%3Ccircle cx='90' cy='12' r='3'/%3E%3Ccircle cx='8' cy='60' r='3'/%3E%3Ccircle cx='49' cy='61' r='2.6'/%3E%3Ccircle cx='90' cy='60' r='3'/%3E%3C/g%3E%3Ccircle class='o' cx='68' cy='36' r='4' fill='%23ffc45f' stroke='%236b3f00' stroke-width='.8'/%3E%3Ccircle class='w' cx='36' cy='36' r='4' fill='%23fbfbf8' stroke='%23555' stroke-width='.6'/%3E%3Cg class='c'%3E%3Cpath d='M4 36H29' stroke='%23e9cf98' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M27 36h2.4' stroke='%233f78c8' stroke-width='2.6'/%3E%3C/g%3E%3Crect x='101' y='6' width='15' height='40' rx='7.5' fill='%23160f2b' stroke='%23c9bde6' stroke-opacity='.6'/%3E%3Crect x='103.5' y='9' width='10' height='24' rx='5' fill='url(%23p)'/%3E%3Crect x='100' y='29' width='17' height='7' rx='3.5' fill='%23fff2d8'/%3E%3Cg class='b'%3E%3Crect x='99' y='50' width='19' height='16' rx='8' fill='%23ffc45f'/%3E%3Cpath d='M106 54.5l6 3.5-6 3.5z' fill='%233a2108'/%3E%3C/g%3E%3Ccircle class='r' cx='108.5' cy='58' r='11' fill='none' stroke='%23fff2d8' stroke-width='1.5'/%3E%3C/svg%3E");
+  --v22-demo-shoot-still: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 72'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='40%25' r='70%25'%3E%3Cstop offset='0' stop-color='%232bb3a2' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%230b4a43' stop-opacity='.6'/%3E%3C/radialGradient%3E%3ClinearGradient id='p' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232bd2c0'/%3E%3Cstop offset='1' stop-color='%23ffc45f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='6' width='94' height='60' rx='9' fill='%235a2f22'/%3E%3Crect x='6' y='10' width='86' height='52' rx='6' fill='%23137d73'/%3E%3Crect x='6' y='10' width='86' height='52' rx='6' fill='url(%23g)'/%3E%3Cg fill='%230b0814'%3E%3Ccircle cx='8' cy='12' r='3'/%3E%3Ccircle cx='49' cy='11' r='2.6'/%3E%3Ccircle cx='90' cy='12' r='3'/%3E%3Ccircle cx='8' cy='60' r='3'/%3E%3Ccircle cx='49' cy='61' r='2.6'/%3E%3Ccircle cx='90' cy='60' r='3'/%3E%3C/g%3E%3Ccircle class='o' cx='68' cy='36' r='4' fill='%23ffc45f' stroke='%236b3f00' stroke-width='.8'/%3E%3Ccircle class='w' cx='36' cy='36' r='4' fill='%23fbfbf8' stroke='%23555' stroke-width='.6'/%3E%3Cg class='c'%3E%3Cpath d='M4 36H29' stroke='%23e9cf98' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M27 36h2.4' stroke='%233f78c8' stroke-width='2.6'/%3E%3C/g%3E%3Crect x='101' y='6' width='15' height='40' rx='7.5' fill='%23160f2b' stroke='%23c9bde6' stroke-opacity='.6'/%3E%3Crect x='103.5' y='9' width='10' height='24' rx='5' fill='url(%23p)'/%3E%3Crect x='100' y='29' width='17' height='7' rx='3.5' fill='%23fff2d8'/%3E%3Cg class='b'%3E%3Crect x='99' y='50' width='19' height='16' rx='8' fill='%23ffc45f'/%3E%3Cpath d='M106 54.5l6 3.5-6 3.5z' fill='%233a2108'/%3E%3C/g%3E%3Ccircle class='r' cx='108.5' cy='58' r='11' fill='none' stroke='%23fff2d8' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+/* the shot-control help becomes a looping mini demo with a one-line caption (the full text stays for screen readers) */
+.screen.settings .set-row:has(.seg[aria-label='input']) + p.preview {
+  position: relative;
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 12px;
+  min-height: 84px;
+  margin: 6px 0 4px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 14px;
+  background: rgba(10, 6, 20, 0.35);
+  border: 1px solid rgba(201, 189, 230, 0.14);
+  font-size: 0;
+  line-height: 0;
+  color: transparent;
+}
+.screen.settings .set-row:has(.seg[aria-label='input']) + p.preview::before {
+  content: '';
+  grid-row: 1;
+  grid-column: 1;
+  width: 120px;
+  height: 72px;
+  background: var(--v22-demo-pull) no-repeat center/contain;
+}
+.screen.settings .set-row:has(.seg[aria-label='input']) + p.preview::after {
+  content: 'Pull the strip down, let go to shoot. Slide sideways to cancel.';
+  grid-row: 1;
+  grid-column: 2;
+  font: 500 13.5px/1.4 var(--ui);
+  color: var(--lav);
+}
+.screen.settings .set-row:has([data-act='set:input:shoot'].on) + p.preview::before { background-image: var(--v22-demo-shoot); }
+.screen.settings .set-row:has([data-act='set:input:shoot'].on) + p.preview::after { content: 'Set power on the strip, then press Shoot. Nothing fires until you do.'; }
+.reduced .screen.settings .set-row:has(.seg[aria-label='input']) + p.preview::before { background-image: var(--v22-demo-pull-still); }
+.reduced .screen.settings .set-row:has([data-act='set:input:shoot'].on) + p.preview::before { background-image: var(--v22-demo-shoot-still); }
+@media (max-width: 340px) {
+  .screen.settings .set-row:has(.seg[aria-label='input']) + p.preview { grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
+  .screen.settings .set-row:has(.seg[aria-label='input']) + p.preview::before { width: 96px; height: 58px; }
+}
+
+/* segmented controls: one width for every row, equal segments */
+.screen.settings .set-row .seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: min(204px, 62%);
+  flex: none;
+}
+.screen.settings .set-row:has(> .seg) > label { flex: 1 1 0; min-width: 0; }
+@media (max-width: 360px) {
+  .screen.settings .set-row:has(> .seg) > label { flex: 1 1 100%; }
+  .screen.settings .set-row .seg { width: 100%; }
+}
+.screen.settings .set-row .seg button {
+  padding: 0 6px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.screen.settings .set-row:has(.seg[aria-label='input']) > label { flex: 1 1 100%; }
+.screen.settings .set-row:has(> .switch) .switch { margin-right: 2px; }
+.screen.settings .set-row:has(.seg[aria-label='input']) .seg { width: 100%; }
+
+/* switches: a dim, clearly-off state and a lit teal on state with a check in the knob */
+.screen.settings .switch::before {
+  background: rgba(10, 6, 20, 0.55);
+  border-color: rgba(201, 189, 230, 0.28);
+}
+.screen.settings .switch::after {
+  background: #6f6290 no-repeat center/12px 12px;
+}
+.screen.settings .switch[aria-checked='true']::before {
+  background: linear-gradient(180deg, #5ff0df, #2bc2b1);
+  border-color: #8ff3e6;
+  box-shadow: 0 0 12px rgba(73, 228, 210, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.screen.settings .switch[aria-checked='true']::after {
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.4 2.4 4.6-5' fill='none' stroke='%23169d8f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}

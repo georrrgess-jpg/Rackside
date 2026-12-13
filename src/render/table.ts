@@ -716,13 +716,14 @@ function paintTrimFinish(g: CanvasRenderingContext2D, kind: string, x0: number, 
 }
 
 /** Bake the static table (frame, rails, cloth, pockets, diamonds) once per size and look. */
-export function bakeTable(scale: number, look: TableLook): HTMLCanvasElement {
+/** `crop` (width and height as fractions of the full width, from the top-left corner): the canvas is only that corner, so only it is rasterised */
+export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h: number }): HTMLCanvasElement {
   const { W, H, CM, SM } = PHY;
   const cw = Math.ceil((W + 2 * RAIL) * scale);
   const ch = Math.ceil((H + 2 * RAIL) * scale);
   const c = document.createElement('canvas');
-  c.width = cw;
-  c.height = ch;
+  c.width = crop ? Math.max(1, Math.round(cw * crop.w)) : cw;
+  c.height = crop ? Math.max(1, Math.round(cw * crop.h)) : ch;
   const g = c.getContext('2d')!;
   g.setTransform(scale, 0, 0, scale, RAIL * scale, RAIL * scale);
   const tr = look.trim;

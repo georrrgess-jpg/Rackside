@@ -661,6 +661,17 @@ function fillArt(app: PluginHost, root: ParentNode): void {
     if (dd) queueArt(el, dd, `0 -400 ${H} 400`, `width="${H * 3}" height="1200"`, true);
   });
 }
+// V22: the rack strip scrolls sideways; a fade marks whichever edge still has more
+function edgeFade(el: Element): void {
+  const max = el.scrollWidth - el.clientWidth;
+  el.classList.toggle('more-l', max > 1 && el.scrollLeft > 1);
+  el.classList.toggle('more-r', max > 1 && el.scrollLeft < max - 1);
+}
+function fadeSlots(root: ParentNode | null | undefined): void {
+  root?.querySelectorAll('.cs-slots').forEach(edgeFade);
+}
+if (typeof window !== 'undefined') window.addEventListener('resize', () => fadeSlots(document.querySelector('.screen.cs')), { passive: true });
+
 function refreshPanel(app: PluginHost, keepScroll = true): void {
   const sc = live(app);
   const p = sc?.querySelector('.cs-panel') as HTMLElement | null;
@@ -672,6 +683,7 @@ function refreshPanel(app: PluginHost, keepScroll = true): void {
   else p.scrollTop = 0;
   wirePanel(app, p);
   fillArt(app, p);
+  fadeSlots(p);
 }
 function refreshChrome(app: PluginHost): void {
   const sc = live(app);
@@ -684,6 +696,7 @@ function refreshChrome(app: PluginHost): void {
     sl.outerHTML = slots(app, where);
     if (box) fillArt(app, box);
   });
+  fadeSlots(sc);
   const w = sc.querySelector('.hd-wallet');
   if (w) {
     w.innerHTML = `<i class="coin"></i>${app.data.coins.toLocaleString()}`;
@@ -1317,6 +1330,11 @@ function mount(app: PluginHost): void {
   if (!sc) return;
   const st = storeOf(app.data);
   const fresh = !ui.entered;
+  sc.addEventListener('scroll', (e) => {
+    const t = e.target as Element | null;
+    if (t?.classList?.contains('cs-slots')) edgeFade(t);
+  }, { capture: true, passive: true });
+  requestAnimationFrame(() => fadeSlots(sc));
   if (fresh) {
     // parts opened since the last visit (a new catalog cue) are counted, announced once, then remembered
     const nu = newParts(app.data);

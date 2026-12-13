@@ -2350,3 +2350,135 @@
     animation: none !important;
   }
 }
+
+/* ---------------------------------------------------------------- V22: rack strip + landscape */
+/* the rack strip scrolls sideways; a fade marks the edge that still has more (JS sets .more-l/.more-r) */
+.cs-slots.more-r {
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 26px), transparent);
+}
+.cs-slots.more-l {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 26px, #000 100%);
+  mask-image: linear-gradient(90deg, transparent, #000 26px, #000 100%);
+}
+.cs-slots.more-l.more-r {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
+}
+.cs-slot,
+.cs-slot.add,
+.cs-slot.rack {
+  flex-shrink: 0;
+}
+.cs-slot:not(.add):not(.rack) {
+  flex: 1 0 58px;
+}
+.cs-slot.add > span,
+.cs-slot.rack > span {
+  white-space: nowrap;
+}
+@media (max-width: 360px) {
+  /* short labels: the rack is its icon, an empty slot is its number, the buy slot is + and a price */
+  .cs-slot.rack {
+    min-width: 46px;
+    padding: 0 10px;
+  }
+  .cs-slot.rack > span,
+  .cs-slot-e:not(.leave) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .cs-slot.empty {
+    padding: 0;
+    border-style: dashed;
+  }
+  .cs-slot.empty > b {
+    position: static;
+    font-size: 15px;
+  }
+  .cs-slot:not(.add):not(.rack) {
+    flex-basis: 50px;
+    min-width: 50px;
+  }
+  .cs-slot.add {
+    padding: 0 8px;
+  }
+}
+
+/* landscape phones: the header and the stage on the left, the editor full height on the right */
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 560px) {
+  .screen.cs {
+    padding-top: calc(var(--sat) + 6px);
+    padding-bottom: calc(var(--sab) + 8px);
+  }
+  /* beats the 560 px menu column cap (styles.css) so the two panes use the whole width */
+  .screen.screen.cs .column.cs-col {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 6px;
+    height: 100%;
+    max-width: 980px;
+  }
+  .screen.cs .cs-col > .top-bar {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 46px;
+  }
+  .screen.cs .cs-col > .top-bar .screen-title {
+    font-size: 24px;
+  }
+  .screen.cs .cs-main {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .screen.cs .cs-side {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    gap: 6px;
+  }
+  .screen.cs .cs-slots.top {
+    display: flex;
+    flex: none;
+  }
+  .screen.cs .cs-slots.in {
+    display: none;
+  }
+  .screen.cs .cs-slot {
+    height: 42px;
+  }
+  /* every part tab stays whole: they wrap into rows instead of running off the edge */
+  .screen.cs .cs-tabs {
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 5px;
+    padding: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .screen.cs .cs-tab {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 13.5px;
+  }
+  .screen.cs .cs-tab:last-child {
+    margin-right: 0;
+  }
+  .screen.cs .cs-panel {
+    padding-bottom: 8px;
+  }
+  /* the Forge / Equip bar stays pinned under the scrolling panel */
+  .screen.cs .cs-foot {
+    position: relative;
+    z-index: 2;
+    padding-top: 2px;
+  }
+  .screen.cs .cs-foot .btn {
+    min-height: 48px;
+    font-size: 18px;
+  }
+}

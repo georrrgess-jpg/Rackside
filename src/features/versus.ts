@@ -16,6 +16,7 @@ import { ENGINE_VERSION } from '../core/table';
 import { onEight } from '../core/rules';
 import { icon } from '../ui/icons';
 import { esc, screenHeader, modeTile, bottomNav } from '../ui/screens';
+import { ruleChips } from './v22-kit';
 import './versus.css';
 
 export type SeriesLen = 1 | 3 | 5;
@@ -357,14 +358,22 @@ function versusScreen(app: PluginHost): string {
   return `<div class="screen vs-screen has-nav">${top}<div class="column">
     ${resume}
     <form class="card vs-setup" onsubmit="return false" aria-label="New local match">
-      <p class="vs-lead">Two players, one device. Untimed. Pass the device when the turn changes.</p>
+      ${ruleChips(
+        [
+          { ic: 'club', t: '2 players, 1 device' },
+          { ic: 'rotate', t: 'Pass on each turn' },
+          { ic: 'eight', t: 'Call the 8' },
+          { ic: 'shield', t: 'Nothing earned' },
+        ],
+        '<p>Two players, one device. Untimed. Pass the device when the turn changes.</p><p>Player 1 breaks the first rack; the break alternates every rack. Fouls give ball in hand, the 8 must be called. Local play earns nothing and never touches your saved rack.</p>',
+        'Local Versus rules',
+      )}
       <div class="vs-names">
         <label><span>Player 1</span><input id="vs-n1" type="text" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" value="${esc(n[0])}" aria-label="Player 1 name"></label>
         <label><span>Player 2</span><input id="vs-n2" type="text" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" value="${esc(n[1])}" aria-label="Player 2 name"></label>
       </div>
       <fieldset class="vs-field"><legend>Series</legend><div class="vs-seg">${radio('vs-series', '1', 'Single rack', ser === 1)}${radio('vs-series', '3', 'Best of 3', ser === 3)}${radio('vs-series', '5', 'Best of 5', ser === 5)}</div></fieldset>
-      <fieldset class="vs-field"><legend>Guide · shared by both players</legend><div class="vs-seg">${radio('vs-guide', 'full', 'Full', gd === 'full')}${radio('vs-guide', 'short', 'Short', gd === 'short')}${radio('vs-guide', 'pro', 'Pro', gd === 'pro')}</div><small class="muted">Both players aim with the same guide. It can be changed at the table for both.</small></fieldset>
-      <p class="muted small">Player 1 breaks the first rack; the break alternates every rack. Fouls give ball in hand, the 8 must be called. Local play earns nothing and never touches your saved rack.</p>
+      <fieldset class="vs-field"><legend>Guide · shared by both players</legend><div class="vs-seg">${radio('vs-guide', 'full', 'Full', gd === 'full')}${radio('vs-guide', 'short', 'Short', gd === 'short')}${radio('vs-guide', 'pro', 'Pro', gd === 'pro')}</div><small class="muted">Same guide for both; change it at the table any time.</small></fieldset>
       <button class="btn btn-primary btn-lg" data-act="vs-start">${icon('play')}${resumable(saved) ? 'Start new (replaces saved)' : 'Start'}</button>
     </form>
   </div>${bottomNav('play')}</div>`;

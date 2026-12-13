@@ -404,3 +404,29 @@
     min-height: 200px;
   }
 }
+
+/* V22: the share code is one line with a Paste button beside it */
+.ws-code-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+.ws-code.ws-code-in {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: normal;
+}
+.ws-code.ws-code-in::placeholder {
+  color: var(--lav-2);
+  opacity: 0.8;
+}
+.ws-code-row .ws-paste {
+  flex: none;
+  padding: 0 16px;
+}

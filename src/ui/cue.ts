@@ -1,6 +1,7 @@
 import type { Item } from '../game/data';
 import { cueMarkup, cueTier, cueBuildOf, CUE_SECTIONS } from '../render/cuemodel';
 import { menuBusy } from './fx';
+import { BlobCache } from './blob-cache';
 
 const DEFAULT_COLORS = { butt: '#5a3420', wrap: '#2a1810', shaft: '#e9c98f', accent: '#c48a4a' };
 const GEOM = { len: 400, tipHalf: 3.6, buttHalf: 11, pad: 3 };
@@ -41,7 +42,8 @@ function frame(it: Item, uid: string): string {
  * cues were 1.5 MB of markup re-parsed and re-laid-out on every visit; as an image it is built once,
  * rasterised once by the browser, and each card holds a short URL.
  */
-const CUE_IMG = new Map<string, string>();
+/** V22: capped (a forged Cue Studio design adds a new entry per look); an evicted cue is rebuilt when it is shown again */
+const CUE_IMG = new BlobCache(256, (key) => BITMAP.delete(key));
 /** V20: a Cue Studio design (cs-N) changes under the same id, so its art is cached by its look (the stale URL is freed) */
 const CUSTOM_ART = new Map<string, string>();
 function artKey(it: Item): string {
@@ -50,9 +52,8 @@ function artKey(it: Item): string {
   const prev = CUSTOM_ART.get(it.id);
   if (prev !== k) {
     if (prev) {
-      const old = CUE_IMG.get(prev);
-      if (old) URL.revokeObjectURL?.(old);
       CUE_IMG.delete(prev);
+      BITMAP.delete(prev);
     }
     CUSTOM_ART.set(it.id, k);
   }
@@ -125,55 +126,98 @@ export function drawCueInspect(ctx: CanvasRenderingContext2D, it: Item, x: numbe
   });
 }
 
+type Idle = { didTimeout: boolean; timeRemaining(): number };
+const idleCb: (cb: (d?: Idle) => void, timeout?: number) => void = (cb, timeout = 4000) =>
+  typeof requestIdleCallback === 'function' ? void requestIdleCallback(cb, { timeout }) : void setTimeout(cb, 60);
 /**
- * Build every cue's artwork in idle time, a few at a time, so the first Club visit does not stall on
- * generating 112 SVGs at once. Safe to call more than once.
+ * Resolve in an idle period with at least `ms` to spare (or once `timeout` ms have passed), and never while a match,
+ * the title or a screen swap owns the frames. V22: each step of a bake waits for one of these, so no step can stack
+ * onto a busy frame and become a long task.
  */
-export function prewarmCueArt(items: readonly Item[]): void {
-  const todo = items.filter((it) => it.slot === 'cue' && !BITMAP.has(it.id));
-  if (!todo.length) return;
-  type Idle = { didTimeout: boolean; timeRemaining(): number };
-  const idle: (cb: (d?: Idle) => void) => void =
-    typeof requestIdleCallback === 'function' ? (cb) => requestIdleCallback(cb, { timeout: 4000 }) : (cb) => setTimeout(cb, 60);
-  // SVG images rasterise on the main thread wherever they are shown; a bitmap copy decodes off-thread
-  const step = (d?: Idle): void => {
-    // never during a match or the title: those frames belong to the table
-    if (document.querySelector('.match, .title-screen')) {
-      setTimeout(() => idle(step), 2000);
-      return;
-    }
-    if (menuBusy()) {
-      setTimeout(() => idle(step), 900);
-      return;
-    }
-    // one cue costs a few ms of main thread: only start it when the browser says the frame has room
-    // (a tab switch or scroll in progress leaves none), and fall back to the deadline after a few retries
-    if (d && !d.didTimeout && d.timeRemaining() < 6) {
-      idle(step);
-      return;
-    }
-    const it = todo.shift();
-    if (!it) return;
-    void toBitmap(it).finally(() => todo.length && idle(step));
-  };
-  idle(step);
+function idleSlice(ms: number, timeout = 4000): Promise<void> {
+  const t0 = performance.now();
+  return new Promise((resolve) => {
+    const step = (d?: Idle): void => {
+      if (typeof document !== 'undefined' && (document.querySelector('.match, .title-screen') || menuBusy())) {
+        setTimeout(() => idleCb(step, timeout), 600);
+        return;
+      }
+      if (d && !d.didTimeout && d.timeRemaining() < ms && performance.now() - t0 < timeout) {
+        idleCb(step, timeout);
+        return;
+      }
+      resolve();
+    };
+    idleCb(step, timeout);
+  });
 }
 
-/** swap one cue's SVG image for a PNG/WebP drawn from it (2x the 400 x 40 frame) */
+/**
+ * Build every cue's artwork in idle time, one at a time, so the first Club visit does not stall on
+ * generating 112 SVGs at once. Safe to call more than once.
+ */
+let prewarming = false;
+export function prewarmCueArt(items: readonly Item[]): void {
+  const todo = items.filter((it) => it.slot === 'cue' && !BITMAP.has(artKey(it)));
+  if (!todo.length || prewarming) return;
+  prewarming = true;
+  // SVG images rasterise on the main thread wherever they are shown; a bitmap copy decodes off-thread
+  const next = async (): Promise<void> => {
+    for (let it = todo.shift(); it; it = todo.shift()) {
+      // building the SVG markup costs a few ms of main thread: only in a frame with room for it
+      await idleSlice(8);
+      await toBitmap(it);
+    }
+    prewarming = false;
+  };
+  void next();
+}
+
+/** the 2x bitmap a cue's SVG image is swapped for */
+async function encodeCue(im: HTMLImageElement): Promise<Blob | null> {
+  // OffscreenCanvas: no DOM canvas, and convertToBlob encodes off the main thread
+  if (typeof OffscreenCanvas === 'function' && typeof OffscreenCanvas.prototype.convertToBlob === 'function') {
+    const oc = new OffscreenCanvas(800, 80);
+    const g = oc.getContext('2d');
+    if (g) {
+      g.drawImage(im, 0, 0, 800, 80);
+      return oc.convertToBlob({ type: 'image/webp', quality: 0.92 });
+    }
+  }
+  const c = document.createElement('canvas');
+  c.width = 800;
+  c.height = 80;
+  c.getContext('2d')?.drawImage(im, 0, 0, 800, 80);
+  return new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.92));
+}
+
+/**
+ * Swap one cue's SVG image for a WebP drawn from it (2x the 400 x 40 frame). V22: the work is sliced (markup, decode,
+ * the raster in its own idle slice, the encode off-thread), the new image is decoded before any card switches to it,
+ * and the SVG URL it replaces is revoked.
+ */
 async function toBitmap(it: Item): Promise<void> {
+  const key = artKey(it);
+  if (BITMAP.has(key) || typeof document === 'undefined') return;
   const svgUrl = cueImageUrl(it);
-  if (!svgUrl || BITMAP.has(it.id) || typeof document === 'undefined') return;
-  BITMAP.add(it.id);
+  if (!svgUrl) return;
+  BITMAP.add(key);
   try {
     const im = new Image();
+    im.decoding = 'async';
     im.src = svgUrl;
     await im.decode();
-    const c = document.createElement('canvas');
-    c.width = 800;
-    c.height = 80;
-    c.getContext('2d')?.drawImage(im, 0, 0, 800, 80);
-    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.92));
-    if (blob) CUE_IMG.set(it.id, URL.createObjectURL(blob));
+    // the raster of the SVG is the main-thread cost (about 12 ms at 4x CPU): it gets an idle slice of its own
+    await idleSlice(14);
+    const blob = await encodeCue(im);
+    if (!blob || CUE_IMG.get(key) !== svgUrl) return;
+    const url = URL.createObjectURL(blob);
+    const pre = new Image();
+    pre.src = url;
+    await pre.decode().catch(() => undefined);
+    // cards on screen move to the bitmap (already decoded, so nothing flashes), then the SVG is freed
+    for (const el of document.querySelectorAll<HTMLImageElement>('img')) if (el.getAttribute('src') === svgUrl) el.src = url;
+    CUE_IMG.set(key, url);
   } catch {
     /* keep the SVG */
   }

@@ -15,6 +15,7 @@ import { heroBg } from './venue-hero';
 import { icon } from '../ui/icons';
 import { esc, screenHeader, bottomNav } from '../ui/screens';
 import { CHAPTERS, ensureStory, markSeen, clearRecap, nextScene, replayScene, chapterProgress, currentChapter, nextObjective, stateOf, type Scene, type Line } from '../game/story';
+import { lockedHero } from './v22-kit';
 import './story.css';
 
 // ---------------------------------------------------------------- speakers
@@ -316,12 +317,29 @@ function journal(app: PluginHost): string {
   const views = chapterProgress(s);
   const firstLocked = views.findIndex((v) => v.state === 'locked');
   const cur = currentChapter(s);
+  // V22: nothing open yet: the first chapter becomes a hero with the one step left
+  const fresh = firstLocked === 0;
   const cards = views
     .map((v) => {
       const c = v.chapter;
       const n = v.index + 1;
       if (v.state === 'locked') {
         const near = v.index === firstLocked;
+        if (fresh && near) {
+          const o = nextObjective(s);
+          return lockedHero({
+            bg: heroBg(c.venue, 'center 45%/cover no-repeat'),
+            faces: [art('coach_velvet')],
+            kicker: `Chapter ${n} · ${c.title}`,
+            title: 'Your story starts here',
+            lead: `${c.teaser} Unlocks: ${v.unlock}.`,
+            done: 0,
+            need: 1,
+            line: '1 step to go',
+            cta: { act: o.act, label: o.label },
+            tone: '#ffc45f',
+          });
+        }
         // V10: later locked chapters fold into one row below the list
         if (!near) return '';
         return `<section class="card st-ch locked" aria-label="Chapter ${n}, locked">
@@ -343,10 +361,15 @@ function journal(app: PluginHost): string {
     .join('');
   const done = views.filter((v) => v.state === 'done').length;
   const later = views.filter((v) => v.state === 'locked' && v.index !== firstLocked).length;
-  const laterRow = later ? `<div class="row-btn collapsed" role="note"><span class="rb-ico" aria-hidden="true">${icon('lock')}</span><span><b class="tnum">${later} more chapter${later === 1 ? '' : 's'}</b><small>Each one opens with a new room</small></span><span></span></div>` : '';
+  // V22: later chapters as silhouetted thumbnails of their rooms
+  const sil = views
+    .filter((v) => v.state === 'locked' && v.index !== firstLocked)
+    .map((v) => `<li class="st-sil" aria-label="Chapter ${v.index + 1}, locked"><span class="st-sil-art" style="background:${bg(venue(v.chapter.venue).art)}"></span><span class="st-sil-n tnum">${v.index + 1}</span>${icon('lock')}</li>`)
+    .join('');
+  const laterRow = later ? `<section class="st-later" aria-label="${later} more chapters"><h2 class="section-h">${later} more chapter${later === 1 ? '' : 's'} <small>Each one opens with a new room</small></h2><ul class="st-sils">${sil}</ul></section>` : '';
   return `<div class="screen story-screen has-nav"><div class="column">
     ${screenHeader({ title: 'Story', back: 'nav:home' })}
-    <section class="card st-intro"><img class="st-intro-face" src="${art('coach_velvet')}" alt=""><div><span class="kicker">Last Call · ${done} of ${views.length} chapters complete</span><p>A corner bar, a coach with a past, and one gold card from the Gilded Hotel. Each room you open adds a scene.</p></div></section>
+    ${fresh ? '' : `<section class="card st-intro"><img class="st-intro-face" src="${art('coach_velvet')}" alt=""><div><span class="kicker">Last Call · ${done ? `${done} of ${views.length} chapters complete` : `${views.length} chapters to open`}</span><p>A corner bar, a coach with a past, and one gold card from the Gilded Hotel. Each room you open adds a scene.</p></div></section>`}
     ${cards}
     ${laterRow}
   </div>${bottomNav('play')}</div>`;

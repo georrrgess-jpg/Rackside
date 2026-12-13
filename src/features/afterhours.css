@@ -276,3 +276,14 @@
   .ah-ladder i.on::after { transform: scaleX(1); }
   .ah-shine { display: none; }
 }
+
+/* V22: locked hub preview */
+.ah-lp-line, .ah-lp-more { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 12px; }
+.ah-lp-tbl { display: block; width: 112px; }
+.ah-lp-tbl svg { width: 100%; height: auto; display: block; }
+.ah-lp-line > span:last-child, .ah-lp-more > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.ah-lp-line b, .ah-lp-more b { font: 700 18px/1.1 var(--display); color: var(--cream); }
+.ah-lp-line small, .ah-lp-more small { font-size: 13px; color: var(--lav); }
+.ah-lp-medals { display: flex; justify-content: center; }
+.ah-lp-medals .ah-medal { width: 36px; height: 36px; margin: 0 -4px; }
+.ah-lp-medals svg { width: 100%; height: 100%; }

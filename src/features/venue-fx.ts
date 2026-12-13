@@ -12,6 +12,7 @@
  */
 import { registerHook, type PluginHost } from '../ui/plugins';
 import { toBlobUrl } from '../art';
+import { BlobCache } from '../ui/blob-cache';
 import { isNewVenue } from './venue-art';
 import './venue-fx.css';
 
@@ -283,7 +284,10 @@ const BAKE: Record<string, Bake> = {
   },
 };
 
-const URLS = new Map<string, string>();
+/** V22: capped (two orientations of a few rooms); an evicted backdrop is baked again when a room needs it */
+const URLS = new BlobCache(12);
+/** bakes in flight, so two callers for the same room share one bake (the loser's blob was never freed) */
+const BAKING = new Map<string, Promise<string>>();
 /** the baked backdrop for a room and orientation as a short, cached URL ('' when canvas is unavailable) */
 export function bakedBackdrop(id: string, portrait: boolean): string {
   const key = `${id}|${portrait ? 'p' : 'l'}`;
@@ -316,7 +320,9 @@ function bakedBackdropAsync(id: string, portrait: boolean): Promise<string> {
   const key = `${id}|${portrait ? 'p' : 'l'}`;
   const hit = URLS.get(key);
   if (hit !== undefined) return Promise.resolve(hit);
-  return new Promise((resolve) => {
+  const busy = BAKING.get(key);
+  if (busy) return busy;
+  const p = new Promise<string>((resolve) => {
     const fail = (): void => {
       URLS.set(key, '');
       resolve('');
@@ -330,6 +336,9 @@ function bakedBackdropAsync(id: string, portrait: boolean): Promise<string> {
       if (!bake || !g || typeof cv.toBlob !== 'function' || typeof URL?.createObjectURL !== 'function') return fail();
       bake(g, cv.width, cv.height);
       cv.toBlob((b) => {
+        // a synchronous bake for the same room may have landed meanwhile: keep that one, free this one
+        const had = URLS.get(key);
+        if (had !== undefined) return resolve(had);
         const u = b ? URL.createObjectURL(b) : '';
         URLS.set(key, u);
         resolve(u);
@@ -337,7 +346,9 @@ function bakedBackdropAsync(id: string, portrait: boolean): Promise<string> {
     } catch {
       fail();
     }
-  });
+  }).finally(() => BAKING.delete(key));
+  BAKING.set(key, p);
+  return p;
 }
 
 /** fill a room's empty backdrop layers: the orientation on screen first, the other one a moment later */

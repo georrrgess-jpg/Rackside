@@ -547,3 +547,51 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ---------------------------------------------------------------- V22 HUD details
+ * Static CSS only (nothing here changes per frame): bottom keys at a readable 12-13 px with high-contrast labels,
+ * a continuous teal -> gold power fill, and coach tips that dock under the top bar so the scoreboard stays visible.
+ */
+.match.v5.hp .tg {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #fff6e6;
+  text-shadow: 0 1px 0 rgba(10, 6, 22, 0.6);
+}
+.match.v5.hp .tg svg { color: #8ff3e6; }
+.match.v5.hp .tg.on,
+.match.v5.hp .tg.on svg { color: var(--amber); }
+.match.v5.portrait.hp .tg { font-size: 12.5px; }
+@media (max-width: 350px) {
+  .match.v5.hp .tg,
+  .match.v5.portrait.hp .tg { font-size: 12px; }
+}
+@media (max-height: 420px) {
+  .match.v5.landscape.hp .tg { font-size: 12px; }
+}
+
+/* power: one smooth ramp from teal to gold (a hot red lip only in the last tenth), painted against the whole strip,
+   so the colour under the handle always tells the same power; the empty tube carries a faint ghost of the ramp */
+.match.v5.hp .strip .fill {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.32) 0, rgba(255, 255, 255, 0) 40%, rgba(0, 0, 0, 0.16) 100%),
+    linear-gradient(180deg, #2bd2c0 0%, #49e4d2 18%, #8fe6a8 42%, #ffd36a 70%, #ffb23d 90%, #ff7a45 100%);
+  background-size: 100% 100%, 100% var(--len, 100%);
+  background-repeat: no-repeat;
+}
+.match.v5.hp .strip {
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0, rgba(255, 255, 255, 0) 24%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.06) 100%),
+    linear-gradient(180deg, rgba(43, 210, 192, 0.12), rgba(255, 196, 95, 0.1)),
+    linear-gradient(180deg, #0c0719, #170f2e);
+}
+
+/* coach tips sit just under the top bar (over the status band), never over the names and score */
+.match.v5.hp .coach-bubble {
+  top: calc(var(--sat) + 57px);
+}
+.match.v5.landscape.hp .coach-bubble {
+  top: calc(var(--sat) + 58px);
+  width: min(calc(100% - 320px), 440px);
+}

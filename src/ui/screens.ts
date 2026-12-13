@@ -16,6 +16,7 @@ import { art, bg, toBlobUrl } from '../art';
 import { icon, modeArt, heroArt } from './icons';
 import { cueSvg } from './cue';
 import { menuBusy } from './fx';
+import { BlobCache } from './blob-cache';
 import { slot } from './plugins';
 import { MAIN_GROUPS, MORE_GROUPS, TIER_LABEL, TIER_ORDER, lockerGroupById, lockerLayout, lockerSuggest, lockerTier, pluralOf, resolveGroup, scrollKey, type LockerGroup } from './locker-model';
 import { BALL_COLORS } from '../render/balls';
@@ -548,7 +549,8 @@ export function itemState(s: SaveData, it: Item): St {
   return { label: 'Earn it', cls: 'earn', action: 'noop', actionLabel: 'Not yet earned', note: it.desc };
 }
 
-const TRIM_PREVIEW = new Map<string, string>();
+/** V22: capped; an evicted preview is baked again when it is next shown */
+const TRIM_PREVIEW = new BlobCache(48);
 const TRIM_PENDING = new Map<string, Item>();
 /** trims whose PNG is being encoded right now (the encode runs off the main thread) */
 const TRIM_BUSY = new Set<string>();
@@ -566,28 +568,45 @@ export function inputQuiet(ms = 500): boolean {
   }
   return performance.now() - lastInput >= ms;
 }
+/** V17 finishes are baked as a close-up of one corner (see bakeTrimCanvas) */
+const isCloseTrim = (it: Item): boolean => !!it.pattern && (TRIM_FINISHES as readonly string[]).includes(it.pattern);
 /** the same baked material the table uses, so preview and play match */
 function bakeTrimCanvas(it: Item): HTMLCanvasElement {
   const c = it.colors!;
   // V17 finishes (burl, zebra, carbon, brushed, inlay, marble) are a material, which a thin rail on a whole-table
   // thumbnail cannot show: they are baked a little larger and cropped to one corner (pocket, cap, sights, both rails)
-  const close = !!it.pattern && (TRIM_FINISHES as readonly string[]).includes(it.pattern);
-  const cv = bakeTable(close ? 0.8 : 0.5, { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia, sight: it.sight, cap: it.cap, finish: it.pattern } });
-  if (!close) return cv;
-  const w = Math.round(cv.width * 0.4);
-  const h = Math.round((w * 1.05) / 2);
-  const o = document.createElement('canvas');
-  o.width = w;
-  o.height = h;
-  o.getContext('2d')!.drawImage(cv, 0, 0, w, h, 0, 0, w, h);
-  return o;
+  const close = isCloseTrim(it);
+  const look = { felt: '#137d73', feltDark: '#0d5c55', brass: false, trim: it.id === 'trim-classic' ? null : { wood: c.wood, wood2: c.wood2, metal: c.metal, dia: c.dia, sight: it.sight, cap: it.cap, finish: it.pattern } };
+  if (!close) return bakeTable(0.5, look);
+  // V22: only the corner is rasterised (the canvas is the crop), about a sixth of the full-table cost
+  return bakeTable(0.8, look, { w: 0.4, h: 0.21 });
+}
+/** a swatch-sized stand-in in the trim's own rail colours while its preview bakes (no flat teal block) */
+function trimPlaceholder(it: Item): string {
+  const c = it.colors ?? {};
+  const wood = c.wood ?? '#7d3a2a';
+  const wood2 = c.wood2 ?? '#3f1914';
+  const metal = c.metal ?? '#c8a47c';
+  if (isCloseTrim(it)) {
+    // one corner: pocket and cap top left, the two rails along the top and left, cloth inside
+    return `background:radial-gradient(circle at 11% 20%,#07050a 0 8%,${metal} 8.5% 11%,transparent 11.5%),linear-gradient(180deg,${wood} 0 24%,${wood2} 24% 29%,transparent 29%),linear-gradient(90deg,${wood} 0 13%,${wood2} 13% 16%,#137d73 16%)`;
+  }
+  // the whole table: a rail frame around the cloth
+  return `background:linear-gradient(#137d73,#0f6a62) center/84% 70% no-repeat,linear-gradient(160deg,${wood},${wood2});border-radius:10px`;
+}
+/** distance in px from the viewport to an element (0 when any of it is on screen), Infinity when not laid out */
+function offScreenBy(el: Element, vh: number): number {
+  const r = el.getBoundingClientRect();
+  if (!r.width && !r.height) return Infinity;
+  return r.bottom < 0 ? -r.bottom : r.top > vh ? r.top - vh : 0;
 }
 /**
  * Baking a trim preview (a table render plus a PNG encode) used to run inside the Club/Shop render, a
- * 100+ ms stall on the first visit. A screen now draws the card with a plain felt colour and the baked
+ * 100+ ms stall on the first visit. A screen now draws the card with a placeholder and the baked
  * image is swapped in from idle time, one trim per task; prewarmTrimArt() does the same ahead of time.
- * V13: the PNG is encoded with toBlob (off the main thread; the sync toDataURL cost 70 ms a trim at 4x CPU and
- * hitched every scroll), and nothing is baked while a finger is on the screen or within half a second of one.
+ * V13: the PNG is encoded with toBlob (off the main thread; the sync toDataURL cost 70 ms a trim at 4x CPU).
+ * V22: a swatch on or near the screen is baked even while a finger scrolls (nearest first: a trim tab used to stay
+ * blank for a whole scroll); only ahead-of-time work waits for a still moment and for a tab switch to finish.
  */
 function pumpTrims(): void {
   trimTimer = 0;
@@ -596,19 +615,35 @@ function pumpTrims(): void {
     trimTimer = window.setTimeout(pumpTrims, 2000);
     return;
   }
-  // an ahead-of-time bake waits out a tab switch; one a visible card is waiting for does not
-  if (menuBusy() && !document.querySelector('.trim-sw[data-trim]')) {
-    trimTimer = window.setTimeout(pumpTrims, 900);
-    return;
+  if (!TRIM_PENDING.size) return;
+  // the waiting swatch nearest the screen
+  const vh = window.innerHeight || 800;
+  let pick: string | undefined;
+  let best = Infinity;
+  for (const el of document.querySelectorAll<HTMLElement>('.trim-sw[data-trim]')) {
+    const id = el.dataset.trim ?? '';
+    if (!TRIM_PENDING.has(id) || el.closest('.leaving')) continue;
+    const d = offScreenBy(el, vh);
+    if (d < best) {
+      best = d;
+      pick = id;
+    }
   }
-  // a finger on the list (scroll, tap): the bake waits until it has been still for a moment
-  if (!inputQuiet(500)) {
-    trimTimer = window.setTimeout(pumpTrims, 250);
-    return;
+  if (best > vh) {
+    // ahead-of-time work: waits out a tab switch, and a finger on the list
+    if (menuBusy()) {
+      trimTimer = window.setTimeout(pumpTrims, 900);
+      return;
+    }
+    if (!inputQuiet(500)) {
+      trimTimer = window.setTimeout(pumpTrims, 250);
+      return;
+    }
+    pick ??= TRIM_PENDING.keys().next().value;
   }
-  const next = TRIM_PENDING.entries().next();
-  if (next.done) return;
-  const [id, it] = next.value;
+  const it = pick === undefined ? undefined : TRIM_PENDING.get(pick);
+  if (!it || pick === undefined) return;
+  const id = pick;
   TRIM_PENDING.delete(id);
   TRIM_BUSY.add(id);
   const finish = (u: string): void => {
@@ -616,10 +651,13 @@ function pumpTrims(): void {
     TRIM_PREVIEW.set(id, u);
     if (u) {
       document.querySelectorAll<HTMLElement>('.trim-sw[data-trim]').forEach((el) => {
-        if (el.dataset.trim === id) el.style.backgroundImage = `url('${u}')`;
+        if (el.dataset.trim !== id) return;
+        el.style.background = '';
+        el.style.borderRadius = '';
+        el.style.backgroundImage = `url('${u}')`;
       });
     }
-    if (TRIM_PENDING.size) queueTrims();
+    if (TRIM_PENDING.size) queueTrims(best <= vh);
   };
   try {
     const cv = bakeTrimCanvas(it);
@@ -630,11 +668,12 @@ function pumpTrims(): void {
     finish('');
   }
 }
-function queueTrims(): void {
+/** `soon`: a swatch on screen is waiting, so the next bake does not wait for a fully idle frame */
+function queueTrims(soon = false): void {
   if (trimTimer || typeof window === 'undefined') return;
   inputQuiet();
   const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-  trimTimer = ric ? ric(pumpTrims, { timeout: 400 }) : window.setTimeout(pumpTrims, 40);
+  trimTimer = ric ? ric(pumpTrims, { timeout: soon ? 120 : 400 }) : window.setTimeout(pumpTrims, 40);
 }
 /** bake the Club's trim previews in idle time so a first visit finds them ready */
 export function prewarmTrimArt(items: readonly Item[]): void {
@@ -646,8 +685,8 @@ function trimPreview(it: Item): string {
   // a close-up of one corner: rail material, pocket cap and sights are what trim changes
   if (u === undefined) {
     if (!TRIM_BUSY.has(it.id)) TRIM_PENDING.set(it.id, it);
-    queueTrims();
-    return `<span class="trim-sw full" data-trim="${esc(it.id)}" style="background-color:#137d73" role="img" aria-label="${esc(it.name)} table trim"></span>`;
+    queueTrims(true);
+    return `<span class="trim-sw full" data-trim="${esc(it.id)}" style="${trimPlaceholder(it)}" role="img" aria-label="${esc(it.name)} table trim"></span>`;
   }
   return u ? `<span class="trim-sw full" style="background-image:url('${u}')" role="img" aria-label="${esc(it.name)} table trim"></span>` : `<span class="felt-sw" style="background:#137d73;border-color:${it.colors?.wood}"></span>`;
 }
@@ -1172,11 +1211,12 @@ export function nightsScreen(s: SaveData): string {
   const moreRow = more.length
     ? `<details class="more-locked"><summary class="row-btn collapsed"><span class="rb-ico" aria-hidden="true">${icon('lock')}</span><span><b class="tnum">${more.length} more Night${more.length === 1 ? '' : 's'}</b><small>Next at <span class="tnum">${more[0].xp.toLocaleString()}</span> XP</small></span>${icon('right')}</summary><div class="more-body drill-list">${more.map(row).join('')}</div></details>`
     : '';
-  const tierChips = NIGHT_TIERS.map((t, i) => `<span class="nt-chip t${i + 1}" role="listitem"><em aria-hidden="true">${'★'.repeat(i + 1)}</em><span class="sr-only">${i + 1} star${i ? 's' : ''}:</span>${TIER[i + 1]}<b class="tnum"><i class="coin sm" aria-hidden="true"></i>${t.coins}</b></span>`).join('');
+  // V22: one compact legend row (read-only), not chips that look tappable
+  const tierChips = NIGHT_TIERS.map((t, i) => `<span class="nt-li t${i + 1}" role="listitem"><em aria-hidden="true">${'★'.repeat(i + 1)}</em><span class="sr-only">${i + 1} star${i ? 's' : ''}:</span><span class="nt-nm">${TIER[i + 1]}</span><b class="tnum"><i class="coin sm" aria-hidden="true"></i>${t.coins}</b></span>`).join('');
   return `<div class="screen has-nav"><div class="column">
     ${screenHeader({ title: 'Club Nights', back: 'nav:home' })}
     <p class="screen-hint">Three short shot challenges. Each star tier pays once.</p>
-    <div class="nt-chips" role="list" aria-label="Star rewards">${tierChips}</div>
+    <div class="nt-legend" role="list" aria-label="Star rewards, paid once each">${tierChips}</div>
     ${cont}
     <div class="drill-list stagger">${list}</div>
     ${moreRow}

@@ -511,3 +511,10 @@
   .screen.home .today.td2 .td-head { grid-column: 1 / -1; min-height: 0; }
   .screen.home .today.td2 .td-rings { justify-content: space-between; }
 }
+
+/* V22: zero states read as invitations */
+.qs-ring-c b.qs-zero { color: var(--turq); }
+.qs-streak-t b.qs-day1 { font-size: 42px; line-height: 1.05; padding-bottom: 4px; color: #9ff5ea; text-shadow: 0 3px 0 rgba(26, 14, 44, 0.7); white-space: nowrap; }
+.qs-streak-t b.qs-day1 + span { color: var(--turq); }
+.qs-new { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: rgba(73, 228, 210, 0.12); border: 1px solid rgba(73, 228, 210, 0.35); color: var(--turq); font: 700 12px/1 var(--ui); letter-spacing: 0.08em; text-transform: uppercase; }
+@media (max-width: 360px) { .qs-streak-t b.qs-day1 { font-size: 38px; } }

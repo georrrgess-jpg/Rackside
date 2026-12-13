@@ -67,3 +67,10 @@ li.own .tr-state { color: var(--turq); font-weight: 700; }
   .tr-rw { flex-wrap: wrap; }
 }
 .tr-head h2.tr-name { margin: 0; font-size: 30px; }
+
+/* V22: rules as chips, one lock pill per card */
+.tr-intro { gap: 10px; }
+.tr-card .rx-lock { margin-top: 4px; }
+.tr-stop.locked .tr-stop-art { filter: saturate(0.4) brightness(0.75); }
+.tr-stop.locked .tr-stop-body { opacity: 0.82; }
+.tr-head .rx-rules .tr-rules { margin-top: 8px; }

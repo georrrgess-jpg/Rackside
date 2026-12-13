@@ -2083,3 +2083,48 @@
   width: 14px;
   height: 14px;
 }
+
+/* ---- V22: the "earn coins" line keeps to one line per row at 320 px */
+.sp-empty b,
+.sp-empty-from {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-empty-from {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 360px) {
+  .sp-empty {
+    gap: 10px;
+    padding: 10px 10px 10px 12px;
+  }
+  .sp-empty-ico {
+    display: none;
+  }
+  .sp-empty-go {
+    padding: 0 14px 0 10px;
+  }
+}
+
+/* ---- V22: short landscape — the rail sits flush on the left edge and the shop fills the rest */
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen.shop .bottom-nav,
+  .screen.shop nav.bottom-nav.lg-live {
+    left: var(--sal);
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    border-left-width: 0;
+  }
+  .screen.has-nav.shop {
+    padding-left: calc(var(--sal) + 86px);
+    padding-right: calc(var(--sar) + 14px);
+  }
+  .screen.screen.has-nav.shop > .column {
+    max-width: 980px;
+    margin-left: 0;
+    margin-right: auto;
+  }
+}

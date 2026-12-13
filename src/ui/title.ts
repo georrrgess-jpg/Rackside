@@ -579,7 +579,9 @@ export class Title {
       () => {
         if (this.film !== v || this.done) return;
         this.el.classList.add('run');
-        this.black.style.visibility = 'hidden';
+        // V22: the logo layer fades off the film's first frames (the film fades up from black itself)
+        this.black.style.opacity = '0';
+        this.timers.push(window.setTimeout(() => (this.black.style.visibility = 'hidden'), 500));
         const watch = (): void => {
           this.filmRaf = 0;
           if (this.film !== v || this.done) return;
