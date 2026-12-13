@@ -4775,16 +4775,9 @@ body {
     margin-right: 5px;
   }
 }
-/* narrow phones: the stars carry the tier; the name stays for screen readers */
+/* narrow phones: the stars carry the tier (the sr-only label reads it out) */
 @media (max-width: 380px) {
-  .nt-li .nt-nm {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+  .nt-li .nt-nm { display: none; }
   .nt-legend::before {
     content: 'Rewards';
     margin-right: 2px;
