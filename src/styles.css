@@ -3724,16 +3724,23 @@ body {
 .screen.leaving {
   pointer-events: none;
 }
+/* V22 (item 12): loops hold still where nobody can see them: on the outgoing layer, under an open sheet, and
+ * (anim-pause.ts) while scrolled out of view. A pause freezes the frame in place, so nothing visibly changes. */
+.screen.leaving *,
+.screen.leaving *::before,
+.screen.leaving *::after,
+#app:has(> .sheet-wrap) > .screen *,
+#app:has(> .sheet-wrap) > .screen *::before,
+#app:has(> .sheet-wrap) > .screen *::after,
+.anim-off,
+.anim-off::before,
+.anim-off::after {
+  animation-play-state: paused !important;
+}
 .screen.leaving .bottom-nav,
 .screen.leaving .sticky-cta,
 .screen.leaving .rotate-card {
   display: none;
-}
-.screen.leaving .top-bar .icon-btn,
-.screen.leaving .icon-btn.sound-btn,
-.screen.leaving .home-band .icon-btn {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 /* sheets: backdrop fades, card slides up with a little spring; reverse on close */

@@ -221,13 +221,13 @@ nav.bottom-nav.lg-mini {
 .screen .icon-btn.sound-btn,
 .screen .home-band .icon-btn {
   position: relative;
+  /* V22: no backdrop-filter (these scroll with the page, and the blur cost a filter pass per scrolled frame); the
+   * screen's own dark top sits behind them, so a denser tint reads the same */
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 55%),
-    rgba(36, 25, 62, 0.66);
+    rgba(36, 25, 62, 0.82);
   border: 0;
   border-radius: 999px;
-  -webkit-backdrop-filter: blur(10px) saturate(1.7);
-  backdrop-filter: blur(10px) saturate(1.7);
   box-shadow:
     inset 1px 1.5px 0.5px rgba(255, 255, 255, 0.4),
     inset -1px -1.5px 1px rgba(255, 255, 255, 0.1),
@@ -335,16 +335,3 @@ nav.bottom-nav.lg-mini {
   }
 }
 
-/* phones: the small header buttons sit over the screen's own dark top, so a backdrop blur there bought
- * little and cost a filter pass per scrolled frame; a slightly denser tint keeps the same look */
-@media (pointer: coarse) {
-  .screen .top-bar .icon-btn,
-  .screen .icon-btn.sound-btn,
-  .screen .home-band .icon-btn {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 55%),
-      rgba(36, 25, 62, 0.82);
-  }
-}

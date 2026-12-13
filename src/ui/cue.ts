@@ -134,7 +134,7 @@ const idleCb: (cb: (d?: Idle) => void, timeout?: number) => void = (cb, timeout 
  * the title or a screen swap owns the frames. V22: each step of a bake waits for one of these, so no step can stack
  * onto a busy frame and become a long task.
  */
-function idleSlice(ms: number, timeout = 4000): Promise<void> {
+export function idleSlice(ms: number, timeout = 4000): Promise<void> {
   const t0 = performance.now();
   return new Promise((resolve) => {
     const step = (d?: Idle): void => {

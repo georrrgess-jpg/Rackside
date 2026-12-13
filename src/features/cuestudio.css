@@ -270,11 +270,10 @@
   padding: 0 10px;
   border-radius: 14px;
   border: 1px solid rgba(201, 189, 230, 0.26);
-  background: rgba(18, 12, 32, 0.7);
+  /* V22: a denser tint instead of a backdrop blur (the blur re-ran every frame the stage's motes moved) */
+  background: rgba(18, 12, 32, 0.78);
   color: var(--cream);
   cursor: pointer;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
   transition: transform 0.12s ease, opacity 0.2s ease;
 }
 .cs-tool svg {

@@ -119,6 +119,8 @@ export class App implements Host {
           prewarmCueArt(ITEMS);
           prewarmTrimArt(ITEMS);
           prewarmWeaves(ITEMS);
+          // V22 (item 7): screens with costly first-visit art (Workshop thumbnails, the Studio table) warm it too
+          emit('menu-idle', { app: this });
         }, 1500);
       },
     });

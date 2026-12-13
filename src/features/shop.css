@@ -700,7 +700,6 @@
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.3), transparent);
   transform: translateX(-160%) rotate(8deg);
   animation: sp-sheen 5.2s ease-in-out infinite;
-  will-change: transform;
 }
 @keyframes sp-sheen {
   0%,
@@ -732,7 +731,6 @@
   width: 96%;
   transform: rotate(-9deg);
   animation: sp-sway 8s ease-in-out infinite alternate;
-  will-change: transform;
 }
 .sp-sway .cue-art {
   display: block;
@@ -805,7 +803,6 @@
   margin-top: -1px;
   transform: translateY(-50%);
   animation: sp-bob 6s ease-in-out infinite alternate;
-  will-change: transform;
 }
 @keyframes sp-bob {
   from {

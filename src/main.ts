@@ -7,6 +7,7 @@ import './ui/components.css';
 import { audio } from './audio/engine';
 import { installNoBounce } from './ui/nobounce';
 import { installNoLoupe } from './ui/no-loupe';
+import './ui/anim-pause';
 
 declare const __BUILD_TARGET__: string;
 

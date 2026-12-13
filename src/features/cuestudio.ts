@@ -677,7 +677,13 @@ function edgeFade(el: Element): void {
   el.classList.toggle('more-r', max > 1 && el.scrollLeft < max - 1);
 }
 function fadeSlots(root: ParentNode | null | undefined): void {
-  root?.querySelectorAll('.cs-slots').forEach(edgeFade);
+  // V22: every row is measured before any class changes (one read and one write per row interleaved forced a
+  // fresh layout of the whole screen per row: ~150 ms at 4x CPU on the first frame)
+  const rows = [...(root?.querySelectorAll('.cs-slots') ?? [])].map((el) => ({ el, max: el.scrollWidth - el.clientWidth, at: el.scrollLeft }));
+  for (const { el, max, at } of rows) {
+    el.classList.toggle('more-l', max > 1 && at > 1);
+    el.classList.toggle('more-r', max > 1 && at < max - 1);
+  }
 }
 if (typeof window !== 'undefined') window.addEventListener('resize', () => fadeSlots(document.querySelector('.screen.cs')), { passive: true });
 
@@ -826,10 +832,10 @@ function applyView(app: PluginHost, animate = true): void {
   const rig = sc?.querySelector('.cs-rig') as HTMLElement | null;
   const svg = sc?.querySelector('.cs-cue') as SVGSVGElement | null;
   if (!sc || !rig || !svg) return;
-  const W = svg.clientWidth || 300;
   const z = ui.zoom;
   const tilt = ui.tilt / (1 + (z - 1) * 0.8);
-  const a = -(ui.focus - 0.5) * W * z;
+  // V22: the resting view (centred) needs no width, and reading it on mount forced a layout of the whole new screen
+  const a = ui.focus === 0.5 ? 0 : -(ui.focus - 0.5) * (svg.clientWidth || 300) * z;
   rig.classList.toggle('anim', animate && !reduced(app));
   rig.style.transform = `rotate(${tilt.toFixed(2)}deg) translateX(${a.toFixed(1)}px) scale(${z.toFixed(3)})`;
   const fit = sc.querySelector('.cs-fit') as HTMLElement | null;

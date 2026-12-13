@@ -15,6 +15,7 @@ import { equip, unequip } from '../game/economy';
 import type { ClubUi } from '../ui/screens';
 import { itemState, lockerCloth, lockerPicker, lockerSlotLabel, lockerStageLabel, lockerStageVars, lockerThumb, lockerTileState } from '../ui/screens';
 import { cueSvg } from '../ui/cue';
+import { deferPastSwap } from '../ui/fx';
 import { MAIN_GROUPS, MORE_GROUPS, isOwnedItem, lockerGroupById, lockerUi, resolveGroup, scrollKey, type LockerGroupId } from '../ui/locker-model';
 import { cueLoupe, paintCardBalls } from './shop-show';
 import { drawBallPreview, warmBallPreview } from '../render/balls';
@@ -134,13 +135,29 @@ const feltOf = (app: PluginHost): string => {
   const v = item(app.data.equipped.felt ?? '')?.colors?.felt ?? '#137d73';
   return /^#[0-9a-f]{3,8}$/i.test(v) ? v : '#137d73';
 };
+/** measured stage and thumbnail sizes, per window size (V22) */
+const boxSize = new Map<string, [number, number]>();
 /** a break about to happen: the cue ball in front of a small rack, the cue lined up behind it (see .lk-st-cue) */
 function paintStage(app: PluginHost, lk: HTMLElement): void {
   const cv = lk.querySelector('canvas.lk-st-balls') as HTMLCanvasElement | null;
   const box = cv?.parentElement?.querySelector('.lk-cloth') as HTMLElement | null;
   if (!cv || !box) return;
-  const W = Math.max(80, box.clientWidth);
-  const H = Math.max(40, box.clientHeight);
+  // V22: the cloth's size per window size is remembered, so a return visit paints without a layout read in the tap
+  const k = `stage|${window.innerWidth}x${window.innerHeight}`;
+  const known = boxSize.get(k);
+  const g = known ?? [Math.max(80, box.clientWidth), Math.max(40, box.clientHeight)];
+  if (!known) boxSize.set(k, g);
+  else
+    // checked once the swap has painted: a cloth that changed size (another layout) is painted again to fit
+    deferPastSwap(() => {
+      if (!box.isConnected) return;
+      const real: [number, number] = [Math.max(80, box.clientWidth), Math.max(40, box.clientHeight)];
+      if (Math.abs(real[0] - g[0]) > 1 || Math.abs(real[1] - g[1]) > 1) {
+        boxSize.set(k, real);
+        paintStage(app, lk);
+      }
+    });
+  const [W, H] = g;
   const r = Math.max(7, Math.min(15, H * 0.12, W * 0.04));
   // (the Studio button sits bottom right, so the shot is a little above the middle; .lk-st-cue matches 42%)
   const cy = H * 0.42;
@@ -160,20 +177,36 @@ function paintStage(app: PluginHost, lk: HTMLElement): void {
 function paintThumb(app: PluginHost, lk: HTMLElement): void {
   const cv = lk.querySelector('canvas.lk-th-ball') as HTMLCanvasElement | null;
   if (!cv) return;
-  const w = Math.max(20, cv.clientWidth || 30);
+  const k = `thumb|${window.innerWidth}x${window.innerHeight}`;
+  const w = boxSize.get(k)?.[0] ?? Math.max(20, cv.clientWidth || 30);
+  if (w > 20) boxSize.set(k, [w, w]);
   queueBalls({ cv, set: item(cv.dataset.set ?? '') ?? null, felt: feltOf(app), balls: [[10, w / 2, w / 2]], r: w / 2 - 1.5, k: 0, w, h: w, shadow: false });
 }
 
 // ---------------------------------------------------------------- after each Club render / picker swap
+/** V22: one measured card height per picker and window size, so a return visit sets it without a layout read */
+const tileH = new Map<string, number>();
 /** the picker's per-render wiring: exact card height for off-screen placeholders, loupes, ball cards */
 function wirePicker(lk: HTMLElement): void {
   const pane = lk.querySelector('.lk-scroll') as HTMLElement | null;
   if (!pane) return;
   const t = pane.querySelector('.lk-tile') as HTMLElement | null;
   if (t) {
-    t.style.contentVisibility = 'visible';
-    pane.style.setProperty('--lk-th', `${t.offsetHeight}px`);
-    t.style.contentVisibility = '';
+    const k = `${pane.dataset.key ?? ''}|${window.innerWidth}x${window.innerHeight}`;
+    const known = tileH.get(k);
+    if (known) pane.style.setProperty('--lk-th', `${known}px`);
+    else {
+      // measured after the swap's first frame: inside the tap this read forced a layout of the whole new screen,
+      // and the height only matters to off-screen cards (a first visit has no scroll position to restore)
+      deferPastSwap(() => {
+        if (!t.isConnected) return;
+        t.style.contentVisibility = 'visible';
+        const h = t.offsetHeight;
+        t.style.contentVisibility = '';
+        if (h > 0) tileH.set(k, h);
+        pane.style.setProperty('--lk-th', `${h}px`);
+      });
+    }
   }
   addLoupes(lk);
   paintCardBalls(pane);

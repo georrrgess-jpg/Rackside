@@ -17,8 +17,9 @@ import { buy, equip, pin, canPin, isVenueOpen, saveLoadout, applyLoadout, restor
 import { LOADOUT_SLOTS, type SaveData, type LoadoutSlot, type LiveMatch } from '../game/save';
 import { tableLook } from '../render/look';
 import { Scene, type CueLook } from '../render/scene';
-import { drawBallPreview } from '../render/balls';
-import { cueInspectSvg } from '../ui/cue';
+import { drawBallPreview, warmBallPreview } from '../render/balls';
+import { cueInspectSvg, idleSlice } from '../ui/cue';
+import { deferPastSwap } from '../ui/fx';
 import { cueTier } from '../render/cuemodel';
 import { isCustomId, customLook, customId, storeOf, syncStudioItems } from '../game/cuestudio';
 import { rack } from '../core/physics';
@@ -372,7 +373,7 @@ function cueInspect(id: string, view: CueView): string {
 }
 
 /** the table still (rack, cue at address) for a look; cached per look and size */
-const TABLE_CACHE = new Map<string, HTMLCanvasElement>();
+const TABLE_CACHE = new Map<string, HTMLCanvasElement | ImageBitmap>();
 let stageScene: {
   scene: Scene;
   canvas: HTMLCanvasElement;
@@ -388,29 +389,29 @@ const PREVIEW_BALLS = (() => {
 const TW = PHY.W + 2 * RAIL;
 const TH = PHY.H + 2 * RAIL;
 
-function drawStage(target: HTMLCanvasElement, eq: Record<LoadoutSlot, string>, s: SaveData, pull: number, useCache: boolean): void {
-  const cssW = Math.max(200, Math.round(target.clientWidth || 360));
+const stageKey = (eq: Record<LoadoutSlot, string>, s: SaveData, dpr: number): string =>
+  `${eq.cue}|${eq.chalk ?? ''}|${eq.ferrule ?? ''}|${eq.balls}|${eq.felt}|${eq.trim}|${s.equipped.rail ?? ''}|${!!s.settings?.clarity}|${dpr}`;
+
+/** a cached still for this look at (about) this width: V22 takes one within 3 px, drawn to size, so a prewarm whose
+ * width estimate is a pixel out still saves the open */
+function cachedStage(key: string, cssW: number): HTMLCanvasElement | ImageBitmap | undefined {
+  const exact = TABLE_CACHE.get(`${key}|${cssW}`);
+  if (exact) return exact;
+  for (const [k, c] of TABLE_CACHE) {
+    if (!k.startsWith(`${key}|`)) continue;
+    if (Math.abs(Number(k.slice(key.length + 1)) - cssW) <= 3) return c;
+  }
+  return undefined;
+}
+
+/** lay out the shared preview scene for a size and look, and the cue state to draw it with */
+function stageSetup(cssW: number, eq: Record<LoadoutSlot, string>, s: SaveData, pull: number, dpr: number) {
   const cssH = Math.round((cssW * TH) / TW);
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const key = `${eq.cue}|${eq.chalk ?? ''}|${eq.ferrule ?? ''}|${eq.balls}|${eq.felt}|${eq.trim}|${s.equipped.rail ?? ''}|${!!s.settings?.clarity}|${cssW}|${dpr}`;
-  const w = Math.round(cssW * dpr);
-  const h = Math.round(cssH * dpr);
-  if (target.width !== w || target.height !== h) {
-    target.width = w;
-    target.height = h;
-  }
-  const out = target.getContext('2d')!;
-  const cached = useCache ? TABLE_CACHE.get(key) : undefined;
-  if (cached) {
-    out.clearRect(0, 0, w, h);
-    out.drawImage(cached, 0, 0);
-    return;
-  }
   if (!stageScene) {
     const canvas = document.createElement('canvas');
     stageScene = { scene: new Scene(canvas), canvas, size: '', look: '' };
   }
-  const { scene, canvas } = stageScene;
+  const { scene } = stageScene;
   // re-layout / re-bake only when the size or the cloth and rails change (the stroke demo reuses both)
   const sizeKey = `${cssW}x${cssH}@${dpr}`;
   const lookKey = `${eq.felt}|${eq.trim}|${eq.balls}|${s.equipped.rail ?? ''}|${!!s.settings?.clarity}`;
@@ -430,7 +431,7 @@ function drawStage(target: HTMLCanvasElement, eq: Record<LoadoutSlot, string>, s
     py[b.n] = b.y;
   }
   const look = cueLookFor(eq.cue, eq.chalk, eq.ferrule);
-  const st = {
+  return {
     balls: PREVIEW_BALLS,
     px,
     py,
@@ -446,6 +447,42 @@ function drawStage(target: HTMLCanvasElement, eq: Record<LoadoutSlot, string>, s
     time: 0,
     reducedMotion: true,
   };
+}
+
+function keepStage(key: string, cssW: number, w: number, h: number): HTMLCanvasElement {
+  const copy = document.createElement('canvas');
+  copy.width = w;
+  copy.height = h;
+  copy.getContext('2d')!.drawImage(stageScene!.canvas, 0, 0);
+  if (TABLE_CACHE.size > 12) TABLE_CACHE.delete(TABLE_CACHE.keys().next().value!);
+  TABLE_CACHE.set(`${key}|${cssW}`, copy);
+  return copy;
+}
+
+/** the stage's width per window size (V22): known, the Studio opens without a layout read; checked after the swap */
+const stageW = new Map<string, number>();
+const vpKey = (): string => `${window.innerWidth}x${window.innerHeight}`;
+
+function drawStage(target: HTMLCanvasElement, eq: Record<LoadoutSlot, string>, s: SaveData, pull: number, useCache: boolean, knownW?: number): void {
+  const cssW = knownW ?? Math.max(200, Math.round(target.clientWidth || 360));
+  const cssH = Math.round((cssW * TH) / TW);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const key = stageKey(eq, s, dpr);
+  const w = Math.round(cssW * dpr);
+  const h = Math.round(cssH * dpr);
+  if (target.width !== w || target.height !== h) {
+    target.width = w;
+    target.height = h;
+  }
+  const out = target.getContext('2d')!;
+  const cached = useCache ? cachedStage(key, cssW) : undefined;
+  if (cached) {
+    out.clearRect(0, 0, w, h);
+    out.drawImage(cached, 0, 0, w, h);
+    return;
+  }
+  const st = stageSetup(cssW, eq, s, pull, dpr);
+  const { scene, canvas } = stageScene!;
   // repaint until every ball sprite is done (the painter works in small budgets)
   for (let k = 0; k < 10; k++) {
     scene.draw(st);
@@ -453,15 +490,90 @@ function drawStage(target: HTMLCanvasElement, eq: Record<LoadoutSlot, string>, s
   }
   out.clearRect(0, 0, w, h);
   out.drawImage(canvas, 0, 0);
-  if (useCache) {
-    const copy = document.createElement('canvas');
-    copy.width = w;
-    copy.height = h;
-    copy.getContext('2d')!.drawImage(canvas, 0, 0);
-    if (TABLE_CACHE.size > 12) TABLE_CACHE.delete(TABLE_CACHE.keys().next().value!);
-    TABLE_CACHE.set(key, copy);
+  if (useCache) keepStage(key, cssW, w, h);
+}
+
+/**
+ * V22 (item 7): the first Studio open drew the table from scratch (layout, cloth bake, ball sprites: ~230 ms at 4x
+ * CPU) and the three ball close-ups inside the tap. Once the menu is up, both are built in idle time instead, one
+ * slice per idle period, at the sizes the Studio will ask for (measured from a hidden copy of its stage card).
+ */
+let stageWarming = false;
+async function prewarmStage(app: PluginHost): Promise<void> {
+  if (stageWarming || typeof document === 'undefined') return;
+  stageWarming = true;
+  try {
+    // measured inside a menu column (Home, a tab root): a first-run welcome or a match has none, so wait for one
+    let col: Element | null = null;
+    for (let k = 0; k < 40 && !col; k++) {
+      await idleSlice(10);
+      col = document.querySelector('.screen.has-nav:not(.leaving) > .column');
+      if (!col) await new Promise((r) => window.setTimeout(r, 1500));
+    }
+    if (!col) return;
+    const probe = document.createElement('section');
+    probe.className = 'card st-stage';
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;width:100%';
+    probe.innerHTML = '<canvas class="st-table"></canvas><div class="st-closeups"><figure><canvas></canvas></figure><figure><canvas></canvas></figure><figure><canvas></canvas></figure></div>';
+    const host = document.createElement('div');
+    host.style.cssText = 'position:relative;height:0;overflow:hidden';
+    host.appendChild(probe);
+    col.appendChild(host);
+    const cssW = Math.max(200, Math.round(probe.querySelector('canvas')!.clientWidth || 360));
+    if (!stageW.has(vpKey())) stageW.set(vpKey(), cssW);
+    const cu = Math.max(40, Math.round((probe.querySelector('.st-closeups canvas') as HTMLElement | null)?.clientWidth || 64));
+    host.remove();
+    if (!closeW.has(vpKey())) closeW.set(vpKey(), cu);
+    const s = app.data;
+    const eq = previewEq(s, ui.pv);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const key = stageKey(eq, s, dpr);
+    // the close-ups: the set's painter in small slices, then each ball drawn once exactly as the Studio draws it
+    const set = item(eq.balls) ?? null;
+    const felt = item(eq.felt)?.colors?.felt ?? '#137d73';
+    const clarity = !!s.settings?.clarity;
+    const cdpr = Math.min(3, window.devicePixelRatio || 1);
+    const scratch = document.createElement('canvas');
+    for (const n of [1, 9, 8]) {
+      for (let k = 0; k < 40; k++) {
+        await idleSlice(8);
+        if (warmBallPreview(set, n, cu * 0.38, cdpr, { felt, clarity }, 6)) break;
+      }
+      await idleSlice(10);
+      ballCloseup(scratch, eq.balls, felt, n, cu, clarity);
+    }
+    if (cachedStage(key, cssW) || app.screen === 'studio') return;
+    await idleSlice(14);
+    const st = stageSetup(cssW, eq, s, 8, dpr);
+    for (let k = 0; k < 10; k++) {
+      await idleSlice(14);
+      // the player may have opened the Studio meanwhile (it drew its own) or changed the look
+      if (app.screen === 'studio' || stageKey(previewEq(app.data, ui.pv), app.data, dpr) !== key) return;
+      stageSetup(cssW, eq, s, 8, dpr);
+      stageScene!.scene.draw(st);
+      // a canvas records its draws and rasterises them when first read: read one pixel so that cost lands in
+      // this idle slice, not in the Studio's first drawImage of the cached copy (~120 ms at 4x CPU)
+      stageScene!.canvas.getContext('2d')?.getImageData(0, 0, 1, 1);
+      if (!stageScene!.scene.painter.pending((n) => PREVIEW_BALLS[n].on)) break;
+    }
+    await idleSlice(10);
+    if (app.screen === 'studio') return;
+    const cssH = Math.round((cssW * TH) / TW);
+    const copy = keepStage(key, cssW, Math.round(cssW * dpr), Math.round(cssH * dpr));
+    // kept as a decoded bitmap: drawing it into the Studio's fresh canvas is then a plain copy
+    if (typeof createImageBitmap === 'function') {
+      const bmp = await createImageBitmap(copy);
+      if (TABLE_CACHE.get(`${key}|${cssW}`) === copy) TABLE_CACHE.set(`${key}|${cssW}`, bmp);
+      else bmp.close();
+    }
+  } catch {
+    /* the Studio draws what is missing itself */
+  } finally {
+    stageWarming = false;
   }
 }
+registerHook('menu-idle', (p) => void prewarmStage((p as { app: PluginHost }).app));
 
 // ---------------------------------------------------------------- UI state (session only)
 interface Ui {
@@ -658,14 +770,26 @@ function studioScreen(app: PluginHost): string {
   </div>${bottomNav('club')}</div>`;
 }
 
+/** the close-up canvases' width per window size (V22, as stageW) */
+const closeW = new Map<string, number>();
 function paintCloseups(root: HTMLElement, s: SaveData): void {
   const felt = item(previewEq(s, ui.pv).felt)?.colors?.felt ?? '#137d73';
   const clarity = !!s.settings?.clarity;
+  const k = vpKey();
+  const known = closeW.get(k);
+  const all: [HTMLCanvasElement, string][] = [];
   root.querySelectorAll<HTMLElement>('[data-balls]').forEach((box) => {
     const setId = box.dataset.balls!;
     box.querySelectorAll<HTMLCanvasElement>('canvas[data-n]').forEach((cv) => {
-      ballCloseup(cv, setId, felt, Number(cv.dataset.n), Math.max(40, Math.round(cv.clientWidth || 64)), clarity);
+      all.push([cv, setId]);
+      ballCloseup(cv, setId, felt, Number(cv.dataset.n), known ?? Math.max(40, Math.round(cv.clientWidth || 64)), clarity);
     });
+  });
+  if (known === undefined || !all.length) return;
+  deferPastSwap(() => {
+    const real = Math.max(40, Math.round(all[0][0].clientWidth || 64));
+    closeW.set(k, real);
+    if (Math.abs(real - known) > 1) for (const [cv, setId] of all) if (cv.isConnected) ballCloseup(cv, setId, felt, Number(cv.dataset.n), real, clarity);
   });
 }
 
@@ -675,8 +799,9 @@ function mount(app: PluginHost): void {
   const sc = root.querySelector('.screen.studio:not(.leaving)') as HTMLElement | null;
   if (!sc) return;
   cancelAnimationFrame(demoRaf);
-  // Back from any screen restores the list where it was (filters live in `ui`)
-  sc.scrollTop = ui.scroll;
+  // Back from any screen restores the list where it was (filters live in `ui`). V22: a new screen is already at the
+  // top, and writing scrollTop forces a layout inside the tap, so 0 is not written
+  if (ui.scroll) sc.scrollTop = ui.scroll;
   sc.addEventListener(
     'scroll',
     () => {
@@ -688,7 +813,16 @@ function mount(app: PluginHost): void {
   const cv = root.querySelector('.st-table') as HTMLCanvasElement | null;
   if (cv) {
     try {
-      drawStage(cv, previewEq(s, ui.pv), s, 8, true);
+      const k = vpKey();
+      const known = stageW.get(k);
+      drawStage(cv, previewEq(s, ui.pv), s, 8, true, known);
+      // the remembered width is checked once the swap has painted (a mismatch redraws at the real size)
+      deferPastSwap(() => {
+        if (!cv.isConnected) return;
+        const real = Math.max(200, Math.round(cv.clientWidth || 360));
+        stageW.set(k, real);
+        if (known !== undefined && Math.abs(real - known) > 1) drawStage(cv, previewEq(app.data, ui.pv), app.data, 8, true, real);
+      });
     } catch (e) {
       console.warn('[rackside] studio preview failed', e);
     }

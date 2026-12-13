@@ -5,7 +5,8 @@
  */
 import { toBlobUrl } from '../art';
 import './workshop/workshop.css';
-import { registerScreen, registerAction, registerSlot, type PluginHost } from '../ui/plugins';
+import { registerScreen, registerAction, registerSlot, registerHook, type PluginHost } from '../ui/plugins';
+import { idleSlice } from '../ui/cue';
 import { icon } from '../ui/icons';
 import { esc, bottomNav, screenHeader, modeTile } from '../ui/screens';
 import { PHY, POCKETS } from '../core/table';
@@ -150,12 +151,10 @@ function drawMarks(g: CanvasRenderingContext2D, t: Draft, sel: number | null, k 
 
 const THUMBS = new Map<string, string>();
 let thumbTable: HTMLCanvasElement | null = null;
-/** small landscape picture of a table, cached by layout */
-function thumb(app: PluginHost, t: Draft): string {
-  const key = JSON.stringify([t.kind, t.balls, t.target, t.pocket, t.zone]);
-  const hit = THUMBS.get(key);
-  if (hit) return hit;
-  const s = 0.32;
+const thumbKey = (t: Draft): string => JSON.stringify([t.kind, t.balls, t.target, t.pocket, t.zone]);
+const THUMB_S = 0.32;
+function thumbCanvas(app: PluginHost, t: Draft): HTMLCanvasElement {
+  const s = THUMB_S;
   const W = Math.round((PHY.W + 2 * RAIL) * s);
   const H = Math.round((PHY.H + 2 * RAIL) * s);
   thumbTable ??= bakeTable(s, tableLook(app.data, { trim: 'trim-classic' }));
@@ -167,6 +166,14 @@ function thumb(app: PluginHost, t: Draft): string {
   g.setTransform(s, 0, 0, s, RAIL * s, RAIL * s);
   drawMarks(g, t, null, 1.4);
   for (const [n, x, y] of t.balls) drawBall(g, n, x, y);
+  return c;
+}
+/** small landscape picture of a table, cached by layout */
+function thumb(app: PluginHost, t: Draft): string {
+  const key = thumbKey(t);
+  const hit = THUMBS.get(key);
+  if (hit) return hit;
+  const c = thumbCanvas(app, t);
   let url = '';
   try {
     url = toBlobUrl(c.toDataURL('image/png'));
@@ -176,6 +183,37 @@ function thumb(app: PluginHost, t: Draft): string {
   THUMBS.set(key, url);
   return url;
 }
+
+/**
+ * V22 (item 7): the thumbnails (the table bake and ~10 PNG encodes, ~180 ms at 4x CPU) are built in idle time once
+ * the menu is up, one per idle slice and encoded off the main thread, so the Workshop's first open finds them cached.
+ */
+let warming = false;
+async function prewarmThumbs(app: PluginHost): Promise<void> {
+  if (warming || typeof document === 'undefined') return;
+  warming = true;
+  try {
+    const st = store(app);
+    const list: Draft[] = [...STARTERS, ...st.items.flatMap((e) => {
+      const d = decode(e.code);
+      return d.ok ? [d.table] : [];
+    })];
+    for (const t of list) {
+      const key = thumbKey(t);
+      if (THUMBS.has(key)) continue;
+      await idleSlice(thumbTable ? 8 : 14);
+      if (THUMBS.has(key)) continue;
+      const c = thumbCanvas(app, t);
+      const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'));
+      if (blob && !THUMBS.has(key)) THUMBS.set(key, URL.createObjectURL(blob));
+    }
+  } catch {
+    /* the screen bakes what is missing itself */
+  } finally {
+    warming = false;
+  }
+}
+registerHook('menu-idle', (p) => void prewarmThumbs((p as { app: PluginHost }).app));
 
 // ---------------------------------------------------------------- pocket names as seen on screen
 function pocketLabel(p: number, portrait: boolean): string {
@@ -799,6 +837,12 @@ registerAction('ws-import', (app) => {
 
 // ---------------------------------------------------------------- screen + entry
 let lastViewKey = '';
+/** the screen shown before this Workshop render (V22, see after) */
+let prevScreen = '';
+registerHook('screen-render', (p) => {
+  const sc = (p as { screen: string }).screen;
+  if (sc !== 'workshop') prevScreen = sc;
+});
 registerScreen('workshop', {
   tab: 'play',
   music: 'academy',
@@ -812,9 +856,12 @@ registerScreen('workshop', {
     const viewKey = ui.share ? 'share' : ui.view;
     if (viewKey !== lastViewKey) {
       lastViewKey = viewKey;
+      // V22: only a view switched while here (or across a rack) needs the reset: arriving from any other screen the
+      // new screen already starts where the app put it, and writing scrollTop forced a layout inside the tap
       const sc = app.root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
-      if (sc) sc.scrollTop = 0;
+      if (sc && ['workshop', 'match', 'results'].includes(prevScreen)) sc.scrollTop = 0;
     }
+    prevScreen = 'workshop';
     if (ui.share) {
       editorCleanup?.();
       editorCleanup = null;

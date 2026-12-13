@@ -290,7 +290,10 @@ export function watchKeyboardFocus(): void {
 export function revealSelectedChip(root: HTMLElement): void {
   root.querySelectorAll<HTMLElement>('.chip-row').forEach((row) => {
     const on = row.querySelector<HTMLElement>('.chip-btn.on');
-    if (!on || row.scrollWidth <= row.clientWidth) return;
+    // V22: the first chip needs no scrolling (rows are freshly rendered, at 0), and asking would force a layout of the whole
+    // new screen inside the tap (~50-100 ms at 4x CPU on the Studio)
+    if (!on || on === row.firstElementChild) return;
+    if (row.scrollWidth <= row.clientWidth) return;
     const target = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
     row.scrollLeft = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, target));
   });
