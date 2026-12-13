@@ -53,7 +53,7 @@ Also polished: the rival intro (with a two-column landscape layout) and the Resu
 - `tsc --noEmit` clean. Vitest: 57 files, 1021 tests passed (7 new in `tests/v22-perf.test.ts`).
 - `release/rackside-mobile.html`: 15,191,757 bytes, under the 16 MB limit.
 - Smoke test on the built file: 0 errors at 390x844, 320x568 and 844x390.
-- Full layout sweep (core, match, sheets): see the commit message.
+- Full layout sweep (core, match, sheets): 660 states, 0 issues, after fixing two narrow-width items it found (the Club Nights legend and the Tours lock pills).
 - Before/after screenshots at a fixed seed show no unintended visual change from the performance work.
 
 ## Known gaps
