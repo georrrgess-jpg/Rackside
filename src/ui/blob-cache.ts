@@ -57,7 +57,7 @@ export class BlobCache {
     this.m.delete(k);
     this.m.set(k, u);
     if (old && old !== u) revokeWhenUnused(old);
-    this.trim();
+    this.trim(k);
   }
   /** drop a key; its URL is revoked once nothing shows it */
   delete(k: string): void {
@@ -65,11 +65,12 @@ export class BlobCache {
     this.m.delete(k);
     if (old) revokeWhenUnused(old);
   }
-  private trim(): void {
+  /** `keep`: the entry just stored (its owner is about to show it, so it is never the one evicted) */
+  private trim(keep: string): void {
     if (this.m.size <= this.max) return;
     for (const [k, u] of this.m) {
       if (this.m.size <= this.max) break;
-      if (blobInUse(u)) continue;
+      if (k === keep || blobInUse(u)) continue;
       this.m.delete(k);
       if (u && u.startsWith('blob:')) URL.revokeObjectURL?.(u);
       this.onEvict?.(k);

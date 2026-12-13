@@ -308,8 +308,9 @@ function stepCard(job: CardJob, budget: number): boolean {
   if (job.k === 0) g.clearRect(0, 0, CARD_W, CARD_H);
   drawBallPreview(g, item(job.set) ?? null, CARD_BALLS[job.k], 25 + job.k * 50, CARD_H / 2, 21, undefined, { shadow: false });
   job.k++;
-  // show progress as each ball lands
+  // show progress as each ball lands (over the placeholder for the first one)
   if (job.cv.isConnected) {
+    delete job.cv.dataset.ph;
     const t = cardCtx(job.cv);
     t.clearRect(0, 0, CARD_W, CARD_H);
     t.drawImage(job.off, 0, 0, CARD_W, CARD_H);
@@ -385,6 +386,7 @@ export function paintCardBalls(root: ParentNode, only?: (cv: HTMLCanvasElement) 
       g.clearRect(0, 0, CARD_W, CARD_H);
       g.drawImage(hit, 0, 0, CARD_W, CARD_H);
       cv.dataset.painted = set;
+      delete cv.dataset.ph;
       continue;
     }
     if (cardQueue.some((j) => j.cv === cv)) continue;
@@ -396,13 +398,48 @@ export function paintCardBalls(root: ParentNode, only?: (cv: HTMLCanvasElement) 
         const t = cardCtx(cv);
         t.clearRect(0, 0, CARD_W, CARD_H);
         t.drawImage(old.off, 0, 0, CARD_W, CARD_H);
-      }
+      } else placeholderBalls(cv);
       continue;
     }
     const off = document.createElement('canvas');
     cardQueue.push({ cv, set, k: 0, off });
+    placeholderBalls(cv);
   }
   if (cardQueue.length && !cardRaf) cardRaf = requestAnimationFrame(pumpCards);
+}
+
+/** V22: plain shaded 1, 10 and 8 balls on a card whose set is still baking, so a fast fling never shows an empty card */
+const PH_BALLS: [string, boolean][] = [
+  ['#f2b81c', false],
+  ['#2a56c6', true],
+  ['#17141c', false],
+];
+function placeholderBalls(cv: HTMLCanvasElement): void {
+  const g = cardCtx(cv);
+  g.clearRect(0, 0, CARD_W, CARD_H);
+  PH_BALLS.forEach(([col, stripe], i) => {
+    const x = 25 + i * 50;
+    const y = CARD_H / 2;
+    const r = 21;
+    g.save();
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.clip();
+    g.fillStyle = stripe ? '#f3efe6' : col;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+    if (stripe) {
+      g.fillStyle = col;
+      g.fillRect(x - r, y - r * 0.5, r * 2, r);
+    }
+    const sh = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+    sh.addColorStop(0, 'rgba(255,255,255,0.35)');
+    sh.addColorStop(0.5, 'rgba(255,255,255,0)');
+    sh.addColorStop(1, 'rgba(0,0,0,0.45)');
+    g.fillStyle = sh;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+    g.restore();
+  });
+  cv.dataset.ph = '1';
 }
 
 /** is a ball set's card art already baked? */
