@@ -8,7 +8,8 @@
  * Everything is painted once into static canvases (a few frames apart, so opening a sheet never stalls a frame);
  * the only motion is CSS transform and opacity on those finished layers (see shop.css).
  */
-import { item, type Item } from '../game/data';
+import { ITEMS, item, type Item } from '../game/data';
+import { registerHook } from '../ui/plugins';
 import type { SaveData } from '../game/save';
 import { drawBallPreview, warmBallPreview } from '../render/balls';
 import { weaveTile } from '../render/table';
@@ -293,13 +294,15 @@ function cardCtx(cv: HTMLCanvasElement): CanvasRenderingContext2D {
 }
 
 /** is a card canvas on or near the screen? Off-screen cards wait, so opening a long tab never bakes 36 sets at once */
-function near(cv: HTMLCanvasElement): boolean {
+function near(cv: HTMLCanvasElement | null): boolean {
+  if (!cv) return false;
   const r = cv.getBoundingClientRect();
   const vh = window.innerHeight || 800;
   return r.bottom > -vh * 1 && r.top < vh * 3 && (r.width > 0 || r.height > 0);
 }
 
-type CardJob = { cv: HTMLCanvasElement; set: string; k: number; off: HTMLCanvasElement };
+/** cv is null for a set baked ahead of its card (Home idle): the card adopts the job when it appears */
+type CardJob = { cv: HTMLCanvasElement | null; set: string; k: number; off: HTMLCanvasElement };
 /** bake (a slice of) one card; true once its three balls are painted */
 function stepCard(job: CardJob, budget: number): boolean {
   // the bake is sliced (a new set's painter and cube maps are the cost), the paint is one drawImage
@@ -308,16 +311,17 @@ function stepCard(job: CardJob, budget: number): boolean {
   if (job.k === 0) g.clearRect(0, 0, CARD_W, CARD_H);
   drawBallPreview(g, item(job.set) ?? null, CARD_BALLS[job.k], 25 + job.k * 50, CARD_H / 2, 21, undefined, { shadow: false });
   job.k++;
-  // show progress as each ball lands (over the placeholder for the first one)
-  if (job.cv.isConnected) {
-    delete job.cv.dataset.ph;
-    const t = cardCtx(job.cv);
-    t.clearRect(0, 0, CARD_W, CARD_H);
-    t.drawImage(job.off, 0, 0, CARD_W, CARD_H);
-  }
+  // the card is revealed once, with all three balls (a card with one ball painted reads as a broken half item)
   if (job.k >= CARD_BALLS.length) {
     cardDone.set(job.set, job.off);
     cardQueue.splice(cardQueue.indexOf(job), 1);
+    if (job.cv?.isConnected) {
+      delete job.cv.dataset.ph;
+      job.cv.dataset.painted = job.set;
+      const t = cardCtx(job.cv);
+      t.clearRect(0, 0, CARD_W, CARD_H);
+      t.drawImage(job.off, 0, 0, CARD_W, CARD_H);
+    }
     return true;
   }
   return false;
@@ -326,12 +330,13 @@ function stepCard(job: CardJob, budget: number): boolean {
 let cardIdle = 0;
 function pumpCards(): void {
   cardRaf = 0;
-  cardQueue = cardQueue.filter((j) => j.cv.isConnected);
+  cardQueue = cardQueue.filter((j) => !j.cv || j.cv.isConnected);
   if (!cardQueue.length) return;
   // the ball in progress first, then whichever waiting card is closest to the screen
   // (the card nearest the screen first, so a scroll never outruns the bake)
   const vh = window.innerHeight || 800;
-  const dist = (j: { cv: HTMLCanvasElement }): number => {
+  const dist = (j: { cv: HTMLCanvasElement | null }): number => {
+    if (!j.cv) return Infinity;
     const r = j.cv.getBoundingClientRect();
     return r.bottom < 0 ? -r.bottom + vh : Math.max(0, r.top);
   };
@@ -359,18 +364,22 @@ function idleCards(): void {
   cardIdle = ric(
     (d) => {
       cardIdle = 0;
-      cardQueue = cardQueue.filter((j) => j.cv.isConnected);
+      cardQueue = cardQueue.filter((j) => !j.cv || j.cv.isConnected);
       if (!cardQueue.length) return;
       // only the time the browser says is spare in this frame (a scroll keeps its budget), the card in progress first
       // and then in list order (the list is laid out top to bottom, so that is nearest the top first)
+      // V22.1: always one small slice (a busy Home leaves no spare time, so the callback only ever fires on its timeout)
       const t0 = performance.now();
-      while (cardQueue.length && d.timeRemaining() > 3 && performance.now() - t0 < 12) {
-        const job = cardQueue.find((j) => j.k > 0) ?? cardQueue[0];
-        stepCard(job, Math.max(1, Math.min(8, d.timeRemaining() - 2)));
+      let first = true;
+      while (cardQueue.length && (first || d.timeRemaining() > 3) && performance.now() - t0 < 12) {
+        first = false;
+        // a card on screen first, then the ball in progress, then list order
+        const job = cardQueue.find((j) => j.cv && near(j.cv) && r0(j.cv)) ?? cardQueue.find((j) => j.k > 0) ?? cardQueue[0];
+        stepCard(job, Math.max(4, Math.min(8, d.timeRemaining() - 2)));
       }
       if (cardQueue.length) idleCards();
     },
-    { timeout: 2000 },
+    { timeout: 250 },
   );
 }
 
@@ -391,14 +400,10 @@ export function paintCardBalls(root: ParentNode, only?: (cv: HTMLCanvasElement) 
     }
     if (cardQueue.some((j) => j.cv === cv)) continue;
     // V22: a re-render keeps a bake in progress (its half-painted canvas moves to the new card)
-    const old = cardQueue.find((j) => j.set === set && !j.cv.isConnected);
+    const old = cardQueue.find((j) => j.set === set && (!j.cv || !j.cv.isConnected));
     if (old) {
       old.cv = cv;
-      if (old.k > 0) {
-        const t = cardCtx(cv);
-        t.clearRect(0, 0, CARD_W, CARD_H);
-        t.drawImage(old.off, 0, 0, CARD_W, CARD_H);
-      } else placeholderBalls(cv);
+      placeholderBalls(cv);
       continue;
     }
     const off = document.createElement('canvas');
@@ -408,39 +413,52 @@ export function paintCardBalls(root: ParentNode, only?: (cv: HTMLCanvasElement) 
   if (cardQueue.length && !cardRaf) cardRaf = requestAnimationFrame(pumpCards);
 }
 
-/** V22: plain shaded 1, 10 and 8 balls on a card whose set is still baking, so a fast fling never shows an empty card */
-const PH_BALLS: [string, boolean][] = [
-  ['#f2b81c', false],
-  ['#2a56c6', true],
-  ['#17141c', false],
-];
+/** a soft skeleton (three pale discs) on a card whose set is still baking: it reads as "loading", never as a wrong ball */
 function placeholderBalls(cv: HTMLCanvasElement): void {
   const g = cardCtx(cv);
   g.clearRect(0, 0, CARD_W, CARD_H);
-  PH_BALLS.forEach(([col, stripe], i) => {
+  for (let i = 0; i < 3; i++) {
     const x = 25 + i * 50;
     const y = CARD_H / 2;
     const r = 21;
-    g.save();
+    const sh = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+    sh.addColorStop(0, 'rgba(255,255,255,0.34)');
+    sh.addColorStop(1, 'rgba(255,255,255,0.1)');
+    g.fillStyle = sh;
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
-    g.clip();
-    g.fillStyle = stripe ? '#f3efe6' : col;
-    g.fillRect(x - r, y - r, r * 2, r * 2);
-    if (stripe) {
-      g.fillStyle = col;
-      g.fillRect(x - r, y - r * 0.5, r * 2, r);
-    }
-    const sh = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-    sh.addColorStop(0, 'rgba(255,255,255,0.35)');
-    sh.addColorStop(0.5, 'rgba(255,255,255,0)');
-    sh.addColorStop(1, 'rgba(0,0,0,0.45)');
-    g.fillStyle = sh;
-    g.fillRect(x - r, y - r, r * 2, r * 2);
-    g.restore();
-  });
+    g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.16)';
+    g.lineWidth = 1;
+    g.stroke();
+  }
   cv.dataset.ph = '1';
 }
+
+/** is a card canvas actually on screen (not just near)? */
+function r0(cv: HTMLCanvasElement): boolean {
+  const r = cv.getBoundingClientRect();
+  return r.bottom > 0 && r.top < (window.innerHeight || 800);
+}
+
+/** bake the first ball sets in idle time, before their cards exist (Home idle), so opening the Shop finds them ready */
+export function prebakeBallSets(ids: string[]): void {
+  for (const id of ids) {
+    if (cardDone.has(id) || cardQueue.some((j) => j.set === id)) continue;
+    cardQueue.push({ cv: null, set: id, k: 0, off: document.createElement('canvas') });
+  }
+  if (cardQueue.length && !cardIdle) idleCards();
+}
+
+// V22.1: the first ball sets a Shop visit shows are baked while Home is idle (a slow phone needs seconds for them)
+registerHook('menu-idle', (p) => {
+  const mine = (p as { app?: { data?: SaveData } }).app?.data?.equipped?.balls;
+  const sale = ITEMS.filter((it) => it.slot === 'balls' && it.price > 0)
+    .sort((x, y) => x.price - y.price)
+    .slice(0, 20)
+    .map((it) => it.id);
+  prebakeBallSets(mine ? [mine, ...sale] : sale);
+});
 
 /** is a ball set's card art already baked? */
 export const cardBaked = (set: string): boolean => cardDone.has(set);

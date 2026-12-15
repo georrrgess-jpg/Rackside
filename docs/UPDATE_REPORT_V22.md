@@ -63,3 +63,8 @@ Also polished: the rival intro (with a two-column landscape layout) and the Resu
 - The Quests and Cue Studio wallets still show a plain 0 with no "Earn" pill when the player has no coins.
 - On a very fast fling, ball placeholders show briefly before the real art.
 - None of this was tested on a real device; all numbers come from headless Chromium.
+
+## V22.1: Shop ball cards showing half or missing icons
+- Cause: a ball-set card was revealed after each of its three balls, so a card with one ball finished looked like half an item. The stand-in balls were flat and wrongly colored, and on a slow phone the real art took seconds.
+- Fix: a card now appears only when all three balls are done, and until then it shows a soft skeleton. The first 20 ball sets (cheapest first) plus the equipped set are baked in idle time while Home is showing, so the cards on screen are ready when the Shop opens.
+- Checked at 6x CPU slowdown with a phone profile: cards on screen at open are fully drawn, and a fast fling shows a skeleton that completes into the full set. Cues, Cloth and Trim already drew correctly under the same test.
