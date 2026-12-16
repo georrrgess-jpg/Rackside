@@ -37,6 +37,8 @@ export interface Settings {
   clarity: boolean;
   /** V19: keep a video of the match for the Results screen */
   recordMatches: boolean;
+  /** V22.2: keep the phone's other audio (Apple Music, podcasts) playing: the game's own music pauses and effects play over it */
+  mixAudio: boolean;
 }
 
 export interface LiveMatch {
@@ -301,7 +303,7 @@ export interface SaveData {
 }
 
 export function defaultSettings(): Settings {
-  return { sfx: 0.8, ambience: 0.35, music: 0.55, muted: false, voice: true, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal', clarity: false, recordMatches: true };
+  return { sfx: 0.8, ambience: 0.35, music: 0.55, muted: false, voice: true, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal', clarity: false, recordMatches: true, mixAudio: true };
 }
 
 export function newSave(now = Date.now()): SaveData {
@@ -561,6 +563,7 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     rivalPace: oneOf(se.rivalPace, ['quick', 'normal'] as const, ds.rivalPace),
     clarity: bool(se.clarity, ds.clarity),
     recordMatches: bool(se.recordMatches, ds.recordMatches),
+    mixAudio: bool(se.mixAudio, ds.mixAudio),
   };
   if (o.live !== undefined && o.live !== null) {
     if (liveOk(o.live)) s.live = o.live as LiveMatch;

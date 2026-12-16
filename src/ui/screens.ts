@@ -1024,6 +1024,8 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: 
     <h2 class="section-h">Audio</h2>
     <div class="card audio-card${st.muted ? ' is-muted' : ''}">
       ${toggle('muted', 'Sound', !st.muted, true)}
+      ${toggle('mixAudio', 'Keep my music playing', !!st.mixAudio)}
+      <p class="muted small preview">${st.mixAudio ? 'Apple Music, podcasts and other apps keep playing. The game\'s own music pauses; effects and ambience play over yours. Your silent switch mutes the game.' : 'The game plays its own music and takes over your phone\'s audio, even with the silent switch on.'}</p>
       ${slider('music', 'Music', st.music)}
       ${slider('sfx', 'Effects', st.sfx)}
       ${slider('ambience', 'Ambience', st.ambience)}

@@ -128,6 +128,8 @@ export class AudioEngine {
   /** call from a user gesture (pointerdown/keydown); safe to call repeatedly */
   private sessionArmed = false;
   private keepAlive: HTMLAudioElement | null = null;
+  /** V22.2: share the audio session with other apps' music (the game's own music stays off while on) */
+  private mix = true;
   /**
    * iOS plays Web Audio through the "ambient" session by default, which the ring/silent switch mutes.
    * Inside a user gesture: ask for the playback session (iOS 17+) and, on older iOS, start a silent
@@ -138,10 +140,13 @@ export class AudioEngine {
     this.sessionArmed = true;
     try {
       const nav = navigator as unknown as { audioSession?: { type: string } };
-      if (nav.audioSession) nav.audioSession.type = 'playback';
+      // 'ambient' mixes with Apple Music and other apps (and follows the silent switch); 'playback' takes the speaker over
+      if (nav.audioSession) nav.audioSession.type = this.mix ? 'ambient' : 'playback';
     } catch {
       /* not supported */
     }
+    // Web Audio alone already mixes (the default iOS session is ambient); a looping media element would stop other apps' music
+    if (this.mix) return;
     const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (!ios) return;
     try {
@@ -244,6 +249,31 @@ export class AudioEngine {
     }
   }
 
+  /** share audio with other apps (true) or take the speaker over so the silent switch cannot mute the game (false) */
+  setMix(on: boolean): void {
+    if (this.mix === on) return;
+    this.mix = on;
+    try {
+      const nav = navigator as unknown as { audioSession?: { type: string } };
+      if (nav.audioSession) nav.audioSession.type = on ? 'ambient' : 'playback';
+    } catch {
+      /* not supported */
+    }
+    if (on) {
+      this.keepAlive?.pause();
+      this.keepAlive = null;
+    } else if (this.sessionArmed) {
+      // called from the settings tap, a user gesture: start the media-element route again
+      // (before the first tap anywhere, unlock() arms the session itself)
+      this.sessionArmed = false;
+      this.armSession();
+    }
+    this.applyLevels(false);
+    if (on) this.switchTo(null);
+    else if (this.ctx) this.setContext(this.context, true);
+    this.onChange?.();
+  }
+
   setLevels(l: Partial<Levels>): void {
     this.levels = { ...this.levels, ...l };
     this.applyLevels(false);
@@ -261,7 +291,7 @@ export class AudioEngine {
     const L = this.levels;
     set(this.master, L.muted ? 0 : 1);
     // perceptual curve: slider 0..1 → gain
-    set(this.musicBus, Math.pow(L.music, 1.6) * 0.8);
+    set(this.musicBus, this.mix && !this.preview ? 0 : Math.pow(L.music, 1.6) * 0.8);
     set(this.fxBus, Math.pow(L.sfx, 1.4));
     set(this.ambBus, Math.pow(L.ambience, 1.4) * 0.06);
   }
@@ -365,7 +395,7 @@ export class AudioEngine {
     if (this.playing && this.playing.id === id) return;
     // V9: slow, overlapping crossfades between screens (old track out over 2.2 s, new one in over 2.6 s)
     this.fadeOut(id === null ? 1.2 : 2.2);
-    if (!id || this.levels.muted || this.levels.music <= 0) {
+    if (!id || this.levels.muted || this.levels.music <= 0 || this.mix) {
       this.onChange?.();
       return;
     }
@@ -415,6 +445,7 @@ export class AudioEngine {
     this.unlock();
     this.preview = id;
     this.want = null;
+    this.applyLevels(false); // an audition is heard even while the game's own music is paused for other apps
     const tok = ++this.token;
     this.fadeOut(0.5);
     void this.loadTrack(id).then((e) => {
@@ -439,6 +470,7 @@ export class AudioEngine {
   stopPreview(): void {
     if (!this.preview) return;
     this.preview = null;
+    this.applyLevels(false);
     this.fadeOut(0.5);
     this.setContext(this.context, true);
   }

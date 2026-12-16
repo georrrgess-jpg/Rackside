@@ -350,7 +350,7 @@ export class App implements Host {
   setSetting<K extends keyof SaveData['settings']>(k: K, v: SaveData['settings'][K]): void {
     this.data.settings[k] = v;
     this.persist();
-    if (k === 'sfx' || k === 'music' || k === 'ambience' || k === 'muted') this.applyAudio();
+    if (k === 'sfx' || k === 'music' || k === 'ambience' || k === 'muted' || k === 'mixAudio') this.applyAudio();
     if (k === 'motion') this.applyMotion();
     if (k === 'clarity' && this.ctl) {
       // a live rack keeps its rack-start cloth, rails and balls (Collection Studio snapshot)
@@ -361,6 +361,7 @@ export class App implements Host {
   }
   private applyAudio(): void {
     const st = this.data.settings;
+    audio.setMix(st.mixAudio);
     audio.setLevels({ music: st.music, sfx: st.sfx, ambience: st.ambience, muted: st.muted });
   }
   /** route music by screen; same track continues across menu pages */
