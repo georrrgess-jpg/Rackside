@@ -1,4 +1,4 @@
-import { profile as rankedProfile } from './ranked';
+import { profile as rankedProfile, rankedClock, rankedGuide, RANKED_CLOCK } from './ranked';
 import { PHY, POCKETS, HEAD_STRING, groupOf, FOOT_SPOT, ENGINE_VERSION } from '../core/table';
 import { emit } from '../ui/plugins';
 import { Ball, Sim, SimEvent, Strike, newSim, step, cloneBalls, applyStrike, strikeVecFor, rack, canPlace, nearestFree } from '../core/physics';
@@ -9,6 +9,7 @@ import { guideGeometry, suggestPocket, castRail, nearestPocket, GuideGeom } from
 import type { Zone as LZone } from './data';
 import { mixSeed } from '../core/rng';
 import { Scene, CueLook, DrawState, Zone } from '../render/scene';
+import { comboLabel } from '../render/fx-v23';
 import { isCustomId, customLook } from './cuestudio';
 import { rival, lesson as getLesson, item, tipColor, ferruleColor, cup as getCup, cupRival, lessonTarget, lessonSteps, lessonOn8, night as getNight, encounterLesson, tour as getTour, Lesson, Night } from './data';
 import { lessonBalls, judgeLesson } from './lessons';
@@ -16,7 +17,8 @@ import { TUTORIAL } from './tutorial';
 import type { SaveData, LiveMatch, GuideMode, Mode } from './save';
 import { sfx } from '../audio/engine';
 import { art } from '../art';
-import { tableLook } from '../render/look';
+import { tableLook, arenaLook } from '../render/look';
+import { rkClock, rkTurn } from '../features/ranked-arena';
 import { rackEquipped } from '../features/studio';
 import { icon } from '../ui/icons';
 import { powerStep, powerColor, powerMilestone, pullIntent, spinLabel, spinStrength, traySlots } from '../ui/hud-math';
@@ -394,6 +396,8 @@ export class MatchController {
     if (lm && GUIDE_ORDER.indexOf(g) < GUIDE_ORDER.indexOf(lm)) g = lm;
     const tm = this.live?.tour ? getTour(this.live.tour.tourId)?.guideMax : undefined;
     if (tm && GUIDE_ORDER.indexOf(g) < GUIDE_ORDER.indexOf(tm)) g = tm;
+    // V23 Ranked: the guide is capped at Short (the saved setting is left as it is)
+    if (this.mode === 'ranked') g = rankedGuide(g);
     return g;
   }
 
@@ -428,7 +432,9 @@ export class MatchController {
     this.scene.setBackground(q('.table-canvas') as HTMLCanvasElement);
     // a resumed rack keeps the cloth and rails it started with (rack-start snapshot, see features/studio)
     const eq0 = rackEquipped(s, this.live);
-    this.scene.setLook(tableLook(s, { felt: eq0.felt ?? undefined, trim: eq0.trim ?? undefined, balls: eq0.balls ?? undefined }));
+    const look0 = tableLook(s, { felt: eq0.felt ?? undefined, trim: eq0.trim ?? undefined, balls: eq0.balls ?? undefined });
+    // V23: every Ranked rack is played on the Arena cloth (features/ranked-arena lights the arena around it)
+    this.scene.setLook(this.mode === 'ranked' ? arenaLook(look0) : look0);
     this.bind();
     this.layout();
     this.start();
@@ -610,11 +616,16 @@ export class MatchController {
         this.aimedSent = false;
         queueMicrotask(() => this.phase === 'aim' && this.host.coach?.({ t: 'turn', bih: this.bihActive() && !this.core?.rules.isBreak, brk: !!this.core?.rules.isBreak, on8: this.isOn8(), shots: this.playerShots }));
         const cupDef = this.live?.cupId ? getCup(this.live.cupId) : null;
-        this.clock = cupDef && cupDef.clock > 0 ? cupDef.clock : -1;
+        this.clock = cupDef && cupDef.clock > 0 ? cupDef.clock : this.mode === 'ranked' ? rankedClock(c.rules.isBreak) : -1;
+        if (this.mode === 'ranked') rkTurn(this.root, true, this.isOn8(), this.host.reducedMotion());
         this.updateCall();
         // Local Versus: the feature shows the handoff card and holds input until Continue
         if (this.versus) this.local!.onTurn?.(c.rules.turn);
       } else {
+        if (this.mode === 'ranked') {
+          this.clock = -1;
+          rkTurn(this.root, false, false, true);
+        }
         this.startAi();
       }
     } else {
@@ -740,10 +751,15 @@ export class MatchController {
     return s.pull * (1 - e) - 4 * e;
   }
 
+  /** V23: pitch steps added to every pot of the current stroke (from the shooter's run) */
+  private potHeat = 0;
   private contact(): void {
     const st = this.stroke!;
     this.stroke = null;
     this.scene.cueStrike(st.strike.pow, st.ai);
+    // V23: the shooter's run going in escalates the pocket pops and their pitch (the rival's shots stay plain)
+    this.potHeat = !st.ai && this.core ? Math.min(4, this.core.stats.curRun >> 1) : 0;
+    this.scene.setHeat(!st.ai && this.core ? this.core.stats.curRun : 0);
     sfx.strike(st.strike.pow);
     this.haptic(12);
     if (!st.ai) {
@@ -847,6 +863,16 @@ export class MatchController {
         this.root.classList.add('rack-over');
         if (won) {
           if (!this.host.reducedMotion()) this.scene.addConfetti(110);
+          // V23: the winning ball blooms where it dropped, the screen edges catch the light, and a run-out says so
+          this.scene.winFlash();
+          if (!this.versus && c.result.winner === 0) {
+            const run = c.stats.curRun;
+            const ro = c.result.breakAndRun ? 'BREAK & RUN!' : run >= 4 ? 'RUN OUT!' : '';
+            if (ro) {
+              this.scene.addFloat(ro, W / 2, H * 0.62, '#ff9ad0', 1.8);
+              sfx.combo(5);
+            }
+          }
           this.root.insertAdjacentHTML('beforeend', `<div class="win-banner hud" role="status"><span>${this.versus ? `${esc(this.nameOf(c.result.winner))} wins the rack` : 'Rack won'}</span></div>`);
           this.haptic(30);
         }
@@ -956,7 +982,11 @@ export class MatchController {
       const pots = sim.events.filter((e) => e.t === 'pk' && e.a !== 0).length;
       this.practiceShots++;
       this.practicePots += pots;
-      if (pots) this.scene.addFloat(pots > 1 ? `${pots} DOWN!` : 'IN!', this.balls[0].x, this.balls[0].y, '#49e4d2');
+      const cl = comboLabel(pots);
+      if (cl) {
+        this.scene.addFloat(cl.text, this.balls[0].x, this.balls[0].y, cl.color, cl.size);
+        sfx.combo(pots - 1);
+      } else if (pots) this.scene.addFloat('IN!', this.balls[0].x, this.balls[0].y, '#49e4d2');
       this.phase = 'pace';
       this.pace = { t: 0, dur: 0.3, next: () => this.beginTurn() };
     }
@@ -974,7 +1004,12 @@ export class MatchController {
       const fy = cb.on ? cb.y : H / 2;
       if (j.banks.length) this.scene.addFloat('BANK!', fx, fy);
       if (j.combos.length) this.scene.addFloat('COMBO!', fx, fy, '#b68cff');
-      if (j.potted.length >= 2) this.scene.addFloat(`${j.potted.length} DOWN!`, fx, fy, '#49e4d2');
+      // V23: several balls in one stroke escalate (double, triple, quad) in colour, size and pitch
+      const cl = j.potted.length >= 2 ? comboLabel(j.potted.length) : null;
+      if (cl) {
+        this.scene.addFloat(cl.text, fx, fy, cl.color, cl.size);
+        if (!j.foul) sfx.combo(j.potted.length - 1);
+      }
       if (j.calledBank) this.scene.addFloat('CALLED BANK ✓', fx, fy, '#ffc45f');
       if (j.goldenBreak) this.scene.addFloat('GOLDEN BREAK!', W / 2, H / 2);
     }
@@ -1176,13 +1211,14 @@ export class MatchController {
         sfx.ball(e.s);
         const a = this.balls[e.a];
         const b = this.balls[e.b];
-        this.scene.addSpark((a.x + b.x) / 2, (a.y + b.y) / 2, e.s);
+        this.scene.addSpark((a.x + b.x) / 2, (a.y + b.y) / 2, e.s, b.x - a.x, b.y - a.y);
         if (breakShot && e.s > 900 && (e.a === 0 || e.b === 0) && !this.host.reducedMotion()) this.scene.addShake(0.6);
       } else if (e.t === 'cu') {
         sfx.cushion(e.s, !!e.j);
         this.scene.addCushionHit(e.w, this.balls[e.a].x, this.balls[e.a].y, e.s);
       } else if (e.t === 'pk') {
-        sfx.pocket(e.a, this.evPots++ === 0);
+        sfx.pocket(e.a, this.evPots === 0, this.evPots + this.potHeat);
+        this.evPots++;
         this.haptic(8);
         this.scene.addPocket(e.a, this.prevX[e.a], this.prevY[e.a], e.p);
       }
@@ -1370,6 +1406,8 @@ export class MatchController {
     const pr = this.root.getBoundingClientRect();
     el.style.top = `${slot.top - pr.top + 8}px`;
     el.textContent = run >= 5 ? `🔥 ${run} IN A ROW · ON FIRE` : `🔥 ${run} IN A ROW`;
+    // V23: the badge heats up with the run (match.css)
+    el.dataset.tier = run >= 7 ? '3' : run >= 5 ? '2' : run >= 3 ? '1' : '0';
     el.classList.remove('show');
     void el.offsetWidth;
     el.classList.add('show');
@@ -1661,7 +1699,7 @@ export class MatchController {
         const next = GUIDE_ORDER[(i + 1) % 3];
         this.host.setSetting('guide', next);
         const eff = this.guideMode();
-        this.toast(eff !== next ? `Guide: ${cap(next)}. This cup allows ${cap(eff)} at most.` : `Guide: ${cap(next)} · ${GUIDE_NOTE[next]}`, 'good');
+        this.toast(eff !== next ? `Guide: ${cap(next)}. ${this.mode === 'ranked' ? 'Ranked' : 'This cup'} allows ${cap(eff)} at most.` : `Guide: ${cap(next)} · ${GUIDE_NOTE[next]}`, 'good');
         this.updateHud();
         break;
       }
@@ -2427,6 +2465,8 @@ export class MatchController {
       this.pStep = step;
       // on the .power wrapper so the strip's handle glow and the % readout below it share one colour
       (strip.parentElement ?? strip).style.setProperty('--pc', powerColor(step));
+      // V23: the charge glow ramps with the pull (read by hud-polish.css; one write per 5 % step)
+      strip.style.setProperty('--pw', String(step / 20));
     }
     strip.classList.toggle('hot', p > 0.8);
     strip.classList.toggle('act', p > 0.005);
@@ -2533,7 +2573,9 @@ export class MatchController {
     this.statsT += dt;
     if (this.statsT < 0.25) return;
     this.statsT = 0;
-    if (this.els.clock) {
+    // V23 Ranked: the shot clock is a ring around the player's avatar (a CSS transition carries it between these writes)
+    if (this.mode === 'ranked') rkClock(this.root, this.clock, RANKED_CLOCK, this.clock > 0 && this.phase === 'aim' && !this.paused);
+    else if (this.els.clock) {
       if (this.clock > 0 && this.phase === 'aim') {
         this.els.clock.textContent = `${Math.ceil(this.clock)}s`;
         this.els.clock.classList.toggle('low', this.clock < 10);

@@ -79,7 +79,8 @@ function showIntro(app: PluginHost, live: LiveMatch): void {
     }),
   );
   // V10: the card starts the rack on its own (the bar on the button shows when); a tap anywhere starts it sooner
-  introTimer = window.setTimeout(closeIntro, 1600);
+  // V23: a Ranked card carries the versus strip (crests, ratings, stakes), so it stays up a little longer
+  introTimer = window.setTimeout(closeIntro, live.mode === 'ranked' ? 3200 : 1600);
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();

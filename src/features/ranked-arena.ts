@@ -1,0 +1,179 @@
+/**
+ * V23 Ranked arena: what makes a Ranked rack look and feel like its own mode.
+ *
+ * - The arena: the table is re-lit as a rank-coloured arena (render/venue-theme 'arena-<rank>', baked once with the
+ *   table) on the Arena cloth (render/look arenaLook, applied by the controller at mount), in a dark hall with a spotlight and a vignette (CSS only). The
+ *   room the rival normally plays in is replaced for the rack; the saved rack (s.live.venueId) is untouched.
+ * - The HUD skin: rank crests on both avatars, a stakes chip (+win / −loss, hidden through placement) and a Ranked
+ *   frame on the scoreboard.
+ * - The shot clock ring around the player's avatar (rkClock, called by the controller a few times a second, never
+ *   per frame: a CSS transition carries the ring between writes) and the match point moment (rkTurn).
+ * - The versus strip on the rival intro card: both crests, both ratings and the stakes.
+ *
+ * Every number tied to the rating stays hidden while ranksHidden() holds (placement, or before the reveal).
+ */
+import { registerHook, type PluginHost } from '../ui/plugins';
+import type { LiveMatch, SaveData } from '../game/save';
+import { rankInfo, tierOf, stakes, rankFloor, RATING } from '../game/rating';
+import { RANKED_CLOCK, RANKED_CLOCK_WARN, profile } from '../game/ranked';
+import { rival } from '../game/data';
+import { shieldedLoss } from '../game/v12';
+import { rankEmblem } from './rank-emblem';
+import { arenaKey, ranksHidden } from './ranked-state';
+import { esc } from '../ui/screens';
+import { sfx } from '../audio/engine';
+
+const HIDDEN = { c: '#9d8cc4', a: '#e6dcff' };
+
+const ARENA_RULES = `<div class="rk-rules-arena"><b>Ranked · Arena rules</b><span>${RANKED_CLOCK} second shot clock after the break (it turns red at ${RANKED_CLOCK_WARN}; running out is a foul, ball in hand to your opponent). Short guide at most. Arena cloth for everyone.</span></div>`;
+
+/** the stakes of the committed pairing, as shown on the ladder (cushion, floor and shield already applied) */
+export function rackStakes(s: SaveData, oppRating: number): { win: number; lose: number } | null {
+  if (ranksHidden(s)) return null;
+  const rk = s.ranked;
+  const st = stakes(rk.rating, oppRating, rk.games, rk.history.map((h) => h.r), { floor: rankFloor(rk.tiers) });
+  return { win: st.win, lose: Math.abs(shieldedLoss(s, rk.rating, st.lose)) };
+}
+
+const stakesHtml = (st: { win: number; lose: number } | null, cls: string): string =>
+  st
+    ? `<span class="${cls}" role="img" aria-label="Win plus ${st.win}, loss minus ${st.lose}"><b class="up tnum">+${st.win}</b><b class="down tnum">${st.lose ? '−' + st.lose : '0'}</b></span>`
+    : `<span class="${cls} hid" role="img" aria-label="Placement rack: stakes hidden"><b>Placement</b></span>`;
+
+/** both sides of a Ranked rack: crest ids, labels and ratings (null while hidden) */
+function sides(s: SaveData, live: LiveMatch): { me: { id: string; label: string; rating: number | null }; opp: { id: string; label: string; rating: number | null; name: string } } {
+  const hide = ranksHidden(s);
+  const opp = live.ranked!.oppRating;
+  const mi = rankInfo(s.ranked.rating);
+  const oi = rankInfo(opp);
+  const pr = profile(live.ranked!.profileId);
+  return {
+    me: { id: hide ? '?' : mi.rank.id, label: hide ? 'Unranked' : mi.label, rating: hide ? null : s.ranked.rating },
+    opp: { id: hide ? '?' : oi.rank.id, label: hide ? 'Rated rival' : oi.label, rating: hide ? null : opp, name: pr ? rival(pr.rival).name : rival(live.rivalId).name },
+  };
+}
+
+// ---------------------------------------------------------------- arena + HUD skin
+function decorate(app: PluginHost, live: LiveMatch): void {
+  const match = app.root.querySelector<HTMLElement>('.match');
+  const s = app.data;
+  if (!match || !live.ranked || match.classList.contains('rk-match')) return;
+  const key = arenaKey(s);
+  const r = key === 'hidden' ? null : tierOf(s.ranked.rating);
+  match.classList.add('rk-match');
+  match.style.setProperty('--rc', r ? r.color : HIDDEN.c);
+  match.style.setProperty('--ra', r ? r.accent : HIDDEN.a);
+  // the arena replaces the rival's room for this rack (the venue layers check their dataset and stop filling in)
+  match.querySelectorAll('.vstage, .vfx').forEach((e) => e.remove());
+  delete match.dataset.stage;
+  delete match.dataset.venue;
+  match.classList.remove('vs-on');
+  match.style.background = '#05060c';
+  match.insertAdjacentHTML('afterbegin', `<div class="rk-arena-bg${app.reducedMotion() ? ' still' : ''}" aria-hidden="true"><i class="rk-ab-spot"></i><i class="rk-ab-floor"></i><i class="rk-ab-vig"></i></div><div class="rk-mp-vig" aria-hidden="true"></div>`);
+  // the Arena cloth itself is set by the controller at mount (render/look arenaLook)
+  (app.ctl as { scene?: { setVenue?(id: string): void } } | null)?.scene?.setVenue?.(`arena-${key}`);
+
+  const sd = sides(s, live);
+  const me = match.querySelector('.sb-side.me .avatar');
+  const them = match.querySelector('.sb-side.them .avatar');
+  me?.insertAdjacentHTML('beforeend', `<span class="rk-clk-ring" aria-hidden="true"><svg viewBox="0 0 40 40"><circle class="t" cx="20" cy="20" r="18.5" pathLength="100"/><circle class="f" cx="20" cy="20" r="18.5" pathLength="100"/></svg></span><b class="rk-ring-n tnum" aria-hidden="true"></b><span class="rk-hud-badge" title="${esc(sd.me.label)}">${rankEmblem(sd.me.id, 22, { label: sd.me.label })}</span>`);
+  them?.insertAdjacentHTML('beforeend', `<span class="rk-hud-badge" title="${esc(sd.opp.label)}">${rankEmblem(sd.opp.id, 22, { label: sd.opp.label })}</span>`);
+  const mid = match.querySelector('.sb-mid');
+  const st = rackStakes(s, live.ranked.oppRating);
+  mid?.insertAdjacentHTML('beforeend', stakesHtml(st, 'rk-stakes'));
+  match.querySelector('.scoreboard')?.insertAdjacentHTML('beforeend', '<span class="rk-frame-tag" aria-hidden="true">Ranked</span>');
+  // the in-match rules sheet (opened by the controller from this same click) gets the Arena rules on top
+  match.addEventListener('click', (e) => {
+    if (!(e.target as Element | null)?.closest?.('[data-act="rules"]')) return;
+    const ol = match.querySelector('[data-sheet="rules"] .sheet h2');
+    if (ol && !match.querySelector('.rk-rules-arena')) ol.insertAdjacentHTML('afterend', ARENA_RULES);
+  });
+  versus(app, live);
+}
+
+/** the rival intro card gets a versus strip: both crests, ratings and the stakes */
+function versus(app: PluginHost, live: LiveMatch): void {
+  const card = app.root.querySelector<HTMLElement>('.cast-intro');
+  if (!card || card.classList.contains('rk-vs')) return;
+  const s = app.data;
+  const sd = sides(s, live);
+  const st = rackStakes(s, live.ranked!.oppRating);
+  const n = Math.min(s.ranked.placement + 1, RATING.placementRacks);
+  const side = (x: { id: string; label: string; rating: number | null }, name: string, cls: string) =>
+    `<span class="rk-vs-side ${cls}"><span class="rk-vs-emb">${rankEmblem(x.id, 56, { label: '', shine: cls === 'me' && x.id !== '?' })}</span><b>${esc(name)}</b><small class="tnum">${x.rating === null ? esc(x.label) : `${esc(x.label)} · ${x.rating}`}</small></span>`;
+  card.classList.add('rk-vs');
+  const me = s.onboarding.name || 'You';
+  card.querySelector('.ci-go')?.insertAdjacentHTML(
+    'beforebegin',
+    `<div class="rk-vs-strip" aria-label="Ranked rack">${side(sd.me, me, 'me')}<span class="rk-vs-x" aria-hidden="true">VS</span>${side(sd.opp, sd.opp.name, 'opp')}
+      <div class="rk-vs-stakes">${st ? `<span>Win <b class="up tnum">+${st.win}</b></span><span>Loss <b class="down tnum">${st.lose ? '−' + st.lose : '0'}</b></span>` : `<span>Placement rack <b class="tnum">${n} of ${RATING.placementRacks}</b></span>`}<span class="rk-vs-rules">45s shot clock · Short guide</span></div></div>`,
+  );
+}
+
+registerHook('match-start', (p: { mode: string; live: LiveMatch | null; app: PluginHost }) => {
+  if (p.mode !== 'ranked' || !p.live?.ranked) return;
+  const live = p.live;
+  // after the room and intro hooks of this same event (they register later), before the first frame bakes the table
+  queueMicrotask(() => decorate(p.app, live));
+});
+
+// ---------------------------------------------------------------- shot clock ring and match point (called by the controller)
+interface ClockState {
+  f: string;
+  n: string;
+  low: boolean;
+  on: boolean;
+  warned: boolean;
+}
+const clocks = new WeakMap<Element, ClockState>();
+
+/**
+ * Show the shot clock on the player's avatar ring. `left` < 0 or `running` false hides it. Called a few times a
+ * second; writes only what changed, and the ring's CSS transition carries it smoothly between calls.
+ */
+export function rkClock(root: HTMLElement | null | undefined, left: number, total: number, running: boolean): void {
+  const side = root?.querySelector<HTMLElement>('.sb-side.me');
+  if (!side) return;
+  let c = clocks.get(side);
+  if (!c) clocks.set(side, (c = { f: '', n: '', low: false, on: false, warned: false }));
+  const on = running && left > 0;
+  if (on !== c.on) {
+    c.on = on;
+    side.classList.toggle('rk-clk', on);
+    if (!on) c.warned = false;
+  }
+  if (!on) return;
+  const f = Math.max(0, Math.min(1, left / total)).toFixed(3);
+  if (f !== c.f) {
+    c.f = f;
+    side.style.setProperty('--clk', f);
+  }
+  const low = left <= RANKED_CLOCK_WARN;
+  if (low !== c.low) {
+    c.low = low;
+    side.classList.toggle('rk-low', low);
+    if (low && !c.warned) {
+      c.warned = true;
+      sfx.clock();
+    }
+  }
+  const n = low ? String(Math.ceil(left)) : '';
+  if (n !== c.n) {
+    c.n = n;
+    const el = side.querySelector('.rk-ring-n');
+    if (el) el.textContent = n;
+  }
+}
+
+/** a new turn in a Ranked rack: the match point moment when the player is on the 8 (banner once per turn, a heartbeat vignette) */
+export function rkTurn(root: HTMLElement | null | undefined, mine: boolean, on8: boolean, still: boolean): void {
+  // the controller's root is the .match element; the arena may still be decorating it (first turn of a resumed rack)
+  const m = root?.classList.contains('match') ? root : root?.querySelector<HTMLElement>('.match');
+  if (!m) return;
+  const mp = mine && on8;
+  m.classList.toggle('rk-mp', mp);
+  m.querySelector('.rk-mp-banner')?.remove();
+  if (!mp) return;
+  m.insertAdjacentHTML('beforeend', `<div class="rk-mp-banner${still ? ' still' : ''}" role="status"><b>Match point</b><small>Call the 8 and win the rack</small></div>`);
+  if (!still) window.setTimeout(() => m.querySelector('.rk-mp-banner')?.remove(), 2600);
+}

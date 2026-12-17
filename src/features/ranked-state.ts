@@ -4,7 +4,7 @@
  * has been seen (shown-state: s.ext['rk-reveal'] = the placing rack's id).
  */
 import type { SaveData } from '../game/save';
-import { RATING } from '../game/rating';
+import { RATING, tierOf } from '../game/rating';
 
 /** ext keys: the placing rack whose reveal was seen, and the last result whose promotion sheet ran */
 export const REVEAL_KEY = 'rk-reveal';
@@ -29,4 +29,9 @@ export function revealPending(s: SaveData): boolean {
  */
 export function ranksHidden(s: SaveData): boolean {
   return !placed(s) || revealPending(s);
+}
+
+/** V23: the arena look for the player's Ranked racks: their rank's colour, or a neutral one while the rank is hidden */
+export function arenaKey(s: SaveData): string {
+  return ranksHidden(s) ? 'hidden' : tierOf(s.ranked.rating).id;
 }

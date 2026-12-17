@@ -24,3 +24,12 @@ export function tableLook(s: SaveData, override?: { trim?: string; felt?: string
     clarity: !!s.settings?.clarity,
   };
 }
+
+/**
+ * V23 Ranked arena cloth: every Ranked rack is played on the same deep graphite-navy tournament cloth (explained in
+ * the Ranked rules), whatever cloth is equipped. The player's trim, rail, balls and cue still apply.
+ */
+export const ARENA_CLOTH = { felt: '#1e2a45', feltDark: '#111a2e' };
+export function arenaLook(look: TableLook): TableLook {
+  return { ...look, felt: ARENA_CLOTH.felt, feltDark: ARENA_CLOTH.feltDark, weave: 'fine' };
+}

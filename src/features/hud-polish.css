@@ -595,3 +595,73 @@
   top: calc(var(--sat) + 58px);
   width: min(calc(100% - 320px), 440px);
 }
+
+/* ---------------------------------------------------------------- V23 power charge
+ * The strip charges as it is pulled: an inner glow in the power colour whose opacity follows --pw (written by the
+ * controller once per 5 % step; opacity only, so the pull never repaints the tube). At full power a light band
+ * shimmers down the tube, and the release recoils the strip while the glow dumps out with the stroke.
+ */
+.match.v5.hp .strip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 12px 2px rgba(var(--pc), 0.95), inset 0 0 0 1px rgba(var(--pc), 0.8);
+  opacity: calc(0.15 + 0.85 * var(--pw, 0));
+  transition: opacity 0.08s linear;
+  pointer-events: none;
+  will-change: opacity;
+}
+.match.v5.hp .strip:not(.act):not(.fire)::before {
+  opacity: 0;
+}
+.match.v5.hp .strip.cancel::before {
+  opacity: 0;
+}
+.match.v5.hp .strip.hot {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 10px 14px rgba(0, 0, 0, 0.55), 0 0 16px 2px rgba(255, 110, 70, 0.5), 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+.match.v5.hp .strip.hot:not(.cancel)::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 0;
+  height: 34%;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 246, 220, 0.55) 50%, rgba(255, 255, 255, 0));
+  animation: hp-shimmer 0.75s linear infinite;
+  pointer-events: none;
+}
+@keyframes hp-shimmer {
+  0% { transform: translateY(-100%); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(300%); opacity: 0; }
+}
+.match.v5.hp .strip.fire {
+  animation: hp-recoil 0.34s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.match.v5.hp .strip.fire::before {
+  animation: hp-dump 0.42s ease-out both;
+}
+@keyframes hp-recoil {
+  0% { transform: translateY(5px) scaleY(0.98); }
+  100% { transform: none; }
+}
+@keyframes hp-dump {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.reduced .match.v5.hp .strip.hot::after,
+.reduced .match.v5.hp .strip.fire,
+.reduced .match.v5.hp .strip.fire::before {
+  animation: none;
+}
+.reduced .match.v5.hp .strip.hot::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .match.v5.hp .strip.hot::after { display: none; }
+  .match.v5.hp .strip.fire,
+  .match.v5.hp .strip.fire::before { animation: none; }
+}

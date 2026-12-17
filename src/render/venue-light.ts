@@ -157,6 +157,86 @@ export function drawVenueLight(g: G, th: VenueTheme, W: number, H: number, rail:
       break;
   }
   g.restore();
+  if (th.arena) drawArena(g, th.arena, W, H, rail, cush, k);
+  g.restore();
+}
+
+/**
+ * V23 Ranked arena markings, baked with the table: a rank-coloured pinstripe on the rail just outside the cushions,
+ * a lit head string, ringed head, centre and foot spots, and a faint crest ring at the centre of the cloth. The
+ * table bake draws its usual faint white head string and spots over these.
+ */
+function drawArena(g: G, c: string, W: number, H: number, rail: number, cush: number, k: number): void {
+  g.save();
+  // the pinstripe: a soft wide glow under a crisp line, on the rail's inner edge, broken at the six pockets
+  const pin = (inset: number, w: number, a: number): void => {
+    const e = inset;
+    const cg = 30; // clear of a corner pocket
+    const mg = 26; // clear of a side pocket
+    g.strokeStyle = rgba(c, a * k);
+    g.lineWidth = w;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (const y of [-e, H + e]) {
+      g.moveTo(cg, y);
+      g.lineTo(W / 2 - mg, y);
+      g.moveTo(W / 2 + mg, y);
+      g.lineTo(W - cg, y);
+    }
+    for (const x of [-e, W + e]) {
+      g.moveTo(x, cg);
+      g.lineTo(x, H - cg);
+    }
+    g.stroke();
+  };
+  pin(cush + 3.2, 4, 0.16);
+  pin(cush + 3.2, 1.1, 0.8);
+  // a second, thinner stripe near the outer lip reads as an inlay band
+  pin(rail - 5.6, 0.8, 0.34);
+  g.beginPath();
+  g.rect(-cush, -cush, W + 2 * cush, H + 2 * cush);
+  g.clip();
+  // head string: a glow and a fine line
+  g.lineCap = 'round';
+  for (const [w, a] of [
+    [5, 0.08],
+    [1.2, 0.34],
+  ] as const) {
+    g.strokeStyle = rgba(c, a * k);
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(W / 4, 8);
+    g.lineTo(W / 4, H - 8);
+    g.stroke();
+  }
+  // the crest ring at the centre: two thin circles and four ticks, very faint under the balls
+  const r = H * 0.2;
+  g.strokeStyle = rgba(c, 0.13 * k);
+  g.lineWidth = 1.4;
+  for (const rr of [r, r * 0.82]) {
+    g.beginPath();
+    g.arc(W / 2, H / 2, rr, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const t = (i * Math.PI) / 2 + Math.PI / 4;
+    g.moveTo(W / 2 + Math.cos(t) * r * 0.82, H / 2 + Math.sin(t) * r * 0.82);
+    g.lineTo(W / 2 + Math.cos(t) * r * 1.12, H / 2 + Math.sin(t) * r * 1.12);
+  }
+  g.stroke();
+  // spots: a coloured ring around the head, centre and foot spots
+  for (const x of [W / 4, W / 2, W * 0.75]) {
+    g.strokeStyle = rgba(c, 0.55 * k);
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(x, H / 2, 5.2, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = rgba(c, 0.14 * k);
+    g.beginPath();
+    g.arc(x, H / 2, 8.5, 0, Math.PI * 2);
+    g.fill();
+  }
   g.restore();
 }
 

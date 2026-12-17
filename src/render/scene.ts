@@ -9,6 +9,7 @@ import { venueTheme } from './venue-theme';
 import { drawVenueHalo } from './venue-light';
 import { cueSvgString, cueTier, cueBuildOf, type CueTier, type CueBuild } from './cuemodel';
 import { ITEMS } from '../game/data';
+import { FxLayer, heatColor, C_GOLD, C_WARM, C_WHITE, C_EMBER } from './fx-v23';
 
 const { R, W, H } = PHY;
 /** ball-ball contact flash: about two frames */
@@ -180,6 +181,15 @@ export class Scene {
   private floats: Float[] = [];
   private confetti: Confetti[] = [];
   private shake = 0;
+  /** V23 effects layer: sparks, rings, dust, pocket pops and the win bloom (fixed pools, finite lives) */
+  fx = new FxLayer();
+  /** V23: balls potted since the last stroke, and the shooter's run going into it (escalates the pocket pops) */
+  private shotPots = 0;
+  private heat = 0;
+  /** contact-ring cooldown (s) */
+  private ringCool = 0;
+  /** where the 8 last dropped (table units), for the winning bloom */
+  private pot8: { x: number; y: number } | null = null;
   /** last visible cue, kept for the follow-through after contact */
   private lastCue: { ang: number; pull: number; drop: number; look: CueLook; alpha: number; x: number; y: number } | null = null;
   private follow: { ang: number; look: CueLook; x: number; y: number; t: number; alpha: number; pow: number } | null = null;
@@ -413,9 +423,28 @@ export class Scene {
    * Ball-ball contact at (x, y) (the touch point, table units) with impact speed s: a two-frame additive
    * flash exactly at the contact, only for firm hits. Fixed pool, no allocation; none in reduced motion.
    */
-  addSpark(x: number, y: number, s: number): void {
+  addSpark(x: number, y: number, s: number, nx = 0, ny = 0): void {
     const k = Math.min(1, s / 1500);
-    if (k < 0.4 || this.rm) return;
+    if (this.rm) return;
+    // V23: firm contacts throw a few sparks sideways off the contact (along the tangent) and a quick ring
+    if (s > 420) {
+      const kk = Math.min(1, (s - 420) / 1400);
+      const fx = this.fx;
+      // one ring per ~60 ms at most, so a break reads as a few clean pulses rather than a cluster of bubbles
+      if (kk > 0.3 && this.ringCool <= 0) {
+        fx.ring(x, y, R * 0.6, R * (1.4 + 1.2 * kk), 0.16 + 0.08 * kk, kk > 0.7 ? C_WHITE : C_WARM, 1 + 1.2 * kk);
+        this.ringCool = 0.06;
+      }
+      const n = Math.round(1 + 4 * kk);
+      const nl = Math.hypot(nx, ny);
+      if (nl > 0) {
+        const tx = -ny / nl;
+        const ty = nx / nl;
+        fx.sparks(x, y, tx, ty, n >> 1 || 1, 0.5, 240 + 460 * kk, kk > 0.6 ? C_GOLD : C_WARM, 0.1 + 0.08 * kk, 1.1 + 0.7 * kk);
+        fx.sparks(x, y, -tx, -ty, (n + 1) >> 1, 0.5, 240 + 460 * kk, kk > 0.6 ? C_GOLD : C_WARM, 0.1 + 0.08 * kk, 1.1 + 0.7 * kk);
+      } else fx.sparks(x, y, 1, 0, n, Math.PI, 240 + 460 * kk, C_WARM, 0.14, 1.3);
+    }
+    if (k < 0.4) return;
     const a = this.hits;
     let slot = 0;
     let age = -1;
@@ -439,6 +468,7 @@ export class Scene {
   }
   addPocket(n: number, x: number, y: number, p: number): void {
     this.rings.push({ p, t: 0, gold: n === 8 });
+    if (n !== 0) this.pocketPop(n, p);
     // reduced motion: the ball simply leaves the table, with a still glow on the pocket
     if (!this.rm) this.drops.push({ n, x, y, p, t: 0 });
   }
@@ -497,6 +527,9 @@ export class Scene {
     this.rings = [];
     this.drops = [];
     this.floats = [];
+    this.fx.clear();
+    this.shotPots = 0;
+    this.pot8 = null;
     this.resetCue();
     this.lastSig = NaN;
   }
@@ -523,6 +556,46 @@ export class Scene {
    */
   cueStrike(pow: number, _ai = false): void {
     this.strikePow = Math.max(0, Math.min(1, pow));
+    this.shotPots = 0;
+  }
+  /** V23: the shooter's scoring run going into this stroke (0 for the rival): later pots in a hot run pop brighter */
+  setHeat(run: number): void {
+    this.heat = Math.max(0, run | 0);
+  }
+
+  /**
+   * V23 pocket pop: a glow ring opens out of the pocket, coloured by how many balls this shot has dropped and how hot
+   * the run is; the 8, a third pot or a long run also sprays sparks back over the cloth.
+   */
+  private pocketPop(n: number, p: number): void {
+    const P = POCKETS[p];
+    if (n === 8) this.pot8 = { x: P.x, y: P.y };
+    if (this.rm) return;
+    const i = this.shotPots++;
+    const lvl = Math.min(4, i + (this.heat >= 5 ? 2 : this.heat >= 2 ? 1 : 0));
+    const col = n === 8 ? C_GOLD : heatColor(lvl);
+    const rad = P.corner ? 22 : 20;
+    const big = n === 8 || lvl >= 2;
+    this.fx.glow(P.x, P.y, rad * (n === 8 ? 5 : big ? 4 : 3), n === 8 ? 0.6 : 0.4);
+    this.fx.ring(P.x, P.y, rad * 0.7, rad * (big ? 2.6 : 1.9), big ? 0.55 : 0.42, col, big ? 3.2 : 2.2);
+    if (big) this.fx.ring(P.x, P.y, rad * 0.5, rad * 1.5, 0.3, C_WHITE, 1.6);
+    const dx = W / 2 - P.x;
+    const dy = H / 2 - P.y;
+    if (n === 8) this.fx.sparks(P.x, P.y, dx, dy, 12, 0.9, 520, C_GOLD, 0.42, 2.2);
+    else if (big) this.fx.sparks(P.x, P.y, dx, dy, 4 + 2 * lvl, 0.75, 380 + 40 * lvl, col, 0.32, 1.8);
+  }
+
+  /**
+   * V23 winning ball: a warm bloom where the 8 dropped (the table centre when the rack ended another way) and a light
+   * at the screen edges. Nothing in reduced motion (the banner and the confetti rule there already).
+   */
+  winFlash(): void {
+    if (this.rm) return;
+    const p = this.pot8 ?? { x: W / 2, y: H / 2 };
+    this.fx.bloom(p.x, p.y, this.pot8 ? 1 : 0.6, 1.1);
+    this.fx.vignette(0.9, C_GOLD, 1.0);
+    if (this.pot8) this.fx.ring(p.x, p.y, 10, 120, 0.8, C_GOLD, 4);
+    this.lastSig = NaN;
   }
 
   /**
@@ -556,6 +629,8 @@ export class Scene {
     c[o + 3] = 0;
     c[o + 4] = k;
     this.cushLive = true;
+    // V23: a firm hit knocks a little chalk and lint off the cushion nose
+    if (k > 0.2) this.fx.dust(c[o + 1], c[o + 2], w === 2 ? 1 : w === 3 ? -1 : 0, w === 0 ? 1 : w === 1 ? -1 : 0, k);
   }
 
   /** anything of the cue strike or cushion FX still animating */
@@ -587,6 +662,8 @@ export class Scene {
       this.confetti = this.confetti.filter((c) => c.t < 2.6 && c.y < this.cssH + 40);
     }
     if (this.follow) this.follow.t += dt;
+    this.fx.update(dt);
+    if (this.ringCool > 0) this.ringCool -= dt;
     this.updateCueFx(dt);
     if (this.follow && this.follow.t > Scene.followDur(this.follow.pow)) this.follow = null;
     if (this.rings.length && this.rings[0].t >= RING_T) this.rings = this.rings.filter((r) => r.t < RING_T);
@@ -601,7 +678,7 @@ export class Scene {
    * idle frame is mostly the compositor uploading the full-screen canvas, not the drawing itself.
    */
   private frameSig(st: DrawState): number {
-    if (this.cueFxBusy()) return NaN;
+    if (this.cueFxBusy() || this.fx.busy) return NaN;
     if (this.hitLive || this.rings.length || this.drops.length || this.floats.length || this.confetti.length || this.follow || this.shake > 0 || this.cueAnim.easing) return NaN;
     this.drawSt = st;
     if (this.painter.pending(this.onTable)) return NaN;
@@ -709,6 +786,8 @@ export class Scene {
     this.lastSig = sig;
     this.stats.drawn++;
     this.rm = st.reducedMotion;
+    this.fx.rm = this.rm;
+    this.fx.lite = this.lite;
     const ctx = this.ctx;
     const dpr = this.dpr;
     const v = this.view;
@@ -826,6 +905,7 @@ export class Scene {
     }
 
     this.drawCushionHits();
+    this.fx.drawUnder(ctx);
 
     // balls, shadows, occlusion, pocket drops (screen space so the light stays fixed)
     this.drawBalls(st, ox, oy);
@@ -915,6 +995,15 @@ export class Scene {
     // effects
     // ball-ball contact flashes
     this.drawHits(ox, oy);
+    T(ctx);
+    this.fx.drawOver(ctx, 1 / v.s);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (this.fx.screenBusy) {
+      const fx = this.fx;
+      const bx = (v.a * fx.bloomX + v.c * fx.bloomY + v.e + ox) * dpr;
+      const by = (v.b * fx.bloomX + v.d * fx.bloomY + v.f + oy) * dpr;
+      fx.drawScreen(ctx, this.canvas.width, this.canvas.height, bx, by, R * v.s * dpr);
+    }
     // floats: upright text in screen space
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.textAlign = 'center';
@@ -1194,7 +1283,7 @@ export class Scene {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const X = (v.a * x + v.c * y + v.e + ox) * dpr;
       const Y = (v.b * x + v.d * y + v.f + oy) * dpr;
-      const sz = S * (1 - 0.15 * e);
+      const sz = S * (1 - 0.3 * e);
       ctx.globalAlpha = k > 0.85 ? Math.max(0, 1 - (k - 0.85) / 0.15) : 1;
       ctx.drawImage(this.painter.sprite(d.n), X - sz / 2, Y - sz / 2, sz, sz);
       // depth: the ball darkens as it sinks below the cloth
@@ -1517,6 +1606,13 @@ export class Scene {
         c[o + 5] = 0.9 + Math.random() * 1.3;
       }
       this.chalkLive = true;
+    }
+    // V23: a shock ring opens from the tip; a firm stroke also throws hot sparks forward and gives the table a
+    // short shake scaled by power (the fx layer and the shake both stay off in reduced motion)
+    if (pow > 0.3) this.fx.ring(cx, cy, R * 0.35, R * (1.2 + 1.6 * pow), 0.18 + 0.1 * pow, pow > 0.8 ? C_WHITE : C_WARM, 1.2 + 1.6 * pow);
+    if (pow > 0.7) {
+      this.fx.sparks(cx, cy, dx, dy, Math.round(3 + 6 * (pow - 0.7) / 0.3), 1.1, 300 + 420 * pow, C_EMBER, 0.2, 1.5);
+      if (!this.rm) this.addShake(0.12 + 0.5 * ((pow - 0.7) / 0.3));
     }
     if (pow > 0.55) {
       // a hard stroke punches the camera a touch along the shot

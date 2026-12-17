@@ -1,86 +1,137 @@
 /**
- * Ranked emblems: procedural layered SVG, no image files. Five rank crests (Chalk, Hustler, Shark,
- * Phantom, Legend) and a mystery crest ('?') for hidden placement.
+ * V23 ranked emblems: procedural metallic SVG crests, no image files.
  *
- * Layers, back to front: per-rank extras behind the body (rails, fins, halo), the metallic body, an
- * inset bevel, the dark plate with a per-rank texture, the pool motif, a gloss, a glint band (static
- * until `shine` is set; it then moves by transform and opacity only) and, when `pips` is given, a
- * division cartouche with three gems. Gradient ids are letters only and unique per call, so many
- * emblems can share a page (and no id can read as a rating in a text-based leak check).
+ * Five rank crests (Chalk, Hustler, Shark, Phantom, Legend) and a mystery crest ('?'), each with its own
+ * silhouette so they read apart at 24 px: an octagon (Chalk), a hexagon on crossed cues (Hustler), a finned
+ * heater shield (Shark), a winged diamond (Phantom) and a sunburst medallion with a crown (Legend).
+ *
+ * Layers, back to front: per-rank pieces behind the body, a metal rim (four-stop metallic gradient), an inner
+ * bevel, the enamel plate, the motif, a faceted gem core, a rim light, a gloss, the glint band (moves by
+ * transform and opacity only while `shine` is set; its clip is the one per-emblem id) and, when `pips` is given, three division gems under the crest.
+ *
+ * Gradients and clip paths are shared: one hidden defs sprite is added to the document on first use, and every
+ * emblem points at it (ids are letters and dashes only, so no id can read as a rating in a text-based leak check).
+ * Each emblem still carries its own tiny fallback fills, so it reads if the sprite is missing (tests, a detached
+ * copy).
  */
 import { rankById, RANKS, type Rank } from '../game/rating';
 import { esc } from '../ui/screens';
 
-let uid = 0;
-
 /** blend two #rrggbb colours (t = share of b) */
-function mix(a: string, b: string, t: number): string {
+export function mix(a: string, b: string, t: number): string {
   const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const x = p(a);
   const y = p(b);
   return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 
+type Key = 'chalk' | 'hustler' | 'shark' | 'phantom' | 'legend' | 'mystery';
+
+/** metal (highlight, light, mid, deep) and gem colour per crest */
+const METAL: Record<Key, [string, string, string, string, string]> = {
+  chalk: ['#f6f9ff', '#cdd9f5', '#8b9fd4', '#323d68', '#a9bdff'],
+  hustler: ['#fff3d2', '#ffc46b', '#c97a22', '#55300e', '#ffb347'],
+  shark: ['#ecfffc', '#8ff3e6', '#26ad9e', '#0b4442', '#49e4d2'],
+  phantom: ['#f7f0ff', '#cfb4ff', '#8456dc', '#2a1758', '#c39bff'],
+  legend: ['#fff7d8', '#ffd36b', '#d98d22', '#5e330c', '#ff7eb6'],
+  mystery: ['#ebe3ff', '#b3a3d9', '#76669f', '#2b2244', '#b3a3d9'],
+};
+
 /** outer silhouettes in a 64x64 box */
-const SHAPE: Record<string, string> = {
-  chalk: 'M17 5h30a12 12 0 0 1 12 12v30a12 12 0 0 1-12 12H17A12 12 0 0 1 5 47V17A12 12 0 0 1 17 5Z',
+const SHAPE: Record<Key, string> = {
+  chalk: 'M21 4h22l17 17v22L43 60H21L4 43V21Z',
   hustler: 'M32 3 57 17.5v29L32 61 7 46.5v-29Z',
-  shark: 'M9 7h46v27c0 13-10 21-23 27C19 55 9 47 9 34Z',
-  phantom: 'M32 2 61 32 32 62 3 32Z',
-  legend: 'M32 1l5 6.6 8-2.2 2.8 7.8 8.2 1.5-.7 8.2 6.7 5-4.3 7 4.3 7-6.7 5 .7 8.2-8.2 1.5-2.8 7.8-8-2.2L32 63l-5-6.6-8 2.2-2.8-7.8-8.2-1.5.7-8.2-6.7-5 4.3-7-4.3-7 6.7-5-.7-8.2 8.2-1.5L19 8.8l8 2.2Z',
+  shark: 'M9 7h46v26c0 14-10 22-23 28C19 55 9 47 9 33Z',
+  phantom: 'M32 2 59 32 32 62 5 32Z',
+  legend: 'M32 2l4.6 6.8 8-2.6 1.9 8.2 8.3 1-1 8.4 7 4.6-4.3 7.1 4.3 7.1-7 4.6 1 8.4-8.3 1-1.9 8.2-8-2.6L32 62l-4.6-6.8-8 2.6-1.9-8.2-8.3-1 1-8.4-7-4.6 4.3-7.1-4.3-7.1 7-4.6-1-8.4 8.3-1 1.9-8.2 8 2.6Z',
   mystery: 'M32 3 57 17.5v29L32 61 7 46.5v-29Z',
 };
 
-/** shapes that sit behind the body: rails, fins, a halo (c = colour, a = accent) */
-function extras(id: string, c: string, a: string): string {
-  switch (id) {
+/** pieces behind the body, drawn in the rank metal (m = metal fill, d = deep edge, a = gem colour) */
+function back(k: Key, m: string, d: string, a: string): string {
+  switch (k) {
+    case 'hustler':
+      // two cues crossing behind the hexagon, tips out
+      return `<path d="M3 59 61 5M61 59 3 5" stroke="${d}" stroke-width="5.4" stroke-linecap="round"/><path d="M3 59 61 5M61 59 3 5" stroke="${m}" stroke-width="3.4" stroke-linecap="round"/><path d="M58.4 7.4 61 5M5.6 7.4 3 5" stroke="#f4ead8" stroke-width="3.4" stroke-linecap="round"/>`;
+    case 'shark':
+      return `<path d="M10 15 .8 31.5 10 35Z" fill="${m}" stroke="${d}" stroke-width=".9"/><path d="M54 15l9.2 16.5L54 35Z" fill="${m}" stroke="${d}" stroke-width=".9"/>`;
+    case 'phantom':
+      // swept wings and a faint orbit
+      return `<path d="M16 24C9 21 4 15 1.5 8 9 11 15 14 21 20ZM48 24c7-3 12-9 14.5-16C55 11 49 14 43 20Z" fill="${m}" stroke="${d}" stroke-width=".8"/><path d="M14 30C8 29 3.6 26 1 22c5 .6 10 2.2 15 4.8ZM50 30c6-1 10.4-4 13-8-5 .6-10 2.2-15 4.8Z" fill="${m}" opacity=".8"/>`;
     case 'chalk':
       return '';
-    case 'hustler':
-      return `<rect x="0.8" y="21" width="5" height="22" rx="2.5" fill="${c}"/><rect x="58.2" y="21" width="5" height="22" rx="2.5" fill="${c}"/><path d="M3.3 28l1.6 1.8-1.6 1.8-1.6-1.8ZM60.7 28l1.6 1.8-1.6 1.8-1.6-1.8Z" fill="${a}"/><path d="M3.3 34.4l1.6 1.8-1.6 1.8-1.6-1.8ZM60.7 34.4l1.6 1.8-1.6 1.8-1.6-1.8Z" fill="${a}" opacity=".6"/>`;
-    case 'shark':
-      return `<path d="M10.5 17 1.2 31.5l9.3 2.5Z" fill="${c}"/><path d="M53.5 17l9.3 14.5-9.3 2.5Z" fill="${c}"/><path d="M10.5 17 1.2 31.5l5-.6 4.3-9Z" fill="${a}" opacity=".5"/><path d="M53.5 17l9.3 14.5-5-.6-4.3-9Z" fill="${a}" opacity=".5"/>`;
-    case 'phantom':
-      return `<circle cx="32" cy="32" r="31" fill="none" stroke="${a}" stroke-width=".9" stroke-dasharray="1.6 3.4" opacity=".7"/><path d="M50 9.5l4.5-2-1.5 4.8ZM14 9.5 9.5 7.5l1.5 4.8ZM50 54.5l4.5 2-1.5-4.8ZM14 54.5l-4.5 2 1.5-4.8Z" fill="${c}" opacity=".85"/>`;
+    case 'legend':
+      return `<circle cx="32" cy="32" r="31.5" fill="none" stroke="${a}" stroke-width=".7" stroke-dasharray="1.2 2.4" opacity=".7"/>`;
     default:
       return '';
   }
 }
 
-/** a subtle texture on the plate, clipped to it */
-function texture(id: string, a: string): string {
-  switch (id) {
+/** a faceted gem centred on (x, y), radius r, filled from the shared gem gradient */
+function gem(x: number, y: number, r: number, g: string, fb: string): string {
+  const pt = (n: number, rr: number, off = 0) =>
+    Array.from({ length: n }, (_, i) => {
+      const t = ((i + off) / n) * Math.PI * 2 - Math.PI / 2;
+      return `${(x + Math.cos(t) * rr).toFixed(1)} ${(y + Math.sin(t) * rr).toFixed(1)}`;
+    });
+  const o = pt(8, r, 0.5);
+  const t = pt(8, r * 0.52, 0.5);
+  const facets = o.map((p, i) => `M${p}L${t[i]}`).join('');
+  return `<path d="M${o.join('L')}Z" fill="${fb}" style="fill:url(#${g}-g)" stroke="#120a20" stroke-width=".7"/><path d="${facets}" stroke="#fff" stroke-width=".35" opacity=".45"/><path d="M${t.join('L')}Z" fill="#fff" opacity=".22"/><path d="M${(x - r * 0.34).toFixed(1)} ${(y - r * 0.62).toFixed(1)}l${(r * 0.12).toFixed(2)} ${(r * 0.28).toFixed(2)} ${(r * 0.28).toFixed(2)} ${(r * 0.12).toFixed(2)}-${(r * 0.28).toFixed(2)} ${(r * 0.12).toFixed(2)}-${(r * 0.12).toFixed(2)} ${(r * 0.28).toFixed(2)}-${(r * 0.12).toFixed(2)}-${(r * 0.28).toFixed(2)}-${(r * 0.28).toFixed(2)}-${(r * 0.12).toFixed(2)} ${(r * 0.28).toFixed(2)}-${(r * 0.12).toFixed(2)}Z" fill="#fff"/>`;
+}
+
+/** the motif on the plate (m = metal fill, l = light metal, d = deep, a = gem colour) */
+function motif(k: Key, g: string, m: string, l: string, d: string, a: string): string {
+  switch (k) {
     case 'chalk':
-      return `<g fill="${a}" opacity=".3"><circle cx="13" cy="19" r="1.1"/><circle cx="50.5" cy="14" r=".9"/><circle cx="51" cy="49" r="1.2"/><circle cx="16" cy="46" r=".8"/><circle cx="24" cy="12" r=".7"/><circle cx="43" cy="53" r=".7"/></g>`;
+      // a chalk cube, gem set in its top face
+      return `<path d="M32 15 46 22.6 32 30.2 18 22.6Z" fill="${l}"/><path d="M18 22.6 32 30.2V47L18 39.4Z" fill="${m}"/><path d="M46 22.6 32 30.2V47l14-7.6Z" fill="${d}"/><path d="M18 22.6 32 30.2 46 22.6M32 30.2V47" stroke="#fff" stroke-width=".6" opacity=".4" fill="none"/>${gem(32, 22.6, 4.4, g, a)}<g fill="${l}" stroke="${d}" stroke-width=".5"><circle cx="22.5" cy="8.3" r="1.3"/><circle cx="41.5" cy="8.3" r="1.3"/><circle cx="22.5" cy="55.7" r="1.3"/><circle cx="41.5" cy="55.7" r="1.3"/></g>`;
     case 'hustler':
-      return `<path d="M32 14v36M14 32h36" stroke="${a}" stroke-width=".7" opacity=".22"/><circle cx="32" cy="32" r="19" fill="none" stroke="${a}" stroke-width=".7" opacity=".22"/>`;
+      // a coin rim with the amber gem in the middle and a cue-tip chevron above
+      return `<circle cx="32" cy="32" r="14.5" fill="none" stroke="${m}" stroke-width="3"/><circle cx="32" cy="32" r="14.5" fill="none" stroke="${l}" stroke-width=".8" opacity=".8"/><path d="M24 18.5 32 13l8 5.5" fill="none" stroke="${l}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M22.5 46 32 51l9.5-5" fill="none" stroke="${m}" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>${gem(32, 32, 9.2, g, a)}`;
     case 'shark':
-      return `<path d="M13 40q4.6-3 9.2 0t9.2 0 9.2 0 9.2 0" fill="none" stroke="${a}" stroke-width=".8" opacity=".25"/><path d="M13 45q4.6-3 9.2 0t9.2 0 9.2 0 9.2 0" fill="none" stroke="${a}" stroke-width=".8" opacity=".18"/>`;
+      // a dorsal fin cutting the waterline
+      return `<path d="M18.5 42.5C26 39.5 30 29 32.5 13.5 38.5 25 43.5 34.5 47 42.5Z" fill="${m}"/><path d="M32.5 13.5C30 29 26 39.5 18.5 42.5c6.6-1.8 10.6-6 13.3-12.5Z" fill="${l}" opacity=".75"/><path d="M13 45.5q4.75-3.4 9.5 0t9.5 0 9.5 0 9.5 0" stroke="${l}" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M16 50.6q4-2.8 8 0t8 0 8 0 8 0" stroke="${a}" stroke-width="1.4" stroke-linecap="round" fill="none" opacity=".7"/>${gem(34.5, 32, 4.2, g, a)}`;
     case 'phantom':
-      return `<g fill="${a}" opacity=".5"><path d="M20 20l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7ZM45 25l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6ZM42 44l.5 1.2 1.2.5-1.2.5-.5 1.2-.5-1.2-1.2-.5 1.2-.5Z"/></g>`;
+      // an eye of light: a marquise gem between two crescent lids
+      return `<path d="M14.5 32C19 23 25 19.5 32 19.5S45 23 49.5 32C45 41 39 44.5 32 44.5S19 41 14.5 32Z" fill="#0b0618" stroke="${m}" stroke-width="2"/><path d="M14.5 32C19 23 25 19.5 32 19.5S45 23 49.5 32" fill="none" stroke="${l}" stroke-width=".8"/>${gem(32, 32, 8.4, g, a)}<path d="M32 12v4M32 48v4M20 15.5l2 3.4M44 15.5l-2 3.4" stroke="${l}" stroke-width="1.4" stroke-linecap="round" opacity=".75"/>`;
     case 'legend':
-      return '';
+      // a crown over the brilliant, laurel sprigs either side
+      return `<path d="M32 32 22 9h20ZM32 32l23 2-6 13ZM32 32 9 34l6 13Z" fill="${a}" opacity=".12"/><path d="M17.5 38 15.5 20.5l9 7.8L32 15.5l7.5 12.8 9-7.8-2 17.5Z" fill="${m}" stroke="${d}" stroke-width=".8" stroke-linejoin="round"/><path d="M17.5 38 15.5 20.5l9 7.8L32 15.5V38Z" fill="${l}" opacity=".55"/><rect x="17.5" y="39.5" width="29" height="4.6" rx="1.4" fill="${m}" stroke="${d}" stroke-width=".7"/><circle cx="15.5" cy="20" r="2" fill="${l}"/><circle cx="48.5" cy="20" r="2" fill="${l}"/><circle cx="32" cy="14.5" r="2.2" fill="${l}"/><path d="M13 47c-2-5-2.2-10 0-15M51 47c2-5 2.2-10 0-15" stroke="${l}" stroke-width="1.1" fill="none" stroke-linecap="round"/><path d="M12.6 43q-3-1-3.4-4.4 3 .6 3.4 4.4ZM12.2 37.4q-2.6-1.8-2.2-5 2.6 1.4 2.2 5ZM51.4 43q3-1 3.4-4.4-3 .6-3.4 4.4ZM51.8 37.4q2.6-1.8 2.2-5-2.6 1.4-2.2 5Z" fill="${m}"/>${gem(32, 31, 5.6, g, a)}`;
     default:
-      return '';
+      return `<path d="M25.2 24.5C25.2 17.2 39 17.2 39 25.5c0 5-6.4 6.2-6.4 11.6" stroke="${l}" stroke-width="4.6" stroke-linecap="round" fill="none"/><circle cx="32.6" cy="45.6" r="2.9" fill="${l}"/>`;
   }
 }
 
-/** the motif on the plate, drawn in rank colours (c = colour, a = accent, d = deep) */
-function motif(id: string, c: string, a: string, d: string, g: string): string {
-  switch (id) {
-    case 'chalk':
-      return `<path d="M32 14.5 46.5 22.2 32 30 17.5 22.2Z" fill="${a}"/><path d="M17.5 22.2 32 30v18.5L17.5 40.7Z" fill="${c}"/><path d="M46.5 22.2 32 30v18.5l14.5-7.8Z" fill="${d}"/><ellipse cx="32" cy="22.3" rx="4.4" ry="2.2" fill="${d}" opacity=".55"/><path d="M17.5 22.2 32 30M32 30l14.5-7.8" stroke="#fff" stroke-width=".6" opacity=".35"/><path d="M22 36l5 2.6M22 40l5 2.6" stroke="${a}" stroke-width=".9" stroke-linecap="round" opacity=".5"/>`;
-    case 'hustler':
-      return `<path d="M15 49 49 15M49 49 15 15" stroke="${d}" stroke-width="4.6" stroke-linecap="round"/><path d="M15 49 49 15M49 49 15 15" stroke="${c}" stroke-width="3.2" stroke-linecap="round"/><path d="M15 49 49 15M49 49 15 15" stroke="${a}" stroke-width=".9" stroke-linecap="round" opacity=".75"/><circle cx="32" cy="32" r="13" fill="#0f0a1c" stroke="${a}" stroke-width="1.6"/><circle cx="32" cy="32" r="13" fill="url(#${g}s)"/><circle cx="32" cy="32" r="6.6" fill="#fff6e6"/><circle cx="32" cy="29.4" r="2" fill="none" stroke="#0f0a1c" stroke-width="1.5"/><circle cx="32" cy="34.7" r="2.6" fill="none" stroke="#0f0a1c" stroke-width="1.5"/><path d="M26 25.5a8.5 8.5 0 0 1 5-3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>`;
-    case 'shark':
-      return `<path d="M19.5 45C27 42 31 31 33.5 14 39.5 26 44.5 36 48.5 45Z" fill="${c}"/><path d="M33.5 14C31 31 27 42 19.5 45c6.5-2 10.5-6 13-12.5Z" fill="${a}" opacity=".5"/><path d="M33.5 14c1.4 7 4 13 7 18.5" stroke="${a}" stroke-width=".8" fill="none" opacity=".6"/><path d="M13.5 47.5q4.8-3.6 9.6 0t9.6 0 9.6 0 9.6 0" stroke="${a}" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M16 52.6q4-2.8 8 0t8 0 8 0 8 0" stroke="${c}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity=".6"/>`;
-    case 'phantom':
-      return `<ellipse cx="32" cy="32" rx="21" ry="8.5" transform="rotate(-24 32 32)" stroke="${c}" stroke-width="1.6" fill="none" opacity=".75"/><path d="M19.5 37C19.5 25 25 18.5 32 18.5S44.5 25 44.5 37v11l-4.2-3.8-4.1 3.8-4.2-3.8-4.1 3.8-4.2-3.8Z" fill="#f3ecff"/><path d="M19.5 37C19.5 25 25 18.5 32 18.5c-4.5 4-6 11-5.6 19.5l.6 8-3.2-2.8-4.3 3.8Z" fill="${a}" opacity=".5"/><ellipse cx="27.3" cy="31" rx="2.6" ry="3.6" fill="#1a1030"/><ellipse cx="36.7" cy="31" rx="2.6" ry="3.6" fill="#1a1030"/><circle cx="27.9" cy="30" r=".9" fill="${a}"/><circle cx="37.3" cy="30" r=".9" fill="${a}"/><path d="M29.2 38.2q2.8 2 5.6 0" stroke="#1a1030" stroke-width="1.5" stroke-linecap="round" fill="none"/>`;
-    case 'legend':
-      return `<g id="${g}w"><path d="M16 46C11 40 9.4 31 12.4 22.4" fill="none" stroke="${c}" stroke-width="1.2" stroke-linecap="round"/><path d="M15.4 43.2q-4-1.4-4.6-5.6 3.8.2 4.6 5.6ZM12.6 36.4q-3.6-2-3.4-6.2 3.4 1.2 3.4 6.2ZM12.2 29.2q-2.4-3-1-6.8 2.8 2.4 1 6.8ZM14.4 22.6q-.4-3.6 2.4-6 .8 3.6-2.4 6Z" fill="${a}" opacity=".85"/></g><use href="#${g}w" transform="translate(64 0) scale(-1 1)"/><path d="M17 41 15 22.5l9.5 7.8L32 16.5l7.5 13.8 9.5-7.8L47 41Z" fill="${a}"/><path d="M17 41 15 22.5l9.5 7.8L32 16.5V41Z" fill="${c}" opacity=".5"/><rect x="17" y="43.2" width="30" height="5.2" rx="1.6" fill="${c}"/><circle cx="32" cy="33.5" r="2.8" fill="${d}"/><circle cx="23.6" cy="36" r="1.9" fill="${d}"/><circle cx="40.4" cy="36" r="1.9" fill="${d}"/><circle cx="15" cy="21.5" r="2.2" fill="${a}"/><circle cx="49" cy="21.5" r="2.2" fill="${a}"/><circle cx="32" cy="15" r="2.4" fill="${a}"/>`;
-    default:
-      return `<path d="M25.2 24.5C25.2 17.2 39 17.2 39 25.5c0 5-6.4 6.2-6.4 11.6" stroke="${a}" stroke-width="4.6" stroke-linecap="round" fill="none"/><circle cx="32.6" cy="45.6" r="2.9" fill="${a}"/>`;
-  }
+/** the shared defs: per-crest metal, bevel, enamel and gem gradients and a clip path; shared gloss, rim and band */
+export function emblemDefs(): string {
+  const keys = Object.keys(METAL) as Key[];
+  const per = keys
+    .map((k) => {
+      const [h, l, m, d, a] = METAL[k];
+      const g = `rkg-${k}`;
+      return `<linearGradient id="${g}-m" x1=".1" y1="0" x2=".75" y2="1"><stop offset="0" stop-color="${h}"/><stop offset=".22" stop-color="${l}"/><stop offset=".5" stop-color="${m}"/><stop offset=".78" stop-color="${d}"/><stop offset="1" stop-color="${m}"/></linearGradient>
+<linearGradient id="${g}-v" x1="0" y1="1" x2=".4" y2="0"><stop offset="0" stop-color="${l}"/><stop offset=".5" stop-color="${m}"/><stop offset="1" stop-color="${d}"/></linearGradient>
+<radialGradient id="${g}-p" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="${mix(a, '#120a22', 0.62)}"/><stop offset=".7" stop-color="${mix(a, '#0a0614', 0.86)}"/><stop offset="1" stop-color="#06030c"/></radialGradient>
+<radialGradient id="${g}-g" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".25" stop-color="${mix(a, '#ffffff', 0.35)}"/><stop offset=".65" stop-color="${a}"/><stop offset="1" stop-color="${mix(a, '#05020a', 0.6)}"/></radialGradient>`;
+    })
+    .join('');
+  return `<svg class="rk-defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><defs>${per}
+<linearGradient id="rkg-gloss" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".36" stop-color="#fff" stop-opacity=".08"/><stop offset=".37" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="rkg-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" stop-color="#fff" stop-opacity=".15"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient>
+<linearGradient id="rkg-band" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs></svg>`;
+}
+
+let defsOn = false;
+let uid = 0;
+/** add the defs sprite to the page once (no-op outside a browser) */
+function ensureDefs(): void {
+  if (defsOn || typeof document === 'undefined' || !document.body) return;
+  defsOn = !!document.querySelector('svg.rk-defs');
+  if (defsOn) return;
+  document.body.insertAdjacentHTML('afterbegin', emblemDefs());
+  defsOn = true;
 }
 
 export interface EmblemOpts {
@@ -90,8 +141,18 @@ export interface EmblemOpts {
   label?: string;
   /** let the glint band sweep across (use on the player's current rank only) */
   shine?: boolean;
-  /** division cartouche: how many of the three gems are lit (omit for none) */
+  /** division gems under the crest: how many of the three are lit (omit for none) */
   pips?: number;
+}
+
+/** the three division gems under a crest: III, II, I lit from the left */
+function divGems(n: number, g: string, m: string, a: string): string {
+  const one = (i: number) => {
+    const x = 23 + i * 9;
+    const on = i < n;
+    return `<path d="M${x} 56.4l3.4 3.4-3.4 3.4-3.4-3.4Z" fill="${on ? a : '#1a1228'}"${on ? ` style="fill:url(#${g}-g)"` : ''} stroke="${on ? '#fff' : m}" stroke-width="${on ? 0.6 : 0.8}"${on ? '' : ' stroke-opacity=".7"'}/>`;
+  };
+  return `<g class="rk-divg"><rect x="16.5" y="54.2" width="31" height="10" rx="5" fill="#0d0818" stroke="${m}" stroke-width="1"/>${[0, 1, 2].map(one).join('')}</g>`;
 }
 
 /**
@@ -99,46 +160,30 @@ export interface EmblemOpts {
  * unless a label is given.
  */
 export function rankEmblem(id: string, size = 64, opts: EmblemOpts = {}): string {
+  ensureDefs();
   const mystery = id === '?' || id === 'mystery';
   const r: Rank | null = mystery ? null : rankById(id);
-  const key = r ? r.id : 'mystery';
-  const col = r ? r.color : '#9d8cc4';
-  const acc = r ? r.accent : '#e6dcff';
-  const deep = mix(col, '#0d0818', 0.62);
-  const lite = mix(col, '#ffffff', 0.45);
-  const n = ++uid;
-  // letters only: a bare counter such as "rk937p" would read as a rating in text-based leak checks
-  const g = `rk${String(n).replace(/\d/g, (d) => 'abcdefghij'[+d])}`;
-  const shape = SHAPE[key];
-  const plateTint = mix(col, '#140c26', 0.84);
+  const k: Key = r ? r.id : 'mystery';
+  const [, l, m, d, a] = METAL[k];
+  const g = `rkg-${k}`;
+  const shape = SHAPE[k];
+  // the glint's clip is per emblem (letters only: a bare counter could read as a rating in leak checks)
+  const cid = `rkc${String(++uid).replace(/\d/g, (x) => 'abcdefghij'[+x])}`;
   const label = opts.label ?? (r ? `${r.name} rank emblem` : 'Rank hidden');
   const a11y = label === '' ? 'aria-hidden="true"' : `role="img" aria-label="${esc(label)}"`;
-  const dashed = mystery ? ' stroke-dasharray="3.2 3.4"' : '';
-  const sunburst = key === 'legend' ? `<circle cx="32" cy="32" r="21" fill="url(#${g}s)"/><path d="M32 11v42M11 32h42M17 17l30 30M47 17 17 47" stroke="${acc}" stroke-width=".7" opacity=".25"/>` : '';
-  const pips = typeof opts.pips === 'number' && key !== 'legend' && !mystery ? opts.pips : -1;
-  const cart =
-    pips < 0
-      ? ''
-      : `<g><rect x="19.5" y="50" width="25" height="9" rx="4.5" fill="#0f0a1c" stroke="${acc}" stroke-width=".9"/>${[0, 1, 2].map((i) => `<path d="M${26 + i * 6} 52.2l2.3 2.3-2.3 2.3-2.3-2.3Z" fill="${i < pips ? acc : '#ffffff'}"${i < pips ? '' : ' opacity=".2"'}/>`).join('')}</g>`;
-  return `<svg class="rk-svg${opts.locked ? ' locked' : ''}${opts.shine ? ' shine' : ''}" viewBox="0 0 64 64" width="${size}" height="${size}" ${a11y} focusable="false">
-<defs>
-<linearGradient id="${g}b" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="${lite}"/><stop offset=".3" stop-color="${acc}"/><stop offset=".55" stop-color="${col}"/><stop offset="1" stop-color="${deep}"/></linearGradient>
-<linearGradient id="${g}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(plateTint, col, 0.22)}"/><stop offset="1" stop-color="${mix(plateTint, '#000000', 0.4)}"/></linearGradient>
-<linearGradient id="${g}h" x1="0" y1="0" x2="0.7" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".38" stop-color="#fff" stop-opacity=".08"/><stop offset=".39" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<radialGradient id="${g}s" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${acc}" stop-opacity=".5"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>
-<linearGradient id="${g}g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".78"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<clipPath id="${g}c"><path d="${shape}"/></clipPath>
-</defs>
-<g>${extras(key, col, acc)}</g>
-<path d="${shape}" fill="url(#${g}b)"${mystery ? ' opacity=".55"' : ''}/>
-<path d="${shape}" fill="none" stroke="${mystery ? col : acc}" stroke-opacity="${mystery ? 0.9 : 0.85}" stroke-width="1.4" stroke-linejoin="round"${dashed}/>
-<g transform="translate(32 32) scale(.9) translate(-32 -32)"><path d="${shape}" fill="none" stroke="${lite}" stroke-opacity=".4" stroke-width=".7" stroke-linejoin="round"/></g>
-<g transform="translate(32 32) scale(.8) translate(-32 -32)"><path d="${shape}" fill="url(#${g}p)" stroke="${deep}" stroke-width="1" stroke-linejoin="round"/></g>
-${texture(key, acc)}${sunburst}
-<g>${motif(key, col, acc, deep, g)}</g>
-<path d="${shape}" fill="url(#${g}h)"/>
-<g clip-path="url(#${g}c)"><g class="rk-shine"><rect x="-26" y="-8" width="13" height="80" transform="skewX(-18)" fill="url(#${g}g)"/></g></g>
-${cart}</svg>`;
+  const pips = typeof opts.pips === 'number' && k !== 'legend' && !mystery ? Math.max(0, Math.min(3, opts.pips)) : -1;
+  // inner rings: the bevel at 88%, the enamel plate at 76%
+  const sc = (s: number) => `translate(32 32) scale(${s}) translate(-32 -32)`;
+  return `<svg class="rk-svg rk-${k}${opts.locked ? ' locked' : ''}${opts.shine ? ' shine' : ''}" viewBox="0 0 64 ${pips < 0 ? 64 : 66}" width="${size}" height="${size}" ${a11y} focusable="false">
+<g>${back(k, m, d, a)}</g>
+<path d="${shape}" fill="${m}" style="fill:url(#${g}-m)" stroke="${d}" stroke-width="1.2" stroke-linejoin="round"${mystery ? ' stroke-dasharray="3.2 3.4" opacity=".7"' : ''}/>
+<path d="${shape}" transform="${sc(0.88)}" fill="${d}" style="fill:url(#${g}-v)"/>
+<path d="${shape}" transform="${sc(0.78)}" fill="#0d0818" style="fill:url(#${g}-p)" stroke="${d}" stroke-width="1.1" stroke-linejoin="round"/>
+<g>${motif(k, g, m, l, d, a)}</g>
+<path d="${shape}" fill="none" stroke="#fff" style="stroke:url(#rkg-rim)" stroke-opacity=".8" stroke-width="1" stroke-linejoin="round"/>
+<path d="${shape}" fill="url(#rkg-gloss)" opacity=".7"/>
+<clipPath id="${cid}"><path d="${shape}"/></clipPath><g clip-path="url(#${cid})"><g class="rk-shine"><rect x="-26" y="-8" width="13" height="80" transform="skewX(-18)" fill="url(#rkg-band)"/></g></g>
+${pips < 0 ? '' : divGems(pips, g, m, a)}</svg>`;
 }
 
 export { RANKS };

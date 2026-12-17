@@ -145,3 +145,19 @@ export function pickOpponent(rating: number, games: number, recentRivals: string
 }
 
 export { RATING };
+
+// ---------------------------------------------------------------- V23 competitive rules (Ranked racks only)
+/** seconds on the shot clock for each of the player's turns (never on the break) */
+export const RANKED_CLOCK = 45;
+/** the clock turns red and ticks from here */
+export const RANKED_CLOCK_WARN = 10;
+
+/** the shot clock for a player turn in a Ranked rack: off for the opening break, else RANKED_CLOCK seconds */
+export function rankedClock(isBreak: boolean): number {
+  return isBreak ? -1 : RANKED_CLOCK;
+}
+
+/** the aim guide in Ranked: capped at Short (Full draws as Short, Short and Pro are unchanged); the saved setting is never touched */
+export function rankedGuide<G extends 'full' | 'short' | 'pro'>(g: G): 'short' | 'pro' {
+  return g === 'pro' ? 'pro' : 'short';
+}

@@ -1196,3 +1196,95 @@
   font-size: 11px;
   font-weight: 800;
 }
+
+/* ---------------------------------------------------------------- V23 match feel
+ * The streak badge heats up with the run (orange, then magenta, then white-hot violet with a shine), pops in with an
+ * overshoot, and the rack-won banner gets a light burst behind it and one shine pass across the letters.
+ */
+.match.v5 .streak-badge[data-tier='2'] {
+  color: #2a0718;
+  background: linear-gradient(180deg, #ffd0e6, #ff5fa2 55%, #e0347a);
+  box-shadow: 0 6px 22px rgba(255, 70, 150, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.match.v5 .streak-badge[data-tier='3'] {
+  color: #1d0838;
+  background: linear-gradient(180deg, #ffffff, #e2ccff 45%, #a874ff);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5), 0 6px 26px rgba(168, 116, 255, 0.75);
+}
+.match.v5 .streak-badge {
+  overflow: hidden;
+}
+.match.v5 .streak-badge.show {
+  animation: v23-badge 0.42s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.match.v5 .streak-badge[data-tier='2'].show::after,
+.match.v5 .streak-badge[data-tier='3'].show::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.75) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: v23-shine 0.9s 0.2s ease-out both;
+  pointer-events: none;
+}
+@keyframes v23-badge {
+  0% { transform: translate(-50%, 6px) scale(0.5); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+@keyframes v23-shine {
+  to { transform: translateX(100%); }
+}
+.match.v5 .win-banner::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(120vw, 760px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 226, 150, 0.5), rgba(255, 180, 80, 0.18) 45%, transparent 72%);
+  transform: translate(-50%, -50%) scale(0.3);
+  opacity: 0;
+  animation: v23-burst 1.3s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes v23-burst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  25% { opacity: 1; }
+  100% { opacity: 0.55; transform: translate(-50%, -50%) scale(1); }
+}
+.match.v5 .win-banner span {
+  position: relative;
+  background-image: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.95) 50%, transparent 58%), linear-gradient(180deg, #fff6d6 0%, #ffd76a 45%, #f29b2f 100%);
+  background-size: 260% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 130% 0, 0 0;
+  animation: win-in 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both, v23-text-shine 0.9s 0.5s ease-in-out both;
+}
+@keyframes v23-text-shine {
+  from { background-position: 130% 0, 0 0; }
+  to { background-position: -30% 0, 0 0; }
+}
+.reduced .match.v5 .streak-badge.show,
+.reduced .match.v5 .streak-badge.show::after,
+.reduced .match.v5 .win-banner::before {
+  animation: none;
+}
+.reduced .match.v5 .streak-badge.show {
+  transform: translate(-50%, 0);
+}
+.reduced .match.v5 .win-banner::before {
+  opacity: 0.45;
+  transform: translate(-50%, -50%);
+}
+.reduced .match.v5 .win-banner span {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .match.v5 .streak-badge.show,
+  .match.v5 .streak-badge.show::after,
+  .match.v5 .win-banner::before,
+  .match.v5 .win-banner span {
+    animation: none;
+  }
+}

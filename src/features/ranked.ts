@@ -16,7 +16,7 @@ import { registerScreen, registerAction, registerSlot, registerHook, type Plugin
 import type { SaveData, ResultSummary, RankedPending } from '../game/save';
 import { newRanked } from '../game/save';
 import { RATING, RANKS, MILESTONES, rankInfo, rankById, rankOrder, rankFloor, expected, difficultyLabel, stakes, kFactor, type Rank, type RankInfo } from '../game/rating';
-import { pickOpponent, profile, PROFILES } from '../game/ranked';
+import { pickOpponent, profile, PROFILES, RANKED_CLOCK, RANKED_CLOCK_WARN } from '../game/ranked';
 import { rival, item } from '../game/data';
 import { art } from '../art';
 import { icon } from '../ui/icons';
@@ -30,10 +30,12 @@ import { showReveal, revealSheet, promoSheet, revealHooks } from './ranked-revea
 import { seasonView, shieldedLoss, claimableCount, winStreak, ladderRows, seasonHonours, cachePreview } from '../game/v12';
 import { lockedHero, lockedPreview, toGo } from './v22-kit';
 import './ranked.css';
+import './ranked-v23.css';
+import './ranked-arena';
 
 export { rankEmblem, rankInfo };
 
-export const RANKED_RULES = 'Standard 8-ball: call the 8, ball in hand on fouls, early 8 loses';
+export const RANKED_RULES = 'Standard 8-ball: call the 8, ball in hand on fouls, early 8 loses. 45 second shot clock, Short guide at most, Arena table';
 
 export { rankedUnlocked, revealPending, ranksHidden, revealSheet, showReveal };
 
@@ -111,6 +113,11 @@ function runOf(s: SaveData): { n: number; win: boolean } {
 }
 
 // ---------------------------------------------------------------- rank card
+/** V23: the crest on a lit pedestal: a spotlight beam, turning rays, the crest and a rank-coloured pedestal */
+function stage(emblem: string): string {
+  return `<div class="rk-h23-stage"><span class="rk-h23-beam" aria-hidden="true"></span><span class="rk-h23-ped" aria-hidden="true"><i></i></span><span class="rk-emb rk-hero-emb"><span class="rk-hero-rays" aria-hidden="true"></span><span class="rk-halo" aria-hidden="true"></span>${emblem}</span></div>`;
+}
+
 function hiddenRankCard(s: SaveData): string {
   const rk = s.ranked;
   const ready = revealPending(s);
@@ -120,8 +127,8 @@ function hiddenRankCard(s: SaveData): string {
     : n === 0
       ? `Five racks decide your starting rank. Your rating stays hidden until then.`
       : `${n} of ${RATING.placementRacks} racks played, each against an opponent matched to even odds. Your rank, rating and rewards are revealed after rack ${RATING.placementRacks}.`;
-  return `<section class="card rk-rank rk-hero hid" style="${HIDDEN_RC}" aria-label="Your rank: hidden">
-    <span class="rk-emb rk-hero-emb"><span class="rk-hero-rays" aria-hidden="true"></span><span class="rk-halo" aria-hidden="true"></span>${rankEmblem('?', 112, { label: '' })}</span>
+  return `<section class="card rk-rank rk-hero rk-h23 hid" style="${HIDDEN_RC}" aria-label="Your rank: hidden">
+    ${stage(rankEmblem('?', 132, { label: '' }))}
     <div class="rk-rank-txt"><span class="kicker">${ready ? 'Placement complete' : 'Placement'}</span><b class="rk-rank-name">${ready ? 'Rank ready' : 'Unranked'}</b>${placementPips(s)}</div>
     <p class="rk-note">${note}</p>
     ${ready ? `<button class="btn btn-primary rk-reveal-btn" data-act="rk-reveal">${icon('star')}Reveal my rank</button>` : ''}
@@ -178,9 +185,9 @@ function rankCard(s: SaveData): string {
   const body = top
     ? `<p class="rk-note tnum">Top rank. ${esc(i.rank.tag)}.</p>${floorLine(fl)}`
     : `${meter(i, floorOn)}
-       <p class="rk-note tnum"><b>${i.toNext}</b> to ${esc(i.next!.label)}${i.next!.isRank ? ' · rank up' : ''}</p>${floorOn ? floorLine(fl) : ''}`;
-  return `<section class="card rk-rank rk-hero" style="${rc(i.rank)}" aria-label="Your rank: ${esc(i.label)}, rating ${rk.rating}">
-    <span class="rk-emb rk-hero-emb"><span class="rk-hero-rays" aria-hidden="true"></span><span class="rk-halo" aria-hidden="true"></span>${rankEmblem(i.rank.id, 112, { shine: true, pips: top ? undefined : 4 - i.div })}</span>
+       <p class="rk-note rk-tonext tnum"><b>${i.toNext}</b> to ${esc(i.next!.label)}${i.next!.isRank ? ' <em class="rk-up-tag">Rank up</em>' : ''}</p>${floorOn ? floorLine(fl) : ''}`;
+  return `<section class="card rk-rank rk-hero rk-h23" style="${rc(i.rank)}" aria-label="Your rank: ${esc(i.label)}, rating ${rk.rating}">
+    ${stage(rankEmblem(i.rank.id, 132, { shine: true, pips: top ? undefined : 4 - i.div }))}
     <div class="rk-rank-txt"><span class="kicker">${esc(i.rank.tag)}</span><b class="rk-rank-name">${esc(i.rank.name)}${i.divName ? ` <span class="rk-rn">${i.divName}</span>` : ''}</b><span class="rk-rating tnum"><b>${rk.rating}</b> rating</span><span class="small muted tnum rk-peak">Peak ${esc(peak.label)}${peak.div === 0 ? ` ${rk.peak}` : ''}</span>${shieldChip(s)}</div>
     ${body}
     ${calibration(s)}
@@ -234,13 +241,19 @@ function pairingCard(s: SaveData): string {
     stake = `<div><span>Win / loss</span><b class="tnum"><span class="up">+${st.win}</span> / <span class="down">${lose === 0 ? '0' : '−' + Math.abs(lose)}</span></b>${note ? `<small class="rk-sk-note">${note}</small>` : ''}</div>`;
   }
   const odds = hide ? '' : `<span class="muted small tnum rk-odds">Rated ${p.oppRating} · ${Math.round(e * 100)}% win chance</span>`;
-  return `<section class="card rk-opp" aria-label="Next opponent">
-    <span class="avatar xl" style="background-image:url('${art(`rival_${rv.id}_intro`) || art(rv.portrait)}')"></span>
-    <div class="rk-opp-info"><span class="kicker">${kicker}</span><b class="rk-name">${esc(rv.name)}</b><span class="muted small">${esc(pr.style)}</span>${odds}</div>
+  // V23: a versus layout: your crest and rating against the rival's portrait, crest and rating
+  const mi = rankInfo(rk.rating);
+  const oi = rankInfo(p.oppRating);
+  const me = `<div class="rk-vc-side me"><span class="rk-vc-crest">${rankEmblem(hide ? '?' : mi.rank.id, 60, { label: '', shine: !hide })}</span><b class="rk-vc-n">${esc(s.onboarding.name || 'You')}</b><small class="tnum">${hide ? 'Unranked' : `${esc(mi.label)} · <b>${rk.rating}</b>`}</small></div>`;
+  const opp = `<div class="rk-vc-side opp"><span class="avatar xl" style="background-image:url('${art(`rival_${rv.id}_intro`) || art(rv.portrait)}')"><span class="rk-vc-badge">${rankEmblem(hide ? '?' : oi.rank.id, 30, { label: hide ? 'Rank hidden' : `${oi.rank.name} rank` })}</span></span><b class="rk-name rk-vc-n">${esc(rv.name)}</b><small class="tnum">${hide ? 'Rated rival' : `${esc(oi.label)} · <b>${p.oppRating}</b>`}</small></div>`;
+  return `<section class="card rk-opp rk-vc" style="${hide ? HIDDEN_RC : rc(mi.rank)};--oc:${hide ? '#9d8cc4' : oi.rank.color}" aria-label="Next opponent">
+    <div class="rk-vc-h"><span class="kicker">${kicker}</span><b class="rk-diff d-${d.cls}">${d.label}</b></div>
+    <div class="rk-vc-row">${me}<span class="rk-vc-x" aria-hidden="true">VS</span>${opp}</div>
+    <div class="rk-opp-info"><span class="muted small">${esc(pr.style)}</span>${odds}</div>
     <div class="rk-facts">
-      <div><span>Difficulty</span><b class="rk-diff d-${d.cls}">${d.label}</b></div>
       <div><span>Breaks</span><b>${p.breaker === 0 ? 'You' : esc(rv.name)}</b></div>
       ${stake}
+      <div><span>Rules</span><b class="rk-fact-rules">45s clock</b></div>
     </div>
   </section>`;
 }
@@ -368,7 +381,12 @@ function rankedScreen(app: PluginHost): string {
 function rulesSheet(): string {
   return `<div class="sheet-wrap" data-sheet="rk-rules"><div class="card sheet rules" role="dialog" aria-modal="true" aria-label="Ranked rules">
     <h2>How Ranked works</h2>
+    <div class="rk-rules-arena"><b>Arena rules</b><span>Ranked racks are played on the Arena table, under tournament conditions.</span></div>
     <ul>
+      <li><b>Shot clock.</b> You have ${RANKED_CLOCK} seconds for each shot after the break. The ring around your picture turns red at ${RANKED_CLOCK_WARN} seconds. If it runs out, it's a foul and your opponent gets ball in hand. The clock stops while the game is paused or in the background.</li>
+      <li><b>Short guide.</b> The aim guide is Short at most in Ranked. Your own Guide setting is kept for every other mode.</li>
+      <li><b>Arena table.</b> Every Ranked rack is played on the same graphite Arena cloth, lit in your rank's colour. Your rails, balls and cue are your own.</li>
+      <li><b>Match point.</b> When only the 8 is left for you, the arena lets you know.</li>
       <li><b>Fair opponents.</b> Every Ranked rival plays at a fixed, measured skill in their own style. Nobody misses on purpose or gets lucky on purpose.</li>
       <li><b>Placement.</b> Your first ${RATING.placementRacks} racks are matched to you at even odds. Your rating stays hidden until the fifth, then your rank is revealed with every rank reward up to it.</li>
       <li><b>Ranks.</b> Chalk, Hustler, Shark, Phantom and Legend. Each rank except Legend has three divisions (III, II, I).</li>
@@ -520,21 +538,7 @@ function decorateResults(app: PluginHost, r: ResultSummary): void {
     promo.dataset.ticked = '1';
     burst(promo, ['#ffd36b', '#fff6e0', getComputedStyle(promo).getPropertyValue('--rc').trim() || '#ffd36b'], { n: 28, power: 0.6, delay: 300 });
   }
-  el.querySelectorAll<HTMLElement>('[data-count]').forEach((n) => {
-    const to = Number(n.dataset.count);
-    if (!Number.isFinite(to) || to <= 0 || n.dataset.ticked) return;
-    n.dataset.ticked = '1';
-    const pre = n.dataset.pre ?? '';
-    const t0 = performance.now() + 380;
-    n.textContent = `${pre}0`;
-    const tick = (t: number) => {
-      if (!n.isConnected) return;
-      const p = Math.max(0, Math.min(1, (t - t0) / 700));
-      n.textContent = `${pre}${Math.round(to * (1 - Math.pow(1 - p, 3)))}`;
-      if (p < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
+  // the rating change and season points count up in the app's own results pass (ui/fx animateResults, [data-count])
 }
 
 // ---------------------------------------------------------------- home + results slots
@@ -597,7 +601,7 @@ function rankedResult(s: SaveData, r: ResultSummary): string {
   if (!k.placement && !won && !(k.floorHeld && k.delta === 0) && k.cushion !== undefined && k.rawLoss !== undefined && k.rawLoss < k.delta) lines.push(`<b class="rk-cu">Comeback cushion:</b> you lost ${Math.abs(k.delta)} instead of ${Math.abs(k.rawLoss)}`);
   lines.push(mile);
   if (k.promoted.length && !k.placement) lines.push(`Rewards: ${k.promoted.map((id) => rewardNames(rankById(id)).join(' + ')).join(', ')}`);
-  const delta = k.placement ? '' : `<span class="rk-delta tnum ${up ? 'up' : 'down'}" aria-label="Rating ${up ? 'up' : 'down'} ${Math.abs(k.delta)}" data-count="${Math.abs(k.delta)}" data-pre="${up ? '+' : '−'}">${up ? '+' : '−'}${Math.abs(k.delta)}</span>`;
+  const delta = k.placement ? '' : `<span class="rk-delta tnum ${up ? 'up' : 'down'}" aria-label="Rating ${up ? 'up' : 'down'} ${Math.abs(k.delta)}" data-count="${Math.abs(k.delta)}" data-prefix="${up ? '+' : '−'}">${up ? '+' : '−'}${Math.abs(k.delta)}</span>`;
   const range = k.placement ? '' : `<span class="tnum rk-after">${k.before} → <b class="rk-after-n" data-from="${k.before}">${k.after}</b></span>`;
   // V20: the bar fills from where the rack started when it stayed in the same division (decorateResults animates it)
   const from = !k.placement && b.label === a.label ? b.pct / 100 : null;
@@ -617,4 +621,4 @@ registerSlot('results-primary', (s, r) => (r && r.mode === 'ranked' && rankedUnl
 registerSlot('results-links', (_s, r) => (r && r.mode === 'ranked' ? `<button class="btn btn-ghost btn-sm" data-act="nav:ranked">${icon('star')}Ladder</button>` : ''));
 
 // test + debug surface
-export const __ranked = { ensurePending, pendingOk, rankedUnlocked, newRanked, PROFILES, rankedResult, rankedScreen, revealSheet, promoSheet };
+export const __ranked = { ensurePending, pendingOk, rankedUnlocked, newRanked, PROFILES, rankedResult, rankedScreen, revealSheet, promoSheet, rulesSheet };

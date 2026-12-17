@@ -530,9 +530,15 @@ export class AudioEngine {
     if (jaw) return this.play('jaw', 0.35 + v * 0.45, this.vary(), 2);
     this.play(v < 0.22 ? 'cushion-light' : this.vi % 2 ? 'cushion-a' : 'cushion-b', 0.3 + v * 0.6, this.vary(), 3);
   }
-  pocket(n = 1, first = true): void {
+  /** `step`: V23 combo pitch, the n-th pot of one stroke (plus the shooter's run) plays a little higher, capped */
+  pocket(n = 1, first = true, step = 0): void {
+    const up = 1 + 0.045 * Math.min(6, Math.max(0, step));
     if (n === 8) return this.play('pocket-eight', 1, 1, 2);
-    this.play(first ? 'pocket-drop' : 'pocket-short', first ? 0.9 : 0.6, this.vary(), 2);
+    this.play(first ? 'pocket-drop' : 'pocket-short', first ? 0.9 : 0.6, this.vary() * up, 2);
+  }
+  /** V23: a rising chime for several balls in one stroke or a run (level 1..5) */
+  combo(level: number): void {
+    this.play('unlock', 0.55 + 0.05 * Math.min(4, level), 1 + 0.07 * Math.min(5, Math.max(0, level)), 1);
   }
   tap(): void {
     this.ui('select');

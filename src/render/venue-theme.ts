@@ -3,6 +3,8 @@
  * no gameplay): the table bake (venue-light.ts), the glow around the table (scene.ts) and the room behind it
  * (src/features/venue-stage.ts) all read the same record, so a room looks like one place.
  */
+import { RANKS } from '../game/rating';
+
 export type LightStyle = 'pendants' | 'spot' | 'window' | 'cove' | 'neon' | 'edge';
 export type RailMat = 'wood' | 'brass' | 'chrome' | 'stone';
 /** the kind of slow accent drawn over the room (src/features/venue-stage.ts) */
@@ -22,6 +24,8 @@ export interface VenueTheme {
   accent: Accent;
   /** overall strength of the cloth lighting, 1 by default */
   k?: number;
+  /** V23 Ranked arena: the rank colour for the cloth markings and the rail pinstripe (venue-light.ts) */
+  arena?: string;
 }
 
 export const THEMES: Record<string, VenueTheme> = {
@@ -58,5 +62,13 @@ export const THEMES: Record<string, VenueTheme> = {
   'caldera-lounge': { lamp: '#ff9a50', shade: '#1a0502', glow: '#ff5a1e', mat: 'brass', style: 'edge', accent: 'none' },
   'pinnacle-hall': { lamp: '#fff2c8', shade: '#1a1228', glow: '#f4d27a', mat: 'stone', style: 'window', accent: 'none' },
 };
+
+/**
+ * V23 Ranked arena, one per rank (and 'arena-hidden' through placement): a cool white spotlight on a dark
+ * hall, the rank's colour in the glow around the table, its pinstripe and its cloth markings.
+ */
+const arena = (c: string): VenueTheme => ({ lamp: '#eef2ff', shade: '#03040a', glow: c, mat: 'chrome', style: 'spot', accent: 'none', k: 1.05, arena: c });
+for (const r of RANKS) THEMES[`arena-${r.id}`] = arena(r.color);
+THEMES['arena-hidden'] = arena('#9d8cc4');
 
 export const venueTheme = (id: string): VenueTheme | null => THEMES[id] ?? null;

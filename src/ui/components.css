@@ -177,25 +177,7 @@
   50% { opacity: 0.35; }
 }
 
-/* the hero sheen: one element per screen, once, 400 ms after the screen enters */
-.btn.btn-primary.is-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 -40%;
-  width: 30%;
-  z-index: -1;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  transform: translateX(0) skewX(-18deg);
-  opacity: 0;
-  pointer-events: none;
-}
-.screen.enter .btn.btn-primary.is-hero::before {
-  animation: hero-sheen 0.9s var(--ease-out) 0.4s 1 both;
-}
-@keyframes hero-sheen {
-  0% { opacity: 1; transform: translateX(0) skewX(-18deg); }
-  100% { opacity: 1; transform: translateX(560%) skewX(-18deg); }
-}
+/* the primary shine (one sweep on appear, a slow repeat on the hero) lives in ui-v23.css */
 
 /* pill links: a small visual, a full 44 px hit area */
 .pill-hit {

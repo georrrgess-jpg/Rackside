@@ -4,6 +4,9 @@ import './features';
 import { App, debugApi } from './app';
 // V10: the component layer loads after every screen stylesheet so it alone sets a control's look
 import './ui/components.css';
+// V23: the design layer (tokens, buttons, header) and the one delegated press/ripple/haptic listener
+import './ui/ui-v23.css';
+import './ui/press';
 import { audio } from './audio/engine';
 import { installNoBounce } from './ui/nobounce';
 import { installNoLoupe } from './ui/no-loupe';

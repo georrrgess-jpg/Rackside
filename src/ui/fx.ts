@@ -86,6 +86,7 @@ const EASE_SLIDE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 interface Entering {
   anims: Animation[];
   dir: Dir;
+  stagger?: boolean;
 }
 const entering = new WeakMap<HTMLElement, Entering>();
 /** when the last animated screen swap started (deferPastSwap) */
@@ -140,21 +141,49 @@ export function enterScreen(root: HTMLElement, reduced: boolean, dir: Dir = 'fad
   }
   if (typeof sc.animate !== 'function') return;
   swapAt = performance.now();
-  animateIn(sc, dir, 0);
+  // V23: a screen's first showing (and every drill-in) deals its cards in one after another
+  const key = root.dataset.screen ?? '';
+  const stagger = !shownOnce.has(key) || dir === 'fwd' || dir === 'rise';
+  shownOnce.add(key);
+  animateIn(sc, dir, 0, stagger);
 }
 
-function animateIn(sc: HTMLElement, dir: Dir, elapsed: number): void {
+/** screens already shown this session: only a first showing (or a drill-in) staggers its cards */
+const shownOnce = new Set<string>();
+
+/** pure: the stagger for the i-th card of a first showing (ms); the tail rides with the last staggered card */
+export function staggerDelay(i: number): number {
+  return Math.min(i, STAGGER_MAX) * STAGGER_MS;
+}
+const STAGGER_MS = 38;
+const STAGGER_MAX = 7;
+const EASE_DEAL = 'cubic-bezier(0.22, 1.1, 0.36, 1)';
+
+function animateIn(sc: HTMLElement, dir: Dir, elapsed: number, stagger = false): void {
   const m = screenMotion(dir);
   const { parts, fixed } = slidingParts(sc);
   const from = `translate3d(${m.x}px, ${m.y}px, 0)${m.s !== 1 ? ` scale(${m.s})` : ''}`;
   const anims: Animation[] = [];
+  // a column deals its children (cards) in, each a little later and from a little lower; other parts slide whole
+  // (a column that holds the floating CTA already hands its children over as parts)
+  let dealt = 0;
+  const deal = `translate3d(${m.x}px, ${m.y + 16}px, 0) scale(${Math.min(m.s, 0.985)})`;
   for (const el of parts) {
+    const kids = !stagger ? null : el.classList.contains('column') ? ([...el.children] as HTMLElement[]) : el.parentElement !== sc ? [el] : null;
+    if (kids?.length) {
+      for (const k of kids) {
+        const d = staggerDelay(dealt++);
+        anims.push(k.animate({ transform: [deal, 'none'] }, { duration: m.enterMs + 160, delay: d, easing: EASE_DEAL, fill: 'backwards' }));
+        anims.push(k.animate({ opacity: [0, 1] }, { duration: m.fadeMs + 60, delay: m.fadeDelayMs + d, easing: 'ease-out', fill: 'backwards' }));
+      }
+      continue;
+    }
     anims.push(el.animate({ transform: [from, 'none'] }, { duration: m.enterMs, easing: EASE_SLIDE }));
     anims.push(el.animate({ opacity: [0, 1] }, { duration: m.fadeMs, delay: m.fadeDelayMs, easing: 'ease-out', fill: 'backwards' }));
   }
   for (const el of fixed) anims.push(el.animate({ opacity: [0, 1] }, { duration: m.fadeMs, delay: m.fadeDelayMs + 30, easing: 'ease-out', fill: 'backwards' }));
   if (elapsed > 0) anims.forEach((a) => (a.currentTime = elapsed));
-  entering.set(sc, { anims, dir });
+  entering.set(sc, { anims, dir, stagger });
 }
 
 /**
@@ -170,9 +199,9 @@ export function carryEnter(from: HTMLElement | null, to: HTMLElement | null): vo
   // from inside the same task) is still at 0, like the outgoing fade it is paired with
   const elapsed = Number(e.anims[0]?.currentTime ?? 0) || 0;
   const m = screenMotion(e.dir);
-  if (elapsed >= m.enterMs) return;
+  if (elapsed >= m.enterMs + (e.stagger ? STAGGER_MAX * STAGGER_MS + 160 : 0)) return;
   e.anims.forEach((a) => a.cancel());
-  animateIn(to, e.dir, elapsed);
+  animateIn(to, e.dir, elapsed, e.stagger);
 }
 
 /**
@@ -202,8 +231,22 @@ export function leaveScreen(old: HTMLElement, dir: Dir): void {
   // holds fixed bars (they would ride along)
   const a = old.animate({ opacity: [from, 0] }, { duration: ms, easing: 'ease-out', fill: 'forwards' });
   a.finished.then(done, done);
+  // V23: the outgoing content drifts back a touch the way it is leaving (its flow parts only, never the layer
+  // that holds the fixed bars), so the swap reads as one motion rather than a cut
+  const drift = leaveDrift(dir);
+  if (drift) for (const el of slidingParts(old).parts) el.animate({ transform: ['none', drift] }, { duration: ms, easing: 'ease-in', fill: 'forwards' });
   // a hidden tab may never finish the animation: the layer must still go (a new swap drops it sooner)
   window.setTimeout(done, ms + 1000);
+}
+
+/** pure: where the outgoing content drifts to (a fraction of the incoming slide, the opposite way) */
+export function leaveDrift(dir: Dir): string | null {
+  const m = screenMotion(dir);
+  const x = Math.round(-m.x * 0.35);
+  const y = dir === 'rise' ? -8 : Math.round(-m.y * 0.5);
+  const s = dir === 'fwd' || dir === 'rise' ? ' scale(0.985)' : '';
+  if (!x && !y && !s) return null;
+  return `translate3d(${x}px, ${y}px, 0)${s}`;
 }
 
 /** sheets slide down and the backdrop fades before removal */

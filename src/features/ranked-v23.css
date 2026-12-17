@@ -1,0 +1,190 @@
+/* V23 Ranked: metallic crests, the ladder hero stage, the versus card, the Arena match skin (arena, HUD, shot clock,
+   match point), the versus intro and the results polish. --rc is the rank colour, --ra its accent.
+   Motion is transform and opacity only; loops are few, short or paused off screen; Reduced Motion shows end states. */
+
+/* ================= crests ================= */
+.rk-svg { filter: drop-shadow(0 3px 6px rgba(4, 2, 12, 0.5)); }
+.rk-svg.locked { opacity: 0.45; filter: grayscale(0.9) brightness(0.85); }
+
+/* ================= ladder: the hero stage ================= */
+.rk-rank.rk-h23 { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 10px; padding: 0 14px 14px; border-color: color-mix(in srgb, var(--rc) 52%, var(--edge)); background: radial-gradient(70% 38% at 50% 0%, color-mix(in srgb, var(--rc) 26%, transparent), transparent 80%), linear-gradient(180deg, #100a1e 0%, #191130 34%, rgba(38, 27, 64, 0.97) 100%); }
+.rk-h23 > * { grid-column: 1; }
+.rk-h23-stage { position: relative; width: calc(100% + 28px); margin: 0 -14px -4px; height: 200px; display: grid; place-items: center; overflow: hidden; isolation: isolate; }
+.rk-h23-stage::before { content: ''; position: absolute; inset: 0; z-index: -2; background: radial-gradient(52% 70% at 50% 78%, color-mix(in srgb, var(--rc) 22%, transparent), transparent 70%), repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 22px); -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
+.rk-h23-beam { position: absolute; z-index: -1; top: -6px; left: 50%; width: 260px; height: 200px; margin-left: -130px; clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%); background: linear-gradient(180deg, color-mix(in srgb, var(--ra) 42%, transparent), color-mix(in srgb, var(--rc) 12%, transparent) 70%, transparent); opacity: 0.6; pointer-events: none; }
+.rk-h23-ped { position: absolute; z-index: -1; left: 50%; bottom: 16px; width: 172px; height: 34px; margin-left: -86px; border-radius: 50%; background: radial-gradient(ellipse at 50% 35%, #2c2347, #0c0816 72%); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--rc) 75%, transparent), 0 0 26px color-mix(in srgb, var(--rc) 45%, transparent), inset 0 3px 8px rgba(255, 255, 255, 0.1); }
+.rk-h23-ped::before { content: ''; position: absolute; z-index: -1; inset: 10px -12px -12px; border-radius: 50%; background: linear-gradient(180deg, #1b1430, #07050d); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55); }
+.rk-h23-ped i { position: absolute; inset: -26px 18px 12px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--ra) 55%, transparent), transparent); opacity: 0.8; }
+.rk-h23 .rk-hero-emb { width: 144px; height: 144px; margin-bottom: 26px; }
+.rk-h23 .rk-hero-emb .rk-svg { width: 132px; height: 132px; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 18px color-mix(in srgb, var(--rc) 40%, transparent)); }
+.rk-h23 .rk-hero-rays { inset: -30%; opacity: 0.4; }
+.rk-h23 .rk-rank-txt { justify-items: center; gap: 4px; }
+.rk-h23 .rk-rank-txt .kicker { color: color-mix(in srgb, var(--ra) 70%, var(--lav)); }
+.rk-h23 .rk-rank-name { font-size: 44px; background: linear-gradient(180deg, #fff 0%, var(--ra) 38%, var(--rc) 70%, color-mix(in srgb, var(--rc) 70%, #000) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 0 rgba(8, 4, 16, 0.6)); padding: 0 4px; }
+.rk-h23 .rk-rank-name .rk-rn { color: transparent; }
+.rk-h23 .rk-rating b { font-size: 30px; }
+.rk-h23 .rk-shield { justify-self: center; }
+.rk-h23 .rk-note, .rk-h23 .rk-floorline { justify-content: center; }
+.rk-h23 .rk-meter, .rk-h23 .rk-next, .rk-h23 .rk-calib, .rk-h23 .rk-foot { width: 100%; text-align: left; }
+.rk-h23 .rk-foot { justify-content: center; }
+.rk-h23 .rk-peak { margin: 0; }
+.rk-h23.hid .rk-rank-name { background: none; color: var(--cream); filter: none; }
+.rk-h23.hid .rk-dots { justify-content: center; }
+
+/* the division meter: a lit track, three segments filling in turn, a sheen across the current one */
+.rk-h23 .rk-meter { gap: 5px; padding: 6px 8px; border-radius: 14px; background: rgba(6, 3, 14, 0.45); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05); }
+.rk-h23 .rk-seg { height: 20px; border-radius: 10px; background: linear-gradient(180deg, #0c0818, #1c1430); border-color: rgba(255, 255, 255, 0.12); }
+.rk-h23 .rk-seg > i { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 55%), linear-gradient(90deg, color-mix(in srgb, var(--rc) 70%, #000), var(--rc) 60%, var(--ra)); animation: rk23-fill 0.9s var(--ease-out, ease-out) 0.25s both; }
+.rk-h23 .rk-seg.cur { box-shadow: 0 0 12px color-mix(in srgb, var(--rc) 50%, transparent); }
+.rk-h23 .rk-seg.cur::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.4) 50%, transparent 70%); transform: translateX(-110%); animation: rk23-sweep 2.2s ease-in-out 1.2s 2; pointer-events: none; }
+.rk-h23 .rk-seg > b { line-height: 17px; }
+@keyframes rk23-fill { from { transform: scaleX(0); } }
+@keyframes rk23-sweep { to { transform: translateX(110%); } }
+.rk-tonext { font-size: 15px; }
+.rk-tonext b { font: 800 22px/1 var(--display); color: var(--ra) !important; margin-right: 2px; }
+.rk-up-tag { display: inline-block; margin-left: 6px; padding: 3px 8px; border-radius: 999px; font: 800 10px/1 var(--ui); font-style: normal; letter-spacing: 0.1em; text-transform: uppercase; color: #160d22; background: linear-gradient(90deg, var(--ra), var(--rc)); vertical-align: 3px; }
+
+/* landscape: the stage on the left, the record on the right */
+@media (min-width: 600px) and (orientation: landscape) {
+  .rk-rank.rk-h23 { grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; justify-items: start; text-align: left; column-gap: 16px; padding: 12px 14px 12px 0; }
+  .rk-h23 > * { grid-column: 2; }
+  .rk-h23 > .rk-h23-stage { grid-column: 1; grid-row: 1 / -1; width: 210px; height: auto; min-height: 210px; margin: -12px 0; align-self: stretch; }
+  .rk-h23 .rk-rank-txt { justify-items: start; }
+  .rk-h23 .rk-shield { justify-self: start; }
+  .rk-h23 .rk-note, .rk-h23 .rk-floorline { justify-content: start; }
+  .rk-h23 .rk-foot { justify-content: start; }
+  .rk-h23 .rk-rank-name { font-size: 40px; padding: 0; }
+}
+@media (max-width: 380px) {
+  .rk-h23-stage { height: 170px; }
+  .rk-h23 .rk-hero-emb { width: 120px; height: 120px; margin-bottom: 22px; }
+  .rk-h23 .rk-hero-emb .rk-svg { width: 112px; height: 112px; }
+  .rk-h23-ped { width: 150px; margin-left: -75px; bottom: 12px; height: 30px; }
+  .rk-h23 .rk-rank-name { font-size: 36px; }
+}
+
+/* ================= ladder: the versus card ================= */
+.rk-opp.rk-vc { position: relative; overflow: hidden; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px 14px; border-color: color-mix(in srgb, var(--rc) 35%, var(--edge)); background: linear-gradient(112deg, color-mix(in srgb, var(--rc) 20%, #1a1230) 0%, #170f28 46%, #170f28 54%, color-mix(in srgb, var(--oc) 20%, #1a1230) 100%); }
+.rk-vc::before { content: ''; position: absolute; top: -30%; bottom: -30%; left: 50%; width: 2px; background: linear-gradient(transparent, rgba(255, 255, 255, 0.2), transparent); transform: rotate(16deg); pointer-events: none; }
+.rk-vc > * { position: relative; }
+.rk-vc-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.rk-vc-h .kicker { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-vc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px; }
+.rk-vc-side { display: grid; justify-items: center; gap: 4px; text-align: center; min-width: 0; }
+.rk-vc-crest { display: grid; place-items: center; width: 84px; height: 88px; }
+.rk-vc-crest .rk-svg { filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 12px color-mix(in srgb, var(--rc) 45%, transparent)); }
+.rk-opp.rk-vc .avatar.xl { position: relative; overflow: visible; width: 68px; height: 88px; border-radius: 14px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--oc) 60%, transparent), 0 6px 16px rgba(0, 0, 0, 0.45); }
+.rk-vc-badge { position: absolute; right: -12px; bottom: -8px; display: grid; }
+.rk-vc-x { font: 900 italic 30px/1 var(--display); color: var(--cream); letter-spacing: -0.02em; text-shadow: 0 0 16px color-mix(in srgb, var(--rc) 70%, transparent), 0 2px 0 rgba(0, 0, 0, 0.5); padding: 0 2px; }
+.rk-vc-n { display: block; max-width: 100%; font: 700 20px/1.05 var(--display); color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-vc-side small { font-size: 12px; color: var(--lav); max-width: 100%; }
+.rk-vc-side small b { color: var(--cream); font-size: 14px; }
+.rk-vc .rk-opp-info { justify-items: center; text-align: center; }
+.rk-opp.rk-vc .rk-facts { grid-column: 1; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.25fr) minmax(0, 0.95fr); }
+.rk-fact-rules { font-size: 14px !important; }
+@media (max-height: 430px) and (orientation: landscape) {
+  .rk-opp.rk-vc { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; }
+  .rk-vc-h { grid-column: 1 / -1; }
+  .rk-vc-row { grid-column: 1; grid-row: 2 / span 2; }
+  .rk-vc .rk-opp-info, .rk-opp.rk-vc .rk-facts { grid-column: 2; }
+  .rk-opp.rk-vc .rk-facts { grid-template-columns: 1fr 1fr; }
+  .rk-opp.rk-vc .rk-facts > div:last-child { display: none; }
+  .rk-opp.rk-vc .avatar.xl { width: 60px; height: 78px; }
+}
+@media (max-width: 340px) {
+  .rk-vc-crest { width: 70px; height: 76px; }
+  .rk-vc-crest .rk-svg { width: 52px; height: 52px; }
+  .rk-opp.rk-vc .avatar.xl { width: 56px; height: 74px; }
+  .rk-vc-x { font-size: 24px; }
+  .rk-vc-n { font-size: 17px; }
+  .rk-opp.rk-vc .rk-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+  .rk-opp.rk-vc .rk-facts > div:last-child { display: none; }
+}
+
+/* the arena rules note at the top of both rules sheets */
+.rk-rules-arena { display: grid; gap: 3px; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; text-align: left; border: 1px solid color-mix(in srgb, var(--rc, #49e4d2) 45%, transparent); background: linear-gradient(120deg, color-mix(in srgb, var(--rc, #49e4d2) 16%, transparent), rgba(255, 255, 255, 0.03)); font-size: 13.5px; line-height: 1.35; color: var(--lav); }
+.rk-rules-arena b { font: 800 12px/1.2 var(--ui); letter-spacing: 0.1em; text-transform: uppercase; color: var(--cream); }
+
+/* ================= the arena (Ranked racks) ================= */
+.rk-arena-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict; background: radial-gradient(120% 70% at 50% 50%, #0d1324 0%, #070912 55%, #020306 100%); }
+.rk-arena-bg > i { position: absolute; display: block; }
+/* a cool spotlight cone from above, tinted by the rank at its edge */
+.rk-ab-spot { left: 50%; top: -10%; width: 150vmax; height: 120%; margin-left: -75vmax; clip-path: polygon(38% 0, 62% 0, 92% 100%, 8% 100%); background: linear-gradient(180deg, rgba(220, 230, 255, 0.2), rgba(200, 215, 255, 0.06) 45%, transparent 85%); }
+.rk-ab-floor { left: 50%; top: 50%; width: 120vmin; height: 120vmin; margin: -60vmin 0 0 -60vmin; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--rc) 26%, transparent), color-mix(in srgb, var(--rc) 8%, transparent) 60%, transparent); }
+.rk-ab-vig { inset: 0; background: radial-gradient(130% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.6) 100%), repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px); }
+.match.rk-match .table-slot { filter: none; }
+/* the scoreboard: a Ranked frame */
+.match.rk-match .scoreboard { position: relative; border-radius: 18px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--rc) 60%, transparent), 0 0 18px color-mix(in srgb, var(--rc) 28%, transparent); }
+.rk-frame-tag { position: absolute; left: 50%; top: 0; transform: translate(-50%, -55%); padding: 2px 8px; border-radius: 999px; font: 800 8.5px/1.2 var(--ui); letter-spacing: 0.18em; text-transform: uppercase; color: #120a1e; background: linear-gradient(90deg, var(--ra), var(--rc)); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); pointer-events: none; white-space: nowrap; }
+.match.rk-match .sb-side .avatar { position: relative; overflow: visible; }
+.rk-hud-badge { position: absolute; right: -7px; bottom: -6px; display: grid; width: 20px; height: 20px; pointer-events: auto; }
+.rk-hud-badge .rk-svg { width: 20px; height: 20px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
+.match.rk-match .sb-side.them .rk-hud-badge { right: auto; left: -7px; }
+.rk-stakes { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 999px; font: 800 10.5px/1.25 var(--ui); background: rgba(6, 4, 14, 0.7); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 40%, transparent); white-space: nowrap; }
+.rk-stakes .up { color: #7ef0b0; }
+.rk-stakes .down { color: #ff9a9a; }
+.rk-stakes.hid b { color: var(--lav); font-weight: 700; letter-spacing: 0.06em; font-size: 9.5px; text-transform: uppercase; }
+.match.rk-match .clock:empty { display: none; }
+
+/* the shot clock: a ring around the player's picture; --clk (1 to 0) is written a few times a second and eased here */
+.rk-clk-ring { position: absolute; inset: -5px; display: none; pointer-events: none; }
+.rk-clk-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.rk-clk-ring circle { fill: none; stroke-width: 3; }
+.rk-clk-ring .t { stroke: rgba(255, 255, 255, 0.14); }
+.rk-clk-ring .f { stroke: var(--ra); stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - var(--clk, 1) * 100); transition: stroke-dashoffset 0.3s linear, stroke 0.3s; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--rc) 80%, transparent)); }
+.sb-side.rk-clk .rk-clk-ring { display: block; }
+.sb-side.rk-low .rk-clk-ring .f { stroke: #ff5a5a; filter: drop-shadow(0 0 4px rgba(255, 70, 70, 0.9)); }
+.sb-side.rk-low .rk-clk-ring { animation: rk23-tick 1s ease-in-out infinite; }
+.rk-ring-n { position: absolute; left: 50%; top: 50%; display: none; transform: translate(-50%, -50%); min-width: 22px; padding: 2px 4px; border-radius: 999px; font: 800 13px/1 var(--ui); text-align: center; color: #fff; background: rgba(190, 30, 40, 0.88); box-shadow: 0 0 10px rgba(255, 60, 60, 0.6); pointer-events: none; }
+.sb-side.rk-low .rk-ring-n { display: block; }
+@keyframes rk23-tick { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.1); } 30% { transform: scale(1); } }
+
+/* match point: a heartbeat vignette and a banner */
+.rk-mp-vig { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; background: radial-gradient(120% 85% at 50% 50%, transparent 52%, color-mix(in srgb, var(--rc) 40%, rgba(160, 20, 40, 0.5)) 100%); transition: opacity 0.4s; }
+.match.rk-mp .rk-mp-vig { opacity: 0.55; animation: rk23-beat 1.15s ease-in-out 6; }
+@keyframes rk23-beat { 0%, 100% { opacity: 0.45; } 10% { opacity: 0.95; } 22% { opacity: 0.55; } 32% { opacity: 0.85; } 50% { opacity: 0.45; } }
+.rk-mp-banner { position: absolute; left: 50%; top: 38%; z-index: 30; display: grid; justify-items: center; gap: 4px; padding: 12px 26px 10px; transform: translate(-50%, -50%); pointer-events: none; text-align: center; border-radius: 16px; background: linear-gradient(90deg, transparent, rgba(8, 4, 16, 0.85) 18%, rgba(8, 4, 16, 0.85) 82%, transparent); animation: rk23-mp 2.6s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.rk-mp-banner b { font: 900 italic 40px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; background: linear-gradient(180deg, #fff, var(--ra) 45%, var(--rc)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--rc) 70%, transparent)); }
+.rk-mp-banner small { font: 700 13px/1.2 var(--ui); color: var(--cream); letter-spacing: 0.04em; }
+.rk-mp-banner.still { animation: rk23-mp-still 2.6s linear both; }
+@keyframes rk23-mp { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(0.96); } 20% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.04); } }
+@keyframes rk23-mp-still { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 360px) { .rk-mp-banner b { font-size: 32px; } }
+
+/* ================= the versus intro ================= */
+.cast-intro.rk-vs .ci-card { border-color: color-mix(in srgb, var(--rc) 55%, transparent); }
+.rk-vs-strip { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px 6px; width: 100%; padding: 8px 8px 6px; border-radius: 14px; background: linear-gradient(100deg, rgba(255, 255, 255, 0.07), rgba(6, 3, 14, 0.5) 50%, rgba(255, 255, 255, 0.07)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.rk-vs-side { display: grid; justify-items: center; gap: 2px; min-width: 0; text-align: center; }
+.rk-vs-side b { max-width: 100%; font: 700 16px/1.1 var(--display); color: var(--cream); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-vs-side small { max-width: 100%; font-size: 11.5px; color: var(--lav); overflow-wrap: anywhere; }
+.rk-vs-emb { display: grid; place-items: center; height: 58px; }
+.rk-vs-x { font: 900 italic 26px/1 var(--display); color: var(--cream); text-shadow: 0 0 14px rgba(255, 210, 120, 0.6); }
+.rk-vs-stakes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 13px; color: var(--lav); }
+.rk-vs-stakes b { font-size: 15px; }
+.rk-vs-stakes .up { color: #7ef0b0; }
+.rk-vs-stakes .down { color: #ff9a9a; }
+.rk-vs-rules { width: 100%; text-align: center; font: 700 10.5px/1.2 var(--ui); letter-spacing: 0.1em; text-transform: uppercase; color: color-mix(in srgb, var(--rc, #49e4d2) 60%, var(--lav)); }
+.cast-intro.rk-vs .ci-text p { display: none; }
+.cast-intro.rk-vs .ci-go::after { animation-duration: 3.2s; }
+@media (orientation: portrait) { .cast-intro.rk-vs .ci-art { width: 44%; } }
+@media (max-height: 600px) and (orientation: portrait) { .cast-intro.rk-vs .ci-art { width: 34%; } .cast-intro.rk-vs .ci-tag { display: none; } }
+@media (max-height: 430px) and (orientation: landscape) { .rk-vs-emb { height: 44px; } .rk-vs-emb .rk-svg { width: 42px; height: 42px; } .rk-vs-strip { padding: 4px 6px; } }
+
+/* ================= results ================= */
+.rk-res { border-color: color-mix(in srgb, var(--rc) 50%, var(--edge)); background: radial-gradient(80% 60% at 12% 0%, color-mix(in srgb, var(--rc) 24%, transparent), transparent 70%), linear-gradient(180deg, #170f2a, rgba(34, 24, 58, 0.97)); }
+.rk-res .rk-delta { text-shadow: 0 0 18px currentColor; animation: rk23-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.3s both; }
+.rk-res-bar { position: relative; overflow: hidden; }
+.rk-res-bar::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.5) 50%, transparent 65%); transform: translateX(-110%); animation: rk23-sweep 1.1s ease-in-out 1.2s 1 both; pointer-events: none; }
+.rk-res.promo, .rk-res.dpromo { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--rc) 70%, transparent), 0 0 32px color-mix(in srgb, var(--rc) 35%, transparent); }
+.rk-res.promo .rk-emb.pop .rk-svg { filter: drop-shadow(0 0 16px color-mix(in srgb, var(--rc) 80%, transparent)) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); }
+.rk-hero-crest .rk-svg { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--rc) 60%, transparent)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); }
+@keyframes rk23-pop { from { transform: scale(0.4); opacity: 0; } }
+
+/* ================= reduced motion ================= */
+@media (prefers-reduced-motion: reduce) {
+  .rk-h23 .rk-seg > i, .rk-h23 .rk-seg.cur::after, .rk-mp-vig, .rk-mp-banner, .sb-side.rk-low .rk-clk-ring, .rk-res .rk-delta, .rk-res-bar::after { animation: none !important; }
+  .rk-clk-ring .f { transition: none; }
+}
+.reduced .rk-h23 .rk-seg > i, .reduced .rk-h23 .rk-seg.cur::after, .reduced .rk-mp-vig, .reduced .sb-side.rk-low .rk-clk-ring, .reduced .rk-res .rk-delta, .reduced .rk-res-bar::after, .rk-arena-bg.still * { animation: none !important; }
+.reduced .rk-mp-banner { animation: rk23-mp-still 2.6s linear both !important; }
+.reduced .rk-clk-ring .f { transition: none; }

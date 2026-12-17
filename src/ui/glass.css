@@ -82,19 +82,41 @@ nav.bottom-nav.lg-live {
   pointer-events: none;
   transform-origin: 50% 50%;
   will-change: transform;
+  /* V23: a lit pill: warm light pooling up from a glowing floor bar (::after) under a clear glass top */
   background:
-    radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 60%),
+    radial-gradient(70% 80% at 50% 112%, rgba(255, 190, 90, 0.42), rgba(255, 190, 90, 0) 70%),
+    radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 60%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)),
-    rgba(22, 14, 40, 0.22);
+    rgba(40, 24, 58, 0.3);
   -webkit-backdrop-filter: saturate(1.5) brightness(0.96);
   backdrop-filter: saturate(1.5) brightness(0.96);
   box-shadow:
     inset 1px 1.5px 1px rgba(255, 255, 255, 0.28),
     inset -1px -1.5px 1px rgba(255, 255, 255, 0.08),
-    inset 0 0 12px rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px rgba(255, 205, 120, 0.22),
+    inset 0 -8px 14px -6px rgba(255, 180, 80, 0.28),
     0 4px 14px rgba(6, 2, 16, 0.32),
-    0 1px 2px rgba(6, 2, 16, 0.25);
+    0 6px 18px -6px rgba(255, 170, 60, 0.35);
   transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+/* V23: the lit floor bar of the pill; it travels with the lens, so the light slides from tab to tab */
+.lg-lens::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 26px;
+  height: 3px;
+  margin-left: -13px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ffd98a, #fff3cf 50%, #ffd98a);
+  box-shadow: 0 0 8px 1px rgba(255, 196, 95, 0.85), 0 0 18px 4px rgba(255, 160, 60, 0.35);
+  transition: width 0.25s var(--ease-pop, ease), margin-left 0.25s var(--ease-pop, ease);
+}
+.lg-moving .lg-lens::after,
+.lg-press .lg-lens::after {
+  width: 40px;
+  margin-left: -20px;
 }
 /* before glass.ts has measured: the CSS guess from the active index */
 .bottom-nav:not(.lg-live) .lg-lens {
@@ -103,6 +125,7 @@ nav.bottom-nav.lg-live {
 .lg-moving .lg-lens,
 .lg-press .lg-lens {
   background:
+    radial-gradient(70% 80% at 50% 112%, rgba(255, 200, 110, 0.55), rgba(255, 200, 110, 0) 72%),
     radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 62%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.07));
   -webkit-backdrop-filter: saturate(1.9) brightness(1.22);
@@ -157,6 +180,25 @@ nav.bottom-nav .nav-btn.on::after {
 }
 nav.bottom-nav .nav-btn svg {
   filter: drop-shadow(0 1px 1.5px rgba(10, 4, 24, 0.5));
+  transform-origin: 50% 70%;
+}
+/* V23: the chosen tab's icon hops and settles, and glows gold */
+nav.bottom-nav .nav-btn.on svg {
+  filter: drop-shadow(0 0 6px rgba(255, 190, 90, 0.55)) drop-shadow(0 1px 1px rgba(10, 4, 24, 0.5));
+  animation: v23-nav-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+nav.bottom-nav .nav-btn.on > span {
+  animation: v23-nav-lbl 0.4s ease-out 1;
+}
+@keyframes v23-nav-pop {
+  0% { transform: scale(0.7) translateY(3px); }
+  45% { transform: scale(1.22) translateY(-3px) rotate(-6deg); }
+  70% { transform: scale(0.96) translateY(0) rotate(2deg); }
+  100% { transform: none; }
+}
+@keyframes v23-nav-lbl {
+  0% { opacity: 0.4; transform: translateY(2px); }
+  100% { opacity: 1; transform: none; }
 }
 nav.bottom-nav .nav-btn svg path,
 nav.bottom-nav .nav-btn svg rect,
@@ -272,6 +314,10 @@ nav.bottom-nav.lg-mini {
 .reduced nav.bottom-nav.lg-press .nav-btn.lg-hot,
 .reduced .screen .top-bar .icon-btn:active {
   transform: none;
+}
+.reduced nav.bottom-nav .nav-btn.on svg,
+.reduced nav.bottom-nav .nav-btn.on > span {
+  animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
   nav.bottom-nav.lg-live,
