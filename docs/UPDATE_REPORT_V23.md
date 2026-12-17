@@ -53,4 +53,4 @@ The critic found no page errors, no long tasks and no idle animation loops on me
 - A flaky Ranked test is fixed: a random blob URL id sometimes contained the rating's digits.
 - `release/rackside-mobile.html`: 15,311,506 bytes (limit 16,000,000).
 - Smoke tests at 390x844, 320x568 and 844x390: 0 errors.
-- Layout sweep: see below.
+- Layout sweep: the full sweep (660 states) found one issue. At 320 px the "Placement rack" kicker on the Ranked versus card was cut off, so it now wraps. A core re-sweep after that fix (204 states) found 0 issues.
