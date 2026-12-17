@@ -414,7 +414,9 @@ describe('placement stays hidden, then the rank is revealed once', () => {
     s.ranked.rating = rating;
     return s;
   }
-  const forbidden = (html: string, rating: number, opp: number) => {
+  const forbidden = (raw: string, rating: number, opp: number) => {
+    // blob: URLs carry a random UUID that can contain the rating's digits by chance
+    const html = raw.replace(/blob:[^"' )]+/g, 'blob:');
     expect(html).not.toMatch(new RegExp(`(?<![\\d.])${rating}(?![\\d.])`));
     expect(html).not.toMatch(new RegExp(`(?<![\\d.])${opp}(?![\\d.])`));
     expect(html).not.toMatch(/\d+\s*%\s*win/i);
