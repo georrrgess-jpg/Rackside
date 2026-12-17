@@ -37,8 +37,8 @@ export function rackStakes(s: SaveData, oppRating: number): { win: number; lose:
 
 const stakesHtml = (st: { win: number; lose: number } | null, cls: string): string =>
   st
-    ? `<span class="${cls}" role="img" aria-label="Win plus ${st.win}, loss minus ${st.lose}"><b class="up tnum">+${st.win}</b><b class="down tnum">${st.lose ? '−' + st.lose : '0'}</b></span>`
-    : `<span class="${cls} hid" role="img" aria-label="Placement rack: stakes hidden"><b>Placement</b></span>`;
+    ? `<span class="${cls}" role="img" aria-label="Ranked: win plus ${st.win}, loss minus ${st.lose}"><i class="rk-stk-k">Ranked</i><b class="up tnum">+${st.win}</b><b class="down tnum">${st.lose ? '−' + st.lose : '0'}</b></span>`
+    : `<span class="${cls} hid" role="img" aria-label="Ranked placement rack: stakes hidden"><i class="rk-stk-k">Ranked</i><b>Placement</b></span>`;
 
 /** both sides of a Ranked rack: crest ids, labels and ratings (null while hidden) */
 function sides(s: SaveData, live: LiveMatch): { me: { id: string; label: string; rating: number | null }; opp: { id: string; label: string; rating: number | null; name: string } } {

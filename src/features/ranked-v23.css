@@ -8,11 +8,12 @@
 
 /* ================= ladder: the hero stage ================= */
 .rk-rank.rk-h23 { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 10px; padding: 0 14px 14px; border-color: color-mix(in srgb, var(--rc) 52%, var(--edge)); background: radial-gradient(70% 38% at 50% 0%, color-mix(in srgb, var(--rc) 26%, transparent), transparent 80%), linear-gradient(180deg, #100a1e 0%, #191130 34%, rgba(38, 27, 64, 0.97) 100%); }
-.rk-h23 > * { grid-column: 1; }
+.rk-rank.rk-h23 > :not(.rk-h23-stage) { grid-column: 1; }
+.screen.ranked .rk-rank.rk-h23 .rk-rating { font-size: 14px; }
 .rk-h23-stage { position: relative; width: calc(100% + 28px); margin: 0 -14px -4px; height: 200px; display: grid; place-items: center; overflow: hidden; isolation: isolate; }
 .rk-h23-stage::before { content: ''; position: absolute; inset: 0; z-index: -2; background: radial-gradient(52% 70% at 50% 78%, color-mix(in srgb, var(--rc) 22%, transparent), transparent 70%), repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 22px); -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); }
 .rk-h23-beam { position: absolute; z-index: -1; top: -6px; left: 50%; width: 260px; height: 200px; margin-left: -130px; clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%); background: linear-gradient(180deg, color-mix(in srgb, var(--ra) 42%, transparent), color-mix(in srgb, var(--rc) 12%, transparent) 70%, transparent); opacity: 0.6; pointer-events: none; }
-.rk-h23-ped { position: absolute; z-index: -1; left: 50%; bottom: 16px; width: 172px; height: 34px; margin-left: -86px; border-radius: 50%; background: radial-gradient(ellipse at 50% 35%, #2c2347, #0c0816 72%); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--rc) 75%, transparent), 0 0 26px color-mix(in srgb, var(--rc) 45%, transparent), inset 0 3px 8px rgba(255, 255, 255, 0.1); }
+.rk-h23-ped { position: absolute; z-index: -1; left: 50%; top: calc(50% + 48px); width: 172px; height: 34px; margin-left: -86px; border-radius: 50%; background: radial-gradient(ellipse at 50% 35%, #2c2347, #0c0816 72%); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--rc) 75%, transparent), 0 0 26px color-mix(in srgb, var(--rc) 45%, transparent), inset 0 3px 8px rgba(255, 255, 255, 0.1); }
 .rk-h23-ped::before { content: ''; position: absolute; z-index: -1; inset: 10px -12px -12px; border-radius: 50%; background: linear-gradient(180deg, #1b1430, #07050d); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55); }
 .rk-h23-ped i { position: absolute; inset: -26px 18px 12px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--ra) 55%, transparent), transparent); opacity: 0.8; }
 .rk-h23 .rk-hero-emb { width: 144px; height: 144px; margin-bottom: 26px; }
@@ -47,7 +48,7 @@
 /* landscape: the stage on the left, the record on the right */
 @media (min-width: 600px) and (orientation: landscape) {
   .rk-rank.rk-h23 { grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: repeat(7, auto) 1fr; justify-items: start; text-align: left; column-gap: 16px; padding: 12px 14px 12px 0; }
-  .rk-h23 > * { grid-column: 2; }
+  .rk-rank.rk-h23 > :not(.rk-h23-stage) { grid-column: 2; }
   .rk-h23 > .rk-h23-stage { grid-column: 1; grid-row: 1 / -1; width: 210px; height: auto; min-height: 210px; margin: -12px 0; align-self: stretch; }
   .rk-h23 .rk-rank-txt { justify-items: start; }
   .rk-h23 .rk-shield { justify-self: start; }
@@ -59,7 +60,7 @@
   .rk-h23-stage { height: 170px; }
   .rk-h23 .rk-hero-emb { width: 120px; height: 120px; margin-bottom: 22px; }
   .rk-h23 .rk-hero-emb .rk-svg { width: 112px; height: 112px; }
-  .rk-h23-ped { width: 150px; margin-left: -75px; bottom: 12px; height: 30px; }
+  .rk-h23-ped { width: 150px; margin-left: -75px; top: calc(50% + 42px); height: 30px; }
   .rk-h23 .rk-rank-name { font-size: 36px; }
 }
 
@@ -144,6 +145,7 @@
 .match.rk-mp .rk-mp-vig { opacity: 0.55; animation: rk23-beat 1.15s ease-in-out 6; }
 @keyframes rk23-beat { 0%, 100% { opacity: 0.45; } 10% { opacity: 0.95; } 22% { opacity: 0.55; } 32% { opacity: 0.85; } 50% { opacity: 0.45; } }
 .rk-mp-banner { position: absolute; left: 50%; top: 38%; z-index: 30; display: grid; justify-items: center; gap: 4px; padding: 12px 26px 10px; transform: translate(-50%, -50%); pointer-events: none; text-align: center; border-radius: 16px; background: linear-gradient(90deg, transparent, rgba(8, 4, 16, 0.85) 18%, rgba(8, 4, 16, 0.85) 82%, transparent); animation: rk23-mp 2.6s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.rk-mp-banner { max-width: 94%; box-sizing: border-box; }
 .rk-mp-banner b { font: 900 italic 40px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; background: linear-gradient(180deg, #fff, var(--ra) 45%, var(--rc)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--rc) 70%, transparent)); }
 .rk-mp-banner small { font: 700 13px/1.2 var(--ui); color: var(--cream); letter-spacing: 0.04em; }
 .rk-mp-banner.still { animation: rk23-mp-still 2.6s linear both; }
@@ -168,7 +170,21 @@
 .cast-intro.rk-vs .ci-go::after { animation-duration: 3.2s; }
 @media (orientation: portrait) { .cast-intro.rk-vs .ci-art { width: 44%; } }
 @media (max-height: 600px) and (orientation: portrait) { .cast-intro.rk-vs .ci-art { width: 34%; } .cast-intro.rk-vs .ci-tag { display: none; } }
-@media (max-height: 430px) and (orientation: landscape) { .rk-vs-emb { height: 44px; } .rk-vs-emb .rk-svg { width: 42px; height: 42px; } .rk-vs-strip { padding: 4px 6px; } }
+@media (max-height: 430px) and (orientation: landscape) {
+  .cast-intro.rk-vs .rk-vs-strip { grid-column: 2; padding: 4px 6px; gap: 2px 6px; }
+  .rk-vs-emb { height: 40px; }
+  .rk-vs-emb .rk-svg { width: 38px; height: 38px; }
+  .rk-vs-side b { font-size: 14px; }
+  .rk-vs-stakes { padding-top: 3px; font-size: 12px; }
+  .cast-intro.rk-vs .ci-tag, .cast-intro.rk-vs .ci-chip small { display: none; }
+  .cast-intro.rk-vs .ci-text { gap: 2px; }
+}
+/* no room above a landscape scoreboard: the stakes chip says Ranked instead of the tab */
+.rk-stk-k { display: none; font: 800 8.5px/1 var(--ui); font-style: normal; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ra); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .rk-frame-tag { display: none; }
+  .rk-stk-k { display: inline; }
+}
 
 /* ================= results ================= */
 .rk-res { border-color: color-mix(in srgb, var(--rc) 50%, var(--edge)); background: radial-gradient(80% 60% at 12% 0%, color-mix(in srgb, var(--rc) 24%, transparent), transparent 70%), linear-gradient(180deg, #170f2a, rgba(34, 24, 58, 0.97)); }
