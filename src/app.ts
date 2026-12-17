@@ -11,7 +11,7 @@ import { levelOf } from './game/economy';
 import { Coach, welcomeScreen } from './ui/onboarding';
 import { SCREENS, ACTIONS, emit, type PluginHost } from './ui/plugins';
 import type { CoachEvent, SandboxResult } from './game/controller';
-import { tableLook } from './render/look';
+import { tableLook, arenaLook } from './render/look';
 import { prewarmCueArt } from './ui/cue';
 import { CloudSave, type CloudState } from './game/cloud';
 import { repair } from './game/save';
@@ -355,7 +355,9 @@ export class App implements Host {
     if (k === 'clarity' && this.ctl) {
       // a live rack keeps its rack-start cloth, rails and balls (Collection Studio snapshot)
       const eq = rackEquipped(this.data, this.ctl.live);
-      this.ctl.scene.setLook(tableLook(this.data, { felt: eq.felt ?? undefined, trim: eq.trim ?? undefined, balls: eq.balls ?? undefined }));
+      const look = tableLook(this.data, { felt: eq.felt ?? undefined, trim: eq.trim ?? undefined, balls: eq.balls ?? undefined });
+      // V23: a Ranked rack keeps its Arena cloth
+      this.ctl.scene.setLook(this.ctl.mode === 'ranked' ? arenaLook(look) : look);
     }
     if (k === 'voice') audio.setVoice(!!v);
   }
