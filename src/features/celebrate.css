@@ -127,6 +127,11 @@
   0% { opacity: 1; transform: none; }
   100% { opacity: 0; transform: translate3d(0, 44px, 0) scale(0.95); }
 }
+/* a sheet already open that a re-render puts back (celebrate.ts watchSheets marks it) stays put: no spring, no fade */
+#app > .sheet-wrap.cb-again:not(.closing),
+#app > .sheet-wrap.cb-again:not(.closing) > .sheet {
+  animation: none;
+}
 /* the purchase sheet comes back in place (it is redrawn bought), it does not re-enter */
 #app > .sheet-wrap.sp-bought,
 #app > .sheet-wrap.sp-bought > .sheet {
@@ -460,6 +465,12 @@
 }
 @keyframes lvl-roll {
   from { transform: translate3d(0, 0, 0); }
+}
+/* the rolling number carries the burst, so the rings and sparks centre on it */
+.lvl-title .lvl-rw {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
 }
 .lvl-sheet .lvl-burst {
   position: absolute;

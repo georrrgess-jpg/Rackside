@@ -968,6 +968,52 @@
     margin-top: 0;
   }
 }
+/* short portrait phones (320x568, 375x600): a compact player strip, level and coins back on one row, so the Play
+ * button of the hero clears the bottom nav at rest */
+@media (orientation: portrait) and (max-height: 600px) {
+  .screen.home .wallet {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .screen.home .wl-level {
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 8px;
+    min-height: 50px;
+    padding: 4px 10px 4px 4px;
+    border-radius: 18px;
+  }
+  .screen.home .wl-badge {
+    width: 42px;
+    height: 42px;
+  }
+  .screen.home .wl-badge b {
+    font-size: 19px;
+  }
+  .screen.home .wl-badge small {
+    font-size: 7.5px;
+  }
+  .screen.home .wl-row b {
+    font-size: 16px;
+  }
+  .screen.home .wl-row small {
+    display: none;
+  }
+  .screen.home .wallet .coin-btn {
+    min-height: 50px;
+    padding: 0 6px 0 10px;
+    gap: 5px;
+    border-radius: 18px;
+    font-size: 15px;
+  }
+  .screen.home .wallet .coin-btn .coin {
+    width: 20px;
+    height: 20px;
+  }
+  .screen.home .wallet .coin-btn .coin-plus {
+    width: 24px;
+    height: 24px;
+  }
+}
 @media (max-width: 359px) {
   .screen.home .home-greet b {
     font-size: 29px;

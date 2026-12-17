@@ -599,7 +599,7 @@
 /* ---------------------------------------------------------------- V23 power charge
  * The strip charges as it is pulled: an inner glow in the power colour whose opacity follows --pw (written by the
  * controller once per 5 % step; opacity only, so the pull never repaints the tube). At full power a light band
- * shimmers down the tube, and the release recoils the strip while the glow dumps out with the stroke.
+ * shimmers down the tube (both only while a pull is live: .drag), and the release recoils the strip while the glow dumps out with the stroke.
  */
 .match.v5.hp .strip::before {
   content: '';
@@ -612,16 +612,17 @@
   pointer-events: none;
   will-change: opacity;
 }
+.match.v5.hp .strip:not(.drag):not(.fire)::before,
 .match.v5.hp .strip:not(.act):not(.fire)::before {
   opacity: 0;
 }
 .match.v5.hp .strip.cancel::before {
   opacity: 0;
 }
-.match.v5.hp .strip.hot {
+.match.v5.hp .strip.hot.drag {
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 10px 14px rgba(0, 0, 0, 0.55), 0 0 16px 2px rgba(255, 110, 70, 0.5), 0 6px 16px rgba(0, 0, 0, 0.4);
 }
-.match.v5.hp .strip.hot:not(.cancel)::after {
+.match.v5.hp .strip.hot.drag:not(.cancel)::after {
   content: '';
   position: absolute;
   left: 3px;

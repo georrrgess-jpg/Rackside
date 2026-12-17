@@ -116,7 +116,11 @@
 .match.rk-match .table-slot { filter: none; }
 /* the scoreboard: a Ranked frame */
 .match.rk-match .scoreboard { position: relative; border-radius: 18px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--rc) 60%, transparent), 0 0 18px color-mix(in srgb, var(--rc) 28%, transparent); }
-.rk-frame-tag { position: absolute; left: 50%; top: 0; transform: translate(-50%, -55%); padding: 2px 8px; border-radius: 999px; font: 800 8.5px/1.2 var(--ui); letter-spacing: 0.18em; text-transform: uppercase; color: #120a1e; background: linear-gradient(90deg, var(--ra), var(--rc)); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); pointer-events: none; white-space: nowrap; }
+/* the tab straddles the frame's top edge; the top bar gets the room for it below the safe area (it touched the screen
+ * edge at 390x844). A short landscape screen hides the tab (below). */
+.match.v5.portrait.rk-match .mt-top { padding-top: calc(var(--sat) + 12px); }
+.match.v5.portrait.rk-match .sb-mid { padding-top: 7px; }
+.rk-frame-tag { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); padding: 2px 8px; border-radius: 999px; font: 800 8.5px/1.2 var(--ui); letter-spacing: 0.18em; text-transform: uppercase; color: #120a1e; background: linear-gradient(90deg, var(--ra), var(--rc)); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); pointer-events: none; white-space: nowrap; }
 .match.rk-match .sb-side .avatar { position: relative; overflow: visible; }
 .rk-hud-badge { position: absolute; right: -7px; bottom: -6px; display: grid; width: 20px; height: 20px; pointer-events: auto; }
 .rk-hud-badge .rk-svg { width: 20px; height: 20px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
@@ -130,14 +134,24 @@
 /* the shot clock: a ring around the player's picture; --clk (1 to 0) is written a few times a second and eased here */
 .rk-clk-ring { position: absolute; inset: -5px; display: none; pointer-events: none; }
 .rk-clk-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
-.rk-clk-ring circle { fill: none; stroke-width: 3; }
+.rk-clk-ring circle { fill: none; stroke-width: 3.5; }
 .rk-clk-ring .t { stroke: rgba(255, 255, 255, 0.14); }
 .rk-clk-ring .f { stroke: var(--ra); stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - var(--clk, 1) * 100); transition: stroke-dashoffset 0.3s linear, stroke 0.3s; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--rc) 80%, transparent)); }
 .sb-side.rk-clk .rk-clk-ring { display: block; }
 .sb-side.rk-low .rk-clk-ring .f { stroke: #ff5a5a; filter: drop-shadow(0 0 4px rgba(255, 70, 70, 0.9)); }
 .sb-side.rk-low .rk-clk-ring { animation: rk23-tick 1s ease-in-out infinite; }
-.rk-ring-n { position: absolute; left: 50%; top: 50%; display: none; transform: translate(-50%, -50%); min-width: 22px; padding: 2px 4px; border-radius: 999px; font: 800 13px/1 var(--ui); text-align: center; color: #fff; background: rgba(190, 30, 40, 0.88); box-shadow: 0 0 10px rgba(255, 60, 60, 0.6); pointer-events: none; }
-.sb-side.rk-low .rk-ring-n { display: block; }
+/* the readout: a seconds pill in the turn badge's row, shown while the clock runs, red under 10 s. The mid column wraps
+ * into two lines: badge or pill, then the stakes chip. */
+.match.rk-match .sb-mid { flex-flow: row wrap; justify-content: center; align-content: center; column-gap: 4px; }
+.match.rk-match .sb-mid::after { content: ''; flex-basis: 100%; height: 0; order: 1; }
+.match.rk-match .sb-mid .rk-stakes { order: 2; }
+.match.rk-match .sb-mid .cupscore:empty { display: none; }
+.rk-clk-pill { display: none; min-width: 34px; padding: 2px 8px; border-radius: 999px; font: 800 12.5px/13px var(--ui); text-align: center; color: #fff; background: rgba(6, 4, 14, 0.85); box-shadow: inset 0 0 0 1.5px var(--ra); pointer-events: none; white-space: nowrap; }
+.match.rk-clk-on .rk-clk-pill { display: block; }
+/* while the clock runs it is the player's turn (the ring and the lit side say so): the pill takes the badge's place, so
+ * the mid column keeps its width and the names keep theirs. The badge stays in the accessibility tree. */
+.match.rk-clk-on .sb-mid .turn-badge { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.match.rk-clk-low .rk-clk-pill { background: #d8232f; box-shadow: 0 0 0 1.5px #ff8a8a, 0 0 10px rgba(255, 60, 60, 0.75); animation: rk23-tick 1s ease-in-out infinite; }
 @keyframes rk23-tick { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.1); } 30% { transform: scale(1); } }
 
 /* match point: a heartbeat vignette and a banner */
@@ -198,9 +212,21 @@
 
 /* ================= reduced motion ================= */
 @media (prefers-reduced-motion: reduce) {
-  .rk-h23 .rk-seg > i, .rk-h23 .rk-seg.cur::after, .rk-mp-vig, .rk-mp-banner, .sb-side.rk-low .rk-clk-ring, .rk-res .rk-delta, .rk-res-bar::after { animation: none !important; }
+  .rk-h23 .rk-seg > i, .rk-h23 .rk-seg.cur::after, .rk-mp-vig, .rk-mp-banner, .sb-side.rk-low .rk-clk-ring, .match.rk-clk-low .rk-clk-pill, .rk-res .rk-delta, .rk-res-bar::after { animation: none !important; }
   .rk-clk-ring .f { transition: none; }
 }
-.reduced .rk-h23 .rk-seg > i, .reduced .rk-h23 .rk-seg.cur::after, .reduced .rk-mp-vig, .reduced .sb-side.rk-low .rk-clk-ring, .reduced .rk-res .rk-delta, .reduced .rk-res-bar::after, .rk-arena-bg.still * { animation: none !important; }
+.reduced .rk-h23 .rk-seg > i, .reduced .rk-h23 .rk-seg.cur::after, .reduced .rk-mp-vig, .reduced .sb-side.rk-low .rk-clk-ring, .reduced .match.rk-clk-low .rk-clk-pill, .reduced .rk-res .rk-delta, .reduced .rk-res-bar::after, .rk-arena-bg.still * { animation: none !important; }
 .reduced .rk-mp-banner { animation: rk23-mp-still 2.6s linear both !important; }
 .reduced .rk-clk-ring .f { transition: none; }
+
+/* ================= short landscape: the Play button in the flow =================
+ * A floating button there sat over the hero and the opponent card at rest (844x390). Here it takes its place in the
+ * column right under the pairing card (flex order: the cards after the pairing card move below it), and the screen keeps
+ * its nav padding. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen.ranked.has-cta { padding-bottom: calc(var(--sab) + 18px); }
+  .screen.ranked.has-cta .column > .rk-opp ~ :not(.sticky-cta) { order: 2; }
+  .screen.ranked.has-cta .column > .sticky-cta.rk-cta { order: 1; }
+  .screen.ranked.has-cta .sticky-cta.rk-cta { position: relative; left: auto; right: auto; bottom: auto; transform: none; width: 100%; z-index: auto; margin: 0; }
+  .screen.ranked.has-cta .sticky-cta.rk-cta::before { display: none; }
+}

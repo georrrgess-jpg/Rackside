@@ -10,7 +10,7 @@ import { MAX_LEVEL, masteryInfo } from '../game/economy';
 import { esc, swatch } from '../ui/screens';
 import { unlockWaiting } from './arrival';
 import { icon } from '../ui/icons';
-import './celebrate';
+import { revealSettlesIn, finishFlights } from './celebrate';
 
 const SHOWN_KEY = 'lvl-shown';
 
@@ -42,16 +42,18 @@ export function levelUpSheet(r: ResultSummary, xp: number): string {
   // V23: the level number rolls up from the one before, inside a ring burst
   const lvls = lu.levels.map((l) => l.level).slice(-5);
   const roll = top !== null ? [lvls[0] - 1, ...lvls].filter((n) => n > 0) : [];
-  const heading =
-    roll.length > 1
-      ? `<span class="sr-only">${title}</span><span class="lvl-tw" aria-hidden="true"><span class="lvl-word">Level </span><span class="lvl-roll" style="--n:${roll.length - 1}"><span class="lvl-strip">${roll.map((n) => `<span>${n}</span>`).join('')}</span></span></span>`
-      : title;
   let sparks = '';
   for (let i = 0; i < 12; i++) sparks += `<i class="lvl-sp" style="--a:${i * 30 + (i % 2) * 12}deg;--d:${(0.55 + (i % 3) * 0.04).toFixed(2)}s"></i>`;
+  const burstHtml = `<span class="lvl-burst" aria-hidden="true"><i class="lvl-r"></i><i class="lvl-r b"></i>${sparks}</span>`;
+  // the burst goes off around the rolling number itself (not the middle of "Level 12")
+  const heading =
+    roll.length > 1
+      ? `<span class="sr-only">${title}</span><span class="lvl-tw" aria-hidden="true"><span class="lvl-word">Level </span><span class="lvl-rw">${burstHtml}<span class="lvl-roll" style="--n:${roll.length - 1}"><span class="lvl-strip">${roll.map((n) => `<span>${n}</span>`).join('')}</span></span></span></span>`
+      : burstHtml + title;
   const label = top !== null ? `Level up: level ${top}` : 'Club Mastery star earned';
   return `<div class="sheet-wrap lvl-wrap" data-sheet="levelup"><div class="card sheet lvl-sheet" role="dialog" aria-modal="true" aria-label="${label}">
     <span class="kicker">${top !== null ? (lu.levels.length > 1 ? `${lu.levels.length} levels reached` : 'Level up') : `Past level ${MAX_LEVEL}`}</span>
-    <h2 class="lvl-title tnum"><span class="lvl-burst" aria-hidden="true"><i class="lvl-r"></i><i class="lvl-r b"></i>${sparks}</span>${heading}</h2>
+    <h2 class="lvl-title tnum">${heading}</h2>
     ${rows ? `<ul class="lvl-rows">${rows}</ul>` : ''}
     ${stars}${next}
     <p class="muted small lvl-note">Already in your collection. Coins are included in this result.</p>
@@ -59,15 +61,50 @@ export function levelUpSheet(r: ResultSummary, xp: number): string {
   </div></div>`;
 }
 
-/** show the level-up sheet for the result on screen, once per result */
+let waitTimer = 0;
+let waitFor = '';
+
+/** the Results screen for result `id` is the one showing (not leaving, not replaced) */
+const resultsCurrent = (app: PluginHost, id: string): boolean =>
+  app.screen === 'results' && app.data.lastResult?.id === id && !!app.root.querySelector('.screen.results:not(.leaving)');
+
+/**
+ * show the level-up sheet for the result on screen, once per result. A fresh Results plays its staged reveal
+ * and coin flight first (celebrate.ts): until those settle the sheet is held, and true is returned so the
+ * sheet queue keeps its order (a promotion waits behind it). When the wait ends it shows only if the same
+ * Results is still current and no other sheet has opened; otherwise the queue offers it again when that
+ * sheet closes.
+ */
 export function showLevelUp(app: PluginHost): boolean {
   const r = app.data.lastResult;
   if (!r?.levelUp || app.data.ext[SHOWN_KEY] === r.id) return false;
   if (app.root.querySelector('.sheet-wrap')) return false;
   // a venue unlock sheet comes first; it hands over through 'unlock-closed'
   if (unlockWaiting(app.data, r)) return false;
+  if (!levelUpSheet(r, app.data.xp)) return false;
+  const wait = revealSettlesIn(r.id);
+  if (wait > 0) {
+    if (waitFor !== r.id) {
+      window.clearTimeout(waitTimer);
+      waitFor = r.id;
+      const id = r.id;
+      waitTimer = window.setTimeout(() => {
+        waitFor = '';
+        if (resultsCurrent(app, id)) showLevelUp(app);
+      }, wait + 30);
+    }
+    return true;
+  }
+  return openLevelUp(app, r);
+}
+
+/** a level-up is owed and is waiting for the Results reveal to finish */
+export const levelUpPending = (id: string | undefined): boolean => !!id && waitFor === id;
+
+function openLevelUp(app: PluginHost, r: ResultSummary): boolean {
   const html = levelUpSheet(r, app.data.xp);
   if (!html) return false;
+  finishFlights(app.root);
   app.data.ext[SHOWN_KEY] = r.id;
   app.persist();
   app.root.insertAdjacentHTML('beforeend', html);

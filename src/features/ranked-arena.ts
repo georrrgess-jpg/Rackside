@@ -76,15 +76,18 @@ function decorate(app: PluginHost, live: LiveMatch): void {
   const sd = sides(s, live);
   const me = match.querySelector('.sb-side.me .avatar');
   const them = match.querySelector('.sb-side.them .avatar');
-  me?.insertAdjacentHTML('beforeend', `<span class="rk-clk-ring" aria-hidden="true"><svg viewBox="0 0 40 40"><circle class="t" cx="20" cy="20" r="18.5" pathLength="100"/><circle class="f" cx="20" cy="20" r="18.5" pathLength="100"/></svg></span><b class="rk-ring-n tnum" aria-hidden="true"></b><span class="rk-hud-badge" title="${esc(sd.me.label)}">${rankEmblem(sd.me.id, 22, { label: sd.me.label })}</span>`);
+  me?.insertAdjacentHTML('beforeend', `<span class="rk-clk-ring" aria-hidden="true"><svg viewBox="0 0 40 40"><circle class="t" cx="20" cy="20" r="18.5" pathLength="100"/><circle class="f" cx="20" cy="20" r="18.5" pathLength="100"/></svg></span><span class="rk-hud-badge" title="${esc(sd.me.label)}">${rankEmblem(sd.me.id, 22, { label: sd.me.label })}</span>`);
   them?.insertAdjacentHTML('beforeend', `<span class="rk-hud-badge" title="${esc(sd.opp.label)}">${rankEmblem(sd.opp.id, 22, { label: sd.opp.label })}</span>`);
   const mid = match.querySelector('.sb-mid');
   const st = rackStakes(s, live.ranked.oppRating);
+  // the shot clock readout: a seconds pill in the turn badge's place while it runs (the ring alone was too thin to read,
+  // and a number on the avatar sat on the face under the crest)
+  mid?.querySelector('.turn-badge')?.insertAdjacentHTML('afterend', '<b class="rk-clk-pill tnum" aria-hidden="true"></b>');
   mid?.insertAdjacentHTML('beforeend', stakesHtml(st, 'rk-stakes'));
   match.querySelector('.scoreboard')?.insertAdjacentHTML('beforeend', '<span class="rk-frame-tag" aria-hidden="true">Ranked</span>');
-  // the in-match rules sheet (opened by the controller from this same click) gets the Arena rules on top
+  // the in-match rules sheet (opened by the controller from this same click, from the HUD or from Pause) gets the Arena rules on top
   match.addEventListener('click', (e) => {
-    if (!(e.target as Element | null)?.closest?.('[data-act="rules"]')) return;
+    if (!(e.target as Element | null)?.closest?.('[data-act="rules"], [data-act="pause-rules"]')) return;
     const ol = match.querySelector('[data-sheet="rules"] .sheet h2');
     if (ol && !match.querySelector('.rk-rules-arena')) ol.insertAdjacentHTML('afterend', ARENA_RULES);
   });
@@ -128,18 +131,25 @@ interface ClockState {
 const clocks = new WeakMap<Element, ClockState>();
 
 /**
- * Show the shot clock on the player's avatar ring. `left` < 0 or `running` false hides it. Called a few times a
- * second; writes only what changed, and the ring's CSS transition carries it smoothly between calls.
+ * Show the shot clock on the player's avatar ring and in the seconds pill in the scoreboard's middle. `left` < 0 or
+ * `running` false hides it. Called a few times a second; writes only what changed, and the ring's CSS transition
+ * carries it smoothly between calls.
  */
 export function rkClock(root: HTMLElement | null | undefined, left: number, total: number, running: boolean): void {
   const side = root?.querySelector<HTMLElement>('.sb-side.me');
   if (!side) return;
   let c = clocks.get(side);
-  if (!c) clocks.set(side, (c = { f: '', n: '', low: false, on: false, warned: false }));
+  const m = side.closest<HTMLElement>('.match');
+  if (!c) {
+    clocks.set(side, (c = { f: '', n: '', low: false, on: false, warned: false }));
+    // a fresh scoreboard: no state left on the match from an earlier rack
+    m?.classList.remove('rk-clk-on', 'rk-clk-low');
+  }
   const on = running && left > 0;
   if (on !== c.on) {
     c.on = on;
     side.classList.toggle('rk-clk', on);
+    m?.classList.toggle('rk-clk-on', on);
     if (!on) c.warned = false;
   }
   if (!on) return;
@@ -152,15 +162,16 @@ export function rkClock(root: HTMLElement | null | undefined, left: number, tota
   if (low !== c.low) {
     c.low = low;
     side.classList.toggle('rk-low', low);
+    m?.classList.toggle('rk-clk-low', low);
     if (low && !c.warned) {
       c.warned = true;
       sfx.clock();
     }
   }
-  const n = low ? String(Math.ceil(left)) : '';
+  const n = `${Math.ceil(left)}s`;
   if (n !== c.n) {
     c.n = n;
-    const el = side.querySelector('.rk-ring-n');
+    const el = m?.querySelector('.rk-clk-pill');
     if (el) el.textContent = n;
   }
 }
@@ -175,5 +186,7 @@ export function rkTurn(root: HTMLElement | null | undefined, mine: boolean, on8:
   m.querySelector('.rk-mp-banner')?.remove();
   if (!mp) return;
   m.insertAdjacentHTML('beforeend', `<div class="rk-mp-banner${still ? ' still' : ''}" role="status"><b>Match point</b><small>Call the 8 and win the rack</small></div>`);
-  if (!still) window.setTimeout(() => m.querySelector('.rk-mp-banner')?.remove(), 2600);
+  const banner = m.lastElementChild;
+  // Reduced Motion shows the banner without its fly-through (a fade at the end), then it goes the same way
+  window.setTimeout(() => banner?.remove(), 2600);
 }

@@ -736,34 +736,51 @@ registerAction('sp-view', (app, [v]) => {
   }
   if (it) paintView(app, wrap, it, v);
 });
-/** V23: the buy button charges for a beat (a fill sweeps across it) before the purchase lands */
+/**
+ * V23: the buy button charges for a beat (a fill sweeps across it) before the bought sheet shows. The purchase
+ * itself is committed (and saved) at the tap: the charge is decoration only, so a re-render or a closed sheet
+ * during it can never drop a purchase. After the beat the bought moment plays if the player is still on the
+ * screen they bought from; if they have moved on, a toast confirms it.
+ */
 let charging = '';
 registerAction('sp-buy', (app, [id]) => {
-  const btn = app.root.querySelector(`[data-sheet="shop"] [data-act="sp-buy:${id}"]`) as HTMLElement | null;
   if (charging) return;
+  const btn = app.root.querySelector(`[data-sheet="shop"] [data-act="sp-buy:${id}"]`) as HTMLElement | null;
   if (!btn || app.reducedMotion()) return buyNow(app, id);
+  const before = app.data.coins;
+  const from = app.screen;
+  if (!commitBuy(app, id)) return;
   charging = id;
   btn.classList.add('sp-charge');
   btn.setAttribute('aria-busy', 'true');
   window.setTimeout(() => {
     charging = '';
-    if (btn.isConnected) buyNow(app, id);
+    if (app.screen === from) showBought(app, id, before);
+    else app.toast(`${item(id)?.name ?? 'Item'} bought and equipped.`);
   }, 380);
 });
 function buyNow(app: PluginHost, id: string): void {
+  const before = app.data.coins;
+  if (commitBuy(app, id)) showBought(app, id, before);
+}
+/** buy and equip `id` and save; false (with a toast saying why) when it cannot be bought */
+function commitBuy(app: PluginHost, id: string): boolean {
   const it = item(id);
   if (!it || it.price <= 0) {
     app.toast('This one is earned, not bought.');
-    return;
+    return false;
   }
   const r = buy(app.data, id);
   if (!r.ok) {
     app.toast(r.reason);
-    return;
+    return false;
   }
-  const before = app.data.coins;
   app.data = equip(r.save, id);
   app.persist();
+  return true;
+}
+/** the bought moment for a committed purchase: chime, wallet ticks down, the sheet comes back stamped Owned */
+function showBought(app: PluginHost, id: string, before: number): void {
   sfx.chime();
   // the card behind the sheet flips to Equipped now, and lights up when the sheet closes
   ui.flash = id;

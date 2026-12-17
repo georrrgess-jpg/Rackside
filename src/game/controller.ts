@@ -861,6 +861,8 @@ export class MatchController {
         this.phase = 'pace';
         const won = (c.result.winner === 0 || this.versus) && c.result.reason !== 'conceded';
         this.root.classList.add('rack-over');
+        // the match point moment ends with the rack (no heartbeat under the win banner)
+        if (this.mode === 'ranked') rkTurn(this.root, false, false, true);
         if (won) {
           if (!this.host.reducedMotion()) this.scene.addConfetti(110);
           // V23: the winning ball blooms where it dropped, the screen edges catch the light, and a run-out says so
@@ -1051,6 +1053,7 @@ export class MatchController {
     if (!this.live || !this.core) return;
     this.phase = 'done';
     this.rackOverAt = performance.now();
+    if (this.mode === 'ranked') rkTurn(this.root, false, false, true);
     if (this.local) {
       // a local rack is never settled: no coins, XP, records or rating
       this.updateHud();
@@ -2470,6 +2473,8 @@ export class MatchController {
     }
     strip.classList.toggle('hot', p > 0.8);
     strip.classList.toggle('act', p > 0.005);
+    // V23: the charge glow and full-power shimmer belong to a live pull (in Power + Shoot the preset power never clears)
+    strip.classList.toggle('drag', !!d);
     strip.classList.toggle('cancel', !!d?.cancel && pull);
     const vn = String(Math.round(p * 100));
     if (strip.getAttribute('aria-valuenow') !== vn) strip.setAttribute('aria-valuenow', vn);

@@ -363,6 +363,16 @@
 .rk-hero-crest { position: absolute; right: 12px; top: 10px; z-index: 2; display: grid; justify-items: center; gap: 2px; pointer-events: none; }
 .rk-hero-crest b { font: 800 11px/1 var(--ui); text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 8px; border-radius: 999px; background: rgba(10, 6, 20, 0.7); color: var(--rc); white-space: nowrap; }
 .rk-hero-crest.hid .rk-svg { opacity: 0.85; }
+/* the coin wallet chip (celebrate.css, top-right on other Results) takes the free top-left corner here: the
+   rank crest owns the top-right. The headline block keeps clear of the crest and its rank label. */
+.screen.results.rk-results .res-wallet { right: auto; left: calc(var(--sal) + 14px); }
+.screen.results.rk-results .res-head p { padding-right: 64px; }
+/* narrow phones: the hero grows to fit a top row for the wallet, and the whole headline block keeps clear of the crest */
+@media (max-width: 374px) {
+  .screen.results.rk-results .hero { height: auto; min-height: clamp(118px, 19vh, 176px); padding-top: calc(var(--sat) + 42px); }
+  .screen.results.rk-results .res-head { padding-right: calc(var(--sar) + 74px); }
+  .screen.results.rk-results .res-head p { padding-right: 0; }
+}
 .rk-results .res-foot { padding-top: 12px; }
 @media (max-height: 700px), (max-width: 380px) {
   .rk-results .res-links { flex-wrap: nowrap; gap: 4px; }

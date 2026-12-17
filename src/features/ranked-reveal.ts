@@ -16,7 +16,7 @@ import { esc } from '../ui/screens';
 import { icon } from '../ui/icons';
 import { rankEmblem } from './rank-emblem';
 import { rewardThumb, paintRankBalls } from './ranked-art';
-import { levelUpSheet, showLevelUp } from './levelup';
+import { levelUpSheet, showLevelUp, levelUpPending } from './levelup';
 import { REVEAL_KEY, TOAST_KEY, revealPending, rankedUnlocked } from './ranked-state';
 
 /** set by ranked.ts: the results card markup (so closing the reveal can refresh it without a circular import) */
@@ -246,7 +246,8 @@ export function showPromo(app: PluginHost): boolean {
   if (!r || !k || !k.rated || k.placement || s.ext[TOAST_KEY] === r.id) return false;
   const m = moved(k);
   if (!m) return false;
-  if (revealPending(s) || app.root.querySelector('.sheet-wrap')) return false;
+  // a level-up held behind the Results reveal goes first; the sheet queue offers this again when it closes
+  if (revealPending(s) || app.root.querySelector('.sheet-wrap') || levelUpPending(r.id)) return false;
   s.ext[TOAST_KEY] = r.id;
   app.persist();
   const still = app.reducedMotion();
