@@ -70,6 +70,11 @@
 .rk-vc > * { position: relative; }
 .rk-vc-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .rk-vc-h .kicker { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-vc-h .rk-diff { flex: none; }
+@media (max-width: 359px) {
+  .rk-vc-h { flex-wrap: wrap; row-gap: 4px; }
+  .rk-vc-h .kicker { white-space: normal; }
+}
 .rk-vc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px; }
 .rk-vc-side { display: grid; justify-items: center; gap: 4px; text-align: center; min-width: 0; }
 .rk-vc-crest { display: grid; place-items: center; width: 84px; height: 88px; }
