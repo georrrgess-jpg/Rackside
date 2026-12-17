@@ -134,6 +134,11 @@ function shelfRow(c: PickCard): string {
   return `<span class="vp-shelf" aria-hidden="true">${items.map((i) => swatch(i)).join('')}${more > 0 ? `<small class="vp-more-n tnum">+${more}</small>` : ''}</span>`;
 }
 
+/** V23: one stop on the route line under the posters (open, here, complete, next to open) */
+function pathNode(st: 'open' | 'sel' | 'done' | 'next', pct = 100): string {
+  return `<span class="vp-node ${st}" style="--np:${pct}%" aria-hidden="true"><i>${st === 'done' ? icon('check') : st === 'next' ? icon('lock') : ''}</i></span>`;
+}
+
 function openCard(c: PickCard): string {
   const tag = c.selected ? `<span class="vp-tag on">${icon('check')}Here</span>` : c.complete ? `<span class="vp-tag done">${icon('star')}Complete</span>` : '';
   const cupChip = c.cup === 'none' ? '' : `<span class="vp-cup ${c.cup}" title="${esc(c.cupName)}: ${cupWord(c.cup)}">${icon('trophy')}<small>${cupShort(c.cup)}</small></span>`;
@@ -147,7 +152,7 @@ function openCard(c: PickCard): string {
       <span class="vp-meta">${portraits(c)}<span class="tnum vp-rv">${c.rivalsBeaten ? `${c.rivalsBeaten}/${c.rivalsTotal}<small> rivals</small>` : `${c.rivalsTotal}<small> to beat</small>`}</span>${cupChip}</span>
       ${shelfRow(c)}
     </span>
-  </button></li>`;
+  </button>${pathNode(c.complete ? 'done' : c.selected ? 'sel' : 'open')}</li>`;
 }
 
 function nextCard(c: PickCard): string {
@@ -158,7 +163,7 @@ function nextCard(c: PickCard): string {
     <span class="vp-lock" aria-hidden="true">${icon('lock')}</span>
     <span class="vp-sil" aria-hidden="true">${c.rivals.map(() => '<i></i>').join('')}<small>${c.rivals.length} rivals</small></span>
     <span class="vp-bot"><span class="vp-kick">Next venue</span><b class="vp-name">${esc(c.name)}</b><span class="vp-meta tnum"><span>${c.toGo.toLocaleString()} XP to go</span><span class="vp-gate">${c.xp.toLocaleString()} XP</span></span><span class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress to ${esc(c.name)}"><i style="width:${pct}%"></i></span></span>
-  </button></li>`;
+  </button>${pathNode('next', pct)}</li>`;
 }
 
 export function pickerHtml(s: SaveData, selected: string): string {

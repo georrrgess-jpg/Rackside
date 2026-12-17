@@ -2127,3 +2127,359 @@
     margin-right: auto;
   }
 }
+
+/* =====================================================================
+ * V23 storefront (wave 2): the shelf bar, rarity frames, the spotlight stage and the purchase moment.
+ * Visual only: the lazy art pipeline (shop-show.ts) is untouched, and nothing here changes a card's size,
+ * hides its art or fades cards in while scrolling. Loops: the legendary shimmer and the spotlight sweep
+ * (transform only, paused off screen by anim-pause.ts, off under Reduced Motion).
+ * ===================================================================== */
+
+/* ---- shelves: a recessed track and a lit jewel that glides between shelves */
+.sp-tabs {
+  background: linear-gradient(180deg, rgba(6, 2, 16, 0.5), rgba(6, 2, 16, 0.26));
+  border-color: rgba(178, 158, 232, 0.2);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.sp-tab {
+  isolation: isolate;
+  transition: color 0.2s ease, transform 0.26s var(--ease-pop);
+}
+.sp-tab.is-pressed {
+  transform: scale(0.93);
+  transition-duration: 0.07s;
+}
+.sp-tab.on {
+  background: none;
+  box-shadow: none;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.sp-tab.on::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  transform-origin: 0 50%;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.06) 48%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(180deg, #8af5e8 0%, var(--sel, #49e4d2) 50%, #26b8a7 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 4px rgba(10, 90, 80, 0.35), 0 2px 0 rgba(8, 60, 54, 0.6), 0 0 16px -2px rgba(73, 228, 210, 0.55);
+}
+.sp-tab.on svg {
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.4));
+}
+.sp-tab.sp-glide::before {
+  animation: sp-glide 0.42s cubic-bezier(0.3, 1.2, 0.5, 1) both;
+}
+.sp-tab.sp-glide svg {
+  animation: sp-tab-pop 0.5s var(--ease-pop) 0.12s both;
+}
+@keyframes sp-glide {
+  from { transform: translate3d(var(--sp-fx, 0), 0, 0) scaleX(var(--sp-fs, 1)); }
+}
+@keyframes sp-tab-pop {
+  0% { transform: scale(0.7) translate3d(0, 3px, 0); }
+  100% { transform: none; }
+}
+/* a new shelf rises in under the bar */
+.sp-body.sp-in {
+  animation: sp-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes sp-in {
+  0% { opacity: 0.25; transform: translate3d(0, 12px, 0); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* ---- filters and the preview switch: the V23 lit jewels */
+.sp-chip {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  border-color: rgba(178, 158, 232, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: transform 0.24s var(--ease-pop), background-color 0.15s ease;
+}
+.sp-chip.is-pressed {
+  transform: scale(0.94);
+  transition-duration: 0.07s;
+}
+.sp-chip.on,
+.sp-seg button.on {
+  border-color: transparent;
+  color: #08241f;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.06) 48%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(180deg, #8af5e8 0%, var(--sel, #49e4d2) 50%, #26b8a7 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 4px rgba(10, 90, 80, 0.35), 0 2px 0 rgba(8, 60, 54, 0.6), 0 0 14px -2px rgba(73, 228, 210, 0.5);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.sp-chip.on .sp-chip-k {
+  color: #0d4a42;
+}
+.sp-chip.sp-afford.on {
+  border-color: transparent;
+  color: #2a1630;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(180deg, #ffeaa8 0%, #ffd068 35%, #f2a53a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 0 #93430f, 0 0 14px -2px rgba(255, 176, 64, 0.55);
+}
+.sp-seg {
+  background: linear-gradient(180deg, rgba(6, 2, 16, 0.5), rgba(6, 2, 16, 0.26));
+  border-color: rgba(178, 158, 232, 0.2);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.sp-seg button {
+  transition: color 0.18s ease, transform 0.24s var(--ease-pop);
+}
+
+/* ---- rarity frames: one rim per tier (Classic quiet, Rare steel blue, Epic violet to rose, Legendary gold) */
+.sp-card:not(.earned) {
+  --rim: linear-gradient(165deg, rgba(255, 255, 255, 0.2), rgba(73, 228, 210, 0.16) 45%, rgba(255, 255, 255, 0.05));
+  border-color: transparent;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--ac, #49e4d2) 9%, #221838), #160f27 78%) padding-box,
+    var(--rim) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 22px -14px rgba(5, 2, 14, 0.9);
+}
+.sp-card.t-rare:not(.earned) {
+  --rim: linear-gradient(165deg, #cfe2ff, #6aa8ff 40%, rgba(60, 100, 210, 0.45));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 10px 22px -12px rgba(106, 168, 255, 0.45);
+}
+.sp-card.t-epic:not(.earned) {
+  --rim: linear-gradient(165deg, #f1e4ff, #b68cff 38%, #ff7ab6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(182, 140, 255, 0.18), 0 12px 26px -12px rgba(182, 140, 255, 0.6);
+}
+.sp-card.t-legend:not(.earned) {
+  --rim: linear-gradient(160deg, #fff6d0, #ffc45f 30%, #c4621b 62%, #ffe08a);
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, #ffc45f 13%, #251a3a), #160f27 78%) padding-box,
+    var(--rim) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.2), 0 0 0 1px rgba(255, 196, 95, 0.25), 0 12px 28px -10px rgba(255, 176, 64, 0.6);
+}
+.sp-card.equipped:not(.earned) {
+  --rim: linear-gradient(165deg, #d9fff9, #49e4d2 40%, #1f9f90);
+  box-shadow: 0 0 0 1px rgba(73, 228, 210, 0.3), 0 10px 22px -10px rgba(73, 228, 210, 0.5);
+}
+/* the lit top edge of the better tiers */
+.sp-card:is(.t-rare, .t-epic, .t-legend)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 22%;
+  right: 22%;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--tc) 60%, #fff), transparent);
+  box-shadow: 0 0 10px var(--tc);
+}
+/* legendary: a slow shimmer across the whole card */
+.sp-card.t-legend:not(.earned)::before {
+  content: '';
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 45%;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(100deg, rgba(255, 236, 190, 0), rgba(255, 236, 190, 0.16) 50%, rgba(255, 236, 190, 0));
+  transform: translate3d(-120%, 0, 0) skewX(-16deg);
+  animation: sp-shim 5.6s ease-in-out 1.2s infinite;
+}
+@keyframes sp-shim {
+  0%,
+  70% { transform: translate3d(-120%, 0, 0) skewX(-16deg); }
+  100% { transform: translate3d(330%, 0, 0) skewX(-16deg); }
+}
+/* the tier marker: a cut gem for the better tiers, and a tier-tinted meta line */
+.sp-card:is(.t-rare, .t-epic, .t-legend) .sp-tdot,
+.sp-slide:is(.t-rare, .t-epic, .t-legend) .sp-tdot {
+  border-radius: 1.5px;
+  transform: rotate(45deg) scale(1.05);
+  background: linear-gradient(135deg, #fff 0%, var(--tc) 45%, color-mix(in srgb, var(--tc) 55%, #000));
+}
+.sp-card.t-rare .sp-meta {
+  color: #b5d0ff;
+}
+.sp-card.t-epic .sp-meta {
+  color: #dcc6ff;
+}
+.sp-card.t-legend .sp-meta {
+  color: #ffd98a;
+}
+
+/* ---- price and state chips: a beveled gold coin pill when it can be bought, recessed when not */
+.sp-price.can .sp-coins {
+  color: #2a1630;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(180deg, #ffeaa8 0%, #ffd068 30%, #ffb843 62%, #f2902a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 2px 0 #93430f, 0 6px 14px -6px rgba(255, 150, 40, 0.65);
+  text-shadow: 0 1px 0 rgba(255, 246, 220, 0.6);
+}
+.sp-price:not(.can) .sp-coins,
+.sp-tag.lock {
+  color: var(--lav);
+  background: linear-gradient(180deg, rgba(6, 2, 16, 0.5), rgba(6, 2, 16, 0.3));
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(178, 158, 232, 0.22);
+}
+.sp-tag.lock svg {
+  color: #ffd27a;
+}
+.sp-tag.eq {
+  color: #08241f;
+  background: linear-gradient(180deg, #8af5e8, #49e4d2 55%, #26b8a7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 2px 0 rgba(8, 60, 54, 0.6);
+}
+.sp-tag.own {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+/* ---- the spotlight: a tier rim, a backlight, a light sweep, and the slides beside it sit back */
+.sp-slides {
+  scroll-padding: 0;
+}
+.sp-slide {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: transparent;
+  background:
+    radial-gradient(60% 90% at 22% 50%, color-mix(in srgb, var(--tc) 26%, transparent), transparent 70%) padding-box,
+    linear-gradient(115deg, color-mix(in srgb, var(--ac, #49e4d2) 22%, #261a42), #150f26 70%) padding-box,
+    linear-gradient(150deg, color-mix(in srgb, var(--tc) 30%, #fff), var(--tc) 35%, color-mix(in srgb, var(--tc) 40%, #1a1030) 75%) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 18px 34px -18px color-mix(in srgb, var(--tc) 70%, #000);
+  transition: opacity 0.35s ease;
+}
+.sp-slide > * {
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.sp-slides > .sp-slide:not(.on) {
+  opacity: 0.6;
+}
+.sp-slides > .sp-slide:not(.on) > .sp-sl-art {
+  transform: scale(0.9) translate3d(-6px, 0, 0);
+}
+.sp-slides > .sp-slide:not(.on) > .sp-sl-t {
+  transform: translate3d(14px, 0, 0);
+}
+.sp-sl-art {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 10px 24px -10px color-mix(in srgb, var(--tc) 80%, #000), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.sp-slide::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 30%;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.14) 50%, rgba(255, 255, 255, 0));
+  transform: translate3d(-130%, 0, 0) skewX(-18deg);
+  animation: sp-sweep 6.5s cubic-bezier(0.4, 0, 0.3, 1) 0.8s infinite;
+}
+@keyframes sp-sweep {
+  0% { transform: translate3d(-130%, 0, 0) skewX(-18deg); }
+  22%,
+  100% { transform: translate3d(440%, 0, 0) skewX(-18deg); }
+}
+.sp-sl-k {
+  text-shadow: 0 0 12px color-mix(in srgb, var(--tc) 70%, transparent);
+}
+.sp-dots .on i {
+  box-shadow: 0 0 10px rgba(73, 228, 210, 0.7);
+}
+
+/* ---- the purchase: the button charges, coins fly in, the item pops and is stamped Owned */
+.sp-sheet .sp-buy.sp-charge {
+  transform: scale(0.97) translateY(2px);
+}
+.sp-sheet .sp-buy.sp-charge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.7));
+  transform-origin: 0 50%;
+  animation: sp-charge 0.38s cubic-bezier(0.5, 0, 0.7, 1) forwards;
+}
+@keyframes sp-charge {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.sp-stamp {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 6;
+  padding: 3px 12px 2px;
+  border: 3px solid #49e4d2;
+  border-radius: 9px;
+  background: rgba(8, 36, 31, 0.72);
+  color: #7ff3e4;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: 1.5px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(73, 228, 210, 0.8);
+  box-shadow: 0 0 18px rgba(73, 228, 210, 0.45), inset 0 0 10px rgba(73, 228, 210, 0.3);
+  transform: rotate(-12deg);
+  pointer-events: none;
+  animation: sp-stamp 0.42s cubic-bezier(0.2, 1.3, 0.4, 1) 0.62s both;
+}
+@keyframes sp-stamp {
+  0% { opacity: 0; transform: rotate(-12deg) scale(2.6); }
+  60% { opacity: 1; transform: rotate(-12deg) scale(0.9); }
+  100% { opacity: 1; transform: rotate(-12deg); }
+}
+.sp-bought .sp-view > .sp-pane:not([hidden]) {
+  animation: sp-item-pop 0.55s var(--ease-pop) 0.6s both;
+}
+@keyframes sp-item-pop {
+  0% { transform: none; }
+  35% { transform: scale(1.05); }
+  100% { transform: none; }
+}
+.sheet.sp-sheet.done .sp-done {
+  animation: sp-pop 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) 0.5s both, sp-glow 1.2s ease-out 0.6s both;
+}
+
+.reduced .sp-tab.sp-glide::before,
+.reduced .sp-tab.sp-glide svg,
+.reduced .sp-body.sp-in,
+.reduced .sp-card.t-legend::before,
+.reduced .sp-slide::after,
+.reduced .sp-stamp,
+.reduced .sp-bought .sp-view > .sp-pane,
+.reduced .sp-sheet .sp-buy.sp-charge::after {
+  animation: none;
+}
+.reduced .sp-card.t-legend::before,
+.reduced .sp-slide::after {
+  display: none;
+}
+.reduced .sp-slide,
+.reduced .sp-slide > * {
+  transition: none;
+}
+/* the table preview fills its 2:1 stage (its CSS went missing in V16, and the canvas showed at its bitmap size) */
+.sp-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0f2b29;
+}
+.sp-stage-cv {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

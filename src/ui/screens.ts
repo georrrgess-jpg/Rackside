@@ -73,7 +73,7 @@ export function screenHeader(o: HeaderOpts): string {
       ? `<span class="hd-wallet tnum" aria-label="${o.coins} coins"><i class="coin"></i>${n}</span>`
       : o.coins === 0
         ? earnPill('hd-wallet hd-earn')
-        : `<button class="hd-wallet tnum" data-act="nav:shop" aria-label="${o.coins} coins. Open the Shop"><i class="coin"></i>${n}</button>`;
+        : `<button class="hd-wallet tnum" data-act="nav:shop" aria-label="${o.coins} coins. Open the Shop"><i class="coin"></i><span data-cu="coins">${n}</span></button>`;
   } else if (o.right === 'info' && o.info) right = `<button class="icon-btn" data-act="${esc(o.info.act)}" aria-label="${esc(o.info.label)}">${icon('info')}</button>`;
   return `<header class="top-bar">${left}<h1 class="screen-title">${esc(o.title)}</h1>${right}</header>`;
 }
@@ -89,7 +89,8 @@ function wallet(s: SaveData): string {
   const pct = lv.next === null ? 100 : Math.max(2, Math.min(100, ((s.xp - lv.start) / Math.max(1, lv.next - lv.start)) * 100));
   const to = lv.next === null ? (stars ? `Club Mastery ★${stars}` : 'Top level') : `${(lv.next - s.xp).toLocaleString()} to go`;
   const label = `Level ${lv.level}${stars ? `, ${stars} Club Mastery stars` : ''}. ${s.xp.toLocaleString()} XP${lv.next === null ? '' : `, ${(lv.next - s.xp).toLocaleString()} XP to level ${lv.level + 1}`}`;
-  return `<div class="wallet"><div class="wl-level" role="group" aria-label="${esc(label)}"><span class="wl-badge tnum" aria-hidden="true"><small>LV</small><b>${lv.level}</b></span><span class="wl-body" aria-hidden="true"><span class="wl-row"><b class="tnum">${s.xp.toLocaleString()}</b><em>XP</em><small class="tnum">${esc(to)}</small></span><span class="wl-bar"><i style="width:${pct.toFixed(1)}%"></i></span></span></div>${s.coins === 0 ? earnPill('pill coin-btn coin-earn') : `<button class="pill tnum coin-btn" data-act="nav:shop" aria-label="${s.coins} coins. Open the Pro Shop"><i class="coin"></i>${s.coins.toLocaleString()}<span class="coin-plus" aria-hidden="true">${icon('bag')}</span></button>`}</div>`;
+  // V23: the level sits in a ring that fills toward the next level; XP and coins count up (features/menu-v23.ts)
+  return `<div class="wallet"><div class="wl-level" role="group" aria-label="${esc(label)}"><span class="wl-badge tnum" style="--p:${(pct / 100).toFixed(3)}" aria-hidden="true"><small>LV</small><b>${lv.level}</b></span><span class="wl-body" aria-hidden="true"><span class="wl-row"><b class="tnum" data-cu="xp">${s.xp.toLocaleString()}</b><em>XP</em><small class="tnum">${esc(to)}</small></span><span class="wl-bar"><i style="width:${pct.toFixed(1)}%"></i></span></span></div>${s.coins === 0 ? earnPill('pill coin-btn coin-earn') : `<button class="pill tnum coin-btn" data-act="nav:shop" aria-label="${s.coins} coins. Open the Pro Shop"><i class="coin"></i><span data-cu="coins">${s.coins.toLocaleString()}</span><span class="coin-plus" aria-hidden="true">${icon('bag')}</span></button>`}</div>`;
 }
 
 function bar(value: number, need: number): string {
@@ -156,7 +157,13 @@ function greeting(s: SaveData): string {
   const part = h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const name = s.onboarding.name;
   const line = s.daily.streak > 1 ? `${s.daily.streak}-day streak · keep it lit` : s.stats.racks ? `${s.stats.wins} wins so far` : 'The table is yours';
-  return `<div class="home-greet"><span class="hg-k">${part}</span>${name ? `<b>${esc(name)}</b>` : ''}<small>${esc(line)}</small></div>`;
+  // V23: an at-a-glance row under the name: streak, wins and rivals beaten (the line stays for a fresh save)
+  const opened = openVenues(s.xp).length;
+  const chip = (ic: string, v: string, cls = '') => `<span class="hg-chip${cls}">${icon(ic)}<span class="tnum">${v}</span></span>`;
+  const glance = s.stats.racks
+    ? `<span class="hg-glance">${chip('flame', s.daily.streak ? `${s.daily.streak}-day` : 'No streak', s.daily.streak ? ' lit' : '')}${chip('trophy', `${s.stats.wins} ${s.stats.wins === 1 ? 'win' : 'wins'}`)}${chip('home2', `${opened}/${VENUES.length} venues`)}</span>`
+    : `<small>${esc(line)}</small>`;
+  return `<div class="home-greet"><span class="hg-k">${part}</span>${name ? `<b>${esc(name)}</b>` : ''}${glance}</div>`;
 }
 
 /** one Home mode tile: lit medallion with bespoke art, a verb line and a one-word state; locked tiles say how they open */
@@ -332,7 +339,7 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
     : `<section class="home-sec home-modes" aria-label="Game modes"><div class="mode-group"><h2 class="section-h" id="hs-compete">Compete<small>Rated, tours, head to head</small></h2><div class="mode-grid stagger" role="group" aria-labelledby="hs-compete">${compete}</div></div><div class="mode-group"><h2 class="section-h" id="hs-improve">Improve<small>Learn, build, tune</small></h2><div class="mode-grid stagger" role="group" aria-labelledby="hs-improve">${improve}</div></div></section>`;
   const today = todayStrip(s);
   return `<div class="screen home has-nav">
-    <div class="home-band" style="background:${bg('home_room')};background-size:cover;background-position:center 30%">${roomProps(s, 'home')}${greeting(s)}<div class="home-band-top"><button class="icon-btn sound-btn${s.settings.muted ? ' off' : ''}" data-act="sound-toggle" aria-label="${s.settings.muted ? 'Sound is off: tap to turn it on' : 'Sound is on: tap to mute'}" aria-pressed="${!s.settings.muted}">${icon(s.settings.muted ? 'mute' : 'sound')}</button>${wordmark()}<button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div></div>
+    <div class="home-band"><span class="hb-bg" style="background:${bg('home_room')};background-size:cover;background-position:center 30%" aria-hidden="true"></span><span class="hb-rays" aria-hidden="true"><i></i><i></i><i></i></span>${roomProps(s, 'home')}${greeting(s)}<div class="home-band-top"><button class="icon-btn sound-btn${s.settings.muted ? ' off' : ''}" data-act="sound-toggle" aria-label="${s.settings.muted ? 'Sound is off: tap to turn it on' : 'Sound is on: tap to mute'}" aria-pressed="${!s.settings.muted}">${icon(s.settings.muted ? 'mute' : 'sound')}</button>${wordmark()}<button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div></div>
     <div class="column">
       ${wallet(s)}
       ${upNext}
@@ -523,9 +530,9 @@ export function academyScreen(s: SaveData): string {
   const laterRow = later.length
     ? `<details class="more-locked"><summary class="row-btn collapsed"><span class="rb-ico" aria-hidden="true">${icon('lock')}</span><span><b class="tnum">${later.length} more drills</b><small>Next opens at ${esc(firstLater!.name)} (<span class="tnum">${firstLater!.xp.toLocaleString()}</span> XP)</small></span>${icon('right')}</summary><div class="more-body drill-list">${later.map(drillCard).join('')}</div></details>`
     : '';
-  return `<div class="screen has-nav"><div class="column">
+  return `<div class="screen has-nav academy-scr"><div class="column">
     ${screenHeader({ title: 'Academy', back: 'nav:home' })}
-    <div class="card acad-head"><div><b class="tnum">${cleared} of ${LESSONS.length} drills cleared</b><small>One skill per drill. First clears pay ${ECONOMY.academyFirst.coins} coins and ${ECONOMY.academyFirst.xp} XP; retries are free.</small>${bar(cleared, LESSONS.length)}</div><div class="acad-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="lesson:${next.id}" aria-label="${cleared ? 'Next drill' : 'Start'}: ${esc(next.name)}">${icon('play')}${cleared ? 'Next drill' : 'Start drills'}</button>` : ''}<button class="btn btn-secondary btn-sm" data-act="practice">${icon('cue')}Free practice</button><button class="btn btn-ghost btn-sm" data-act="nav:breaklab">${icon('target')}Break Lab</button></div></div>
+    <div class="card acad-head">${medallion('academy', 'cap', 'acad-med')}<div><b class="tnum">${cleared} of ${LESSONS.length} drills cleared</b><small>One skill per drill. First clears pay ${ECONOMY.academyFirst.coins} coins and ${ECONOMY.academyFirst.xp} XP; retries are free.</small>${bar(cleared, LESSONS.length)}</div><div class="acad-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="lesson:${next.id}" aria-label="${cleared ? 'Next drill' : 'Start'}: ${esc(next.name)}">${icon('play')}${cleared ? 'Next drill' : 'Start drills'}</button>` : ''}<button class="btn btn-secondary btn-sm" data-act="practice">${icon('cue')}Free practice</button><button class="btn btn-ghost btn-sm" data-act="nav:breaklab">${icon('target')}Break Lab</button></div></div>
     ${groups}
     ${laterRow}
   </div>${bottomNav('play')}</div>`;
@@ -854,7 +861,7 @@ export function lockerStage(s: SaveData): string {
   const balls = s.equipped.balls ?? 'balls-classic';
   return `<section class="lk-stage" style="${lockerStageVars(s)}" aria-label="${esc(lockerStageLabel(s))}">
     <div class="lk-table" aria-hidden="true"><div class="lk-cloth" style="background:${lockerCloth(s)}"></div><i class="lk-pk a"></i><i class="lk-pk b"></i><i class="lk-pk c"></i><i class="lk-pk d"></i><i class="lk-pk e"></i><i class="lk-pk f"></i>
-      <canvas class="lk-st-balls" data-set="${esc(balls)}"></canvas><span class="lk-st-cue">${cueSvg(cue)}</span></div>
+      <canvas class="lk-st-balls" data-set="${esc(balls)}"></canvas><span class="lk-st-cue">${cueSvg(cue)}</span><i class="lk-lamp"></i></div>
     <span class="lk-stage-k">Your setup</span>
     <button class="lk-studio" data-act="nav:studio" aria-label="Try looks on your table in the Studio">${icon('brush')}<span>Studio</span></button>
   </section>`;
@@ -999,12 +1006,17 @@ function progressNote(local: boolean, cloud?: string): string {
   return local ? 'Saved on this device' : 'Storage blocked here: progress lasts this session';
 }
 
+/** V23: a Settings group header: an icon chip, the name and a one-line summary */
+function setH(ic: string, name: string, sub: string, cls = ''): string {
+  return `<h2 class="section-h set-h${cls}"><span class="set-ic" aria-hidden="true">${icon(ic)}</span><span class="set-ht">${name}${sub ? `<small>${sub}</small>` : ''}</span></h2>`;
+}
+
 export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: string; commit: string; target: string; exportText: string | null; msg: string; audio: string }): string {
   const st = s.settings;
   return `<div class="screen settings has-nav"><div class="column">
     ${screenHeader({ title: 'Settings', back: 'back' })}
-    <h2 class="section-h">Controls</h2>
-    <div class="card">
+    ${setH('cue', 'Controls', 'Aim, power and pace')}
+    <div class="card set-card">
       <div class="set-row"><label>Shot control</label>${seg('input', st.input, [['pull', 'Pull strip'], ['shoot', 'Power + Shoot']])}</div>
       <p class="muted small preview">${st.input === 'pull' ? 'Pull the power strip down and let go to shoot. Slide sideways or back to the top to cancel. Aim by dragging anywhere on the table (slow drags are finer) or tap a ball to aim straight at it.' : 'Set power on the strip, then press Shoot. Nothing fires until you press it.'}</p>
       <div class="set-row"><label>Controls side</label>${seg('hand', st.hand, [['left', 'Left'], ['right', 'Right']])}</div>
@@ -1012,8 +1024,8 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: 
       <div class="set-row"><label>Rival pace</label>${seg('rivalPace', st.rivalPace, [['quick', 'Quick'], ['normal', 'Normal']])}</div>
       ${toggle('haptics', 'Haptics', !!st.haptics)}
     </div>
-    <h2 class="section-h">Display</h2>
-    <div class="card">
+    ${setH('eye', 'Display', 'Motion, quality and clarity')}
+    <div class="card set-card">
       <div class="set-row"><label>Motion</label>${seg('motion', st.motion, [['system', 'System'], ['reduced', 'Reduced'], ['full', 'Full']])}</div>
       <div class="set-row"><label>Quality</label>${seg('quality', st.quality, [['auto', 'Auto'], ['high', 'High'], ['low', 'Battery']])}</div>
       ${toggle('clarity', 'Table Clarity', !!st.clarity)}
@@ -1021,8 +1033,8 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: 
       ${toggle('showStats', 'Performance stats', !!st.showStats)}
       ${slot('settings-display', s)}
     </div>
-    <h2 class="section-h">Audio</h2>
-    <div class="card audio-card${st.muted ? ' is-muted' : ''}">
+    ${setH('sound', 'Audio', 'Music, effects and voice')}
+    <div class="card set-card audio-card${st.muted ? ' is-muted' : ''}">
       ${toggle('muted', 'Sound', !st.muted, true)}
       ${toggle('mixAudio', 'Keep my music playing', !!st.mixAudio)}
       <p class="muted small preview">${st.mixAudio ? 'Apple Music, podcasts and other apps keep playing. The game\'s own music pauses; effects and ambience play over yours. Your silent switch mutes the game.' : 'The game plays its own music and takes over your phone\'s audio, even with the silent switch on.'}</p>
@@ -1033,20 +1045,20 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: 
       ${toggle('voice', 'Coach voice', !!st.voice)}
       <button class="row-btn set-link" data-act="now-playing"><span class="rb-ico" aria-hidden="true">${icon('note')}</span><span><b>Music and credits</b><small>Preview every track</small></span>${icon('right')}</button>
     </div>
-    <h2 class="section-h">Save</h2>
-    <div class="card">
+    ${setH('shield', 'Save', 'Where your progress lives')}
+    <div class="card set-card">
       <div class="set-row"><label>Progress</label><span class="muted small">${progressNote(info.storageOk, info.cloud)}</span></div>
       <div class="set-row set-btns"><button class="btn btn-secondary btn-sm" data-act="export">Export save</button><button class="btn btn-secondary btn-sm" data-act="import">Import save</button></div>
       ${info.exportText !== null ? `<textarea id="savebox" aria-label="Save code">${esc(info.exportText)}</textarea><p class="muted small">Copy this code to move progress between the hosted game and the mobile file, or paste a code and press Import.</p>` : ''}
       ${info.msg ? `<p class="muted small warn">${esc(info.msg)}</p>` : ''}
     </div>
-    <h2 class="section-h">Help</h2>
-    <div class="card set-list">
+    ${setH('info', 'Help', 'Rules and the tutorial')}
+    <div class="card set-card set-list">
       <button class="row-btn set-link" data-act="rules"><span class="rb-ico" aria-hidden="true">${icon('info')}</span><span><b>Rules of 8-ball</b><small>Fouls, the break and calling the 8</small></span>${icon('right')}</button>
       <button class="row-btn set-link" data-act="tutorial-replay"><span class="rb-ico" aria-hidden="true">${icon('cap')}</span><span><b>Replay the tutorial</b><small>A short rack with Velvet</small></span>${icon('right')}</button>
     </div>
-    <h2 class="section-h">Danger zone</h2>
-    <div class="card set-list">
+    ${setH('retry', 'Danger zone', '', ' is-danger')}
+    <div class="card set-card set-list is-danger">
       <button class="row-btn set-link danger" data-act="reset"><span class="rb-ico" aria-hidden="true">${icon('retry')}</span><span><b>Reset progress</b><small>Erases coins, XP, items and records. Asks first.</small></span>${icon('right')}</button>
     </div>
     <p class="foot-note">Rackside ${esc(info.target)} build · ${esc(info.commit)}</p>
@@ -1147,8 +1159,11 @@ export function resultsScreen(s: SaveData, r: ResultSummary, canReview = false):
     : `<p class="muted small center tip">${esc(tip)}</p>`;
   const back = r.kind === 'night' ? `<button class="btn btn-ghost btn-sm" data-act="nav:nights">${icon('star')}Nights</button>` : r.kind === 'lesson' ? `<button class="btn btn-ghost btn-sm" data-act="nav:academy">${icon('cap')}Academy</button>` : `<button class="btn btn-ghost btn-sm" data-act="nav:career">${icon('trophy')}Career</button>`;
   const review = canReview && r.kind !== 'night' && r.outcome !== 'conceded' ? `<button class="btn btn-ghost btn-sm" data-act="review">${icon('replay')}Replay</button>` : '';
-  return `<div class="screen results has-foot"><div class="column">
-    <div class="hero" style="background:${bg(heroArt)};background-size:cover;background-position:center 40%"><div class="res-head${won ? ' won' : ''}"><span class="kicker">${esc(r.kind === 'rack' ? (r.mode === 'cup' ? 'Cup rack' : rv ? `vs ${rv.name}` : 'Rack') : r.kind === 'lesson' ? 'Academy' : 'Club Night')}</span><h1>${esc(head)}</h1><p>${esc(r.detail)}</p></div></div>
+  // V23: a warm gold mood for a win, a cool one for a loss; the wallet chip is where the won coins fly to
+  const mood = won ? 'mood-win' : r.outcome === 'loss' || r.outcome === 'missed' ? 'mood-loss' : 'mood-even';
+  const wallet = r.coins > 0 ? `<span class="res-wallet tnum" role="img" aria-label="${s.coins.toLocaleString()} coins"><i class="coin" aria-hidden="true"></i><span class="res-wallet-n" aria-hidden="true">${s.coins.toLocaleString()}</span></span>` : '';
+  return `<div class="screen results has-foot ${mood}"><div class="column">
+    <div class="hero" style="background:${bg(heroArt)};background-size:cover;background-position:center 40%">${won ? '<i class="res-rays" aria-hidden="true"></i>' : ''}<i class="res-ring" aria-hidden="true"></i>${wallet}<div class="res-head${won ? ' won' : ''}"><span class="kicker">${esc(r.kind === 'rack' ? (r.mode === 'cup' ? 'Cup rack' : rv ? `vs ${rv.name}` : 'Rack') : r.kind === 'lesson' ? 'Academy' : 'Club Night')}</span><h1>${esc(head)}</h1><p>${esc(r.detail)}</p></div></div>
     ${gains}
     ${slot('results-top', s, r)}
     ${feature}
@@ -1248,9 +1263,11 @@ export function nightsScreen(s: SaveData): string {
     : '';
   // V22: one compact legend row (read-only), not chips that look tappable
   const tierChips = NIGHT_TIERS.map((t, i) => `<span class="nt-li t${i + 1}" role="listitem"><em aria-hidden="true">${'★'.repeat(i + 1)}</em><span class="sr-only">${i + 1} star${i ? 's' : ''}:</span><span class="nt-nm">${TIER[i + 1]}</span><b class="tnum"><i class="coin sm" aria-hidden="true"></i>${t.coins}</b></span>`).join('');
-  return `<div class="screen has-nav"><div class="column">
+  const golds = NIGHTS.filter((n) => (s.nights[n.id]?.best ?? 0) >= 3).length;
+  const stars = Object.values(s.nights).reduce((a, r) => a + (r?.best ?? 0), 0);
+  return `<div class="screen has-nav nights-scr"><div class="column">
     ${screenHeader({ title: 'Club Nights', back: 'nav:home' })}
-    <p class="screen-hint">Three short shot challenges. Each star tier pays once.</p>
+    <div class="card nt-hero">${medallion('nights', 'star', 'nt-med')}<span class="nt-ht"><span class="kicker">After dark</span><b class="tnum">${golds} of ${NIGHTS.length} Gold</b><small class="screen-hint">Three short shot challenges. Each star tier pays once.</small><span class="nt-hstat tnum">${icon('star')}${stars} stars · ${openN.length} open</span></span></div>
     <div class="nt-legend" role="list" aria-label="Star rewards, paid once each">${tierChips}</div>
     ${cont}
     <div class="drill-list stagger">${list}</div>

@@ -10,6 +10,7 @@ import { MAX_LEVEL, masteryInfo } from '../game/economy';
 import { esc, swatch } from '../ui/screens';
 import { unlockWaiting } from './arrival';
 import { icon } from '../ui/icons';
+import './celebrate';
 
 const SHOWN_KEY = 'lvl-shown';
 
@@ -38,10 +39,19 @@ export function levelUpSheet(r: ResultSummary, xp: number): string {
     : '';
   const next = top === MAX_LEVEL || (top === null && lu.stars) ? `<p class="muted small lvl-next tnum">Next Club Mastery star in ${(m.need - m.into).toLocaleString()} XP.</p>` : '';
   const title = top !== null ? `Level ${top}` : 'Club Mastery';
+  // V23: the level number rolls up from the one before, inside a ring burst
+  const lvls = lu.levels.map((l) => l.level).slice(-5);
+  const roll = top !== null ? [lvls[0] - 1, ...lvls].filter((n) => n > 0) : [];
+  const heading =
+    roll.length > 1
+      ? `<span class="sr-only">${title}</span><span class="lvl-tw" aria-hidden="true"><span class="lvl-word">Level </span><span class="lvl-roll" style="--n:${roll.length - 1}"><span class="lvl-strip">${roll.map((n) => `<span>${n}</span>`).join('')}</span></span></span>`
+      : title;
+  let sparks = '';
+  for (let i = 0; i < 12; i++) sparks += `<i class="lvl-sp" style="--a:${i * 30 + (i % 2) * 12}deg;--d:${(0.55 + (i % 3) * 0.04).toFixed(2)}s"></i>`;
   const label = top !== null ? `Level up: level ${top}` : 'Club Mastery star earned';
   return `<div class="sheet-wrap lvl-wrap" data-sheet="levelup"><div class="card sheet lvl-sheet" role="dialog" aria-modal="true" aria-label="${label}">
     <span class="kicker">${top !== null ? (lu.levels.length > 1 ? `${lu.levels.length} levels reached` : 'Level up') : `Past level ${MAX_LEVEL}`}</span>
-    <h2 class="lvl-title tnum">${title}</h2>
+    <h2 class="lvl-title tnum"><span class="lvl-burst" aria-hidden="true"><i class="lvl-r"></i><i class="lvl-r b"></i>${sparks}</span>${heading}</h2>
     ${rows ? `<ul class="lvl-rows">${rows}</ul>` : ''}
     ${stars}${next}
     <p class="muted small lvl-note">Already in your collection. Coins are included in this result.</p>

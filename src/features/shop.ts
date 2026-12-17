@@ -24,6 +24,7 @@ import { paintBallSwatches, paintLook } from './studio';
 import { showcaseHtml, cardBallsHtml, paintCardBalls, paintShowcase, cueLoupe, cardBaked } from './shop-show';
 import { closeSheetAnimated, deferPastSwap } from '../ui/fx';
 import { sfx } from '../audio/engine';
+import { coinFlight, burst, bump } from './celebrate';
 import {
   CATS,
   SHOWS,
@@ -173,7 +174,7 @@ function slideHtml(s: SaveData, sl: Slide, i: number, n: number): string {
   } else if (st === 'locked') foot = `<span class="sp-sl-d">${icon('lock')}${esc(lockInfo(s, it).short === 'After Hours' ? 'After Hours' : `Opens at ${lockInfo(s, it).short}`)}</span>`;
   else foot = chip(s, it, st);
   const label = `${SLIDE_LABEL[sl.kind]}, ${i + 1} of ${n}: ${cardLabel(s, it, st)}`;
-  return `<button class="sp-slide t-${tier} k-${sl.kind}" style="--ac:${accentOf(it)}" data-act="sp-open:${it.id}" aria-label="${esc(label)}">
+  return `<button class="sp-slide t-${tier} k-${sl.kind}${i === Math.min(ui.slide, n - 1) ? ' on' : ''}" style="--ac:${accentOf(it)}" data-act="sp-open:${it.id}" aria-label="${esc(label)}">
     <span class="sp-sl-art"><i class="sp-spot" aria-hidden="true"></i>${cardArt(it)}<i class="sp-spark" aria-hidden="true"></i><i class="sp-floor" aria-hidden="true"></i></span>
     <span class="sp-sl-t">
       <span class="sp-sl-k">${SLIDE_LABEL[sl.kind]}</span>
@@ -350,10 +351,11 @@ function sheetHtml(s: SaveData, it: Item, done = false, from = s.coins): string 
   const col = collectionOf(it);
   const view = done && stage ? 'table' : 'show';
   const accent = accentOf(it);
+  const stamp = done ? '<span class="sp-stamp" aria-hidden="true">Owned</span>' : '';
   const art = stage
-    ? `<div class="sp-view" data-view="${view}"><div class="sp-pane sp-pane-show"${view === 'show' ? '' : ' hidden'}>${showcaseHtml(it, accent)}</div><div class="sp-pane sp-pane-table"${view === 'table' ? '' : ' hidden'}><div class="sp-stage"><canvas class="sp-stage-cv" aria-hidden="true"></canvas></div><p class="sp-cap">${done ? 'Your table now' : st === 'equipped' ? 'On your table' : 'Preview on your table'}</p></div>
+    ? `<div class="sp-view" data-view="${view}">${stamp}<div class="sp-pane sp-pane-show"${view === 'show' ? '' : ' hidden'}>${showcaseHtml(it, accent)}</div><div class="sp-pane sp-pane-table"${view === 'table' ? '' : ' hidden'}><div class="sp-stage"><canvas class="sp-stage-cv" aria-hidden="true"></canvas></div><p class="sp-cap">${done ? 'Your table now' : st === 'equipped' ? 'On your table' : 'Preview on your table'}</p></div>
       <div class="sp-seg" role="group" aria-label="Preview"><button class="${view === 'show' ? 'on' : ''}" aria-pressed="${view === 'show'}" data-act="sp-view:show">Close-up</button><button class="${view === 'table' ? 'on' : ''}" aria-pressed="${view === 'table'}" data-act="sp-view:table">On your table</button></div></div>`
-    : `<div class="sp-view" data-view="show"><div class="sp-pane sp-pane-show">${showcaseHtml(it, accent)}</div></div>`;
+    : `<div class="sp-view" data-view="show">${stamp}<div class="sp-pane sp-pane-show">${showcaseHtml(it, accent)}</div></div>`;
   const links: string[] = [];
   const link = (act: string, ic: string, text: string): string => `<button class="sp-lnk" data-act="${act}">${icon(ic)}<span>${text}</span></button>`;
   let status = '';
@@ -393,7 +395,7 @@ function sheetHtml(s: SaveData, it: Item, done = false, from = s.coins): string 
   }
   const pill = earned ? `<span class="sp-pill rw">${esc(earnLabel(it))} reward</span>` : `<span class="sp-pill t-${tier}">${TIER_NAME[tier]}</span>`;
   const newTag = isNewStock(it) ? `<span class="sp-pill nw">New</span>` : '';
-  return `<div class="sheet-wrap" data-sheet="shop" data-item="${it.id}"><div class="card sheet sp-sheet t-${tier}${done ? ' done' : ''}${earned ? ' earned' : ''}" style="--ac:${accent}" role="dialog" aria-modal="true" aria-labelledby="sp-h">
+  return `<div class="sheet-wrap${done ? ' sp-bought' : ''}" data-sheet="shop" data-item="${it.id}"><div class="card sheet sp-sheet t-${tier}${done ? ' done' : ''}${earned ? ' earned' : ''}" style="--ac:${accent}" role="dialog" aria-modal="true" aria-labelledby="sp-h">
     <button class="sp-x" data-act="sp-close" aria-label="Close">${X_ICON}</button>
     ${art}
     <div class="sp-info">
@@ -559,6 +561,7 @@ function markDots(t: HTMLElement, i: number): void {
     d.classList.toggle('on', k === i);
     d.setAttribute('aria-current', String(k === i));
   });
+  [...t.children].forEach((sl, k) => sl.classList.toggle('on', k === i));
 }
 function wireCarousel(app: PluginHost): void {
   const t = track(app);
@@ -647,10 +650,23 @@ registerScreen('shop', {
 
 registerAction('sp-cat', (app, [c]) => {
   if (!CATS.some((x) => x.id === c)) return;
-  if (ui.cat !== c) ui.open.clear();
+  const moved = ui.cat !== c;
+  if (moved) ui.open.clear();
+  // V23: the lit pill glides from the old shelf to the new one (one rect read before, one after), the shelf fades up
+  const was = moved && !app.reducedMotion() ? (shopEl(app)?.querySelector('.sp-tab.on') as HTMLElement | null)?.getBoundingClientRect() : null;
   ui.cat = c as Cat;
   app.render();
   const sc = shopEl(app);
+  if (sc && was) {
+    const on = sc.querySelector('.sp-tab.on') as HTMLElement | null;
+    const now = on?.getBoundingClientRect();
+    if (on && now?.width) {
+      on.style.setProperty('--sp-fx', `${Math.round(was.left - now.left)}px`);
+      on.style.setProperty('--sp-fs', (was.width / now.width).toFixed(3));
+      on.classList.add('sp-glide');
+    }
+    sc.querySelector('.sp-body')?.classList.add('sp-in');
+  }
   const top = sc?.querySelector('.sp-top') as HTMLElement | null;
   // keep the bar in view: a new shelf starts at its top
   if (sc && top && sc.scrollTop > top.offsetTop - 8) sc.scrollTop = Math.max(0, top.offsetTop - 8);
@@ -720,7 +736,21 @@ registerAction('sp-view', (app, [v]) => {
   }
   if (it) paintView(app, wrap, it, v);
 });
+/** V23: the buy button charges for a beat (a fill sweeps across it) before the purchase lands */
+let charging = '';
 registerAction('sp-buy', (app, [id]) => {
+  const btn = app.root.querySelector(`[data-sheet="shop"] [data-act="sp-buy:${id}"]`) as HTMLElement | null;
+  if (charging) return;
+  if (!btn || app.reducedMotion()) return buyNow(app, id);
+  charging = id;
+  btn.classList.add('sp-charge');
+  btn.setAttribute('aria-busy', 'true');
+  window.setTimeout(() => {
+    charging = '';
+    if (btn.isConnected) buyNow(app, id);
+  }, 380);
+});
+function buyNow(app: PluginHost, id: string): void {
   const it = item(id);
   if (!it || it.price <= 0) {
     app.toast('This one is earned, not bought.');
@@ -740,7 +770,19 @@ registerAction('sp-buy', (app, [id]) => {
   rerender(app);
   tick(app.root.querySelector('.screen.shop:not(.leaving) .sp-wallet-n'), before, app.data.coins, app.reducedMotion());
   openSheet(app, id, true, before);
-});
+  celebrateBuy(app);
+}
+/** the spent coins leave the wallet for the item; it pops, is stamped Owned, and a coin burst goes off */
+function celebrateBuy(app: PluginHost): void {
+  const wrap = app.root.querySelector('[data-sheet="shop"].sp-bought') as HTMLElement | null;
+  const wallet = app.root.querySelector('.screen.shop:not(.leaving) .sp-wallet') as HTMLElement | null;
+  const art = wrap?.querySelector('.sp-view') as HTMLElement | null;
+  if (!wrap || !art || app.reducedMotion()) return;
+  bump(wallet);
+  coinFlight(app.root, wallet?.querySelector('.coin') ?? wallet, art, 6, (i) => {
+    if (i === 0) burst(app.root, art, { n: 14, reach: 90, coins: true });
+  });
+}
 registerAction('sp-equip', (app, [id]) => {
   const next = equip(app.data, id);
   if (next === app.data) return;

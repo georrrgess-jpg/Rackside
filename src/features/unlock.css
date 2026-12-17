@@ -311,3 +311,12 @@
 /* Results: the venue card that stays on screen after the sequence */
 .feature.venue-new .thumb { box-shadow: 0 0 0 2px var(--turq), 0 0 18px rgba(73, 228, 210, 0.4); }
 .feature.venue-new .kicker { color: var(--amber); }
+
+/* V23: the new shelf items are dealt face up, like cards flipping over */
+.vu-shelf { perspective: 640px; }
+.vu.play .vu-it { animation-name: vu-flip; animation-duration: calc(0.55s * var(--k)); }
+@keyframes vu-flip {
+  0% { opacity: 0; transform: rotateY(-96deg) scale(0.9); }
+  60% { opacity: 1; transform: rotateY(10deg) scale(1.03); }
+  100% { opacity: 1; transform: none; }
+}

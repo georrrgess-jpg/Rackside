@@ -6,6 +6,8 @@ import { App, debugApi } from './app';
 import './ui/components.css';
 // V23: the design layer (tokens, buttons, header) and the one delegated press/ripple/haptic listener
 import './ui/ui-v23.css';
+// V23 wave 2 (D1): the menu screens' refresh (Home, Career, Club, Quests, Settings, Academy, Nights)
+import './ui/screens-v23.css';
 import './ui/press';
 import { audio } from './audio/engine';
 import { installNoBounce } from './ui/nobounce';

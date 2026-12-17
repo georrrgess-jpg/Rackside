@@ -23,3 +23,4 @@ import './locker';
 import './cuestudio';
 import './hud-polish';
 import './recording';
+import './menu-v23';

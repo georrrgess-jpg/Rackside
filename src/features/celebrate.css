@@ -1,0 +1,572 @@
+/* =====================================================================
+ * V23 celebrations (src/features/celebrate.ts): coin flights, bursts, toasts, sheet physics, the Results reveal
+ * and the level-up moment. Transform and opacity only; the one loop (Results rays) pauses off screen
+ * (anim-pause.ts) and under a sheet, and every effect is off under Reduced Motion.
+ * ===================================================================== */
+
+/* ---------------------------------------------------------------- the effects layer */
+.cb-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+  overflow: hidden;
+}
+.cb-coin {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fff6cf 0 12%, #ffe08a 26%, #f5b52c 58%, #b9741a 100%);
+  box-shadow: inset 0 0 0 2px #e3a23a, inset 0 -2px 0 2px rgba(150, 80, 10, 0.35), 0 0 12px rgba(255, 196, 95, 0.65);
+  will-change: transform, opacity;
+}
+.cb-burst {
+  position: absolute;
+  width: 0;
+  height: 0;
+  --cb-hue: #ffd27a;
+}
+.cb-burst > i {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  opacity: 0;
+  animation: cb-fly 0.7s cubic-bezier(0.1, 0.7, 0.3, 1) var(--d, 0s) both;
+}
+.cb-burst > .cb-s {
+  background: radial-gradient(circle, #fff 0 25%, var(--cb-hue) 55%, transparent 72%);
+}
+.cb-burst > .cb-c {
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(circle at 34% 28%, #fff6cf 0 14%, #f5b52c 58%, #b9741a);
+  box-shadow: inset 0 0 0 1.5px #e3a23a;
+}
+.cb-burst > .cb-ring {
+  left: -40px;
+  top: -40px;
+  width: 80px;
+  height: 80px;
+  border: 3px solid var(--cb-hue);
+  box-shadow: 0 0 16px var(--cb-hue);
+  background: none;
+  animation: cb-ring 0.6s cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+@keyframes cb-fly {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(0.6); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--x), var(--y), 0) scale(0.9); }
+}
+@keyframes cb-ring {
+  0% { opacity: 0.95; transform: scale(0.2); }
+  100% { opacity: 0; transform: scale(2); }
+}
+
+/* ---------------------------------------------------------------- toasts: spring in with an icon */
+#app > .toast.app-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(calc(100% - 32px), 420px);
+  padding: 9px 16px 9px 9px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(73, 228, 210, 0.55);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 45%),
+    linear-gradient(180deg, rgba(56, 40, 92, 0.97), rgba(26, 18, 46, 0.97));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 16px 30px -10px rgba(5, 2, 14, 0.8), 0 0 24px -8px rgba(73, 228, 210, 0.55);
+  text-align: left;
+  font-weight: 600;
+  transform: translate3d(-50%, -14px, 0) scale(0.9);
+  transition: opacity 0.18s ease, transform 0.45s var(--ease-pop);
+}
+#app > .toast.app-toast.show {
+  transform: translate3d(-50%, 0, 0) scale(1);
+}
+#app > .toast.app-toast::before {
+  content: '';
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5l3.6 3.6 7.4-8' fill='none' stroke='%2308241f' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat,
+    radial-gradient(90% 90% at 35% 25%, #c9fff7, #49e4d2 55%, #20a596);
+  box-shadow: 0 0 12px rgba(73, 228, 210, 0.55), inset 0 -2px 0 rgba(10, 90, 80, 0.4);
+}
+#app > .toast.app-toast.show::before {
+  animation: cb-tick 0.5s var(--ease-pop) 0.08s both;
+}
+@keyframes cb-tick {
+  0% { transform: scale(0.3) rotate(-40deg); }
+  100% { transform: none; }
+}
+
+/* ---------------------------------------------------------------- sheets: a dimmed vignette, a spring open, a quick drop */
+#app > .sheet-wrap:not(.vu-wrap) {
+  background: radial-gradient(120% 90% at 50% 42%, rgba(20, 12, 40, 0.5), rgba(6, 2, 14, 0.84));
+}
+#app > .sheet-wrap > .sheet {
+  animation: cb-sheet-in 0.56s both;
+}
+#app > .sheet-wrap.closing > .sheet {
+  animation: cb-sheet-out 0.17s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+}
+@keyframes cb-sheet-in {
+  0% { opacity: 0; transform: translate3d(0, 64px, 0) scale(0.93); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  48% { opacity: 1; transform: translate3d(0, -7px, 0) scale(1.012); animation-timing-function: ease-in-out; }
+  74% { transform: translate3d(0, 2px, 0) scale(0.998); animation-timing-function: ease-out; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes cb-sheet-out {
+  0% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translate3d(0, 44px, 0) scale(0.95); }
+}
+/* the purchase sheet comes back in place (it is redrawn bought), it does not re-enter */
+#app > .sheet-wrap.sp-bought,
+#app > .sheet-wrap.sp-bought > .sheet {
+  animation: none;
+}
+
+/* ---------------------------------------------------------------- Results: mood */
+.screen.results .hero {
+  isolation: isolate;
+}
+.screen.results.mood-win .hero::after {
+  background:
+    radial-gradient(70% 90% at 50% 70%, rgba(255, 186, 80, 0.32), rgba(255, 186, 80, 0) 70%),
+    linear-gradient(180deg, rgba(40, 22, 30, 0.1), rgba(42, 26, 52, 0.55) 52%, #2a1e46 98%);
+}
+.screen.results.mood-loss .hero::after {
+  background:
+    radial-gradient(80% 90% at 50% 70%, rgba(90, 150, 255, 0.22), rgba(90, 150, 255, 0) 70%),
+    linear-gradient(180deg, rgba(14, 20, 48, 0.35), rgba(22, 22, 58, 0.62) 52%, #2a1e46 98%);
+}
+.screen.results.mood-loss .hero {
+  filter: saturate(0.7);
+}
+.screen.results.mood-loss .res-head h1 {
+  background: linear-gradient(180deg, #ffffff 20%, #cfe0ff 60%, #8fa8e0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 14px rgba(40, 70, 160, 0.45));
+}
+.screen.results.mood-loss .res-head .kicker {
+  color: #9cc0ff;
+}
+.screen.results.mood-win .res-head .kicker {
+  color: #ffd27a;
+}
+/* win: slow light rays behind the headline (pauses off screen and under a sheet) */
+.res-rays {
+  position: absolute;
+  left: 50%;
+  bottom: -60%;
+  width: 150%;
+  aspect-ratio: 1;
+  margin-left: -75%;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 220, 150, 0.2) 0 7deg, rgba(255, 220, 150, 0) 7deg 22deg);
+  -webkit-mask: radial-gradient(closest-side, #000 20%, transparent 72%);
+  mask: radial-gradient(closest-side, #000 20%, transparent 72%);
+  opacity: 0;
+  animation: res-rays-in 0.8s ease-out 0.25s forwards, res-spin 40s linear infinite;
+}
+@keyframes res-rays-in {
+  to { opacity: 1; }
+}
+@keyframes res-spin {
+  to { transform: rotate(360deg); }
+}
+/* the shock ring as the headline lands */
+.res-ring {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  width: 160px;
+  height: 64px;
+  margin-left: -80px;
+  z-index: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 226, 160, 0.85);
+  box-shadow: 0 0 18px rgba(255, 196, 95, 0.55);
+  pointer-events: none;
+  opacity: 0;
+  animation: res-shock 0.7s cubic-bezier(0.15, 0.7, 0.3, 1) 0.32s both;
+}
+.mood-loss .res-ring {
+  border-color: rgba(170, 200, 255, 0.75);
+  box-shadow: 0 0 16px rgba(110, 150, 255, 0.45);
+}
+.mood-even .res-ring {
+  display: none;
+}
+@keyframes res-shock {
+  0% { opacity: 0.9; transform: scale(0.3); }
+  100% { opacity: 0; transform: scale(2.4); }
+}
+
+/* the coin wallet chip the won coins fly into */
+.res-wallet {
+  position: absolute;
+  top: calc(var(--sat) + 10px);
+  right: calc(var(--sar) + 14px);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px 0 6px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 210, 130, 0.55);
+  background: linear-gradient(180deg, rgba(56, 40, 92, 0.92), rgba(24, 16, 42, 0.94));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 16px -6px rgba(5, 2, 14, 0.8);
+  color: #ffe6a6;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0;
+  animation: res-drop 0.4s var(--ease-pop) 0.6s both;
+}
+.res-wallet .coin {
+  width: 22px;
+  height: 22px;
+}
+.res-wallet.full {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px rgba(255, 210, 130, 0.35), 0 0 22px rgba(255, 196, 95, 0.55);
+  transition: box-shadow 0.3s ease;
+}
+@keyframes res-drop {
+  0% { opacity: 0; transform: translate3d(0, -14px, 0) scale(0.8); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* confetti that falls once through the top of a won Results */
+.res-confetti {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 320%;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.res-confetti > i {
+  position: absolute;
+  left: var(--x);
+  top: -14px;
+  width: 7px;
+  height: 12px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: res-fall var(--t) cubic-bezier(0.3, 0.4, 0.6, 1) calc(0.35s + var(--d)) both;
+}
+.res-confetti > .c0 { background: #ffd27a; }
+.res-confetti > .c1 { background: #49e4d2; }
+.res-confetti > .c2 { background: #ff7ab6; }
+.res-confetti > .c3 { background: #b68cff; width: 9px; height: 9px; border-radius: 50%; }
+.res-confetti > .c4 { background: #fff3c4; }
+@keyframes res-fall {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(var(--r)); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--dx), 420px, 0) rotate(calc(var(--r) + 540deg)); }
+}
+
+/* ---------------------------------------------------------------- Results: the staged reveal */
+.screen.results .res-head {
+  z-index: 2;
+}
+.screen.results .res-head .kicker {
+  display: inline-block;
+  animation: res-fade 0.3s ease-out both;
+}
+.screen.results .res-head h1 {
+  animation: res-slam 0.52s cubic-bezier(0.2, 0.9, 0.3, 1) 0.05s both;
+}
+.screen.results .res-head p {
+  animation: res-fade 0.35s ease-out 0.4s both;
+}
+@keyframes res-slam {
+  0% { opacity: 0; transform: scale(2.3) translate3d(0, -6px, 0); }
+  55% { opacity: 1; transform: scale(0.93); }
+  78% { transform: scale(1.03); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes res-fade {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0); }
+  100% { opacity: 1; transform: none; }
+}
+.screen.results .gains {
+  perspective: 600px;
+}
+.screen.results .gain {
+  transform-origin: 50% 0;
+  animation: res-flip 0.55s cubic-bezier(0.2, 1.25, 0.4, 1) 0.3s both;
+}
+.screen.results .gain + .gain {
+  animation-delay: 0.4s;
+}
+.screen.results .gain .big.counted {
+  animation: res-count 0.42s var(--ease-pop);
+}
+@keyframes res-flip {
+  0% { opacity: 0; transform: rotateX(-82deg) translate3d(0, -6px, 0); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes res-count {
+  0% { transform: none; }
+  40% { transform: scale(1.2); text-shadow: 0 2px 0 rgba(120, 60, 10, 0.6), 0 0 26px rgba(255, 210, 120, 0.9); }
+  100% { transform: none; }
+}
+.mood-win .gain:first-child .coin {
+  animation: res-coin-spin 0.9s ease-out 0.45s both;
+}
+@keyframes res-coin-spin {
+  0% { transform: rotateY(0); }
+  100% { transform: rotateY(720deg); }
+}
+.screen.results .lv-strip {
+  animation: res-fade 0.4s ease-out 0.5s both;
+}
+/* the XP and progress bars fill (fx.ts animateResults), then a shine runs along them */
+.screen.results .bar > i {
+  position: relative;
+  overflow: hidden;
+}
+.screen.results .bar > i::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0));
+  transform: translate3d(-110%, 0, 0);
+  animation: res-shine 0.8s ease-in-out 1.45s both;
+}
+@keyframes res-shine {
+  to { transform: translate3d(260%, 0, 0); }
+}
+.screen.results .column > .feature {
+  transform-origin: 0 50%;
+  animation: res-reveal 0.6s cubic-bezier(0.2, 1.2, 0.4, 1) 0.62s both;
+}
+.screen.results .column > .feature.hl {
+  overflow: hidden;
+}
+.screen.results .column > .feature.hl::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 34%;
+  pointer-events: none;
+  background: linear-gradient(100deg, rgba(255, 240, 200, 0), rgba(255, 240, 200, 0.35), rgba(255, 240, 200, 0));
+  transform: translate3d(-120%, 0, 0) skewX(-14deg);
+  animation: res-glint 0.9s ease-in-out 1.15s both;
+}
+@keyframes res-reveal {
+  0% { opacity: 0; transform: perspective(700px) rotateY(-70deg) translate3d(-10px, 0, 0); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes res-glint {
+  to { transform: translate3d(400%, 0, 0) skewX(-14deg); }
+}
+.screen.results .column > .btn,
+.screen.results .column > .progress-card,
+.screen.results .column > .tip {
+  animation: res-fade 0.4s ease-out 0.8s both;
+}
+.screen.results .res-foot > .btn-primary {
+  animation: res-rise 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) 0.9s both;
+}
+.screen.results .res-foot > .res-links {
+  animation: res-fade 0.4s ease-out 1s both;
+}
+@keyframes res-rise {
+  0% { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.94); }
+  100% { opacity: 1; transform: none; }
+}
+/* the next action keeps a slow shine once the reveal is done (ui-v23 sweep, paused off screen) */
+.screen.results .res-foot > .btn.btn-primary::before {
+  animation: v23-sweep-loop 6.4s cubic-bezier(0.35, 0.1, 0.2, 1) 1.6s infinite both;
+}
+
+/* a redraw of the same result (an equip, a pin) shows everything in place */
+.screen.results.res-calm :is(.res-head *, .gain, .gain .coin, .lv-strip, .column > .feature, .column > .btn, .column > .progress-card, .column > .tip, .res-foot > *, .res-ring, .res-wallet),
+.screen.results.res-calm .column > .feature::after,
+.screen.results.res-calm .bar > i::before {
+  animation: none;
+  opacity: 1;
+}
+.screen.results.res-calm .bar > i::before,
+.screen.results.res-calm .column > .feature::after {
+  opacity: 0;
+}
+.screen.results.res-calm .res-ring {
+  opacity: 0;
+}
+
+/* ---------------------------------------------------------------- level-up: a ring burst and a rolling number */
+.sheet-wrap .lvl-sheet .lvl-title {
+  isolation: isolate;
+  overflow: visible;
+}
+.sheet-wrap .lvl-sheet .lvl-title:has(.lvl-roll) {
+  background: none;
+}
+.lvl-title .lvl-word,
+.lvl-title .lvl-strip {
+  background: linear-gradient(180deg, #fff6e2 25%, #ffd37a 70%, #f29b2f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.lvl-title .lvl-strip {
+  background-size: 100% 1em;
+}
+.lvl-roll {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+  vertical-align: top;
+  /* room for the italic lean of the last digit */
+  padding-right: 0.08em;
+}
+.lvl-strip {
+  display: flex;
+  flex-direction: column;
+  transform: translate3d(0, calc(var(--n) * -1em), 0);
+  animation: lvl-roll 0.95s cubic-bezier(0.25, 1.25, 0.4, 1) 0.35s both;
+}
+.lvl-strip > span {
+  display: block;
+  height: 1em;
+  line-height: 1;
+}
+@keyframes lvl-roll {
+  from { transform: translate3d(0, 0, 0); }
+}
+.lvl-sheet .lvl-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.lvl-burst > i {
+  position: absolute;
+  opacity: 0;
+}
+.lvl-burst > .lvl-r {
+  left: -56px;
+  top: -56px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 214, 128, 0.95);
+  box-shadow: 0 0 18px rgba(255, 196, 95, 0.65), inset 0 0 14px rgba(255, 196, 95, 0.5);
+  animation: lvl-ring 0.95s cubic-bezier(0.15, 0.7, 0.3, 1) 0.4s both;
+}
+.lvl-burst > .lvl-r.b {
+  border-color: rgba(73, 228, 210, 0.9);
+  box-shadow: 0 0 16px rgba(73, 228, 210, 0.6);
+  animation-delay: 0.58s;
+}
+.lvl-burst > .lvl-sp {
+  left: -3px;
+  top: -9px;
+  width: 6px;
+  height: 18px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #fff, #ffd27a);
+  box-shadow: 0 0 8px rgba(255, 210, 120, 0.8);
+  animation: lvl-spark 0.7s cubic-bezier(0.1, 0.7, 0.3, 1) var(--d) both;
+}
+@keyframes lvl-ring {
+  0% { opacity: 1; transform: scale(0.15); }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+@keyframes lvl-spark {
+  0% { opacity: 1; transform: rotate(var(--a)) translate3d(0, -20px, 0) scaleY(0.4); }
+  100% { opacity: 0; transform: rotate(var(--a)) translate3d(0, -110px, 0) scaleY(1); }
+}
+/* the reward rows flip in like cards being dealt */
+.sheet-wrap .lvl-sheet .lvl-rows {
+  perspective: 700px;
+}
+.sheet-wrap .lvl-sheet .lvl-row {
+  transform-origin: 50% 0;
+  animation: lvl-deal 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) 0.8s both;
+}
+.sheet-wrap .lvl-sheet .lvl-row:nth-child(2) { animation-delay: 0.92s; }
+.sheet-wrap .lvl-sheet .lvl-row:nth-child(3) { animation-delay: 1.04s; }
+.sheet-wrap .lvl-sheet .lvl-row:nth-child(n + 4) { animation-delay: 1.16s; }
+@keyframes lvl-deal {
+  0% { opacity: 0; transform: rotateX(-75deg) translate3d(0, -8px, 0); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* ---------------------------------------------------------------- reduced motion: final states, no effects */
+.reduced .cb-layer,
+.reduced .res-confetti,
+.reduced .res-ring,
+.reduced .lvl-burst {
+  display: none;
+}
+.reduced #app > .toast.app-toast,
+.reduced #app > .toast.app-toast.show {
+  transform: translate3d(-50%, 0, 0);
+  transition: opacity 0.12s ease;
+}
+.reduced :is(#app > .sheet-wrap > .sheet, .res-rays, .res-wallet, .screen.results .res-head *, .screen.results .gain, .screen.results .gain .coin, .screen.results .lv-strip, .screen.results .column > *, .screen.results .res-foot > *, .lvl-strip, .sheet-wrap .lvl-sheet .lvl-row),
+.reduced #app > .toast.app-toast::before,
+.reduced .screen.results .bar > i::before,
+.reduced .screen.results .column > .feature::after {
+  animation: none !important;
+}
+.reduced .res-wallet {
+  opacity: 1;
+}
+.reduced .res-rays {
+  opacity: 0.6;
+}
+.reduced .screen.results .bar > i::before,
+.reduced .screen.results .column > .feature::after {
+  opacity: 0;
+}
+.screen.results.mood-win .res-head h1 {
+  background: linear-gradient(180deg, #fffbea 8%, #ffe39a 48%, #ffb440 88%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(60, 24, 6, 0.7)) drop-shadow(0 0 16px rgba(255, 190, 90, 0.5));
+}
+@media (max-width: 374px) {
+  .res-wallet {
+    top: calc(var(--sat) + 6px);
+    right: calc(var(--sar) + 10px);
+    min-height: 30px;
+    font-size: 15px;
+  }
+  .res-wallet .coin {
+    width: 18px;
+    height: 18px;
+  }
+}

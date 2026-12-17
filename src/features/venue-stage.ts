@@ -202,7 +202,7 @@ function fillRoom(match: HTMLElement, id: string, portrait: boolean, th: VenueTh
   });
 }
 
-registerHook('match-start', (p: { live?: { venueId?: string } | null; app: PluginHost }) => {
+registerHook('match-start', (p: { mode?: string; live?: { venueId?: string } | null; app: PluginHost }) => {
   const id = p.live?.venueId ?? '';
   const th = venueTheme(id);
   const match = p.app.root.querySelector<HTMLElement>('.match');
@@ -213,7 +213,8 @@ registerHook('match-start', (p: { live?: { venueId?: string } | null; app: Plugi
   match.dataset.stage = id;
   match.classList.add(`vs-on`);
   match.insertAdjacentHTML('afterbegin', stageHtml(id, p.app.reducedMotion()));
-  if (isNewVenue(id)) return;
+  // Ranked draws its own Arena surround over the room (ranked-arena.ts): skip the room bake there
+  if (isNewVenue(id) || p.mode === 'ranked') return;
   const first = !match.classList.contains('landscape');
   fillRoom(match, id, first, th);
   setTimeout(() => {
