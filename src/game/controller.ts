@@ -281,6 +281,8 @@ export class MatchController {
   private guideCache: { key: string; g: GuideGeom } | null = null;
   private els: Record<string, HTMLElement> = {};
   private paused = false;
+  /** a concede tapped while a shot was in play: applied the moment the table settles */
+  private pendingConcede = false;
   private frameTimes: number[] = [];
   private longFrames = 0;
   private statsT = 0;
@@ -1113,6 +1115,10 @@ export class MatchController {
       if (!this.scene.warm) this.draw();
       return;
     }
+    if (this.pendingConcede && this.phase !== 'roll' && this.phase !== 'stroke') {
+      this.concede();
+      if (this.phase === 'done') return;
+    }
     const t0 = performance.now();
     const dt = Math.min(0.1, dtRaw);
     this.time += dt;
@@ -1861,8 +1867,17 @@ export class MatchController {
   }
 
   private concede(): void {
-    if (!this.core || !this.live) return;
-    if (this.phase === 'roll' || this.phase === 'stroke') return;
+    if (!this.core || !this.live || this.core.result) {
+      this.pendingConcede = false;
+      return;
+    }
+    if (this.phase === 'roll' || this.phase === 'stroke') {
+      // never drop the tap: the sheet is already closed, so finish the concede when the shot ends
+      this.pendingConcede = true;
+      this.toast('Conceding as soon as this shot ends.', 'good');
+      return;
+    }
+    this.pendingConcede = false;
     // Local Versus: the player at the table concedes; everywhere else the player concedes to the rival
     this.core.result = { winner: this.versus ? (this.core.rules.turn === 0 ? 1 : 0) : 1, reason: 'conceded', selfInflicted: true, breakAndRun: false };
     this.ai = null;
