@@ -72,7 +72,7 @@
   padding: 10px 12px;
   border-radius: 16px;
   border: 2px solid var(--line);
-  background: var(--surface-2, rgba(26, 18, 44, 0.92));
+  background: var(--surface-2, rgba(20, 32, 30, 0.92));
   color: inherit;
   font: inherit;
   font-size: 14px;
@@ -162,7 +162,7 @@
   flex-direction: column;
   padding: 6px 8px;
   border-radius: 10px;
-  background: rgba(23, 15, 41, 0.55);
+  background: rgba(18, 30, 28, 0.55);
   border: 1px solid transparent;
   font-size: 14px;
   min-width: 0;
@@ -204,13 +204,13 @@
   --chalk-sz: 26px;
 }
 .st-slots li .st-sw:has(.chalk-sw) {
-  filter: drop-shadow(0 3px 3px rgba(6, 2, 16, 0.5));
+  filter: drop-shadow(0 3px 3px rgba(4, 11, 10, 0.5));
 }
 .st-slots li .st-sw .cue-mini {
   width: 40px;
   height: 9px;
   transform: rotate(-24deg);
-  box-shadow: 0 3px 4px rgba(6, 2, 16, 0.45), inset 0 2px 2px rgba(255, 255, 255, 0.4), inset 0 -2px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 3px 4px rgba(4, 11, 10, 0.45), inset 0 2px 2px rgba(255, 255, 255, 0.4), inset 0 -2px 2px rgba(0, 0, 0, 0.3);
 }
 .st-slots li.pv {
   border: 1px dashed var(--amber);
@@ -311,7 +311,7 @@
   gap: 4px;
   padding: 8px 10px;
   border-radius: 12px;
-  background: rgba(23, 15, 41, 0.55);
+  background: rgba(18, 30, 28, 0.55);
 }
 .st-lo b {
   font-family: var(--display);
@@ -336,7 +336,7 @@
   padding: 6px 10px;
   border-radius: 10px;
   border: 2px solid var(--line);
-  background: #170f29;
+  background: #121e1c;
   color: #fff;
 }
 .st-hint {
@@ -359,7 +359,7 @@
   padding: 8px 12px;
   border-radius: 12px;
   border: 2px solid var(--line);
-  background: #170f29;
+  background: #121e1c;
   color: #fff;
 }
 .st-fs {
@@ -381,7 +381,7 @@
   font: inherit;
   font-size: 15px;
   color: #fff;
-  background: #170f29;
+  background: #121e1c;
   border: 2px solid var(--line);
   border-radius: 10px;
   padding: 4px 8px;
@@ -424,7 +424,7 @@
   padding: 8px 10px;
   border-radius: 14px;
   border: 2px solid var(--line);
-  background: var(--surface, rgba(42, 30, 70, 0.94));
+  background: var(--surface, rgba(33, 51, 49, 0.94));
   color: inherit;
   font: inherit;
   text-align: left;
@@ -513,7 +513,7 @@
   background: linear-gradient(180deg, var(--band) 0 26%, #1f5cff 26% 74%, var(--band) 74%);
 }
 .st-sw.balls i:nth-child(3) {
-  background: #16141c;
+  background: #121616;
 }
 .st-sw.felt {
   background: radial-gradient(circle at 35% 35%, var(--a), var(--b));
@@ -533,7 +533,7 @@
   display: grid;
   place-items: center;
   color: var(--lav);
-  background: rgba(23, 15, 41, 0.55);
+  background: rgba(18, 30, 28, 0.55);
 }
 
 .st-detail {
@@ -544,7 +544,7 @@
   border: 2px solid var(--turq);
   border-top: 0;
   border-radius: 0 0 14px 14px;
-  background: rgba(23, 15, 41, 0.7);
+  background: rgba(18, 30, 28, 0.7);
 }
 .st-desc {
   margin: 0;

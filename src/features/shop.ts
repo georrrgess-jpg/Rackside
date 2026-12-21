@@ -59,6 +59,7 @@ import {
   type Slide,
 } from '../ui/shop-model';
 import './shop.css';
+import './shop-v24.css';
 
 export { tierOf, shopState, affordable, lockInfo, type Tier, type ShopState } from '../ui/shop-model';
 
@@ -136,15 +137,19 @@ function cardLabel(s: SaveData, it: Item, st: ShopState): string {
   return `${it.name}, ${earned ? `${earnLabel(it)} reward` : TIER_NAME[tierOf(it)]} ${SLOT_NAME[it.slot] ?? it.slot}. ${what}${isNewStock(it) ? '. New' : ''}`;
 }
 
-function card(s: SaveData, it: Item): string {
+function card(s: SaveData, it: Item, shelf = false): string {
   const st = shopState(s, it);
   const tier = tierOf(it);
   const earned = isEarned(it);
   const owned = st === 'equipped' || st === 'owned';
   const badge = isNewStock(it) && !owned ? `<span class="sp-new${isNewest(it) ? ' v13' : ''}" aria-hidden="true">New</span>` : '';
-  const meta = earned ? `${icon('trophy')}${esc(earnLabel(it))} reward` : `<i class="sp-tdot" aria-hidden="true"></i>${TIER_NAME[tier]} · ${esc(SLOT_NAME[it.slot] ?? it.slot)}`;
+  // V24: inside a shelf the slot is the shelf's name, so the meta line names the rarity only
+  const kind = shelf ? '' : ` · ${esc(SLOT_NAME[it.slot] ?? it.slot)}`;
+  const meta = earned ? `${icon('trophy')}${esc(earnLabel(it))} reward` : `<i class="sp-tdot" aria-hidden="true"></i>${TIER_NAME[tier]}${kind}`;
+  const gem = earned || tier === 'common' ? '' : `<i class="sp-gem" aria-hidden="true"></i>`;
+  const over = st === 'equipped' ? `<span class="sp-rib" aria-hidden="true">${icon('check')}On table</span>` : st === 'locked' ? `<span class="sp-lockov" aria-hidden="true">${icon('lock')}</span>` : '';
   return `<button class="sp-card t-${tier} ${st}${earned ? ' earned' : ''}${it.slot === 'cue' ? ' is-cue' : ''}${ui.flash === it.id ? ' flash' : ''}" style="--ac:${accentOf(it)}" data-act="sp-open:${it.id}" aria-label="${esc(cardLabel(s, it, st))}">
-    <span class="sp-art"><i class="sp-spot" aria-hidden="true"></i>${cardArt(it)}<i class="sp-spark" aria-hidden="true"></i><i class="sp-floor" aria-hidden="true"></i>${badge}</span>
+    <span class="sp-art"><i class="sp-spot" aria-hidden="true"></i>${cardArt(it)}<i class="sp-spark" aria-hidden="true"></i><i class="sp-floor" aria-hidden="true"></i>${gem}${badge}${over}</span>
     <span class="sp-nm">${esc(it.name)}</span>
     <span class="sp-meta">${meta}</span>
     <span class="sp-foot">${chip(s, it, st)}</span>
@@ -152,13 +157,13 @@ function card(s: SaveData, it: Item): string {
 }
 
 /** a titled section: a uniform grid, folded after its first rows ("Show N more" re-renders it open) */
-function section(key: string, title: string, list: Item[], s: SaveData, o: { sub?: string; count?: boolean; see?: string; cap?: boolean; head?: string; fold?: boolean; n?: number } = {}): string {
+function section(key: string, title: string, list: Item[], s: SaveData, o: { sub?: string; count?: boolean; see?: string; cap?: boolean; head?: string; fold?: boolean; n?: number; shelf?: boolean } = {}): string {
   if (!list.length) return '';
   const f = o.fold === false ? { shown: list, rest: 0 } : fold(list, ui.open.has(key), o.n);
   const n = o.count ? ` <span class="sp-h-n tnum">${list.length}</span>` : '';
   const see = o.see ? `<button class="sp-see" data-act="${o.see}">See all${icon('right')}</button>` : '';
   const more = f.rest ? `<button class="sp-more" data-act="sp-more:${key}"><span class="tnum">Show ${f.rest} more</span>${icon('right')}</button>` : '';
-  return `<section class="sp-sec"><div class="sp-sh"><h2 class="sp-h">${title}${n}</h2>${see}</div>${o.sub ? `<p class="sp-sub">${o.sub}</p>` : ''}${o.head ?? ''}<div class="sp-grid${o.cap ? ' cap' : ''}">${f.shown.map((it) => card(s, it)).join('')}</div>${more}</section>`;
+  return `<section class="sp-sec"><div class="sp-sh"><h2 class="sp-h">${title}${n}</h2>${see}</div>${o.sub ? `<p class="sp-sub">${o.sub}</p>` : ''}${o.head ?? ''}<div class="sp-grid${o.cap ? ' cap' : ''}">${f.shown.map((it) => card(s, it, o.shelf)).join('')}</div>${more}</section>`;
 }
 
 // ---------------------------------------------------------------- spotlight
@@ -167,29 +172,52 @@ function slideHtml(s: SaveData, sl: Slide, i: number, n: number): string {
   const tier = tierOf(it);
   const st = shopState(s, it);
   let foot = '';
-  if (st === 'buy') foot = `<span class="sp-sl-go">${coins(it.price, 'gold')}<span class="sp-sl-cta">View${icon('right')}</span></span>`;
+  if (st === 'buy') foot = `${coins(it.price, 'gold big')}<span class="sp-sl-cta">View${icon('right')}</span>`;
   else if (st === 'short') {
     const pct = Math.max(4, Math.min(100, Math.round((s.coins / it.price) * 100)));
-    foot = `<span class="sp-sl-bar" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="sp-sl-d tnum">${s.coins.toLocaleString()} of ${it.price.toLocaleString()} coins</span>`;
-  } else if (st === 'locked') foot = `<span class="sp-sl-d">${icon('lock')}${esc(lockInfo(s, it).short === 'After Hours' ? 'After Hours' : `Opens at ${lockInfo(s, it).short}`)}</span>`;
-  else foot = chip(s, it, st);
+    foot = `<span class="sp-sl-save">${coins(it.price, 'gold')}<span class="sp-sl-bar" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="sp-sl-d tnum">${(it.price - s.coins).toLocaleString()} more to go</span></span><span class="sp-sl-cta ghost">View${icon('right')}</span>`;
+  } else if (st === 'locked') foot = `<span class="sp-sl-d">${icon('lock')}${esc(lockInfo(s, it).short === 'After Hours' ? 'After Hours' : `Opens at ${lockInfo(s, it).short}`)}</span><span class="sp-sl-cta ghost">Preview${icon('right')}</span>`;
+  else foot = `${chip(s, it, st)}<span class="sp-sl-cta ghost">View${icon('right')}</span>`;
   const label = `${SLIDE_LABEL[sl.kind]}, ${i + 1} of ${n}: ${cardLabel(s, it, st)}`;
   return `<button class="sp-slide t-${tier} k-${sl.kind}${i === Math.min(ui.slide, n - 1) ? ' on' : ''}" style="--ac:${accentOf(it)}" data-act="sp-open:${it.id}" aria-label="${esc(label)}">
-    <span class="sp-sl-art"><i class="sp-spot" aria-hidden="true"></i>${cardArt(it)}<i class="sp-spark" aria-hidden="true"></i><i class="sp-floor" aria-hidden="true"></i></span>
+    <span class="sp-sl-art"><i class="sp-spot" aria-hidden="true"></i><i class="sp-cone" aria-hidden="true"></i>${cardArt(it)}<i class="sp-spark" aria-hidden="true"></i><i class="sp-floor" aria-hidden="true"></i><span class="sp-sl-k">${SLIDE_LABEL[sl.kind]}</span></span>
     <span class="sp-sl-t">
-      <span class="sp-sl-k">${SLIDE_LABEL[sl.kind]}</span>
-      <b>${esc(it.name)}</b>
       <span class="sp-sl-m"><i class="sp-tdot" aria-hidden="true"></i>${TIER_NAME[tier]} · ${esc(SLOT_NAME[it.slot] ?? it.slot)}</span>
+      <b>${esc(it.name)}</b>
       <span class="sp-sl-f">${foot}</span>
     </span>
   </button>`;
+}
+/** hours until the local day turns (Today's picks and the spotlight rotate then); read once per render, no timer */
+export function hoursToReset(now: number = Date.now()): number {
+  const d = new Date(now);
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+  return Math.max(1, Math.ceil((next - now) / 3_600_000));
 }
 function spotlightHtml(s: SaveData, slides: Slide[]): string {
   if (!slides.length) return '';
   const n = slides.length;
   const at = Math.min(ui.slide, n - 1);
   const dots = n > 1 ? `<div class="dots sp-dots">${slides.map((_, i) => `<button class="${i === at ? 'on' : ''}" data-act="sp-slide:${i}" aria-label="Show spotlight ${i + 1} of ${n}" aria-current="${i === at}"><i></i></button>`).join('')}</div>` : '';
-  return `<section class="sp-hero" aria-roledescription="carousel" aria-label="Spotlight"><div class="sp-slides">${slides.map((sl, i) => slideHtml(s, sl, i, n)).join('')}</div>${dots}</section>`;
+  const h = hoursToReset();
+  return `<section class="sp-hero" aria-roledescription="carousel" aria-label="Spotlight"><div class="sp-hero-h"><span class="sp-hero-k">${icon('star')}Featured today</span><span class="sp-hero-r tnum">New picks in ${h}h</span></div><div class="sp-slides">${slides.map((sl, i) => slideHtml(s, sl, i, n)).join('')}</div>${dots}</section>`;
+}
+
+/** V24: shop by category, a tile per shelf with what is waiting on it */
+function catTiles(s: SaveData): string {
+  const tiles = CATS.filter((c) => c.id !== 'featured')
+    .map((c) => {
+      const list = ITEMS.filter((it) => c.slots.includes(it.slot));
+      const sale = list.filter((it) => it.price > 0 && !isOwned(s, it));
+      if (c.id === 'extras' && !list.some((it) => it.price > 0)) return '';
+      const can = sale.filter((it) => shopState(s, it) === 'buy').length;
+      const mine = list.filter((it) => isOwned(s, it)).length;
+      const fresh = freshIn(s, c.slots);
+      const line = can ? `<span class="tnum">${can}</span> to buy now` : sale.length ? `<span class="tnum">${sale.length}</span> in stock` : 'All yours';
+      return `<button class="sp-ct c-${c.id}" data-act="sp-cat:${c.id}" aria-label="${esc(`${c.name}: ${can} you can buy now, ${mine} owned${fresh ? ', new stock' : ''}`)}"><span class="sp-ct-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${TAB_ICON[c.id]}</svg></span><span class="sp-ct-t"><b>${esc(c.name)}</b><small>${line}</small></span>${fresh ? '<i class="sp-fresh" aria-hidden="true"></i>' : ''}</button>`;
+    })
+    .join('');
+  return `<section class="sp-sec sp-cts-sec"><div class="sp-sh"><h2 class="sp-h">Shop by category</h2></div><div class="sp-cts">${tiles}</div></section>`;
 }
 
 // ---------------------------------------------------------------- collections
@@ -254,6 +282,7 @@ function featured(s: SaveData): string {
       ? `<div class="sp-empty"><span class="sp-empty-ico" aria-hidden="true">${icon('coins')}</span><span><b>Win racks, earn coins</b><span class="sp-empty-from tnum">Cheapest: ${coins(cheapest.price)}</span></span><button class="sp-empty-go" data-act="quick">${icon('play')}Play</button></div>`
       : '';
   return `${spotlightHtml(s, slides)}${empty}
+    ${catTiles(s)}
     ${section('picks', "Today's picks", picks, s, { sub: 'A fresh selection every day', cap: true, fold: false })}
     ${colRail(s)}
     ${section('new', 'New arrivals', arrivals.slice(0, 6), s, { see: arrivals.length > 4 ? `sp-see:new` : '', cap: true, fold: false })}
@@ -275,6 +304,7 @@ function chipsHtml(cat: Cat): string {
 function category(s: SaveData, cat: Cat): string {
   const def = CATS.find((c) => c.id === cat)!;
   const cmp = sorter(ui.sort);
+  const sh = cat !== 'extras';
   const all = ITEMS.filter((it) => def.slots.includes(it.slot));
   const f = all.filter((it) => passes(s, it, ui));
   const sale = f.filter((it) => it.price > 0);
@@ -287,7 +317,7 @@ function category(s: SaveData, cat: Cat): string {
   const earnNote = earnedAll
     ? `<button class="sp-earned" data-act="sp-club:${cat}">${icon('trophy')}<span><b><span class="tnum">${earnedAll}</span> more ${esc(def.name.toLowerCase())} are earned, not bought</b><span>Rivals, cups, tours, Ranked and goals award them. Your Locker shows how.</span></span>${icon('right')}</button>`
     : '';
-  const earnSec = section(`${cat}:earn`, 'Earned, not bought', earnList, s, { count: true, sub: 'Rewards for play · never sold', n: 6 });
+  const earnSec = section(`${cat}:earn`, 'Earned, not bought', earnList, s, { count: true, sub: 'Rewards for play · never sold', n: 6, shelf: sh });
 
   let body: string;
   if (ui.sets && ['cue', 'balls', 'felt'].includes(cat)) {
@@ -296,12 +326,12 @@ function category(s: SaveData, cat: Cat): string {
     const groups = COLLECTIONS.map((col) => ({ col, list: shown.filter((it) => collectionOf(it)?.id === col.id).sort(cmp) })).filter((g) => g.list.length);
     const single = shown.filter((it) => !collectionOf(it)).sort(cmp);
     body =
-      groups.map((g) => section(`${cat}:set:${g.col.id}`, esc(g.col.name), g.list, s, { head: colHead(s, g.col) })).join('') +
-      section(`${cat}:single`, 'Singles', single, s, { sub: 'Not part of a set', count: true });
+      groups.map((g) => section(`${cat}:set:${g.col.id}`, esc(g.col.name), g.list, s, { head: colHead(s, g.col), shelf: sh })).join('') +
+      section(`${cat}:single`, 'Singles', single, s, { sub: 'Not part of a set', count: true, shelf: sh });
   } else {
-    body = `${section(`${cat}:sale`, ui.afford ? 'You can afford' : 'For sale', now, s, { count: true })}
-    ${section(`${cat}:mine`, 'Yours', mine, s, { count: true, n: 6 })}
-    ${section(`${cat}:later`, 'Opens later', later, s, { count: true, sub: 'Reach the venue to buy', n: 6 })}`;
+    body = `${section(`${cat}:sale`, ui.afford ? 'You can afford' : 'For sale', now, s, { count: true, shelf: sh })}
+    ${section(`${cat}:mine`, 'Yours', mine, s, { count: true, n: 6, shelf: sh })}
+    ${section(`${cat}:later`, 'Opens later', later, s, { count: true, sub: 'Reach the venue to buy', n: 6, shelf: sh })}`;
   }
   const empty = !now.length && !mine.length && !later.length && !earnList.length && !(ui.sets && f.length);
   const clear = filtering() || ui.afford ? ' <button class="sp-link" data-act="sp-reset">Clear filters</button>' : '';
@@ -395,14 +425,23 @@ function sheetHtml(s: SaveData, it: Item, done = false, from = s.coins): string 
   }
   const pill = earned ? `<span class="sp-pill rw">${esc(earnLabel(it))} reward</span>` : `<span class="sp-pill t-${tier}">${TIER_NAME[tier]}</span>`;
   const newTag = isNewStock(it) ? `<span class="sp-pill nw">New</span>` : '';
+  // V24: the facts at a glance: rarity, what it is, where it is sold, and the set it completes
+  const setP = col ? collectionProgress(col, s.owned) : null;
+  const stats = `<dl class="sp-stats">
+      <div class="sp-st-r"><dt>Rarity</dt><dd><i class="sp-gem" aria-hidden="true"></i>${earned ? 'Reward' : TIER_NAME[tier]}</dd></div>
+      <div><dt>Type</dt><dd>${esc(SLOT_NAME[it.slot] ?? it.slot)}</dd></div>
+      <div><dt>${earned ? 'Earned in' : 'Sold at'}</dt><dd>${esc(v.name)}</dd></div>
+      ${col && setP ? `<div><dt>Set</dt><dd class="tnum">${setP.owned}/${setP.total}</dd></div>` : ''}
+    </dl>`;
   return `<div class="sheet-wrap${done ? ' sp-bought' : ''}" data-sheet="shop" data-item="${it.id}"><div class="card sheet sp-sheet t-${tier}${done ? ' done' : ''}${earned ? ' earned' : ''}" style="--ac:${accent}" role="dialog" aria-modal="true" aria-labelledby="sp-h">
     <button class="sp-x" data-act="sp-close" aria-label="Close">${X_ICON}</button>
     ${art}
     <div class="sp-info">
-      <span class="kicker">${pill}${newTag}<span class="sp-kd">${esc(SLOT_NAME[it.slot] ?? it.slot)} · ${esc(v.name)}</span></span>
+      <span class="kicker">${pill}${newTag}${done ? `<span class="sp-kd">${esc(SLOT_NAME[it.slot] ?? it.slot)} · ${esc(v.name)}</span>` : ''}</span>
       <h2 id="sp-h">${esc(it.name)}</h2>
       <p class="sp-desc">${esc(it.desc)}</p>
     </div>
+    ${done ? '' : stats}
     ${status}${main}
     ${links.length ? `<div class="sp-links">${links.join('')}</div>` : ''}
   </div></div>`;

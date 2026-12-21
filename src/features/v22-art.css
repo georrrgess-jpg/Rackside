@@ -77,8 +77,8 @@ span.chalk-sw::after {
   margin: 6px 0 4px;
   padding: 6px 10px 6px 6px;
   border-radius: 14px;
-  background: rgba(10, 6, 20, 0.35);
-  border: 1px solid rgba(201, 189, 230, 0.14);
+  background: rgba(8, 14, 13, 0.35);
+  border: 1px solid rgba(211, 206, 196, 0.14);
   font-size: 0;
   line-height: 0;
   color: transparent;
@@ -131,11 +131,11 @@ span.chalk-sw::after {
 
 /* switches: a dim, clearly-off state and a lit teal on state with a check in the knob */
 .screen.settings .switch::before {
-  background: rgba(10, 6, 20, 0.55);
-  border-color: rgba(201, 189, 230, 0.28);
+  background: rgba(8, 14, 13, 0.55);
+  border-color: rgba(211, 206, 196, 0.28);
 }
 .screen.settings .switch::after {
-  background: #6f6290 no-repeat center/12px 12px;
+  background: #5b706d no-repeat center/12px 12px;
 }
 .screen.settings .switch[aria-checked='true']::before {
   background: linear-gradient(180deg, #5ff0df, #2bc2b1);

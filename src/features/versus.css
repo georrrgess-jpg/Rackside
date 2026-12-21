@@ -31,7 +31,7 @@
   display: grid;
   place-items: center;
   padding: calc(var(--sat) + 12px) calc(var(--sar) + 12px) calc(var(--sab) + 12px) calc(var(--sal) + 12px);
-  background: rgba(10, 6, 18, 0.78);
+  background: rgba(7, 13, 12, 0.78);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   touch-action: none;

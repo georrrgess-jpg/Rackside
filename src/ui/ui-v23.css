@@ -21,20 +21,20 @@
     var(--v23-sheen),
     radial-gradient(120% 60% at 0% 0%, rgba(160, 110, 240, 0.12), rgba(160, 110, 240, 0) 60%),
     var(--v23-grain),
-    linear-gradient(180deg, rgba(62, 45, 102, 0.95) 0%, rgba(42, 30, 72, 0.96) 52%, rgba(27, 19, 48, 0.97) 100%);
-  --glass-2: var(--v23-sheen), var(--v23-grain), linear-gradient(180deg, rgba(56, 40, 92, 0.8), rgba(27, 19, 48, 0.9));
-  --edge: rgba(178, 158, 232, 0.26);
+    linear-gradient(180deg, rgba(49, 75, 71, 0.95) 0%, rgba(33, 53, 50, 0.96) 52%, rgba(21, 35, 33, 0.97) 100%);
+  --glass-2: var(--v23-sheen), var(--v23-grain), linear-gradient(180deg, rgba(43, 67, 64, 0.8), rgba(21, 35, 33, 0.9));
+  --edge: rgba(202, 193, 176, 0.26);
   --edge-hi: rgba(255, 255, 255, 0.14);
   --shadow-1:
     inset 0 1px 0 rgba(255, 255, 255, 0.13),
     inset 0 -1px 0 rgba(0, 0, 0, 0.22),
-    0 1px 0 rgba(6, 2, 16, 0.35),
-    0 16px 30px -14px rgba(5, 2, 14, 0.75),
-    0 4px 12px rgba(5, 2, 14, 0.22);
+    0 1px 0 rgba(4, 11, 10, 0.35),
+    0 16px 30px -14px rgba(4, 9, 9, 0.75),
+    0 4px 12px rgba(4, 9, 9, 0.22);
   --shadow-2:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 2px 0 rgba(6, 2, 16, 0.35),
-    0 28px 56px -16px rgba(5, 2, 14, 0.8);
+    0 2px 0 rgba(4, 11, 10, 0.35),
+    0 28px 56px -16px rgba(4, 9, 9, 0.8);
   --glow-gold: 0 0 0 1px rgba(255, 205, 110, 0.35), 0 0 26px rgba(255, 176, 64, 0.28);
   --glow-teal: 0 0 0 1px rgba(73, 228, 210, 0.42), 0 0 26px rgba(73, 228, 210, 0.24);
   --ease-press: cubic-bezier(0.2, 0, 0.2, 1);
@@ -47,25 +47,25 @@
     linear-gradient(180deg, #ffeaa8 0%, #ffd068 28%, #ffb843 60%, #f2902a 100%) padding-box,
     linear-gradient(180deg, #fff8dc 0%, #ffd27a 38%, #c4621b 100%) border-box;
   --btn-1-edge: transparent;
-  --btn-1-ink: #2a1630;
+  --btn-1-ink: #172322;
   --btn-1-lip: #93430f;
   --btn-2-bg:
     linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 48%, rgba(0, 0, 0, 0.12) 100%) padding-box,
     radial-gradient(90% 120% at 50% 120%, rgba(150, 100, 255, 0.28), rgba(150, 100, 255, 0) 70%) padding-box,
-    linear-gradient(180deg, rgba(82, 58, 136, 0.92) 0%, rgba(46, 31, 86, 0.94) 100%) padding-box,
-    linear-gradient(180deg, rgba(236, 224, 255, 0.85) 0%, rgba(160, 130, 222, 0.42) 42%, rgba(98, 74, 156, 0.55) 100%) border-box;
+    linear-gradient(180deg, rgba(63, 99, 95, 0.92) 0%, rgba(36, 62, 58, 0.94) 100%) padding-box,
+    linear-gradient(180deg, rgba(236, 224, 255, 0.85) 0%, rgba(186, 176, 155, 0.42) 42%, rgba(78, 116, 110, 0.55) 100%) border-box;
   --btn-2-edge: transparent;
-  --btn-2-lip: #140c24;
-  --btn-3-press: rgba(201, 189, 230, 0.12);
+  --btn-2-lip: #0f1a18;
+  --btn-3-press: rgba(211, 206, 196, 0.12);
 }
 
 /* ---------------------------------------------------------------- the room: deeper, with one slow light drift */
 #app {
   background:
-    radial-gradient(80% 42% at 50% -6%, rgba(132, 78, 204, 0.36) 0%, rgba(132, 78, 204, 0) 72%),
+    radial-gradient(80% 42% at 50% -6%, rgba(158, 144, 116, 0.36) 0%, rgba(158, 144, 116, 0) 72%),
     radial-gradient(70% 40% at 100% 104%, rgba(73, 228, 210, 0.08) 0%, rgba(73, 228, 210, 0) 70%),
     radial-gradient(60% 36% at 0% 70%, rgba(255, 170, 70, 0.05) 0%, rgba(255, 170, 70, 0) 70%),
-    linear-gradient(180deg, #241840 0%, #18102b 42%, #0e0919 100%);
+    linear-gradient(180deg, #1c2e2c 0%, #131f1d 42%, #0b1211 100%);
 }
 #app::before {
   content: '';
@@ -156,7 +156,7 @@ v-rip {
     inset 0 0 0 1px rgba(255, 250, 230, 0.28),
     inset 0 -5px 8px -2px rgba(176, 74, 10, 0.45),
     0 var(--lip-h) 0 var(--lip),
-    0 calc(var(--lip-h) + 1.5px) 0 rgba(14, 6, 24, 0.55),
+    0 calc(var(--lip-h) + 1.5px) 0 rgba(8, 17, 16, 0.55),
     0 14px 28px -10px rgba(255, 150, 40, 0.7),
     0 0 22px -4px rgba(255, 190, 90, 0.35);
 }
@@ -167,7 +167,7 @@ v-rip {
     inset 0 1px 0 rgba(255, 255, 255, 0.55),
     inset 0 3px 10px rgba(150, 60, 8, 0.38),
     0 1px 0 var(--lip),
-    0 2px 0 rgba(14, 6, 24, 0.55),
+    0 2px 0 rgba(8, 17, 16, 0.55),
     0 6px 14px -8px rgba(255, 150, 40, 0.6);
   transition-duration: 0.07s;
   transition-timing-function: var(--ease-press);
@@ -211,18 +211,18 @@ v-rip {
   color: var(--cream);
   border-color: transparent;
   background: var(--btn-2-bg);
-  text-shadow: 0 1px 2px rgba(10, 4, 24, 0.5);
+  text-shadow: 0 1px 2px rgba(7, 16, 15, 0.5);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.26),
     inset 0 0 14px rgba(190, 160, 255, 0.08),
     0 var(--lip-h) 0 var(--lip),
-    0 12px 24px -12px rgba(5, 2, 14, 0.8);
+    0 12px 24px -12px rgba(4, 9, 9, 0.8);
 }
 .btn.btn-secondary:not(.on):not([aria-pressed='true']):is(:active, .is-pressed):not([aria-disabled='true']):not([disabled]) {
   transform: translateY(2px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 2px 10px rgba(5, 2, 14, 0.35),
+    inset 0 2px 10px rgba(4, 9, 9, 0.35),
     0 1px 0 var(--lip);
   transition-duration: 0.07s;
   transition-timing-function: var(--ease-press);
@@ -230,8 +230,8 @@ v-rip {
 
 /* ---------------------------------------------------------------- tertiary: text only (V22 semantics) */
 .btn.btn-ghost:not(.on):not([aria-pressed='true']):not(.danger):not(.confirming) {
-  --rip: rgba(201, 189, 230, 0.28);
-  text-shadow: 0 1px 2px rgba(10, 4, 24, 0.45);
+  --rip: rgba(211, 206, 196, 0.28);
+  text-shadow: 0 1px 2px rgba(7, 16, 15, 0.45);
 }
 .btn.btn-ghost:not(.on):not([aria-pressed='true']):not(.danger):not(.confirming):is(:active, .is-pressed) {
   color: #fff;
@@ -279,7 +279,7 @@ v-rip {
 :root .btn:is([aria-disabled='true'], [disabled]):not(.v23-a):not(.v23-b) {
   filter: saturate(0.2) brightness(0.72);
   text-shadow: none;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 0 rgba(6, 2, 16, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 0 rgba(4, 11, 10, 0.45);
 }
 :root .btn:is([aria-disabled='true'], [disabled]):not(.v23-a):not(.v23-b)::before {
   animation: none;
@@ -315,12 +315,12 @@ v-rip {
   border: 1.5px solid transparent;
   background:
     radial-gradient(90% 70% at 35% 12%, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 62%) padding-box,
-    linear-gradient(180deg, rgba(64, 46, 104, 0.92), rgba(30, 21, 54, 0.94)) padding-box,
+    linear-gradient(180deg, rgba(50, 76, 73, 0.92), rgba(24, 39, 37, 0.94)) padding-box,
     linear-gradient(160deg, rgba(255, 255, 255, 0.6), rgba(170, 140, 230, 0.25) 45%, rgba(255, 210, 140, 0.35)) border-box;
   box-shadow:
-    inset 0 -3px 6px rgba(6, 2, 16, 0.35),
-    0 2px 0 rgba(6, 2, 16, 0.55),
-    0 10px 20px -8px rgba(6, 2, 16, 0.7);
+    inset 0 -3px 6px rgba(4, 11, 10, 0.35),
+    0 2px 0 rgba(4, 11, 10, 0.55),
+    0 10px 20px -8px rgba(4, 11, 10, 0.7);
   transition: transform 0.28s var(--ease-pop), box-shadow 0.18s ease;
 }
 .screen .top-bar .icon-btn:is(:active, .is-pressed),
@@ -328,14 +328,14 @@ v-rip {
 .screen .home-band .icon-btn:is(:active, .is-pressed) {
   transform: scale(0.9);
   box-shadow:
-    inset 0 2px 8px rgba(6, 2, 16, 0.45),
+    inset 0 2px 8px rgba(4, 11, 10, 0.45),
     0 0 0 3px rgba(255, 196, 95, 0.22),
     0 0 18px rgba(255, 196, 95, 0.3);
   transition-duration: 0.07s;
 }
 .screen .top-bar .icon-btn svg,
 .screen .home-band .icon-btn svg {
-  filter: drop-shadow(0 1px 1px rgba(6, 2, 16, 0.6));
+  filter: drop-shadow(0 1px 1px rgba(4, 11, 10, 0.6));
 }
 
 /* ---------------------------------------------------------------- screen header: metallic title, a sheen and a flourish */
@@ -364,7 +364,7 @@ v-rip {
   background-position: 100% 0, 0 0;
   -webkit-background-clip: text;
   background-clip: text;
-  filter: drop-shadow(0 2px 0 rgba(14, 8, 26, 0.75));
+  filter: drop-shadow(0 2px 0 rgba(10, 18, 17, 0.75));
 }
 .screen.v23-in .screen-title {
   animation: v23-title 1.25s cubic-bezier(0.35, 0.1, 0.2, 1) 0.18s 1 both;
@@ -387,7 +387,7 @@ v-rip {
     inset 0 1.5px 0 rgba(255, 255, 255, 0.8),
     inset 0 -4px 8px rgba(176, 74, 10, 0.32),
     0 4px 0 var(--btn-1-lip),
-    0 5.5px 0 rgba(14, 6, 24, 0.55),
+    0 5.5px 0 rgba(8, 17, 16, 0.55),
     0 18px 34px -10px rgba(255, 150, 40, 0.65),
     0 0 30px -6px rgba(255, 190, 90, 0.45);
 }
@@ -422,14 +422,14 @@ v-rip {
 .screen .section-h,
 .screen :is(.sp-h, .lk-ph h3, .qs-sec h2, .progress-card .pc-h) {
   padding-left: 15px;
-  text-shadow: 0 1px 0 rgba(6, 2, 16, 0.6);
+  text-shadow: 0 1px 0 rgba(4, 11, 10, 0.6);
 }
 
 /* ---------------------------------------------------------------- selection: lit turquoise jewels in recessed tracks */
 .seg,
 .tabs {
-  background: linear-gradient(180deg, rgba(6, 2, 16, 0.42), rgba(6, 2, 16, 0.22));
-  border-color: rgba(178, 158, 232, 0.2);
+  background: linear-gradient(180deg, rgba(4, 11, 10, 0.42), rgba(4, 11, 10, 0.22));
+  border-color: rgba(202, 193, 176, 0.2);
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 .seg button.on,
@@ -456,11 +456,11 @@ v-rip {
 
 /* switches: a lit track and a pearl knob */
 .switch::before {
-  background: linear-gradient(180deg, rgba(6, 2, 16, 0.55), rgba(6, 2, 16, 0.3));
+  background: linear-gradient(180deg, rgba(4, 11, 10, 0.55), rgba(4, 11, 10, 0.3));
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
 }
 .switch::after {
-  background: radial-gradient(80% 80% at 35% 30%, #ffffff, #d9cff2 55%, #a596cf 100%);
+  background: radial-gradient(80% 80% at 35% 30%, #ffffff, #e1dcd3 55%, #b7b0a3 100%);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 -1px 2px rgba(0, 0, 0, 0.15);
 }
 .switch[aria-checked='true']::before {

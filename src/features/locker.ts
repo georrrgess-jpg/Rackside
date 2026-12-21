@@ -16,7 +16,8 @@ import type { ClubUi } from '../ui/screens';
 import { itemState, lockerCloth, lockerPicker, lockerSlotLabel, lockerStageLabel, lockerStageVars, lockerThumb, lockerTileState } from '../ui/screens';
 import { cueSvg } from '../ui/cue';
 import { deferPastSwap } from '../ui/fx';
-import { MAIN_GROUPS, MORE_GROUPS, isOwnedItem, lockerGroupById, lockerUi, resolveGroup, scrollKey, type LockerGroupId } from '../ui/locker-model';
+import { MAIN_GROUPS, MORE_GROUPS, isOwnedItem, lockerGroupById, lockerUi, resolveGroup, scrollKey, showcaseOf, TIER_LABEL, type LockerGroupId } from '../ui/locker-model';
+import { esc } from '../ui/screens';
 import { cueLoupe, paintCardBalls } from './shop-show';
 import { drawBallPreview, warmBallPreview } from '../render/balls';
 import './locker.css';
@@ -158,7 +159,7 @@ function paintStage(app: PluginHost, lk: HTMLElement): void {
       }
     });
   const [W, H] = g;
-  const r = Math.max(7, Math.min(15, H * 0.12, W * 0.04));
+  const r = Math.max(7, Math.min(19, H * 0.12, W * 0.046));
   // (the Studio button sits bottom right, so the shot is a little above the middle; .lk-st-cue matches 42%)
   const cy = H * 0.42;
   const cx = W * 0.62;
@@ -211,6 +212,28 @@ function wirePicker(lk: HTMLElement): void {
   addLoupes(lk);
   paintCardBalls(pane);
 }
+// ---------------------------------------------------------------- V24 showroom: the nameplate on the stage
+/** the stage's nameplate: what is on the table in the open group (cue, ball set, cloth, trim...) */
+function plateHtml(app: PluginHost, gid: string): string {
+  const sc = showcaseOf(app.data, gid as LockerGroupId);
+  if (!sc) return '';
+  return `<span class="lk-plate t-${sc.tier}" aria-hidden="true"><small>${esc(sc.kicker)} · ${TIER_LABEL[sc.tier]}</small><b>${esc(sc.name)}</b></span>`;
+}
+/** put (or refresh) the nameplate; `swap` plays its change-over */
+function setPlate(app: PluginHost, lk: HTMLElement, gid: string, swap: boolean): void {
+  const stage = lk.querySelector('.lk-stage') as HTMLElement | null;
+  if (!stage) return;
+  if (!stage.querySelector('.lk-ring')) stage.insertAdjacentHTML('beforeend', '<i class="lk-ring" aria-hidden="true"></i>');
+  const html = plateHtml(app, gid);
+  const old = stage.querySelector('.lk-plate');
+  if (old && old.outerHTML === html) return;
+  old?.remove();
+  if (!html) return;
+  stage.insertAdjacentHTML('beforeend', html);
+  if (swap) play(stage.querySelector('.lk-plate'), 'lk-plate-in', app);
+}
+const openGroup = (app: PluginHost): string => resolveGroup((app as Host).clubUi?.filter, (app as Host).clubUi?.sel).id;
+
 function afterRender(app: PluginHost): void {
   const lk = live(app);
   if (!lk) return;
@@ -223,6 +246,7 @@ function afterRender(app: PluginHost): void {
   }
   paintStage(app, lk);
   paintThumb(app, lk);
+  setPlate(app, lk, lk.dataset.group ?? openGroup(app), false);
 }
 registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
   if (p?.screen === 'club' && p.app) afterRender(p.app);
@@ -262,6 +286,7 @@ registerAction('lk-slot', (app, [id]) => {
   pane.scrollTop = 0;
   wirePicker(lk);
   play(pane, 'lk-in', app);
+  setPlate(app, lk, g.id, true);
   // a sub-tab keeps focus on its own button after the swap
   if (isMore && MORE_GROUPS.includes(id as LockerGroupId)) (pane.querySelector(`[data-act="lk-slot:${id}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
 });
@@ -303,15 +328,20 @@ function patch(app: PluginHost, slot: Item['slot'], ids: (string | null | undefi
       const c = stage.querySelector('.lk-st-cue');
       const it = item(s.equipped.cue ?? '');
       if (c && it) c.innerHTML = cueSvg(it);
-      flash = c;
+      // V24: the new cue slides back and strikes into place
+      play(c, 'lk-cue-in', app);
     } else if (slot === 'balls' || slot === 'felt') {
       const cv = stage.querySelector('canvas.lk-st-balls') as HTMLCanvasElement | null;
       if (cv && slot === 'balls') cv.dataset.set = s.equipped.balls ?? 'balls-classic';
       if (slot === 'felt') (stage.querySelector('.lk-cloth') as HTMLElement | null)?.setAttribute('style', `background:${lockerCloth(s)}`);
       paintStage(app, lk);
-      flash = slot === 'balls' ? cv : stage.querySelector('.lk-cloth');
+      // V24: a new set drops onto the cloth; a new cloth is swept by the lamp
+      if (slot === 'balls') play(cv, 'lk-drop', app);
+      else flash = stage.querySelector('.lk-cloth');
     } else if (slot === 'trim' || slot === 'rail') flash = stage.querySelector('.lk-table');
     play(flash, 'lk-flash', app);
+    play(stage.querySelector('.lk-ring'), 'lk-eq', app);
+    setPlate(app, lk, lk.dataset.group ?? openGroup(app), true);
   }
   // the slot tab's thumbnail and label
   const tid = MAIN_GROUPS.find((id) => lockerGroupById(id)!.slots.includes(slot)) ?? 'more';

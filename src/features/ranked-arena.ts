@@ -22,6 +22,7 @@ import { rankEmblem } from './rank-emblem';
 import { arenaKey, ranksHidden } from './ranked-state';
 import { esc } from '../ui/screens';
 import { sfx } from '../audio/engine';
+import { paintClock } from './hud-polish';
 
 const HIDDEN = { c: '#9d8cc4', a: '#e6dcff' };
 
@@ -122,8 +123,6 @@ registerHook('match-start', (p: { mode: string; live: LiveMatch | null; app: Plu
 
 // ---------------------------------------------------------------- shot clock ring and match point (called by the controller)
 interface ClockState {
-  f: string;
-  n: string;
   low: boolean;
   on: boolean;
   warned: boolean;
@@ -132,32 +131,37 @@ const clocks = new WeakMap<Element, ClockState>();
 
 /**
  * Show the shot clock on the player's avatar ring and in the seconds pill in the scoreboard's middle. `left` < 0 or
- * `running` false hides it. Called a few times a second; writes only what changed, and the ring's CSS transition
- * carries it smoothly between calls.
+ * `shown` false hides it; `running` false holds it where it is (paused). Called a few times a second and on each new
+ * second. V24: the ring drains with one linear CSS animation per turn (resynced only when held or jumped), the
+ * seconds pop as they change, the colour ramps teal to gold to red, and the last five seconds tick (hud-polish).
  */
-export function rkClock(root: HTMLElement | null | undefined, left: number, total: number, running: boolean): void {
+export function rkClock(root: HTMLElement | null | undefined, left: number, total: number, running: boolean, shown = running, still = false): void {
   const side = root?.querySelector<HTMLElement>('.sb-side.me');
   if (!side) return;
   let c = clocks.get(side);
   const m = side.closest<HTMLElement>('.match');
   if (!c) {
-    clocks.set(side, (c = { f: '', n: '', low: false, on: false, warned: false }));
+    clocks.set(side, (c = { low: false, on: false, warned: false }));
     // a fresh scoreboard: no state left on the match from an earlier rack
     m?.classList.remove('rk-clk-on', 'rk-clk-low');
   }
-  const on = running && left > 0;
+  const on = shown && left > 0;
   if (on !== c.on) {
     c.on = on;
     side.classList.toggle('rk-clk', on);
     m?.classList.toggle('rk-clk-on', on);
     if (!on) c.warned = false;
   }
-  if (!on) return;
-  const f = Math.max(0, Math.min(1, left / total)).toFixed(3);
-  if (f !== c.f) {
-    c.f = f;
-    side.style.setProperty('--clk', f);
+  if (!on) {
+    paintClock(side, null, null, -1, total, false, RANKED_CLOCK_WARN, true);
+    return;
   }
+  const pill = m?.querySelector<HTMLElement>('.rk-clk-pill') ?? null;
+  paintClock(side, side.querySelector('.rk-clk-ring .f'), pill, left, total, running, RANKED_CLOCK_WARN, still);
+  // the pill sits outside the avatar: it reads the same ramp colour
+  const cc = side.style.getPropertyValue('--cc');
+  if (m && cc && m.style.getPropertyValue('--rkc') !== cc) m.style.setProperty('--rkc', cc);
+  if (pill && pill.dataset.lvl !== side.dataset.lvl) pill.dataset.lvl = side.dataset.lvl ?? '';
   const low = left <= RANKED_CLOCK_WARN;
   if (low !== c.low) {
     c.low = low;
@@ -167,12 +171,6 @@ export function rkClock(root: HTMLElement | null | undefined, left: number, tota
       c.warned = true;
       sfx.clock();
     }
-  }
-  const n = `${Math.ceil(left)}s`;
-  if (n !== c.n) {
-    c.n = n;
-    const el = m?.querySelector('.rk-clk-pill');
-    if (el) el.textContent = n;
   }
 }
 

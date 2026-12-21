@@ -64,7 +64,7 @@
   flex-direction: column;
   gap: 6px;
   padding-top: 10px;
-  border-top: 1px solid rgba(201, 189, 230, 0.18);
+  border-top: 1px solid rgba(211, 206, 196, 0.18);
 }
 .rf-sec h3 {
   margin: 0;
@@ -126,7 +126,7 @@
   margin: 0;
 }
 .rf-rec div {
-  background: rgba(23, 15, 41, 0.55);
+  background: rgba(18, 30, 28, 0.55);
   border-radius: 12px;
   padding: 8px 10px;
 }

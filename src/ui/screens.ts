@@ -330,23 +330,24 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
     slot('mode-afterhours', s),
   ].join('');
   const improve = [
-    modeTile({ act: 'nav:academy', ic: 'cap', name: 'Academy', verb: cleared ? 'Practise a skill' : 'Learn your first skill', state: `${cleared}/${LESSONS.length} drills`, hot: !cleared, progress: cleared / Math.max(1, LESSONS.length), wide: true }),
+    modeTile({ act: 'nav:academy', ic: 'cap', name: 'Academy', verb: cleared ? 'Practise a skill' : 'Learn your first skill', state: `${cleared}/${LESSONS.length} drills`, hot: !cleared, progress: cleared / Math.max(1, LESSONS.length) }),
     slot('mode-workshop', s) || modeTile({ act: 'ws-open', ic: 'brush', name: 'Workshop', verb: 'Build a shot', state: 'Build' }),
     modeTile({ act: 'nav:breaklab', ic: 'target', name: 'Break Lab', verb: 'Tune your break', state: 'Presets' }),
   ].join('');
   const modes = pending
     ? `<p class="home-teaser" role="note">${icon('lock')}<span>Ranked, Tours, Club Nights and more open once you finish your first lesson.</span></p>`
-    : `<section class="home-sec home-modes" aria-label="Game modes"><div class="mode-group"><h2 class="section-h" id="hs-compete">Compete<small>Rated, tours, head to head</small></h2><div class="mode-grid stagger" role="group" aria-labelledby="hs-compete">${compete}</div></div><div class="mode-group"><h2 class="section-h" id="hs-improve">Improve<small>Learn, build, tune</small></h2><div class="mode-grid stagger" role="group" aria-labelledby="hs-improve">${improve}</div></div></section>`;
+    : `<section class="home-sec home-modes" aria-label="Game modes"><div class="mode-group"><h2 class="section-h" id="hs-compete">Compete<small>Swipe for more</small></h2><div class="mode-rail stagger" role="group" aria-labelledby="hs-compete">${compete}</div></div><div class="mode-group"><h2 class="section-h" id="hs-improve">Improve<small>Learn, build, tune</small></h2><div class="mode-grid mg-3 stagger" role="group" aria-labelledby="hs-improve">${improve}</div></div></section>`;
   const today = todayStrip(s);
+  // V24: the extras (Cue Studio, After Hours) share one short rail below the modes, so the hero is the one call to action up top
+  const spot = (slot('home-studio', s) + slot('home-ah', s)).trim();
   return `<div class="screen home has-nav">
     <div class="home-band"><span class="hb-bg" style="background:${bg('home_room')};background-size:cover;background-position:center 30%" aria-hidden="true"></span><span class="hb-rays" aria-hidden="true"><i></i><i></i><i></i></span>${roomProps(s, 'home')}${greeting(s)}<div class="home-band-top"><button class="icon-btn sound-btn${s.settings.muted ? ' off' : ''}" data-act="sound-toggle" aria-label="${s.settings.muted ? 'Sound is off: tap to turn it on' : 'Sound is on: tap to mute'}" aria-pressed="${!s.settings.muted}">${icon(s.settings.muted ? 'mute' : 'sound')}</button>${wordmark()}<button class="icon-btn" data-act="nav:settings" aria-label="Settings">${icon('gear')}</button></div></div>
     <div class="column">
       ${wallet(s)}
       ${upNext}
-      ${slot('home-studio', s)}
-      ${slot('home-ah', s)}
       ${today}
       ${modes}
+      ${spot ? `<section class="home-sec" aria-labelledby="hs-spot"><h2 class="section-h" id="hs-spot">Spotlight</h2><div class="home-spot">${spot}</div></section>` : ''}
       <section class="home-sec home-prog" aria-labelledby="hs-prog"><h2 class="section-h" id="hs-prog">Progress</h2>${objective}${slot('home-goals', s) || goalLine}</section>
       ${storageOk ? '' : `<p class="muted small center">This browser view can't save progress. Full racks still play this session.</p>`}
     </div>

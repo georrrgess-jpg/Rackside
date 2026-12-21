@@ -28,7 +28,7 @@ describe('screen choreography', () => {
   it('drifts the outgoing screen against the incoming slide, transform only', () => {
     expect(leaveDrift('left')).toMatch(/^translate3d\(-\d+px, 0px, 0\)$/);
     expect(leaveDrift('right')).toMatch(/^translate3d\(\d+px, 0px, 0\)$/);
-    expect(leaveDrift('fwd')).toContain('scale(0.985)');
+    expect(leaveDrift('fwd')).toMatch(/scale\(0\.9\d*\)/); // V24: a push recedes into depth
     for (const d of ['left', 'right', 'fwd', 'back', 'rise', 'fade'] as Dir[]) {
       const t = leaveDrift(d);
       if (t) expect(t).not.toMatch(/opacity|top|left:/);

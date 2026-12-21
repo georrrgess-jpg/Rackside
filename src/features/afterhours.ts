@@ -234,7 +234,7 @@ registerScreen('afterhours', {
 registerSlot('mode-afterhours', (s) => {
   const ok = leaveUnlocked(s);
   const done = LEAVE_LAYOUTS.filter((l) => bestAny(s, l.id) >= 1).length;
-  return modeTile({ act: 'nav:afterhours', ic: 'star', art: 'afterhours', tone: 'afterhours', name: 'After Hours', verb: 'Leave the white well', state: ok ? `${done}/${LEAVE_LAYOUTS.length || 6} Bronze+` : 'Locked', unlock: 'Opens after your first lesson or rack', locked: !ok, hot: ok && !vs(s).claims.includes('ah:open'), progress: LEAVE_LAYOUTS.length ? done / LEAVE_LAYOUTS.length : 0, wide: true });
+  return modeTile({ act: 'nav:afterhours', ic: 'star', art: 'afterhours', tone: 'afterhours', name: 'After Hours', verb: 'Leave the white well', state: ok ? `${done}/${LEAVE_LAYOUTS.length || 6} Bronze+` : 'Locked', unlock: 'Opens after your first lesson or rack', locked: !ok, hot: ok && !vs(s).claims.includes('ah:open'), progress: LEAVE_LAYOUTS.length ? done / LEAVE_LAYOUTS.length : 0 });
 });
 registerSlot('home-ah', (s) => {
   if (!leaveUnlocked(s)) return '';

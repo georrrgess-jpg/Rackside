@@ -1,0 +1,575 @@
+/* =====================================================================
+ * V24 menu layer: "felt and brass".
+ * Loaded after every other menu stylesheet (imported by src/ui/press.ts, which main.ts loads last), so it
+ * alone sets the V24 look of the shared menu pieces:
+ *   tokens      deep felt slate surfaces, brass hairline rims, parchment inks (the old violet is gone)
+ *   the room    a warm lamp pool over dark felt, one slow light drift (the V23 layer, recoloured)
+ *   header      a brass-ruled title plaque with felt orbs for Back / info
+ *   nav         a walnut and brass dock; the sliding lens is a lit felt pill with a brass floor light
+ *   buttons     deeper press, a spring back on release (.v24-spring from press.ts), clearer disabled state
+ *   rhythm      one card radius, one gap, tidy section rules, rule chips in one scrolling line
+ *   Home        hero first, compete modes on a snap rail, improve modes three across, a two-column landscape
+ * Performance: transform and opacity animations only; no new loops, no new backdrop filters.
+ * Reduced Motion: every V24 animation is off (end states only).
+ * ===================================================================== */
+
+/* ---------------------------------------------------------------- tokens */
+:root {
+  --ink: #08110f;
+  --plum: #15282a;
+  --plum-2: #1c3436;
+  --line: #2f4a48;
+  --lav: #d5cdbd;
+  --lav-2: #a39d8f;
+  --cream: #fff4dc;
+  --brass: #d9b26a;
+  --brass-hi: #ffe2a3;
+  --brass-lo: #8a6326;
+  --felt-hi: #1f6d62;
+  --surface: rgba(20, 36, 37, 0.95);
+  --surface-2: rgba(12, 23, 24, 0.94);
+  --v24-grain:
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.014) 0 1px, rgba(255, 255, 255, 0) 1px 4px),
+    repeating-linear-gradient(22deg, rgba(0, 0, 0, 0.05) 0 1px, rgba(0, 0, 0, 0) 1px 5px);
+  --glass:
+    linear-gradient(180deg, rgba(255, 244, 220, 0.065) 0%, rgba(255, 244, 220, 0.012) 24%, rgba(255, 244, 220, 0) 44%),
+    radial-gradient(120% 60% at 0% 0%, rgba(255, 196, 110, 0.07), rgba(255, 196, 110, 0) 60%),
+    var(--v24-grain),
+    linear-gradient(180deg, rgba(27, 47, 48, 0.96) 0%, rgba(18, 33, 35, 0.97) 52%, rgba(11, 21, 23, 0.98) 100%);
+  --glass-2: var(--v24-grain), linear-gradient(180deg, rgba(25, 44, 45, 0.84), rgba(11, 21, 23, 0.92));
+  --edge: rgba(217, 178, 106, 0.2);
+  --edge-hi: rgba(255, 236, 200, 0.12);
+  --gold-edge: rgba(255, 206, 120, 0.55);
+  --shadow-1:
+    inset 0 1px 0 rgba(255, 240, 210, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 1px 0 rgba(0, 0, 0, 0.35),
+    0 16px 30px -14px rgba(0, 0, 0, 0.8),
+    0 4px 12px rgba(0, 0, 0, 0.22);
+  --shadow-2:
+    inset 0 1px 0 rgba(255, 240, 210, 0.14),
+    0 2px 0 rgba(0, 0, 0, 0.35),
+    0 28px 56px -16px rgba(0, 0, 0, 0.85);
+  --lg-tint: rgba(14, 24, 24, 0.62);
+  --lg-ink: #f6eedc;
+  --r-card: 18px;
+  --r-lg: 18px;
+  --v24-gap: 14px;
+  /* secondary: dark felt with a brass rim */
+  --btn-2-bg:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 48%, rgba(0, 0, 0, 0.14) 100%) padding-box,
+    radial-gradient(90% 120% at 50% 120%, rgba(73, 228, 210, 0.16), rgba(73, 228, 210, 0) 70%) padding-box,
+    linear-gradient(180deg, rgba(36, 70, 68, 0.96) 0%, rgba(17, 37, 38, 0.97) 100%) padding-box,
+    linear-gradient(180deg, rgba(255, 230, 170, 0.85) 0%, rgba(217, 178, 106, 0.42) 42%, rgba(110, 80, 34, 0.6) 100%) border-box;
+  --btn-2-lip: #050c0b;
+  --btn-3-press: rgba(217, 178, 106, 0.14);
+  --btn-1-lip: #8a4510;
+}
+
+/* ---------------------------------------------------------------- the room: a lamp pool over dark felt */
+#app {
+  background:
+    radial-gradient(90% 40% at 50% -8%, rgba(255, 186, 96, 0.17) 0%, rgba(255, 186, 96, 0) 70%),
+    radial-gradient(120% 55% at 50% 30%, rgba(24, 92, 82, 0.3) 0%, rgba(24, 92, 82, 0) 70%),
+    radial-gradient(70% 40% at 100% 104%, rgba(73, 228, 210, 0.07) 0%, rgba(73, 228, 210, 0) 70%),
+    linear-gradient(180deg, #10211f 0%, #0b1817 46%, #060d0c 100%);
+}
+#app::before {
+  background:
+    radial-gradient(38% 46% at 24% 30%, rgba(255, 190, 100, 0.1), rgba(255, 190, 100, 0) 70%),
+    radial-gradient(34% 42% at 80% 52%, rgba(46, 170, 150, 0.12), rgba(46, 170, 150, 0) 70%),
+    radial-gradient(28% 30% at 52% 86%, rgba(255, 182, 84, 0.06), rgba(255, 182, 84, 0) 70%);
+}
+/* a dark-wood vignette at the floor so the nav sits on something */
+#app::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22%;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(20, 10, 4, 0), rgba(20, 10, 4, 0.38));
+}
+#app[data-screen='match']::after,
+#app[data-screen='welcome']::after {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- rhythm: one gap, one radius */
+.screen .column {
+  gap: var(--v24-gap);
+}
+.screen .card,
+.screen .drill,
+.screen .rival-card {
+  border-radius: var(--r-card);
+}
+.screen .card.hl,
+.screen .rival-card.sel {
+  border-color: rgba(73, 228, 210, 0.7);
+}
+.sheet-wrap .sheet.card {
+  background:
+    linear-gradient(180deg, rgba(255, 244, 220, 0.06), rgba(255, 244, 220, 0) 30%),
+    linear-gradient(180deg, #1d3435 0%, #13252a 60%, #0e1c1f 100%);
+  border-color: rgba(217, 178, 106, 0.28);
+}
+
+/* ---------------------------------------------------------------- section headers: brass small caps on a rule */
+.screen .section-h {
+  align-items: center;
+  gap: 10px;
+  margin: 18px 2px 0;
+  padding-left: 16px;
+  font-family: var(--ui);
+  font-style: normal;
+  font-weight: 800;
+  font-size: 12.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--brass-hi);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+.screen .section-h::after {
+  content: '';
+  order: 1;
+  flex: 1 1 24px;
+  min-width: 16px;
+  height: 1px;
+  align-self: center;
+  background: linear-gradient(90deg, rgba(217, 178, 106, 0.55), rgba(217, 178, 106, 0));
+}
+.screen .section-h small {
+  order: 2;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--lav-2);
+}
+.screen .section-h::before {
+  background: linear-gradient(135deg, #fff1c4 0%, var(--brass) 55%, var(--brass-lo) 100%);
+  box-shadow: 0 0 8px rgba(255, 196, 95, 0.55), 0 0 2px rgba(255, 255, 255, 0.7);
+}
+.screen .kicker {
+  color: var(--turq);
+}
+
+/* ---------------------------------------------------------------- header: a brass-ruled title plaque */
+.screen .top-bar {
+  min-height: 54px;
+  margin: 0 -4px 2px;
+  padding: 0 2px 6px;
+}
+.screen .top-bar::before {
+  content: '';
+  position: absolute;
+  left: 52px;
+  right: 52px;
+  bottom: 1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(217, 178, 106, 0), rgba(217, 178, 106, 0.45) 30%, rgba(217, 178, 106, 0.45) 70%, rgba(217, 178, 106, 0));
+}
+.top-bar:has(> .screen-title)::after {
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  bottom: -4px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #fff3cf, var(--brass) 50%, var(--brass-lo));
+  box-shadow: 0 0 0 3px rgba(8, 17, 15, 0.9), 0 0 12px rgba(255, 196, 95, 0.55);
+}
+.screen.v23-in .top-bar:has(> .screen-title)::after {
+  animation: v24-gem 0.5s var(--ease-pop) 0.12s 1 both;
+}
+@keyframes v24-gem {
+  0% { transform: rotate(45deg) scale(0); opacity: 0; }
+  100% { transform: rotate(45deg) scale(1); opacity: 1; }
+}
+.screen-title {
+  font-size: clamp(24px, 7vw, 29px);
+  letter-spacing: 0.8px;
+  background:
+    linear-gradient(105deg, rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, 0.95) 50%, rgba(255, 255, 255, 0) 60%) no-repeat,
+    linear-gradient(180deg, #fffaf0 10%, #ffe9b8 50%, #d9a453 100%);
+  background-size: 260% 100%, 100% 100%;
+  background-position: 100% 0, 0 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.7));
+}
+
+/* felt orbs with a brass rim: Back, info, sound and settings */
+.screen .top-bar .icon-btn,
+.screen .icon-btn.sound-btn,
+.screen .home-band .icon-btn {
+  background:
+    radial-gradient(90% 70% at 35% 12%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 62%) padding-box,
+    linear-gradient(180deg, rgba(34, 64, 62, 0.95), rgba(12, 27, 28, 0.96)) padding-box,
+    linear-gradient(160deg, rgba(255, 238, 200, 0.75), rgba(217, 178, 106, 0.35) 45%, rgba(120, 84, 34, 0.6)) border-box;
+  box-shadow:
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35),
+    0 2px 0 rgba(0, 0, 0, 0.55),
+    0 10px 20px -8px rgba(0, 0, 0, 0.7);
+  color: var(--cream);
+}
+
+/* the header wallet: a brass coin purse */
+.screen .hd-wallet {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 50%) padding-box,
+    linear-gradient(180deg, rgba(40, 32, 20, 0.95), rgba(20, 15, 9, 0.96)) padding-box,
+    linear-gradient(160deg, rgba(255, 230, 170, 0.8), rgba(170, 120, 50, 0.45)) border-box;
+  border: 1.5px solid transparent;
+  box-shadow: inset 0 -2px 5px rgba(0, 0, 0, 0.35), 0 2px 0 rgba(0, 0, 0, 0.5), 0 8px 18px -8px rgba(0, 0, 0, 0.7);
+  color: var(--brass-hi);
+}
+
+/* ---------------------------------------------------------------- the nav: a walnut and brass dock */
+.lg-bar {
+  background:
+    linear-gradient(180deg, rgba(255, 240, 210, 0.1), rgba(255, 240, 210, 0.02) 46%, rgba(0, 0, 0, 0.12)),
+    repeating-linear-gradient(90deg, rgba(255, 210, 150, 0.025) 0 2px, rgba(0, 0, 0, 0) 2px 9px),
+    linear-gradient(180deg, rgba(38, 26, 16, 0.55), rgba(14, 10, 6, 0.62)),
+    var(--lg-tint);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 226, 170, 0.4),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px rgba(217, 178, 106, 0.22),
+    inset 0 -10px 18px -10px rgba(0, 0, 0, 0.45),
+    0 12px 30px rgba(0, 0, 0, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.lg-bar::before,
+.lg-lens::before {
+  background: linear-gradient(135deg, rgba(255, 232, 180, 0.7), rgba(255, 220, 160, 0.16) 28%, rgba(255, 255, 255, 0.06) 52%, rgba(255, 255, 255, 0.06) 70%, rgba(255, 214, 140, 0.34));
+}
+.lg-lens {
+  background:
+    radial-gradient(70% 80% at 50% 112%, rgba(255, 190, 90, 0.4), rgba(255, 190, 90, 0) 70%),
+    radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, rgba(40, 140, 124, 0.38), rgba(16, 70, 62, 0.3));
+  box-shadow:
+    inset 1px 1.5px 1px rgba(255, 255, 255, 0.26),
+    inset -1px -1.5px 1px rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px rgba(255, 205, 120, 0.3),
+    inset 0 -8px 14px -6px rgba(255, 180, 80, 0.3),
+    0 4px 14px rgba(0, 0, 0, 0.4),
+    0 6px 18px -6px rgba(255, 170, 60, 0.35);
+}
+nav.bottom-nav .nav-btn {
+  color: rgba(246, 238, 220, 0.72);
+}
+nav.bottom-nav .nav-btn.on {
+  color: var(--brass-hi);
+}
+nav.bottom-nav .nav-btn > span {
+  letter-spacing: 0.6px;
+}
+/* the chosen tab lifts a touch; the others rest a hair lower and quieter */
+nav.bottom-nav .nav-btn svg {
+  transition: transform 0.32s var(--ease-pop), opacity 0.2s ease;
+}
+nav.bottom-nav .nav-btn:not(.on) svg {
+  opacity: 0.82;
+}
+nav.bottom-nav .nav-btn.on svg {
+  transform: translateY(-1px) scale(1.06);
+}
+
+/* ---------------------------------------------------------------- buttons: deeper press, spring back on release */
+:root .btn.btn-primary:not(.on):not([aria-pressed='true']):is(:active, .is-pressed):not([aria-disabled='true']):not([disabled]) {
+  transform: translateY(3px) scale(0.975);
+}
+:root .btn.btn-secondary:not(.on):not([aria-pressed='true']):is(:active, .is-pressed):not([aria-disabled='true']):not([disabled]) {
+  transform: translateY(2px) scale(0.975);
+}
+.btn.btn-secondary:not(.on):not([aria-pressed='true']) {
+  --rip: rgba(255, 226, 170, 0.4);
+  color: var(--cream);
+}
+.btn.btn-ghost:not(.on):not([aria-pressed='true']):not(.danger):not(.confirming) {
+  --rip: rgba(255, 226, 170, 0.26);
+}
+/* the release: past rest size and back (press.ts adds .v24-spring on a lift) */
+.v24-spring {
+  animation: v24-spring 0.42s cubic-bezier(0.3, 0.7, 0.4, 1) 1 both;
+}
+.btn.v24-spring,
+.icon-btn.v24-spring {
+  animation-name: v24-spring-btn;
+}
+@keyframes v24-spring {
+  0% { transform: scale(0.965); }
+  42% { transform: scale(1.018); }
+  72% { transform: scale(0.996); }
+  100% { transform: none; }
+}
+@keyframes v24-spring-btn {
+  0% { transform: translateY(3px) scale(0.97); }
+  40% { transform: translateY(-1.5px) scale(1.03); }
+  70% { transform: translateY(0.5px) scale(0.995); }
+  100% { transform: none; }
+}
+/* cards and tiles that are buttons: a gentle press */
+.screen :is(.mode-tile, button.card, .td-chest, .coin-btn, .un-badge):is(:active, .is-pressed):not([aria-disabled='true']):not(.v24-spring) {
+  transform: scale(0.97);
+  transition: transform 0.08s var(--ease-press);
+}
+.screen :is(.mode-tile, button.card) {
+  transition: transform 0.28s var(--ease-pop), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+/* disabled: clearly off, never mistaken for a tap target (still focusable so a tap explains why) */
+:root .btn:is([aria-disabled='true'], [disabled]):not(.v23-a):not(.v23-b) {
+  filter: saturate(0.15) brightness(0.66);
+  opacity: 0.85;
+  cursor: not-allowed;
+}
+/* loading: the label steps aside for three brass dots */
+.btn.btn-secondary.is-loading::after,
+.btn.btn-ghost.is-loading::after {
+  color: var(--brass-hi);
+}
+
+/* tabs and segments: a felt track with lit turquoise jewels (unchanged colours), brass-rimmed */
+.seg,
+.tabs {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.2));
+  border-color: rgba(217, 178, 106, 0.18);
+}
+
+/* ---------------------------------------------------------------- rule chips: one tidy scrolling line */
+.screen .rx-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+  mask: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+  padding-right: 18px;
+}
+.screen .rx-chips::-webkit-scrollbar {
+  display: none;
+}
+.screen .rx-chip {
+  flex: none;
+  white-space: nowrap;
+  background: rgba(0, 0, 0, 0.28);
+  border-color: rgba(217, 178, 106, 0.2);
+}
+.screen .rx-rules[open] .rx-chips {
+  flex-wrap: wrap;
+  -webkit-mask: none;
+  mask: none;
+}
+
+/* ================================================================ Home */
+/* the band: a little taller, the room shows, the brand plate sits on a lamp-lit floor */
+.screen.home .home-band::after {
+  background: linear-gradient(180deg, rgba(6, 13, 12, 0.25) 0%, rgba(6, 13, 12, 0) 34%, rgba(12, 24, 24, 0.6) 74%, #0e1b1a 100%);
+}
+.screen.home .wordmark .wm {
+  text-shadow: 0 3px 0 #2a1a0a, 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+/* the player plate: level and coins as one brass-rimmed bar */
+.screen.home .wallet {
+  gap: 10px;
+}
+/* the hero: one call to action, lit from above */
+.screen.home .up-next {
+  border-color: rgba(255, 206, 120, 0.42);
+  box-shadow:
+    0 0 0 1px rgba(255, 206, 120, 0.12),
+    0 0 36px -8px rgba(255, 176, 64, 0.32),
+    var(--shadow-2);
+}
+/* modes: Compete on a snap rail (no wall of tiles), Improve three across */
+.screen.home .mode-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(138px, 42%);
+  gap: 10px;
+  margin: 0 -16px;
+  padding: 4px 16px 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 16px;
+  scrollbar-width: none;
+}
+.screen.home .mode-rail::-webkit-scrollbar {
+  display: none;
+}
+.screen.home .mode-rail > .mode-tile {
+  scroll-snap-align: start;
+  grid-column: auto;
+  min-height: 164px;
+}
+.screen.home .mode-grid.mg-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.screen.home .mode-grid.mg-3 > .mode-tile {
+  grid-column: auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  min-height: 0;
+  padding: 10px 6px 10px;
+  gap: 4px;
+}
+.screen.home .mode-grid.mg-3 > .mode-tile .mt-ico {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 2px;
+}
+.screen.home .mode-grid.mg-3 > .mode-tile .mt-txt {
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+.screen.home .mode-grid.mg-3 > .mode-tile .mt-txt b {
+  font-size: 17px;
+}
+.screen.home .mode-grid.mg-3 > .mode-tile .mt-txt small {
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+.screen.home .mode-grid.mg-3 > .mode-tile .mt-state {
+  align-self: center;
+  margin-top: auto;
+  max-width: 100%;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.screen.home .mode-grid.mg-3 > .mode-tile .mt-prog {
+  position: static;
+  width: 70%;
+  margin: 2px auto 0;
+  order: 9;
+}
+/* the spotlight: the Cue Studio card and the After Hours line side by side on a short rail */
+.screen.home .home-spot {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 86%;
+  gap: 10px;
+  margin: 0 -16px;
+  padding: 2px 16px 6px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 16px;
+  scrollbar-width: none;
+  align-items: stretch;
+}
+.screen.home .home-spot::-webkit-scrollbar {
+  display: none;
+}
+.screen.home .home-spot > * {
+  scroll-snap-align: start;
+  margin: 0;
+  min-width: 0;
+}
+.screen.home .home-spot:has(> :only-child) {
+  grid-auto-columns: 100%;
+}
+.screen.home .home-spot:empty {
+  display: none;
+}
+
+/* the Cue Studio promo takes the Home surface when it sits on the Spotlight rail */
+.screen.home .home-spot > .cs-home {
+  height: 100%;
+  border-color: rgba(217, 178, 106, 0.3);
+  background:
+    radial-gradient(80% 90% at 100% 0%, rgba(255, 190, 100, 0.14), rgba(255, 190, 100, 0) 60%),
+    var(--glass);
+}
+.screen.home .home-spot > .ah-home-chip {
+  height: 100%;
+}
+
+/* ---------------------------------------------------------------- 320 px: nothing squeezes */
+@media (max-width: 359px) {
+  :root {
+    --v24-gap: 12px;
+  }
+  .screen.home .mode-rail {
+    grid-auto-columns: minmax(128px, 46%);
+  }
+  .screen.home .mode-grid.mg-3 > .mode-tile .mt-txt b {
+    font-size: 15px;
+  }
+  .screen.home .mode-grid.mg-3 > .mode-tile .mt-txt small {
+    display: none;
+  }
+  .screen.home .mode-grid.mg-3 > .mode-tile .mt-state {
+    padding: 3px 7px;
+    font-size: 10.5px;
+  }
+  .screen.home .mode-grid.mg-3 > .mode-tile .mt-state::before {
+    display: none;
+  }
+  .screen .section-h {
+    font-size: 11.5px;
+    letter-spacing: 0.12em;
+  }
+}
+
+/* ---------------------------------------------------------------- short landscape: use the width */
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen > .column {
+    max-width: 640px;
+  }
+  /* Home: the hero and wallet on the left, everything else scrolls on the right */
+  .screen.home {
+    width: 100%;
+    box-shadow: none;
+    background: none;
+  }
+  .screen.home > .column {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    column-gap: 16px;
+    row-gap: 12px;
+    align-content: start;
+    max-width: 820px;
+  }
+  .screen.home > .column > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .screen.home > .column > :is(.wallet, .up-next) {
+    grid-column: 1;
+  }
+  .screen.home > .column > .up-next {
+    grid-row: 2 / span 4;
+    align-self: start;
+  }
+  .screen.home .mode-rail,
+  .screen.home .home-spot {
+    margin: 0;
+    padding-left: 0;
+    padding-right: 0;
+    scroll-padding: 0;
+  }
+  .screen.home .mode-rail {
+    grid-auto-columns: minmax(136px, 46%);
+  }
+}
+
+/* ---------------------------------------------------------------- reduced motion: end states only */
+.reduced .v24-spring,
+.reduced .top-bar::after {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .v24-spring {
+    animation: none !important;
+  }
+}

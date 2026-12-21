@@ -30,7 +30,7 @@
 
 .tr-stop { padding: 0; overflow: hidden; display: grid; border-left: 4px solid var(--room); }
 .tr-stop-art { position: relative; height: 92px; background-size: cover; background-position: center; }
-.tr-stop-n { position: absolute; left: 10px; bottom: 8px; padding: 4px 10px; border-radius: 999px; background: rgba(10, 6, 18, 0.78); color: var(--cream); font: 700 14px/1 var(--display); letter-spacing: 0.06em; text-transform: uppercase; }
+.tr-stop-n { position: absolute; left: 10px; bottom: 8px; padding: 4px 10px; border-radius: 999px; background: rgba(7, 13, 12, 0.78); color: var(--cream); font: 700 14px/1 var(--display); letter-spacing: 0.06em; text-transform: uppercase; }
 .tr-stop-body { padding: 12px; display: grid; gap: 10px; }
 .tr-stop-head { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
 .tr-stop-head > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; }

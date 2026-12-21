@@ -6,14 +6,19 @@
  *   ripple   a <v-rip> grown from the touch point inside .btn (removed when it ends); none under Reduced Motion
  *   haptic   an 8 ms tick when Settings > Haptics is on and the device can vibrate
  *   nope     a short shake on a disabled button (it stays focusable so a tap can explain why)
+ *   spring   V24: .v24-spring on a lift, a short overshoot back past rest size (CSS keyframes, transform only)
  *   entrance .v23-in on a screen for its first moments after a screen change: the header sheen and the
  *            one-off button sweeps run from it (ui-v23.css); a re-render of the same screen does not replay them
  *
  * Cost: one getBoundingClientRect per press on a .btn; no per-frame work.
  */
 import { registerHook } from './plugins';
+// V24: the felt-and-brass menu layer loads here, after every other menu stylesheet (main.ts imports this module last)
+import './menu-v24.css';
 
-const PRESS = '.btn, .icon-btn, .nav-btn, .chip-btn, .tab, .seg button, .hd-wallet, .switch';
+const PRESS = '.btn, .icon-btn, .nav-btn, .chip-btn, .tab, .seg button, .hd-wallet, .switch, .mode-tile, button.card, .td-ring, .td-chest, .coin-btn, .un-badge, .goal-line';
+/** V24: controls that spring back past their rest size when the finger lifts */
+const SPRING = '.btn, .icon-btn, .mode-tile, button.card, .td-ring, .td-chest, .coin-btn, .hd-wallet, .chip-btn, .un-badge';
 const OFF = '[disabled], [aria-disabled="true"]';
 
 interface Host {
@@ -58,9 +63,23 @@ function ripple(btn: HTMLElement, e: PointerEvent): void {
   window.setTimeout(done, 900);
 }
 
-function release(): void {
-  pressed?.classList.remove('is-pressed');
+/** V24: the release overshoot (a press-down then a spring back up); a fresh press restarts it */
+function spring(el: HTMLElement): void {
+  if (reduced() || !el.isConnected || !el.matches(SPRING)) return;
+  el.classList.remove('v24-spring');
+  void el.offsetWidth;
+  el.classList.add('v24-spring');
+  const done = () => el.classList.remove('v24-spring');
+  el.addEventListener('animationend', done, { once: true });
+  window.setTimeout(done, 520);
+}
+
+function release(e?: Event): void {
+  const el = pressed;
+  el?.classList.remove('is-pressed');
   pressed = null;
+  // a lift (not a cancel: a scroll took over, or focus left) springs the control back
+  if (el && e?.type === 'pointerup') spring(el);
 }
 
 function onDown(e: PointerEvent): void {
@@ -69,6 +88,7 @@ function onDown(e: PointerEvent): void {
   const el = t?.closest?.(PRESS) as HTMLElement | null;
   if (!el) return;
   release();
+  el.classList.remove('v24-spring');
   if (el.matches(OFF)) {
     if (el.classList.contains('btn') && !reduced()) {
       el.classList.remove('v23-nope');
@@ -99,7 +119,7 @@ function entered(root: HTMLElement, screen: string): void {
 if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', onDown, { capture: true, passive: true });
   for (const ev of ['pointerup', 'pointercancel', 'dragstart'] as const) document.addEventListener(ev, release, { capture: true, passive: true });
-  window.addEventListener('blur', release);
+  window.addEventListener('blur', () => release());
   registerHook('screen-render', (p: { screen: string; app: Host }) => {
     if (p?.app) host = p.app;
     if (p?.app?.root) entered(p.app.root, p.screen);

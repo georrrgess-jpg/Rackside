@@ -9,9 +9,11 @@ import { venueTheme } from './venue-theme';
 import { drawVenueHalo } from './venue-light';
 import { cueSvgString, cueTier, cueBuildOf, type CueTier, type CueBuild } from './cuemodel';
 import { ITEMS } from '../game/data';
-import { FxLayer, heatColor, C_GOLD, C_WARM, C_WHITE, C_EMBER } from './fx-v23';
+import { FxLayer, heatColor, C_GOLD, C_WARM, C_WHITE, C_EMBER, liftStep, drawLift, guideAlpha, GUIDE_IN_T } from './fx-v23';
 
 const { R, W, H } = PHY;
+/** V24 motion smear: alpha of each trailing copy, nearest first */
+const SMEAR_A = [0.3, 0.2, 0.12, 0.05];
 /** ball-ball contact flash: about two frames */
 const HIT_T = 0.036;
 const HIT_N = 8;
@@ -117,6 +119,8 @@ export interface DrawState {
   bihActive: boolean;
   /** requested but illegal ball-in-hand spot */
   bihGhost?: { x: number; y: number } | null;
+  /** V24: the player is holding the cue ball (ball in hand drag): it lifts, and settles when let go */
+  bihHeld?: boolean;
   zones: Zone[];
   targetPocket: number;
   time: number;
@@ -211,6 +215,37 @@ export class Scene {
   private kick = { t: 1, k: 0, dx: 0, dy: 0 };
   /** aiming idle: the cue breathes a little once the aim has been still for a moment */
   private breath = { t0: 0, ang: NaN, v: 0 };
+  /** V24 ball in hand: the lift spring (0 resting, 1 held up) and whether it is held */
+  private lift = { v: 0, vel: 0, held: false };
+  /** V24 aim line fade-in: seconds since the guide appeared (>= GUIDE_IN_T: fully shown) */
+  private guideT = GUIDE_IN_T;
+  private guideOn = false;
+  private feelT = -1;
+  /** a V24 feel animation (lift, aim fade) is still moving: the next frame must draw */
+  private get feelBusy(): boolean {
+    return this.guideT < GUIDE_IN_T || this.lift.v !== (this.lift.held ? 1 : 0) || this.lift.vel !== 0;
+  }
+  /**
+   * V24 feel: steps the ball-in-hand lift and the aim-line fade from the frame time (before the frame signature, so an
+   * idle table still skips). Letting go of a lifted cue ball drops it with a soft ring on the cloth.
+   */
+  private feel(st: DrawState): void {
+    const dt = this.feelT < 0 ? 0 : Math.max(0, Math.min(0.1, st.time - this.feelT));
+    this.feelT = st.time;
+    const rm = st.reducedMotion;
+    const on = !!st.guide;
+    if (on && !this.guideOn) this.guideT = rm ? GUIDE_IN_T : 0;
+    this.guideOn = on;
+    if (this.guideT < GUIDE_IN_T) this.guideT = rm ? GUIDE_IN_T : Math.min(GUIDE_IN_T, this.guideT + dt);
+    const L = this.lift;
+    const held = !!st.bihHeld && st.bihActive && st.balls[0].on && !rm;
+    if (L.held && !held && L.v > 0.3 && st.balls[0].on && !rm) this.fx.ring(st.px[0], st.py[0], R * 0.9, R * 2.4, 0.3, C_WARM, 1.8);
+    L.held = held;
+    if (rm || !st.balls[0].on) {
+      L.v = held ? 1 : 0;
+      L.vel = 0;
+    } else if (L.v !== (held ? 1 : 0) || L.vel !== 0) [L.v, L.vel] = liftStep(L.v, L.vel, held ? 1 : 0, dt);
+  }
   /** forward-stroke speed lines: the pull drawn on the previous frame */
   private prevShown = NaN;
   /** cushion hits: CUSH_N slots of wall, x, y, age, strength */
@@ -374,7 +409,7 @@ export class Scene {
   private ensureLayer(): void {
     const scale = this.view.s * this.dpr;
     const tr = this.look.trim;
-    const look = `${this.look.felt}|${this.look.feltDark}|${this.look.brass}|${this.look.weave ?? ''}|${tr ? tr.wood + tr.wood2 + tr.metal + tr.dia + (tr.sight ?? '') + (tr.cap ?? '') + (tr.finish ?? '') : ''}|${this.venue}`;
+    const look = `${this.look.felt}|${this.look.feltDark}|${this.look.brass}|${this.look.weave ?? ''}|${tr ? tr.wood + tr.wood2 + tr.metal + tr.dia + (tr.sight ?? '') + (tr.cap ?? '') + (tr.finish ?? '') : ''}|${this.venue}|${this.clarity ? 1 : 0}`;
     const key = `${scale.toFixed(4)}|${look}`;
     if (key === this.layerKey && this.layer) return;
     // a small resize (a phone toolbar sliding, a status line) keeps the old bake, drawn scaled: a full
@@ -388,9 +423,10 @@ export class Scene {
     this.bakeLayer(scale, look, key);
   }
   private bakeLayer(scale: number, look: string, key: string): void {
-    // everything the bake reads, whole (balls and clarity are not baked): a field added to TableLook can never serve a stale table
+    // everything the bake reads, whole (the balls are not baked; V24: clarity is, it softens the cloth and rail light):
+    // a field added to TableLook can never serve a stale table
     const { balls: _b, clarity: _c, ...baked } = this.look;
-    const sig = JSON.stringify([scale.toFixed(4), baked, this.venue]);
+    const sig = JSON.stringify([scale.toFixed(4), baked, this.venue, !!this.look.clarity]);
     let hit = bakeCache.find((e) => e.k === sig);
     if (!hit) {
       hit = { k: sig, c: bakeTable(scale, this.venue ? { ...this.look, venue: this.venue } : this.look) };
@@ -678,7 +714,7 @@ export class Scene {
    * idle frame is mostly the compositor uploading the full-screen canvas, not the drawing itself.
    */
   private frameSig(st: DrawState): number {
-    if (this.cueFxBusy() || this.fx.busy) return NaN;
+    if (this.cueFxBusy() || this.fx.busy || this.feelBusy) return NaN;
     if (this.hitLive || this.rings.length || this.drops.length || this.floats.length || this.confetti.length || this.follow || this.shake > 0 || this.cueAnim.easing) return NaN;
     this.drawSt = st;
     if (this.painter.pending(this.onTable)) return NaN;
@@ -775,6 +811,7 @@ export class Scene {
     }
     this.stage = 3;
     this.breathe(st);
+    this.feel(st);
     const sig = this.frameSig(st);
     if (sig === this.lastSig) {
       this.stats.skipped++;
@@ -880,7 +917,13 @@ export class Scene {
       }
     }
 
-    if (st.guide) this.drawGuide(st);
+    if (st.guide) {
+      // V24: the aim line fades in as a turn begins
+      const ga = this.guideT < GUIDE_IN_T ? guideAlpha(this.guideT) : 1;
+      if (ga < 1) ctx.globalAlpha = ga;
+      this.drawGuide(st);
+      ctx.globalAlpha = 1;
+    }
 
     if (st.bihGhost) {
       ctx.strokeStyle = 'rgba(255,107,107,0.95)';
@@ -903,6 +946,8 @@ export class Scene {
       ctx.stroke();
       ctx.setLineDash([]);
     }
+    // V24: a held cue ball lifts off the cloth (its shadow drifts and softens), then settles when it is let go
+    if ((this.lift.v !== 0 || this.lift.held) && st.balls[0].on) drawLift(ctx, st.px[0], st.py[0], this.lift.v, R);
 
     this.drawCushionHits();
     this.fx.drawUnder(ctx);
@@ -1137,12 +1182,29 @@ export class Scene {
     if (sh) {
       const half = sh.width / 2;
       const lean = 0.0055;
+      // V24: the shadow also stretches away from the lamp over the table centre (longer toward the rails)
+      const reach = 1 / Math.max(1, Math.hypot(cX, cY) * 0.9);
       for (let n = 0; n < 16; n++) {
         if (!this.onTable(n)) continue;
         const X = bx[n];
         const Y = by[n];
-        ctx.drawImage(sh, X - half + pt.shadowOff.x + (X - cX) * lean, Y - half + pt.shadowOff.y + (Y - cY) * lean);
+        const dx = X - cX;
+        const dy = Y - cY;
+        const dl = Math.hypot(dx, dy);
+        const tx = X + pt.shadowOff.x + dx * lean;
+        const ty = Y + pt.shadowOff.y + dy * lean;
+        const st = Math.min(0.3, dl * reach * 0.32);
+        if (st < 0.02) {
+          ctx.drawImage(sh, tx - half, ty - half);
+          continue;
+        }
+        const ux = dx / dl;
+        const uy = dy / dl;
+        // scale by 1 + st along (ux, uy), 1 across, about the shadow centre; nudged outward by the extra length
+        ctx.setTransform(1 + st * ux * ux, st * ux * uy, st * ux * uy, 1 + st * uy * uy, tx + ux * half * st * 0.35, ty + uy * half * st * 0.35);
+        ctx.drawImage(sh, -half, -half);
       }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
     // occlusion between touching or nearly touching balls, under both
     const ao = pt.aoSprite;
@@ -1168,7 +1230,8 @@ export class Scene {
     }
     const half = S / 2;
     if (!st.reducedMotion && !this.lite) {
-      // light motion blur: each fast ball's sprite stretched along its last frame of travel, faint, under all balls
+      // V24 motion smear: each fast ball leaves a short trail of fading copies of its own sprite along its last
+      // frame and a bit of travel (close enough together to read as one streak), under all balls
       for (let n = 0; n < 16; n++) {
         if (!this.onTable(n)) continue;
         const b = st.balls[n];
@@ -1178,15 +1241,17 @@ export class Scene {
         const thr = 4 * dpr;
         if (sp <= thr) continue;
         const k = Math.min(1, (sp - thr) / (8 * dpr));
-        const len = Math.min(sp, S * 1.6);
-        ctx.setTransform(1, 0, 0, 1, bx[n] - (svx / sp) * len * 0.5, by[n] - (svy / sp) * len * 0.5);
-        ctx.rotate(Math.atan2(svy, svx));
-        ctx.scale((S + len) / S, 0.94);
-        ctx.globalAlpha = 0.4 * k;
-        ctx.drawImage(pt.sprite(n), -half, -half);
+        const len = Math.min(sp * 1.25, S * 1.3);
+        const ux = svx / sp;
+        const uy = svy / sp;
+        const spr = pt.sprite(n);
+        for (let j = SMEAR_A.length; j >= 1; j--) {
+          const f = (j / SMEAR_A.length) * len;
+          ctx.globalAlpha = SMEAR_A[j - 1] * k;
+          ctx.drawImage(spr, bx[n] - ux * f - half, by[n] - uy * f - half);
+        }
       }
       ctx.globalAlpha = 1;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
     for (let n = 0; n < 16; n++) {
       if (!this.onTable(n)) continue;
@@ -1283,12 +1348,14 @@ export class Scene {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const X = (v.a * x + v.c * y + v.e + ox) * dpr;
       const Y = (v.b * x + v.d * y + v.f + oy) * dpr;
-      const sz = S * (1 - 0.3 * e);
-      ctx.globalAlpha = k > 0.85 ? Math.max(0, 1 - (k - 0.85) / 0.15) : 1;
+      // V24: shrinks and darkens on a smooth curve as it sinks (perspective plus the hole's shade), fading out at the bottom
+      const sk = k * k * (3 - 2 * k);
+      const sz = S * (1 - 0.42 * sk);
+      ctx.globalAlpha = k > 0.8 ? Math.max(0, 1 - (k - 0.8) / 0.2) : 1;
       ctx.drawImage(this.painter.sprite(d.n), X - sz / 2, Y - sz / 2, sz, sz);
       // depth: the ball darkens as it sinks below the cloth
       ctx.globalCompositeOperation = 'source-atop';
-      ctx.globalAlpha = Math.min(0.9, e * 1.05);
+      ctx.globalAlpha = Math.min(0.92, sk * 1.1);
       ctx.fillStyle = '#05030a';
       ctx.beginPath();
       ctx.arc(X, Y, sz / 2 + 1, 0, Math.PI * 2);

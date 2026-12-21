@@ -427,3 +427,58 @@ export class FxLayer {
     return (this.vigImg = c);
   }
 }
+
+// ---------------------------------------------------------------- V24 ball in hand and aim line
+
+/** one step of the spring the ball-in-hand lift follows (value, velocity -> value, velocity); it settles at the target */
+export function liftStep(v: number, vel: number, target: number, dt: number): [number, number] {
+  // a light, slightly under-damped spring: the drop settles with one small dip under the cloth line
+  const k = 260;
+  const c = 20;
+  const steps = Math.max(1, Math.ceil(dt / 0.008));
+  const h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    const a = k * (target - v) - c * vel;
+    vel += a * h;
+    v += vel * h;
+  }
+  if (Math.abs(target - v) < 0.004 && Math.abs(vel) < 0.02) return [target, 0];
+  return [v, vel];
+}
+
+/** the aim line fades in over this long when a turn begins (s) */
+export const GUIDE_IN_T = 0.24;
+/** ease-out for the aim line fade */
+export function guideAlpha(t: number): number {
+  const u = Math.max(0, Math.min(1, t / GUIDE_IN_T));
+  return 1 - (1 - u) * (1 - u) * (1 - u);
+}
+
+/**
+ * The cue ball held in hand (table units, the table transform applied): a cast shadow that drifts away from the ball
+ * and softens as it lifts (`v` 0..1, a dip below 0 on the drop squeezes it in), and a lit ring that opens around it.
+ */
+export function drawLift(ctx: CanvasRenderingContext2D, x: number, y: number, v: number, r: number): void {
+  const k = Math.max(-0.2, Math.min(1.2, v));
+  if (Math.abs(k) < 0.01) return;
+  const off = 2 + 13 * Math.max(0, k);
+  const rad = r * (1.05 + 0.35 * k);
+  ctx.save();
+  const g = ctx.createRadialGradient(x + off * 0.6, y + off, 0, x + off * 0.6, y + off, rad * 1.25);
+  const a = Math.max(0, 0.5 - 0.18 * k);
+  g.addColorStop(0, `rgba(0,0,0,${a.toFixed(3)})`);
+  g.addColorStop(0.6, `rgba(0,0,0,${(a * 0.5).toFixed(3)})`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x + off * 0.6, y + off, rad * 1.25, 0, Math.PI * 2);
+  ctx.fill();
+  if (k > 0) {
+    ctx.strokeStyle = `rgba(255,236,190,${(0.7 * Math.min(1, k)).toFixed(3)})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(x, y, r + 6 + 7 * Math.min(1, k), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}

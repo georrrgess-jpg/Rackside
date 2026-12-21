@@ -64,16 +64,18 @@ export interface ScreenMotion {
   cascade: boolean;
 }
 export function screenMotion(dir: Dir): ScreenMotion {
-  const base = { y: 0, s: 1, enterMs: 220, fadeDelayMs: 60, fadeMs: 150, leaveMs: 120, cascade: false };
+  // V24: a true shared axis between tabs (the outgoing tab slides the other way, see leaveDrift) and depth for
+  // drill-ins: a pushed screen slides in over one that recedes, a popped one falls away while the parent comes forward
+  const base = { y: 0, s: 1, enterMs: 240, fadeDelayMs: 50, fadeMs: 160, leaveMs: 130, cascade: false };
   switch (dir) {
     case 'left':
-      return { ...base, x: 28 };
+      return { ...base, x: 44 };
     case 'right':
-      return { ...base, x: -28 };
+      return { ...base, x: -44 };
     case 'fwd':
-      return { ...base, x: 32, cascade: true };
+      return { ...base, x: 56, enterMs: 300, fadeDelayMs: 40, fadeMs: 170, leaveMs: 170, cascade: true };
     case 'back':
-      return { ...base, x: -32 };
+      return { ...base, x: -18, s: 0.955, enterMs: 300, fadeDelayMs: 60, fadeMs: 180, leaveMs: 140 };
     case 'rise':
       return { ...base, x: 0, y: 28, s: 0.98, enterMs: 320, fadeMs: 200, cascade: true };
     default:
@@ -81,7 +83,7 @@ export function screenMotion(dir: Dir): ScreenMotion {
   }
 }
 
-const EASE_SLIDE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+const EASE_SLIDE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 /** a screen that is sliding in: its running animations, so a fast second tap or a re-render can take over mid-way */
 interface Entering {
   anims: Animation[];
@@ -234,19 +236,29 @@ export function leaveScreen(old: HTMLElement, dir: Dir): void {
   // V23: the outgoing content drifts back a touch the way it is leaving (its flow parts only, never the layer
   // that holds the fixed bars), so the swap reads as one motion rather than a cut
   const drift = leaveDrift(dir);
-  if (drift) for (const el of slidingParts(old).parts) el.animate({ transform: ['none', drift] }, { duration: ms, easing: 'ease-in', fill: 'forwards' });
+  if (drift) for (const el of slidingParts(old).parts) el.animate({ transform: ['none', drift] }, { duration: ms, easing: dir === 'back' ? 'cubic-bezier(0.4, 0, 0.9, 0.6)' : 'cubic-bezier(0.3, 0, 0.8, 0.5)', fill: 'forwards' });
   // a hidden tab may never finish the animation: the layer must still go (a new swap drops it sooner)
   window.setTimeout(done, ms + 1000);
 }
 
-/** pure: where the outgoing content drifts to (a fraction of the incoming slide, the opposite way) */
+/** pure: where the outgoing content goes: tabs share one axis, a push recedes into depth, a pop falls away */
 export function leaveDrift(dir: Dir): string | null {
   const m = screenMotion(dir);
-  const x = Math.round(-m.x * 0.35);
-  const y = dir === 'rise' ? -8 : Math.round(-m.y * 0.5);
-  const s = dir === 'fwd' || dir === 'rise' ? ' scale(0.985)' : '';
-  if (!x && !y && !s) return null;
-  return `translate3d(${x}px, ${y}px, 0)${s}`;
+  switch (dir) {
+    case 'left':
+    case 'right':
+      return `translate3d(${Math.round(-m.x * 0.75)}px, 0px, 0)`;
+    case 'fwd':
+      return 'translate3d(-22px, 0px, 0) scale(0.94)';
+    case 'back':
+      return 'translate3d(64px, 0px, 0)';
+    case 'rise':
+      return 'translate3d(0px, -8px, 0) scale(0.985)';
+    default: {
+      const y = Math.round(-m.y * 0.5);
+      return y ? `translate3d(0px, ${y}px, 0)` : null;
+    }
+  }
 }
 
 /** sheets slide down and the backdrop fades before removal */

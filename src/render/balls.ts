@@ -200,6 +200,14 @@ function hexCentres(): Float32Array {
   return HEX_C;
 }
 
+/** V24: per-frame roll angle (rad) shown exactly, and the ceiling it eases toward beyond that (anti-strobe) */
+export const ROLL_SOFT = 0.7;
+export const ROLL_MAX = 1;
+/** the roll angle actually shown for one frame's true turn `ang` (rad) */
+export function shownRoll(ang: number): number {
+  return ang > ROLL_SOFT ? Math.min(ROLL_MAX, ROLL_SOFT + (ang - ROLL_SOFT) * 0.2) : ang;
+}
+
 type M3 = Float64Array; // row-major 3x3, ball frame -> screen frame
 
 function ident(): M3 {
@@ -981,7 +989,11 @@ export class BallPainter {
     const sp = this.sprites[n];
     const u = Math.hypot(sux, suy);
     if (u > 0.5) {
-      const ang = (u * dt) / radius;
+      let ang = (u * dt) / radius;
+      // V24: per-frame turns past ~0.7 rad strobe (the numeral jumps about, or reads as turning backwards, like a
+      // wagon wheel). Above that the shown turn grows slowly to a 1 rad ceiling; the motion smear carries the speed.
+      // Only per-frame calls (dt < 0.1); explicit pose steps are left exact.
+      if (dt < 0.1) ang = shownRoll(ang);
       rotate(sp.m, suy / u, -sux / u, 0, ang);
       sp.dirty = true;
     }

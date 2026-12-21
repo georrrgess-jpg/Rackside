@@ -39,9 +39,9 @@ nav.bottom-nav.lg-live {
     inset 0 1px 0.5px rgba(255, 255, 255, 0.35),
     inset 0 -1px 1px rgba(255, 255, 255, 0.08),
     inset 0 0 14px rgba(255, 255, 255, 0.05),
-    inset 0 -10px 18px -10px rgba(10, 4, 24, 0.35),
-    0 10px 28px rgba(6, 2, 16, 0.45),
-    0 2px 6px rgba(6, 2, 16, 0.25);
+    inset 0 -10px 18px -10px rgba(7, 16, 15, 0.35),
+    0 10px 28px rgba(4, 11, 10, 0.45),
+    0 2px 6px rgba(4, 11, 10, 0.25);
 }
 /* specular rim: a 1px gradient border, brightest top-left, a fainter kick bottom-right */
 .lg-bar::before,
@@ -87,7 +87,7 @@ nav.bottom-nav.lg-live {
     radial-gradient(70% 80% at 50% 112%, rgba(255, 190, 90, 0.42), rgba(255, 190, 90, 0) 70%),
     radial-gradient(120% 90% at 30% 0%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 60%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)),
-    rgba(40, 24, 58, 0.3);
+    rgba(27, 42, 40, 0.3);
   -webkit-backdrop-filter: saturate(1.5) brightness(0.96);
   backdrop-filter: saturate(1.5) brightness(0.96);
   box-shadow:
@@ -95,7 +95,7 @@ nav.bottom-nav.lg-live {
     inset -1px -1.5px 1px rgba(255, 255, 255, 0.08),
     inset 0 0 0 1px rgba(255, 205, 120, 0.22),
     inset 0 -8px 14px -6px rgba(255, 180, 80, 0.28),
-    0 4px 14px rgba(6, 2, 16, 0.32),
+    0 4px 14px rgba(4, 11, 10, 0.32),
     0 6px 18px -6px rgba(255, 170, 60, 0.35);
   transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -134,7 +134,7 @@ nav.bottom-nav.lg-live {
     inset 1px 1.5px 1px rgba(255, 255, 255, 0.42),
     inset -1px -1.5px 1px rgba(255, 255, 255, 0.14),
     inset 0 0 16px rgba(255, 255, 255, 0.14),
-    0 8px 22px rgba(6, 2, 16, 0.38),
+    0 8px 22px rgba(4, 11, 10, 0.38),
     0 0 0 0.5px rgba(255, 255, 255, 0.2);
 }
 
@@ -170,7 +170,7 @@ nav.bottom-nav .nav-btn.on {
   border: 0;
   border-radius: 999px;
   color: var(--lg-ink);
-  text-shadow: 0 1px 2px rgba(10, 4, 24, 0.55);
+  text-shadow: 0 1px 2px rgba(7, 16, 15, 0.55);
   transition: color 0.18s ease, transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 nav.bottom-nav .nav-btn::after,
@@ -179,12 +179,12 @@ nav.bottom-nav .nav-btn.on::after {
   display: none;
 }
 nav.bottom-nav .nav-btn svg {
-  filter: drop-shadow(0 1px 1.5px rgba(10, 4, 24, 0.5));
+  filter: drop-shadow(0 1px 1.5px rgba(7, 16, 15, 0.5));
   transform-origin: 50% 70%;
 }
 /* V23: the chosen tab's icon hops and settles, and glows gold */
 nav.bottom-nav .nav-btn.on svg {
-  filter: drop-shadow(0 0 6px rgba(255, 190, 90, 0.55)) drop-shadow(0 1px 1px rgba(10, 4, 24, 0.5));
+  filter: drop-shadow(0 0 6px rgba(255, 190, 90, 0.55)) drop-shadow(0 1px 1px rgba(7, 16, 15, 0.5));
   animation: v23-nav-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 1;
 }
 nav.bottom-nav .nav-btn.on > span {
@@ -234,7 +234,7 @@ nav.bottom-nav.lg-mini {
 
 /* the scroll-edge scrim behind the bar: lighter, so the glass has something to refract */
 .screen.has-nav::after {
-  background: linear-gradient(180deg, rgba(18, 12, 31, 0) 0%, rgba(18, 12, 31, 0.32) 50%, rgba(18, 12, 31, 0.62) 100%);
+  background: linear-gradient(180deg, rgba(14, 22, 21, 0) 0%, rgba(14, 22, 21, 0.32) 50%, rgba(14, 22, 21, 0.62) 100%);
 }
 
 /* short landscape: the bar is a vertical rail; the lens slides vertically, no condensing */
@@ -267,14 +267,14 @@ nav.bottom-nav.lg-mini {
    * screen's own dark top sits behind them, so a denser tint reads the same */
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 55%),
-    rgba(36, 25, 62, 0.82);
+    rgba(28, 45, 43, 0.82);
   border: 0;
   border-radius: 999px;
   box-shadow:
     inset 1px 1.5px 0.5px rgba(255, 255, 255, 0.4),
     inset -1px -1.5px 1px rgba(255, 255, 255, 0.1),
     inset 0 0 10px rgba(255, 255, 255, 0.06),
-    0 6px 16px rgba(6, 2, 16, 0.35);
+    0 6px 16px rgba(4, 11, 10, 0.35);
   transition: transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1), box-shadow 0.15s ease;
 }
 .screen .top-bar .icon-btn:active,
@@ -285,7 +285,7 @@ nav.bottom-nav.lg-mini {
     inset 1px 1.5px 0.5px rgba(255, 255, 255, 0.55),
     inset -1px -1.5px 1px rgba(255, 255, 255, 0.16),
     inset 0 0 14px rgba(255, 255, 255, 0.14),
-    0 8px 20px rgba(6, 2, 16, 0.4);
+    0 8px 20px rgba(4, 11, 10, 0.4);
 }
 
 /* the floating CTA: a glass rim on the button, no extra box */
@@ -294,14 +294,14 @@ nav.bottom-nav.lg-mini {
 .sheet-wrap .sheet.card {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 30%),
-    linear-gradient(180deg, rgba(58, 42, 92, 0.9) 0%, rgba(38, 27, 64, 0.92) 60%, rgba(32, 22, 54, 0.94) 100%);
+    linear-gradient(180deg, rgba(45, 68, 65, 0.9) 0%, rgba(30, 47, 44, 0.92) 60%, rgba(25, 39, 37, 0.94) 100%);
   /* no backdrop-filter: the wrap behind already blurs and dims, and a second blur layer stacked on it
      doubled the cost of every frame while a sheet is open (Career scroll went from 17 to 33 ms at 4x throttle) */
   border-color: rgba(255, 255, 255, 0.14);
   box-shadow:
     inset 1px 1.5px 0.5px rgba(255, 255, 255, 0.22),
     inset 0 0 20px rgba(255, 255, 255, 0.04),
-    0 24px 60px rgba(6, 2, 16, 0.6);
+    0 24px 60px rgba(4, 11, 10, 0.6);
 }
 
 /* ---------------------------------------------------------------- reduced motion: instant states */
@@ -335,10 +335,10 @@ nav.bottom-nav.lg-mini {
   .lg-bar,
   .lg-refract .lg-bar,
   .lg-refract .lg-moving .lg-bar {
-    background: #1d1433;
+    background: #172523;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    box-shadow: inset 0 0 0 1.5px #8f7fc0, 0 8px 22px rgba(6, 2, 16, 0.5);
+    box-shadow: inset 0 0 0 1.5px #a69e90, 0 8px 22px rgba(4, 11, 10, 0.5);
   }
   .lg-bar::before,
   .lg-bar::after,
@@ -350,10 +350,10 @@ nav.bottom-nav.lg-mini {
   .lg-press .lg-lens,
   .lg-refract .lg-lens,
   .lg-refract .lg-moving .lg-lens {
-    background: #3b2a63;
+    background: #2e4845;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    box-shadow: inset 0 0 0 1px #a89ad6;
+    box-shadow: inset 0 0 0 1px #bdb6a8;
   }
   nav.bottom-nav .nav-btn,
   nav.bottom-nav .nav-btn svg {
@@ -364,18 +364,18 @@ nav.bottom-nav.lg-mini {
     color: #fff;
   }
   .screen.has-nav::after {
-    background: linear-gradient(180deg, rgba(18, 12, 31, 0) 0%, #120c1f 55%);
+    background: linear-gradient(180deg, rgba(14, 22, 21, 0) 0%, #0e1615 55%);
   }
   .screen .top-bar .icon-btn,
   .screen .icon-btn.sound-btn,
   .screen .home-band .icon-btn {
-    background: #2c2049;
+    background: #233633;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    box-shadow: inset 0 0 0 1.5px #8f7fc0;
+    box-shadow: inset 0 0 0 1.5px #a69e90;
   }
   .sheet-wrap .sheet.card {
-    background: #2a1e46;
+    background: #213331;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

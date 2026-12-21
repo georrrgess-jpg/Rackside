@@ -7,7 +7,7 @@
   inset: 0;
   z-index: 300;
   overflow: hidden;
-  background: #07040d;
+  background: #050909;
   color: var(--cream);
   font-family: var(--ui);
   cursor: pointer;
@@ -106,7 +106,7 @@
 /* lamp room: the room before the lamp, the light cone, the bulb, dust, the pocket pulse */
 .ts-dark {
   inset: 0;
-  background: radial-gradient(90% 60% at 30% 30%, rgba(14, 6, 32, 0.92), #07030f 70%);
+  background: radial-gradient(90% 60% at 30% 30%, rgba(10, 22, 20, 0.92), #050a0a 70%);
   opacity: 0.8;
 }
 .ts-cone {
@@ -158,7 +158,7 @@
 .ts-vignette {
   inset: 0;
   z-index: 3;
-  background: radial-gradient(130% 90% at 50% 45%, rgba(7, 4, 13, 0) 45%, rgba(7, 4, 13, 0.55) 80%, rgba(7, 4, 13, 0.85) 100%);
+  background: radial-gradient(130% 90% at 50% 45%, rgba(5, 9, 9, 0) 45%, rgba(5, 9, 9, 0.55) 80%, rgba(5, 9, 9, 0.85) 100%);
 }
 .ts-scrim {
   inset: 0;
@@ -166,11 +166,11 @@
   opacity: 0;
   transition: opacity 1.4s ease-out;
   background:
-    radial-gradient(70% 16% at 50% 27%, rgba(10, 4, 22, 0.55), rgba(10, 4, 22, 0) 100%),
-    linear-gradient(180deg, rgba(7, 4, 13, 0) 62%, rgba(7, 4, 13, 0.7) 80%, rgba(7, 4, 13, 0.9) 100%);
+    radial-gradient(70% 16% at 50% 27%, rgba(7, 15, 14, 0.55), rgba(7, 15, 14, 0) 100%),
+    linear-gradient(180deg, rgba(5, 9, 9, 0) 62%, rgba(5, 9, 9, 0.7) 80%, rgba(5, 9, 9, 0.9) 100%);
 }
 .title-screen.wide .ts-scrim {
-  background: linear-gradient(90deg, rgba(8, 4, 16, 0.9) 0%, rgba(8, 4, 16, 0.74) 30%, rgba(8, 4, 16, 0.3) 48%, rgba(8, 4, 16, 0) 62%);
+  background: linear-gradient(90deg, rgba(6, 11, 10, 0.9) 0%, rgba(6, 11, 10, 0.74) 30%, rgba(6, 11, 10, 0.3) 48%, rgba(6, 11, 10, 0) 62%);
 }
 .title-screen.reveal .ts-scrim {
   opacity: 1;
@@ -209,7 +209,7 @@
   right: 0;
   z-index: 7;
   height: 7vh;
-  background: #030107;
+  background: #020504;
   transition: transform 1.1s cubic-bezier(0.65, 0, 0.35, 1);
 }
 .ts-bar.top {
@@ -235,7 +235,7 @@
   /* V22: the first frame is the logo on a lamp-lit gradient (never a black screen); the art fades in under it */
   background:
     radial-gradient(70% 45% at 50% 46%, rgba(255, 196, 120, 0.16), rgba(255, 196, 120, 0) 70%),
-    radial-gradient(120% 80% at 50% 40%, #2a1c46 0%, #150d26 55%, #07040d 100%);
+    radial-gradient(120% 80% at 50% 40%, #1f3330 0%, #101b1a 55%, #050909 100%);
   display: grid;
   place-items: center;
 }
@@ -464,7 +464,7 @@
   font-size: 13px;
   letter-spacing: 2px;
   text-transform: uppercase;
-  color: rgba(214, 204, 240, 0.6);
+  color: rgba(222, 218, 208, 0.6);
   opacity: 0;
   pointer-events: none;
 }
@@ -571,7 +571,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  background: #07040d;
+  background: #050909;
   pointer-events: none;
   transform-origin: 50% 45%;
 }

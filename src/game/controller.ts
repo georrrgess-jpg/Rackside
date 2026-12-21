@@ -1,4 +1,4 @@
-import { profile as rankedProfile, rankedClock, rankedGuide, RANKED_CLOCK } from './ranked';
+import { profile as rankedProfile, rankedClock, rankedGuide, RANKED_CLOCK, RANKED_CLOCK_WARN } from './ranked';
 import { PHY, POCKETS, HEAD_STRING, groupOf, FOOT_SPOT, ENGINE_VERSION } from '../core/table';
 import { emit } from '../ui/plugins';
 import { Ball, Sim, SimEvent, Strike, newSim, step, cloneBalls, applyStrike, strikeVecFor, rack, canPlace, nearestFree } from '../core/physics';
@@ -19,6 +19,7 @@ import { sfx } from '../audio/engine';
 import { art } from '../art';
 import { tableLook, arenaLook } from '../render/look';
 import { rkClock, rkTurn } from '../features/ranked-arena';
+import { paintClock, CLOCK_FACE, stamp, rackLead, flyBall } from '../features/hud-polish';
 import { rackEquipped } from '../features/studio';
 import { icon } from '../ui/icons';
 import { powerStep, powerColor, powerMilestone, pullIntent, spinLabel, spinStrength, traySlots } from '../ui/hud-math';
@@ -249,6 +250,13 @@ export class MatchController {
   private fineDir = 0;
   ff = false;
   private clock = -1;
+  /** V24: the length of the running shot clock (its ring drains from here) */
+  private clockTotal = 0;
+  /** V24: a fresh rack's "Rack 'em… Break!" lead-in waits for the intro card and the first warm frame */
+  private leadPending = false;
+  private leadShown = false;
+  /** V24: potted balls still flying to their tray (their slot stays empty until they land) */
+  private flying = new Set<number>();
   private time = 0;
   private suspended = false;
   private lastShotPre: Ball[] | null = null;
@@ -593,6 +601,8 @@ export class MatchController {
     }
     if (this.core) {
       const c = this.core;
+      // V24: the opening break of a fresh rack gets a short lead-in (never in Break Lab, which is all breaks)
+      if (!this.leadShown && c.rules.isBreak && c.shotNo === 0 && this.local?.kind !== 'breaklab') this.leadPending = this.leadShown = true;
       if (!c.balls[0].on || c.rules.bih !== 'none') {
         if (!c.balls[0].on) {
           const kitchen = c.rules.bih === 'kitchen';
@@ -619,6 +629,7 @@ export class MatchController {
         queueMicrotask(() => this.phase === 'aim' && this.host.coach?.({ t: 'turn', bih: this.bihActive() && !this.core?.rules.isBreak, brk: !!this.core?.rules.isBreak, on8: this.isOn8(), shots: this.playerShots }));
         const cupDef = this.live?.cupId ? getCup(this.live.cupId) : null;
         this.clock = cupDef && cupDef.clock > 0 ? cupDef.clock : this.mode === 'ranked' ? rankedClock(c.rules.isBreak) : -1;
+        this.clockTotal = this.clock;
         if (this.mode === 'ranked') rkTurn(this.root, true, this.isOn8(), this.host.reducedMotion());
         this.updateCall();
         // Local Versus: the feature shows the handoff card and holds input until Continue
@@ -880,7 +891,11 @@ export class MatchController {
           this.root.insertAdjacentHTML('beforeend', `<div class="win-banner hud" role="status"><span>${this.versus ? `${esc(this.nameOf(c.result.winner))} wins the rack` : 'Rack won'}</span></div>`);
           this.haptic(30);
         }
-        this.pace = { t: 0, dur: won ? 2.0 : 1.1, next: () => this.endRack() };
+        else if (!this.versus && c.result.reason !== 'conceded' && !this.local) {
+          // V24: a lost rack gets its own quieter banner, so the hand-off to Results reads the same either way
+          this.root.insertAdjacentHTML('beforeend', `<div class="win-banner lose hud" role="status"><span>${esc(this.rivalName)} takes it</span></div>`);
+        }
+        this.pace = { t: 0, dur: won ? 2.0 : 1.5, next: () => this.endRack() };
       } else {
         const dur = j.foul ? 0.8 : j.continueTurn ? 0.28 : 0.4;
         this.phase = 'pace';
@@ -1122,12 +1137,16 @@ export class MatchController {
     const t0 = performance.now();
     const dt = Math.min(0.1, dtRaw);
     this.time += dt;
+    if (this.leadPending) this.tryLead();
     let rolledDt = 0;
     switch (this.phase) {
       case 'aim':
         if (this.clock > 0 && !this.paused) {
+          const was = this.clock;
           this.clock -= dt;
           if (this.clock <= 0) this.onClock();
+          // V24: a new whole second pops (and in the last five, ticks) on the frame it starts, not up to 250 ms later
+          else if (Math.ceil(was) !== Math.ceil(this.clock)) this.paintClockUi();
         }
         break;
       case 'stroke': {
@@ -1167,6 +1186,8 @@ export class MatchController {
       }
       case 'pace':
         this.pace!.t += dt * (this.ff ? 3 : 1);
+        // V24: the rack's last moments ease the table back and fade the HUD so Results arrives softly
+        if (this.core?.result && !this.local && this.pace!.dur - this.pace!.t < 0.42 && this.root?.classList && !this.root.classList.contains('rack-exit') && !this.host.reducedMotion()) this.root.classList.add('rack-exit');
         if (this.pace!.t >= this.pace!.dur) {
           const next = this.pace!.next;
           this.pace = null;
@@ -1222,6 +1243,8 @@ export class MatchController {
         const b = this.balls[e.b];
         this.scene.addSpark((a.x + b.x) / 2, (a.y + b.y) / 2, e.s, b.x - a.x, b.y - a.y);
         if (breakShot && e.s > 900 && (e.a === 0 || e.b === 0) && !this.host.reducedMotion()) this.scene.addShake(0.6);
+        // V24: any other hard contact gives the table a small nudge (scaled by the impact; off in reduced motion)
+        else if (!breakShot && e.s > 1400 && !this.host.reducedMotion()) this.scene.addShake(Math.min(0.32, 0.1 + (e.s - 1400) / 4000));
       } else if (e.t === 'cu') {
         sfx.cushion(e.s, !!e.j);
         this.scene.addCushionHit(e.w, this.balls[e.a].x, this.balls[e.a].y, e.s);
@@ -1230,6 +1253,7 @@ export class MatchController {
         this.evPots++;
         this.haptic(8);
         this.scene.addPocket(e.a, this.prevX[e.a], this.prevY[e.a], e.p);
+        this.flyToTray(e.a, e.p);
       }
     }
   }
@@ -1314,6 +1338,7 @@ export class MatchController {
       callKind: showCall ? callKind : null,
       bih: this.core ? this.core.rules.bih : this.lesson?.place === 'kitchen' ? 'kitchen' : 'anywhere',
       bihGhost: this.drag?.kind === 'cue' ? this.bihWant : null,
+      bihHeld: this.drag?.kind === 'cue' && !this.drag.cancel,
       bihActive: this.bihActive(),
       zones,
       targetPocket,
@@ -1484,6 +1509,68 @@ export class MatchController {
     }
   }
 
+  // ---------------------------------------------------------------- V24 countdowns and match moments
+  /** the table slot in root coordinates */
+  private slotBox(): { left: number; top: number; width: number; height: number } {
+    const s = this.els.slot.getBoundingClientRect();
+    const r = this.root.getBoundingClientRect();
+    return { left: s.left - r.left, top: s.top - r.top, width: s.width, height: s.height };
+  }
+
+  /** the "Rack 'em… Break!" lead-in, once the intro card (or a story scene) is gone and the table is drawn */
+  private tryLead(): void {
+    if (!this.root?.querySelector || !this.els.slot || typeof document === 'undefined') {
+      this.leadPending = false;
+      return;
+    }
+    if (!this.scene.warm || this.root.querySelector('.cast-intro') || document.querySelector('.st-scene')) return;
+    this.leadPending = false;
+    if (this.phase !== 'aim' && this.phase !== 'ai') return;
+    if (rackLead(this.root, this.slotBox(), 'Break!', this.host.reducedMotion())) sfx.ui('confirm');
+  }
+
+  /** the shot clock: the Ranked avatar ring, or the cup clock face in the scoreboard (ring, seconds, colour ramp, ticks) */
+  private paintClockUi(): void {
+    if (!this.root) return;
+    const running = this.clock > 0 && this.phase === 'aim' && !this.paused;
+    if (this.mode === 'ranked') {
+      rkClock(this.root, this.clock, RANKED_CLOCK, running, this.clock > 0 && this.phase === 'aim', this.host.reducedMotion());
+      return;
+    }
+    const el = this.els.clock;
+    if (!el?.classList) return;
+    const on = this.clock > 0 && this.phase === 'aim';
+    if (on) {
+      if (!el.querySelector('.v24-cf')) el.innerHTML = CLOCK_FACE;
+      if (!el.classList.contains('on')) {
+        el.classList.add('on');
+        this.root.classList.add('clk-on');
+      }
+      el.classList.toggle('low', this.clock < RANKED_CLOCK_WARN);
+      el.setAttribute('aria-label', `Shot clock: ${Math.ceil(this.clock)} seconds`);
+      paintClock(el, el.querySelector('.f'), el.querySelector('.v24-cfn'), this.clock, this.clockTotal > 0 ? this.clockTotal : this.clock, running, RANKED_CLOCK_WARN, this.host.reducedMotion());
+    } else if (el.classList.contains('on')) {
+      el.classList.remove('on', 'low');
+      this.root.classList.remove('clk-on');
+      el.removeAttribute('aria-label');
+      paintClock(el, null, null, -1, 1, false, RANKED_CLOCK_WARN, true);
+    }
+  }
+
+  /** a potted object ball flies from its pocket into its owner's tray (when the groups are set and the slot is shown) */
+  private flyToTray(n: number, p: number): void {
+    if (!this.core || n === 0 || n === 8 || this.host.reducedMotion() || typeof document === 'undefined' || !this.root?.querySelector) return;
+    const slot = this.root.querySelector(`.mini-balls .mb[data-n="${n}"]`);
+    const P = POCKETS[p];
+    if (!slot || !P || this.flying.has(n)) return;
+    this.flying.add(n);
+    const from = this.scene.view.toScreen(P.x, P.y);
+    flyBall(this.root, from, slot, ballCss(n), () => {
+      this.flying.delete(n);
+      this.renderMiniBalls();
+    });
+  }
+
   private onClock(): void {
     if (!this.core) return;
     this.cancelGestures();
@@ -1491,6 +1578,10 @@ export class MatchController {
     this.saveLive();
     this.toast(`Foul: the shot clock ran out. ${this.rivalName} has ball in hand.`, 'foul');
     sfx.foul();
+    // V24: the clock's last moment: a "Time!" stamp over the table and a buzz
+    this.paintClockUi();
+    if (this.root && this.els.slot) stamp(this.root, this.slotBox(), 'Time!', 'time', this.host.reducedMotion());
+    this.haptic(40);
     this.phase = 'pace';
     this.pace = { t: 0, dur: 1.0, next: () => this.beginTurn() };
   }
@@ -2366,7 +2457,11 @@ export class MatchController {
       : playerAim && ((c && c.rules.bih !== 'none') || (!c && this.bihActive()))
       ? 'bih'
       : 'you';
-    if (st.dataset.k !== kind) st.dataset.k = kind;
+    if (st.dataset.k !== kind) {
+      st.dataset.k = kind;
+      // V24: a new state (your turn, the rival's, a shot in play) slides in like a message
+      if (!this.announcing) st.dataset.ann = st.dataset.ann === 'a' ? 'b' : 'a';
+    }
     if (!this.announcing) {
       st.textContent = text;
       st.classList.toggle('foul', foul);
@@ -2439,8 +2534,9 @@ export class MatchController {
         for (let i = 0; i < 7; i++) html += `<i class="mb slot"></i>`;
         this.trayShown[side] = new Set();
       } else {
-        const slots = traySlots(g, (n) => this.balls[n].on, this.trayShown[side]);
-        for (const t of slots) html += `<i class="mb slot${t.filled ? ` in${t.striped ? ' st' : ''}${t.fresh ? ' fresh' : ''}` : ''}" style="--bc:${t.color}"></i>`;
+        // a ball still flying to the tray keeps its slot empty until it lands (then it drops in)
+        const slots = traySlots(g, (n) => this.balls[n].on || this.flying.has(n), this.trayShown[side]);
+        for (const t of slots) html += `<i class="mb slot${t.filled ? ` in${t.striped ? ' st' : ''}${t.fresh ? ' fresh' : ''}` : ''}" data-n="${t.n}" style="--bc:${t.color}"></i>`;
         const left = slots.filter((t) => !t.filled).length;
         html += `<b class="left tnum" aria-label="${left} ${g === 'solid' ? 'solids' : 'stripes'} left">${left === 0 ? '8' : left}</b>`;
         this.trayShown[side] = new Set(slots.filter((t) => t.filled).map((t) => t.n));
@@ -2534,6 +2630,8 @@ export class MatchController {
     st.classList.toggle('foul', kind === 'foul');
     st.classList.toggle('good', kind === 'good');
     st.classList.add('announce');
+    // V24: each message slides in (the flip restarts the animation without a reflow)
+    st.dataset.ann = st.dataset.ann === 'a' ? 'b' : 'a';
     // a real-rack coach tip floats over the top of the table: a rule or foul line outranks it
     const tip = this.root.querySelector<HTMLElement>('.coach-bubble');
     if (tip && tip.offsetTop + tip.offsetHeight > st.getBoundingClientRect().top - this.root.getBoundingClientRect().top + 1) tip.remove();
@@ -2593,14 +2691,7 @@ export class MatchController {
     this.statsT += dt;
     if (this.statsT < 0.25) return;
     this.statsT = 0;
-    // V23 Ranked: the shot clock is a ring around the player's avatar (a CSS transition carries it between these writes)
-    if (this.mode === 'ranked') rkClock(this.root, this.clock, RANKED_CLOCK, this.clock > 0 && this.phase === 'aim' && !this.paused);
-    else if (this.els.clock) {
-      if (this.clock > 0 && this.phase === 'aim') {
-        this.els.clock.textContent = `${Math.ceil(this.clock)}s`;
-        this.els.clock.classList.toggle('low', this.clock < 10);
-      } else this.els.clock.textContent = '';
-    }
+    this.paintClockUi();
     if (this.settings().showStats && this.els.stats) {
       const f = [...this.frameTimes].sort((a, b) => a - b);
       const med = f[Math.floor(f.length / 2)] ?? 0;

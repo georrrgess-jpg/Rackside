@@ -1,5 +1,5 @@
 /* V11 After Hours: hub, result strip, scenes, Saved Shots. Motion: transform and opacity only; no blur or backdrop-filter. */
-.tone-afterhours { --ma: #ffc45f; --mb: #3a2078; --mg: rgba(255, 196, 95, 0.26); --mr: rgba(73, 228, 210, 0.6); }
+.tone-afterhours { --ma: #ffc45f; --mb: #2c544f; --mg: rgba(255, 196, 95, 0.26); --mr: rgba(73, 228, 210, 0.6); }
 .screen.afterhours .column, .screen.ah-shots .column { gap: 12px; }
 .ah-sub { margin: -4px 0 0; color: var(--lav); font-size: 14px; text-align: center; }
 .ah-note { margin: 2px 0 0; }
@@ -85,7 +85,7 @@
 .ah-moon { width: 22px; height: 22px; border-radius: 50%; flex: none; background: radial-gradient(circle at 70% 30%, transparent 55%, var(--amber) 56%); box-shadow: inset -5px 3px 0 0 var(--amber); transform: rotate(-20deg); }
 
 /* result strip: sits over the lesson card's grid cell, so the table, power strip and aim controls stay clear */
-.ah-strip { position: absolute; z-index: 30; display: grid; gap: 4px; box-sizing: border-box; padding: 6px 9px 7px; border-radius: 16px; border: 1px solid var(--line); background: #1d1433; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); animation: ah-in 0.22s var(--ease-out, ease-out) both; }
+.ah-strip { position: absolute; z-index: 30; display: grid; gap: 4px; box-sizing: border-box; padding: 6px 9px 7px; border-radius: 16px; border: 1px solid var(--line); background: #172523; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); animation: ah-in 0.22s var(--ease-out, ease-out) both; }
 .ah-strip.m1 { border-color: #d79552; }
 .ah-strip.m2 { border-color: #d3dbec; }
 .ah-strip.m3 { border-color: var(--amber); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--amber); }
@@ -171,7 +171,7 @@
 
 /* tabs: every tab is a pill, equal width */
 .tabs.ah-tabs { gap: 4px; }
-.tabs.ah-tabs .tab { font-size: clamp(13px, 3.9vw, 18px); padding: 0 4px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(201, 189, 230, 0.12); overflow: hidden; text-overflow: ellipsis; }
+.tabs.ah-tabs .tab { font-size: clamp(13px, 3.9vw, 18px); padding: 0 4px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(211, 206, 196, 0.12); overflow: hidden; text-overflow: ellipsis; }
 .tabs.ah-tabs .tab.on { background: var(--sel); box-shadow: 0 2px 8px rgba(73, 228, 210, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
 
 /* Next up: an action card, never a wrapped sentence */
@@ -214,7 +214,7 @@
 /* Velvet: portrait in a framed arch under a spotlight, speech bubble with a tail */
 .ah-stage { position: relative; display: block; flex: none; width: 70px; height: 92px; border-radius: 35px 35px 14px 14px; padding: 4px; background: linear-gradient(160deg, #ffe08a, #b9791c 55%, #ffd36a); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 196, 95, 0.25); }
 .ah-stage::before { content: ''; position: absolute; inset: -14px -10px auto; height: 70px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 226, 160, 0.4), transparent); z-index: -1; }
-.ah-portrait { display: block; width: 100%; height: 100%; border-radius: 31px 31px 10px 10px; background-size: cover; background-position: center 12%; box-shadow: inset 0 0 0 2px rgba(20, 10, 40, 0.55), inset 0 -22px 18px -10px rgba(20, 10, 40, 0.5); }
+.ah-portrait { display: block; width: 100%; height: 100%; border-radius: 31px 31px 10px 10px; background-size: cover; background-position: center 12%; box-shadow: inset 0 0 0 2px rgba(14, 28, 26, 0.55), inset 0 -22px 18px -10px rgba(14, 28, 26, 0.5); }
 .ah-stage em { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 1px 9px; border-radius: 999px; font: 800 10px/1.5 var(--ui); font-style: normal; letter-spacing: 0.1em; text-transform: uppercase; color: #4a2c00; background: var(--amber); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); white-space: nowrap; }
 .ah-velvet { grid-template-columns: auto minmax(0, 1fr); gap: 16px; padding: 14px 16px 18px; background: radial-gradient(120% 140% at 0% 0%, rgba(255, 196, 95, 0.14), transparent 60%), var(--glass); }
 .ah-velvet-t { display: grid; gap: 4px; justify-items: start; min-width: 0; }
@@ -228,7 +228,7 @@
 .ah-line-say cite::before { content: ''; width: 18px; height: 2px; border-radius: 2px; background: var(--amber); }
 
 /* collection: one frame for every thumbnail, whatever the slot */
-.ah-it .swatch { height: 66px; width: 100%; padding: 6px; overflow: hidden; border-radius: 12px; background: radial-gradient(120% 120% at 50% 0%, #3b2c63, #1b1330 70%); box-shadow: inset 0 0 0 1px rgba(201, 189, 230, 0.18); display: grid; place-items: center; }
+.ah-it .swatch { height: 66px; width: 100%; padding: 6px; overflow: hidden; border-radius: 12px; background: radial-gradient(120% 120% at 50% 0%, #2f4945, #152321 70%); box-shadow: inset 0 0 0 1px rgba(211, 206, 196, 0.18); display: grid; place-items: center; }
 .ah-it .swatch > * { max-width: 100%; max-height: 100%; }
 .ah-it .swatch .cue-art, .ah-it .swatch svg.cue-art { transform: rotate(-10deg); width: 100%; height: auto; }
 .ah-it .swatch .card-sw { width: auto; height: 100%; aspect-ratio: 16 / 10; max-width: 100%; background: none; }
@@ -251,7 +251,7 @@
 .ah-ladder i.s1::after { background: #d79552; } .ah-ladder i.s2::after { background: #d3dbec; } .ah-ladder i.s3::after { background: var(--amber); }
 .ah-ladder i.next { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); animation: ah-nextpulse 1.6s ease-in-out infinite; }
 .ah-strip .as-main { gap: 9px; }
-.ah-strip.m3 { background: linear-gradient(180deg, #2b1f47, #1d1433); }
+.ah-strip.m3 { background: linear-gradient(180deg, #223432, #172523); }
 @keyframes ah-medal-in { 0% { opacity: 0; transform: scale(0.3) rotate(-24deg); } 70% { opacity: 1; transform: scale(1.14) rotate(4deg); } 100% { transform: scale(1) rotate(0); } }
 @keyframes ah-sweep { to { transform: translateX(44px) skewX(-20deg); } }
 @keyframes ah-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(10px) scale(1); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(32px) scale(0.3); } }
@@ -263,7 +263,7 @@
 /* Saved Shots: a real table in a frame, numbered, with a ghost table for empty slots */
 .ah-clip-fr { position: relative; display: block; border-radius: 14px; overflow: hidden; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4); }
 .ah-clip-fr .ah-tbl, .ah-clip-ghost .ah-tbl { display: block; width: 100%; height: auto; }
-.ah-clip-n { position: absolute; left: 8px; top: 8px; padding: 1px 8px; border-radius: 999px; font: 800 11px/1.5 var(--ui); font-style: normal; color: var(--cream); background: rgba(14, 9, 26, 0.78); box-shadow: inset 0 0 0 1px rgba(201, 189, 230, 0.3); }
+.ah-clip-n { position: absolute; left: 8px; top: 8px; padding: 1px 8px; border-radius: 999px; font: 800 11px/1.5 var(--ui); font-style: normal; color: var(--cream); background: rgba(11, 19, 18, 0.78); box-shadow: inset 0 0 0 1px rgba(211, 206, 196, 0.3); }
 .ah-clip.empty { padding: 12px; gap: 6px; }
 .ah-clip-ghost { display: block; width: min(100%, 220px); margin: 0 auto 4px; opacity: 0.55; border-radius: 12px; overflow: hidden; }
 .ah-clip.empty b { color: var(--cream); }

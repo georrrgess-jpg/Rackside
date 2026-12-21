@@ -715,6 +715,149 @@ function paintTrimFinish(g: CanvasRenderingContext2D, kind: string, x0: number, 
   }
 }
 
+/** V24: open-grain pores, short dark flecks running with the grain on every rail (plain wood only; finishes paint their own) */
+function woodPores(g: CanvasRenderingContext2D, r: () => number, OX: number, OY: number, OW: number, OH: number, rw: number): void {
+  const { W, H } = PHY;
+  g.lineCap = 'round';
+  const fleck = (horizontal: boolean, a: number, b: number, across0: number) => {
+    const len = 1.2 + r() * 3.4;
+    const at = across0 + r() * rw;
+    const along = a + r() * (b - a);
+    g.strokeStyle = r() < 0.8 ? `rgba(18,6,2,${(0.12 + r() * 0.2).toFixed(3)})` : `rgba(255,214,170,${(0.05 + r() * 0.07).toFixed(3)})`;
+    g.lineWidth = 0.25 + r() * 0.45;
+    g.beginPath();
+    if (horizontal) {
+      g.moveTo(along, at);
+      g.lineTo(along + len, at + (r() - 0.5) * 0.3);
+    } else {
+      g.moveTo(at, along);
+      g.lineTo(at + (r() - 0.5) * 0.3, along + len);
+    }
+    g.stroke();
+  };
+  for (let i = 0; i < 420; i++) {
+    fleck(true, OX, OX + OW, OY);
+    fleck(true, OX, OX + OW, H + CUSH);
+    if (i % 2) {
+      fleck(false, OY, OY + OH, OX);
+      fleck(false, OY, OY + OH, W + CUSH);
+    }
+  }
+  g.lineCap = 'butt';
+}
+
+/**
+ * V24: the rounded top of each rail under the lamp: a crisp specular ridge a quarter of the way in from the outer
+ * lip (brightest where it faces the lamp, fading toward the corners), a broad soft reflection in the middle of
+ * each rail, and the inner slope rolling off into shadow before the cushion.
+ */
+function railProfile(g: CanvasRenderingContext2D, OX: number, OY: number, OW: number, OH: number, rw: number, k: number): void {
+  const { W, H } = PHY;
+  // [x, y, w, h] of the rail band, its across axis (unit, outer -> cushion) and whether it runs along x
+  const rails: [number, number, number, number, number, number, boolean][] = [
+    [OX, OY, OW, rw, 0, 1, true],
+    [OX, H + CUSH, OW, rw, 0, -1, true],
+    [OX, OY, rw, OH, 1, 0, false],
+    [W + CUSH, OY, rw, OH, -1, 0, false],
+  ];
+  for (const [x, y, w, h, ax, ay, horiz] of rails) {
+    // outer lip edge (where the across axis starts)
+    const ox0 = ax > 0 ? x : ax < 0 ? x + w : 0;
+    const oy0 = ay > 0 ? y : ay < 0 ? y + h : 0;
+    // inner slope: rolls off toward the cushion
+    const sl = g.createLinearGradient(horiz ? 0 : ox0, horiz ? oy0 : 0, horiz ? 0 : ox0 + ax * rw, horiz ? oy0 + ay * rw : 0);
+    sl.addColorStop(0, 'rgba(0,0,0,0)');
+    sl.addColorStop(0.5, 'rgba(0,0,0,0)');
+    sl.addColorStop(0.82, `rgba(0,0,0,${(0.12 * k).toFixed(3)})`);
+    sl.addColorStop(1, `rgba(0,0,0,${(0.26 * k).toFixed(3)})`);
+    g.fillStyle = sl;
+    g.fillRect(x, y, w, h);
+    // the lamp's broad reflection, centred on the rail
+    const L = horiz ? w : h;
+    const cx = horiz ? x + w / 2 : ox0 + ax * rw * 0.34;
+    const cy = horiz ? oy0 + ay * rw * 0.34 : y + h / 2;
+    g.save();
+    g.translate(cx, cy);
+    if (horiz) g.scale(1, (rw * 0.5) / (L * 0.36));
+    else g.scale((rw * 0.5) / (L * 0.36), 1);
+    const hot = g.createRadialGradient(0, 0, 0, 0, 0, L * 0.36);
+    hot.addColorStop(0, `rgba(255,236,206,${(0.26 * k).toFixed(3)})`);
+    hot.addColorStop(0.5, `rgba(255,236,206,${(0.08 * k).toFixed(3)})`);
+    hot.addColorStop(1, 'rgba(255,236,206,0)');
+    g.fillStyle = hot;
+    g.fillRect(-L, -L, 2 * L, 2 * L);
+    g.restore();
+    // crisp specular ridge, fading toward both ends of the rail
+    const rg = horiz ? g.createLinearGradient(x, 0, x + w, 0) : g.createLinearGradient(0, y, 0, y + h);
+    rg.addColorStop(0, 'rgba(255,240,215,0)');
+    rg.addColorStop(0.2, `rgba(255,240,215,${(0.16 * k).toFixed(3)})`);
+    rg.addColorStop(0.5, `rgba(255,244,225,${(0.55 * k).toFixed(3)})`);
+    rg.addColorStop(0.8, `rgba(255,240,215,${(0.16 * k).toFixed(3)})`);
+    rg.addColorStop(1, 'rgba(255,240,215,0)');
+    g.fillStyle = rg;
+    const t = 0.24 * rw;
+    if (horiz) g.fillRect(x, oy0 + ay * t - 0.55, w, 1.1);
+    else g.fillRect(ox0 + ax * t - 0.55, y, 1.1, h);
+    // a fainter second ridge where the top turns down into the outer lip
+    g.globalAlpha = 0.45;
+    if (horiz) g.fillRect(x, oy0 + ay * 0.09 * rw - 0.35, w, 0.7);
+    else g.fillRect(ox0 + ax * 0.09 * rw - 0.35, y, 0.7, h);
+    g.globalAlpha = 1;
+  }
+}
+
+/**
+ * V24 cloth light: faint brushed-nap streaks running head to foot, a warm pool under the overhead lamp and a
+ * vignette into the corners. Halved under a room's own light (it adds its pools) and under Table Clarity.
+ */
+function clothLight(g: CanvasRenderingContext2D, look: TableLook, roomLit: boolean): void {
+  const { W, H } = PHY;
+  const k = (roomLit ? 0.5 : 1) * (look.clarity ? 0.5 : 1);
+  g.save();
+  g.beginPath();
+  g.rect(-CUSH, -CUSH, W + 2 * CUSH, H + 2 * CUSH);
+  g.clip();
+  // brushed nap: long, barely-there streaks along the table
+  const r = rng(23);
+  for (let i = 0; i < 110; i++) {
+    const y = -CUSH + r() * (H + 2 * CUSH);
+    const x0 = -CUSH + r() * W * 0.6;
+    const len = W * (0.25 + r() * 0.7);
+    const lg = g.createLinearGradient(x0, 0, x0 + len, 0);
+    const c = r() < 0.5 ? '255,255,255' : '0,0,0';
+    const a = (0.01 + r() * 0.016) * (look.clarity ? 0.5 : 1);
+    lg.addColorStop(0, `rgba(${c},0)`);
+    lg.addColorStop(0.5, `rgba(${c},${a.toFixed(4)})`);
+    lg.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = lg;
+    g.fillRect(x0, y, len, 0.5 + r() * 1.1);
+  }
+  // warm lamp pool
+  g.save();
+  g.translate(W / 2, H / 2);
+  g.scale(1, (H / W) * 1.25);
+  g.globalCompositeOperation = 'soft-light';
+  const lp = g.createRadialGradient(0, 0, 0, 0, 0, W * 0.46);
+  lp.addColorStop(0, `rgba(255,232,190,${(0.5 * k).toFixed(3)})`);
+  lp.addColorStop(0.55, `rgba(255,232,190,${(0.2 * k).toFixed(3)})`);
+  lp.addColorStop(1, 'rgba(255,232,190,0)');
+  g.fillStyle = lp;
+  g.fillRect(-W, -W, 2 * W, 2 * W);
+  g.restore();
+  // vignette into the corners and along the cushions
+  g.save();
+  g.translate(W / 2, H / 2);
+  g.scale(1, H / W);
+  const vg = g.createRadialGradient(0, 0, W * 0.3, 0, 0, W * 0.64);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(0.6, `rgba(0,0,0,${(0.14 * k).toFixed(3)})`);
+  vg.addColorStop(1, `rgba(0,0,0,${(0.42 * k).toFixed(3)})`);
+  g.fillStyle = vg;
+  g.fillRect(-W, -W, 2 * W, 2 * W);
+  g.restore();
+  g.restore();
+}
+
 /** Bake the static table (frame, rails, cloth, pockets, diamonds) once per size and look. */
 /** `crop` (width and height as fractions of the full width, from the top-left corner): the canvas is only that corner, so only it is rasterised */
 export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h: number }): HTMLCanvasElement {
@@ -795,6 +938,8 @@ export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h:
   gloss(OX, OY, rw, OH, OX, 0, -CUSH, 0);
   gloss(W + CUSH, OY, rw, OH, W + RAIL, 0, W + CUSH, 0);
   if (tr?.finish && (TRIM_FINISHES as readonly string[]).includes(tr.finish)) paintTrimFinish(g, tr.finish, OX, OY, OW, OH, metal);
+  else woodPores(g, r, OX, OY, OW, OH, rw);
+  railProfile(g, OX, OY, OW, OH, rw, look.clarity ? 0.6 : 1);
   g.restore();
 
   // bevels: dark outer lip, a satin highlight just inside it, and a groove where the rail meets the cushion
@@ -924,6 +1069,7 @@ export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h:
     g.fillStyle = fo;
     g.fillRect(x, y, w, h);
   }
+  clothLight(g, look, !!(look.venue && venueTheme(look.venue)));
 
   // pocket mouths fall away into shadow, so the jaws read as a recess rather than a flat patch
   g.save();
@@ -998,8 +1144,8 @@ export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h:
     const nl = Math.hypot(nlx, nly) || 1;
     const ix = (nlx / nl) * 1.3;
     const iy = (nly / nl) * 1.3;
-    g.strokeStyle = 'rgba(255,255,255,0.3)';
-    g.lineWidth = 1.1;
+    g.strokeStyle = 'rgba(255,255,255,0.42)';
+    g.lineWidth = 1.2;
     g.beginPath();
     g.moveTo(ax - ix, ay - iy);
     g.lineTo(bx - ix, by - iy);
@@ -1027,8 +1173,8 @@ export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h:
   // and right cushions, so they had no shadow at all)
   const edge = (x: number, y: number, w: number, h: number, g0x: number, g0y: number, g1x: number, g1y: number) => {
     const gr = g.createLinearGradient(g0x, g0y, g1x, g1y);
-    gr.addColorStop(0, 'rgba(0,0,0,0.46)');
-    gr.addColorStop(0.16, 'rgba(0,0,0,0.24)');
+    gr.addColorStop(0, 'rgba(0,0,0,0.55)');
+    gr.addColorStop(0.16, 'rgba(0,0,0,0.28)');
     gr.addColorStop(0.42, 'rgba(0,0,0,0.09)');
     gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr;
@@ -1112,6 +1258,35 @@ export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h:
     g.arc(P.x, P.y, rad, 0, Math.PI * 2);
     g.fillStyle = wall;
     g.fill();
+    // V24: inner shadow just under the rim, so the hole reads as a deep cup rather than a flat disc
+    const ish = g.createRadialGradient(P.x + ux * rad * 0.15, P.y + uy * rad * 0.15, rad * 0.55, P.x, P.y, rad);
+    ish.addColorStop(0, 'rgba(0,0,0,0)');
+    ish.addColorStop(0.75, 'rgba(0,0,0,0.25)');
+    ish.addColorStop(1, 'rgba(0,0,0,0.6)');
+    g.beginPath();
+    g.arc(P.x, P.y, rad, 0, Math.PI * 2);
+    g.fillStyle = ish;
+    g.fill();
+    // V24: metal rim between the liner and the table, lit on the side facing the lamp
+    const rimG = g.createLinearGradient(P.x - ux * lr, P.y - uy * lr, P.x + ux * lr, P.y + uy * lr);
+    rimG.addColorStop(0, shade(metal, 0.45));
+    rimG.addColorStop(0.5, shade(metal, 0.85));
+    rimG.addColorStop(0.85, shade(metal, 1.35));
+    rimG.addColorStop(1, shade(metal, 1.1));
+    g.beginPath();
+    g.arc(P.x, P.y, lr + 0.7, 0, Math.PI * 2);
+    g.strokeStyle = rimG;
+    g.lineWidth = 1.3;
+    g.stroke();
+    // V24: saddle stitching round the leather liner
+    g.save();
+    g.setLineDash([1.1, 1.1]);
+    g.strokeStyle = 'rgba(236,206,160,0.42)';
+    g.lineWidth = 0.42;
+    g.beginPath();
+    g.arc(P.x, P.y, lr - 1.35, 0, Math.PI * 2);
+    g.stroke();
+    g.restore();
     // lit lip edge where the leather rolls over toward the table, and a faint glint on the far rim
     g.strokeStyle = 'rgba(255,214,170,0.4)';
     g.lineWidth = 0.9;
@@ -1164,8 +1339,19 @@ export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h:
     }
   };
   const dia = (x: number, y: number, along: 'x' | 'y') => {
-    sightPath(x, y, along, 0.9);
-    g.fillStyle = 'rgba(20,8,4,0.6)';
+    // V24: inlaid in a metal bezel set into the wood (a soft dark seat, the bezel, then a thin recess line)
+    sightPath(x, y + 0.5, along, 2.1);
+    g.fillStyle = 'rgba(10,4,2,0.4)';
+    g.fill();
+    sightPath(x, y, along, 1.5);
+    const bz = g.createLinearGradient(x - 5, y - 5, x + 5, y + 5);
+    bz.addColorStop(0, shade(metal, 1.4));
+    bz.addColorStop(0.45, shade(metal, 1));
+    bz.addColorStop(1, shade(metal, 0.5));
+    g.fillStyle = bz;
+    g.fill();
+    sightPath(x, y, along, 0.55);
+    g.fillStyle = 'rgba(20,8,4,0.7)';
     g.fill();
     sightPath(x, y, along, 0);
     const pg = g.createLinearGradient(x - 4.6, y - 4.6, x + 4.6, y + 4.6);
@@ -1205,6 +1391,22 @@ export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h:
   g.moveTo(W / 4, 6);
   g.lineTo(W / 4, H - 6);
   g.stroke();
+  // V24: the racking triangle's faint chalk outline round the foot spot (seen once the rack is broken)
+  {
+    const R = PHY.R;
+    const ax = W * 0.75 - R * 1.25;
+    const bx = W * 0.75 + 4 * Math.sqrt(3) * R + R * 1.15;
+    const hh = (bx - ax) / Math.sqrt(3);
+    g.strokeStyle = `rgba(255,255,255,${look.clarity ? 0.05 : 0.07})`;
+    g.lineWidth = 0.9;
+    g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(ax, H / 2);
+    g.lineTo(bx, H / 2 - hh);
+    g.lineTo(bx, H / 2 + hh);
+    g.closePath();
+    g.stroke();
+  }
   for (const [sx, sy] of [
     [W * 0.75, H / 2],
     [W / 4, H / 2],

@@ -13,14 +13,14 @@
   align-items: center;
   padding: 14px;
   border: 1.5px solid rgba(255, 196, 95, 0.55);
-  background: linear-gradient(160deg, rgba(92, 58, 146, 0.96), rgba(44, 30, 76, 0.97) 60%, rgba(34, 24, 58, 0.98));
-  box-shadow: 0 0 0 1px rgba(255, 196, 95, 0.12), 0 14px 30px rgba(8, 4, 18, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: linear-gradient(160deg, rgba(65, 106, 101, 0.96), rgba(34, 55, 52, 0.97) 60%, rgba(27, 42, 40, 0.98));
+  box-shadow: 0 0 0 1px rgba(255, 196, 95, 0.12), 0 14px 30px rgba(6, 12, 12, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 .up-next .un-face {
   width: 64px;
   height: 64px;
   border-radius: 16px;
-  background-color: #2e214b;
+  background-color: #243734;
   background-size: cover;
   background-position: center 15%;
   box-shadow: 0 0 0 2px rgba(255, 196, 95, 0.55), 0 6px 14px rgba(0, 0, 0, 0.4);
@@ -170,7 +170,7 @@
 }
 .up-next .un-badge.quiet {
   border-color: var(--edge);
-  background: rgba(23, 17, 39, 0.45);
+  background: rgba(18, 29, 27, 0.45);
   color: var(--lav);
 }
 .up-next .un-more .btn {
@@ -241,8 +241,8 @@
   transform: rotate(-90deg);
 }
 .today .td-ring .rt {
-  fill: rgba(23, 17, 39, 0.6);
-  stroke: rgba(157, 140, 196, 0.3);
+  fill: rgba(18, 29, 27, 0.6);
+  stroke: rgba(172, 166, 153, 0.3);
   stroke-width: 3.5;
 }
 .today .td-ring .rf {
@@ -279,7 +279,7 @@
   height: 52px;
   border-radius: 16px;
   border: 1.5px solid var(--edge);
-  background: rgba(23, 17, 39, 0.5);
+  background: rgba(18, 29, 27, 0.5);
   cursor: pointer;
   transition: transform var(--t-release) var(--ease-spring);
 }
@@ -448,7 +448,7 @@ details.more-locked > summary > svg:last-child {
   padding: 0 12px;
   border-radius: var(--r-pill);
   border: 1.5px solid var(--edge);
-  background: rgba(23, 17, 39, 0.55);
+  background: rgba(18, 29, 27, 0.55);
   font-size: 14px;
   font-weight: 700;
 }

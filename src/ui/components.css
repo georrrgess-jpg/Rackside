@@ -68,7 +68,7 @@
   --lip: #a8551a;
   --lip-h: 4px;
   --glow: 0 10px 24px rgba(242, 155, 47, 0.3);
-  color: #241536;
+  color: #182725;
   border-color: rgba(255, 236, 190, 0.9);
   background: linear-gradient(180deg, #ffe08a 0%, var(--amber) 46%, var(--amber-2) 100%);
   box-shadow: 0 var(--lip-h) 0 var(--lip), var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.6);
@@ -80,11 +80,11 @@
 
 /* secondary: plum, alternate actions */
 .btn.btn-secondary {
-  --lip: #1b1230;
+  --lip: #152321;
   --lip-h: 3px;
   color: var(--cream);
-  border-color: rgba(160, 130, 220, 0.7);
-  background: linear-gradient(180deg, var(--plum-2) 0%, #2f2250 100%);
+  border-color: rgba(185, 175, 154, 0.7);
+  background: linear-gradient(180deg, var(--plum-2) 0%, #253b38 100%);
   box-shadow: 0 var(--lip-h) 0 var(--lip), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
@@ -92,13 +92,13 @@
 .btn.btn-ghost {
   color: var(--lav);
   border-color: var(--line);
-  background: rgba(23, 17, 39, 0.35);
+  background: rgba(18, 29, 27, 0.35);
 }
 .btn.danger,
 .btn.btn-concede {
   color: #ffb3b3;
   border-color: rgba(255, 107, 107, 0.6);
-  background: rgba(23, 17, 39, 0.35);
+  background: rgba(18, 29, 27, 0.35);
   box-shadow: none;
   text-shadow: none;
 }
@@ -305,7 +305,7 @@ input[type='range'] {
   padding: 0 16px;
   border-radius: var(--r-pill);
   border: 1.5px solid var(--edge);
-  background: rgba(23, 17, 39, 0.55);
+  background: rgba(18, 29, 27, 0.55);
   color: var(--lav);
   font-family: var(--ui);
   font-weight: 700;
@@ -410,7 +410,7 @@ input[type='range'] {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 2px 0 rgba(23, 17, 39, 0.6));
+  filter: drop-shadow(0 2px 0 rgba(18, 29, 27, 0.6));
 }
 .top-bar .icon-btn {
   width: 44px;
@@ -431,7 +431,7 @@ input[type='range'] {
   padding: 0 14px 0 8px;
   border-radius: var(--r-pill);
   border: 1.5px solid var(--gold-edge);
-  background: linear-gradient(180deg, rgba(58, 42, 92, 0.9), rgba(30, 21, 52, 0.92));
+  background: linear-gradient(180deg, rgba(45, 68, 65, 0.9), rgba(23, 38, 36, 0.92));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   color: var(--cream);
   font-family: var(--display);
@@ -482,7 +482,7 @@ span.hd-wallet {
   width: 44px;
   height: 44px;
   border-radius: 14px;
-  background: rgba(23, 17, 39, 0.55);
+  background: rgba(18, 29, 27, 0.55);
   border: 1.5px solid var(--edge);
   color: var(--lav);
 }
@@ -510,7 +510,7 @@ span.hd-wallet {
   color: #ffb3b3;
 }
 .row-btn.collapsed {
-  background: rgba(23, 17, 39, 0.45);
+  background: rgba(18, 29, 27, 0.45);
   border-style: dashed;
 }
 details.more-locked > summary {
@@ -555,7 +555,7 @@ details.st-more > .st-list {
 .screen .drill.locked .d-body small,
 .screen .drill.locked .meta,
 .screen .item.locked .st {
-  color: #d9cff0;
+  color: #dfdbd2;
   opacity: 1;
 }
 .screen .drill.locked .ballchip,
@@ -575,7 +575,7 @@ details.st-more > .st-list {
   border: 1.5px solid var(--gold-edge);
   background:
     radial-gradient(90% 60% at 50% 0%, rgba(255, 196, 95, 0.28), transparent 65%),
-    linear-gradient(180deg, #43306a 0%, #2a1e46 60%, #231939 100%);
+    linear-gradient(180deg, #334e4b 0%, #213331 60%, #1b2a28 100%);
 }
 .sheet.lvl-sheet::before {
   content: '';
@@ -605,7 +605,7 @@ details.st-more > .st-list {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 3px 0 rgba(23, 17, 39, 0.7));
+  filter: drop-shadow(0 3px 0 rgba(18, 29, 27, 0.7));
   animation: lvl-pop 0.5s var(--ease-spring) 0.08s both;
 }
 .lvl-sheet .lvl-rows,
@@ -628,7 +628,7 @@ details.st-more > .st-list {
   align-items: center;
   padding: 8px 10px;
   border-radius: var(--r-card);
-  background: rgba(23, 17, 39, 0.5);
+  background: rgba(18, 29, 27, 0.5);
   border: 1.5px solid rgba(255, 196, 95, 0.3);
   animation: lvl-item 0.32s var(--ease-spring) both;
 }
@@ -645,7 +645,7 @@ details.st-more > .st-list {
   font-style: italic;
   font-weight: 800;
   font-size: 24px;
-  color: #241536;
+  color: #182725;
   background: linear-gradient(180deg, #ffe08a, var(--amber) 50%, var(--amber-2));
   box-shadow: 0 3px 0 #a8551a, inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }

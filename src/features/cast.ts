@@ -36,7 +36,15 @@ let introCtl: Holdable = null;
 function closeIntro(): void {
   window.clearTimeout(introTimer);
   introTimer = 0;
-  host?.root.querySelector('.cast-intro')?.remove();
+  // V24: the card leaves (it lifts away and the dimmer clears) while the table is already live underneath
+  const el = host?.root.querySelector<HTMLElement>('.cast-intro:not(.out)');
+  if (el) {
+    if (el.classList.contains('still')) el.remove();
+    else {
+      el.classList.add('out');
+      window.setTimeout(() => el.remove(), 240);
+    }
+  }
   introCtl?.hold?.(false);
   introCtl = null;
 }
@@ -80,7 +88,10 @@ function showIntro(app: PluginHost, live: LiveMatch): void {
   );
   // V10: the card starts the rack on its own (the bar on the button shows when); a tap anywhere starts it sooner
   // V23: a Ranked card carries the versus strip (crests, ratings, stakes), so it stays up a little longer
-  introTimer = window.setTimeout(closeIntro, live.mode === 'ranked' ? 3200 : 1600);
+  const ms = live.mode === 'ranked' ? 3200 : 1600;
+  // the bar on the button runs for exactly as long as the card stays
+  el.style.setProperty('--ci-dur', `${ms}ms`);
+  introTimer = window.setTimeout(closeIntro, ms);
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();

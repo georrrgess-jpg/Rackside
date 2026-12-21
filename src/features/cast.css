@@ -144,3 +144,53 @@
 .reduced .cast-intro .ci-go::after {
   animation: none;
 }
+
+/* ---------------------------------------------------------------- V24 intro: a staged entrance and a clean exit
+ * The portrait slides in, the kicker, name, tag and lines rise one after another, the button arrives last, and the bar
+ * on it runs for exactly as long as the card stays (--ci-dur, set by cast.ts). Closing lifts the card away while the
+ * dimmer clears over a live table. Transform and opacity only; Reduced Motion (.still) shows the card as it ends.
+ */
+.cast-intro .ci-art { animation: v24-ci-art 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.cast-intro .ci-text > * { animation: v24-ci-up 0.42s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.cast-intro .ci-text > :nth-child(1) { animation-delay: 0.06s; }
+.cast-intro .ci-text > :nth-child(2) { animation: v24-ci-name 0.5s 0.12s cubic-bezier(0.2, 1.35, 0.4, 1) both; }
+.cast-intro .ci-text > :nth-child(3) { animation-delay: 0.2s; }
+.cast-intro .ci-text > :nth-child(4) { animation-delay: 0.25s; }
+.cast-intro .ci-text > :nth-child(n + 5) { animation-delay: 0.3s; }
+.cast-intro .rk-vs-strip { animation: v24-ci-up 0.45s 0.22s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.cast-intro .rk-vs-x { display: inline-block; animation: v24-ci-vs 0.55s 0.34s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.cast-intro .ci-go { animation: v24-ci-up 0.4s 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.cast-intro .ci-go::after {
+  animation-duration: var(--ci-dur, 1.6s);
+  background: rgba(36, 21, 54, 0.55);
+  box-shadow: 0 0 6px rgba(255, 240, 200, 0.5);
+}
+.cast-intro.out { pointer-events: none; animation: v24-ci-clear 0.24s ease-in both; }
+.cast-intro.out .ci-card { animation: v24-ci-leave 0.24s cubic-bezier(0.5, 0, 0.75, 0) both; }
+@keyframes v24-ci-art { from { opacity: 0; transform: translateX(-22px) scale(0.96); } }
+@keyframes v24-ci-up { from { opacity: 0; transform: translateY(10px); } }
+@keyframes v24-ci-name { from { opacity: 0; transform: scale(1.3); } 60% { opacity: 1; } }
+@keyframes v24-ci-vs { from { opacity: 0; transform: scale(2.2) rotate(-8deg); } }
+@keyframes v24-ci-clear { to { opacity: 0; } }
+@keyframes v24-ci-leave { to { opacity: 0; transform: translateY(-16px) scale(1.04); } }
+.cast-intro.still .ci-art,
+.cast-intro.still .ci-text > *,
+.cast-intro.still .rk-vs-strip,
+.cast-intro.still .rk-vs-x,
+.cast-intro.still .ci-go,
+.reduced .cast-intro .ci-art,
+.reduced .cast-intro .ci-text > *,
+.reduced .cast-intro .rk-vs-strip,
+.reduced .cast-intro .rk-vs-x,
+.reduced .cast-intro .ci-go {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cast-intro .ci-art,
+  .cast-intro .ci-text > *,
+  .cast-intro .rk-vs-strip,
+  .cast-intro .rk-vs-x,
+  .cast-intro .ci-go,
+  .cast-intro.out,
+  .cast-intro.out .ci-card { animation: none; }
+}

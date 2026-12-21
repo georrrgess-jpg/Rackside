@@ -141,9 +141,10 @@
 .rk-clk-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
 .rk-clk-ring circle { fill: none; stroke-width: 3.5; }
 .rk-clk-ring .t { stroke: rgba(255, 255, 255, 0.14); }
-.rk-clk-ring .f { stroke: var(--ra); stroke-linecap: round; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - var(--clk, 1) * 100); transition: stroke-dashoffset 0.3s linear, stroke 0.3s; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--rc) 80%, transparent)); }
+/* V24: the ring drains by one linear animation per turn (hud-polish.ts) and wears the clock's ramp colour (--cc) */
+.rk-clk-ring .f { stroke: var(--cc, var(--ra)); stroke-linecap: round; stroke-dasharray: 100 100; transition: stroke 0.3s; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--cc, var(--rc)) 80%, transparent)); }
 .sb-side.rk-clk .rk-clk-ring { display: block; }
-.sb-side.rk-low .rk-clk-ring .f { stroke: #ff5a5a; filter: drop-shadow(0 0 4px rgba(255, 70, 70, 0.9)); }
+.sb-side.rk-low .rk-clk-ring .f { stroke: var(--cc, #ff5a5a); filter: drop-shadow(0 0 4px rgba(255, 70, 70, 0.9)); }
 .sb-side.rk-low .rk-clk-ring { animation: rk23-tick 1s ease-in-out infinite; }
 /* the readout: a seconds pill in the turn badge's row, shown while the clock runs, red under 10 s. The mid column wraps
  * into two lines: badge or pill, then the stakes chip. */

@@ -22,17 +22,17 @@
 .tone-practice,
 .tone-breaklab {
   --ma: #9a7ae0;
-  --mb: #3c2470;
+  --mb: #2d504b;
   --mg: rgba(154, 122, 224, 0.26);
   --mr: rgba(154, 122, 224, 0.5);
 }
 .tone-ranked { --ma: #3fe0cb; --mb: #0c5750; --mg: rgba(63, 224, 203, 0.26); --mr: rgba(63, 224, 203, 0.55); }
 .tone-nights { --ma: #ffab4a; --mb: #8a3a0e; --mg: rgba(255, 171, 74, 0.26); --mr: rgba(255, 171, 74, 0.55); }
 .tone-tours { --ma: #6aa2f2; --mb: #1b3878; --mg: rgba(106, 162, 242, 0.26); --mr: rgba(106, 162, 242, 0.55); }
-.tone-academy { --ma: #a77ff0; --mb: #3a2078; --mg: rgba(167, 127, 240, 0.28); --mr: rgba(167, 127, 240, 0.55); }
+.tone-academy { --ma: #a77ff0; --mb: #2c544f; --mg: rgba(167, 127, 240, 0.28); --mr: rgba(167, 127, 240, 0.55); }
 .tone-workshop { --ma: #58cf86; --mb: #1b5a35; --mg: rgba(88, 207, 134, 0.24); --mr: rgba(88, 207, 134, 0.5); }
 .tone-versus { --ma: #f2706a; --mb: #6b1a28; --mg: rgba(242, 112, 106, 0.26); --mr: rgba(242, 112, 106, 0.55); }
-.tone-breaklab { --ma: #d56ad6; --mb: #561a60; --mg: rgba(213, 106, 214, 0.26); --mr: rgba(213, 106, 214, 0.55); }
+.tone-breaklab { --ma: #ada189; --mb: #23433f; --mg: rgba(173, 161, 137, 0.26); --mr: rgba(173, 161, 137, 0.55); }
 .tone-career { --ma: #ffc45f; --mb: #7a4a10; --mg: rgba(255, 196, 95, 0.26); --mr: rgba(255, 196, 95, 0.55); }
 .tone-quick { --ma: #ff9f4a; --mb: #8a3a0e; --mg: rgba(255, 159, 74, 0.26); --mr: rgba(255, 159, 74, 0.55); }
 .tone-practice { --ma: #4fd0e8; --mb: #124a66; --mg: rgba(79, 208, 232, 0.26); --mr: rgba(79, 208, 232, 0.55); }
@@ -57,8 +57,8 @@
   box-shadow:
     inset 0 0 0 1.5px rgba(255, 255, 255, 0.22),
     inset 0 2px 2px rgba(255, 255, 255, 0.5),
-    inset 0 -9px 12px rgba(6, 2, 16, 0.34),
-    0 8px 14px rgba(8, 4, 18, 0.5),
+    inset 0 -9px 12px rgba(4, 11, 10, 0.34),
+    0 8px 14px rgba(6, 12, 12, 0.5),
     0 0 18px -2px var(--mg);
 }
 .mt-plate::before {
@@ -229,7 +229,7 @@
   margin-top: auto;
   padding: 4px 10px;
   border-radius: var(--r-pill);
-  background: rgba(16, 10, 32, 0.6);
+  background: rgba(13, 23, 21, 0.6);
   border: 1px solid var(--edge);
   font-size: 12.5px;
   font-weight: 700;
@@ -265,7 +265,7 @@
   height: 5px;
   margin: -2px 0 10px;
   border-radius: 5px;
-  background: rgba(10, 6, 20, 0.7);
+  background: rgba(8, 14, 13, 0.7);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
   overflow: hidden;
 }
@@ -312,7 +312,7 @@
   height: 10px;
   border-radius: 50%;
   background: var(--sel);
-  box-shadow: 0 0 0 2px rgba(23, 17, 39, 0.8);
+  box-shadow: 0 0 0 2px rgba(18, 29, 27, 0.8);
 }
 .mode-tile .mt-dot::after {
   content: '';
@@ -335,8 +335,8 @@
   background: var(--glass);
 }
 .mode-tile.locked .mt-plate {
-  background: radial-gradient(120% 110% at 30% 10%, #6b6288 0%, #2c2543 100%);
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.12), inset 0 -9px 12px rgba(6, 2, 16, 0.34), 0 6px 10px rgba(8, 4, 18, 0.4);
+  background: radial-gradient(120% 110% at 30% 10%, #5a6b69 0%, #253331 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.12), inset 0 -9px 12px rgba(4, 11, 10, 0.34), 0 6px 10px rgba(6, 12, 12, 0.4);
 }
 .mode-tile.locked .mt-plate::after,
 .mode-tile.locked .mt-art,
@@ -348,7 +348,7 @@
   filter: grayscale(0.9);
 }
 .mode-tile.locked .mt-txt b {
-  color: #d9cfee;
+  color: #dedad2;
 }
 .mt-lockpin {
   position: absolute;
@@ -359,10 +359,10 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: linear-gradient(180deg, #4a3d6c, #231a3c);
+  background: linear-gradient(180deg, #3c524f, #1c2c2a);
   border: 1.5px solid rgba(255, 196, 95, 0.7);
   color: #ffdf9c;
-  box-shadow: 0 3px 6px rgba(8, 4, 18, 0.5);
+  box-shadow: 0 3px 6px rgba(6, 12, 12, 0.5);
 }
 .mt-lockpin svg {
   width: 12px;
@@ -441,7 +441,7 @@
   padding: 12px 14px;
   border-radius: var(--r-card);
   border: 1.5px dashed var(--edge);
-  background: rgba(23, 17, 39, 0.5);
+  background: rgba(18, 29, 27, 0.5);
   color: var(--lav);
   font-size: 14px;
   line-height: 1.35;
@@ -476,8 +476,8 @@
   padding: 5px 14px 5px 5px;
   border-radius: 18px;
   border: 1.5px solid rgba(73, 228, 210, 0.4);
-  background: linear-gradient(180deg, rgba(52, 38, 86, 0.94), rgba(26, 18, 46, 0.96));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 18px rgba(8, 4, 18, 0.38);
+  background: linear-gradient(180deg, rgba(41, 63, 60, 0.94), rgba(20, 33, 32, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 18px rgba(6, 12, 12, 0.38);
 }
 .wl-badge {
   position: relative;
@@ -543,8 +543,8 @@
   display: block;
   height: 8px;
   border-radius: 8px;
-  background: rgba(10, 6, 20, 0.8);
-  border: 1px solid rgba(157, 140, 196, 0.3);
+  background: rgba(8, 14, 13, 0.8);
+  border: 1px solid rgba(172, 166, 153, 0.3);
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
   overflow: hidden;
 }
@@ -562,7 +562,7 @@
   font-size: 16px;
   border: 1.5px solid rgba(255, 196, 95, 0.55);
   background: linear-gradient(180deg, rgba(74, 52, 30, 0.9), rgba(34, 22, 12, 0.94));
-  box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.16), 0 8px 18px rgba(8, 4, 18, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.16), 0 8px 18px rgba(6, 12, 12, 0.38);
 }
 .screen.home .wallet .coin-btn .coin {
   width: 24px;
@@ -602,12 +602,12 @@
   background:
     radial-gradient(110% 90% at 100% 0%, rgba(255, 196, 95, 0.24), transparent 55%),
     radial-gradient(90% 80% at 0% 100%, rgba(73, 228, 210, 0.2), transparent 60%),
-    linear-gradient(160deg, #6b46ac 0%, #3b2a68 52%, #261a45 100%);
+    linear-gradient(160deg, #4e7d77 0%, #2f4c48 52%, #1e322f 100%);
   box-shadow:
     0 0 0 1px rgba(255, 196, 95, 0.16),
-    0 18px 36px rgba(8, 4, 18, 0.5),
+    0 18px 36px rgba(6, 12, 12, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -26px 40px -26px rgba(8, 4, 18, 0.65);
+    inset 0 -26px 40px -26px rgba(6, 12, 12, 0.65);
 }
 .up-next .un-art {
   position: absolute;
@@ -644,8 +644,8 @@
   box-shadow:
     inset 0 0 0 2px rgba(255, 255, 255, 0.28),
     inset 0 3px 3px rgba(255, 255, 255, 0.5),
-    inset 0 -12px 16px rgba(6, 2, 16, 0.34),
-    0 10px 20px rgba(8, 4, 18, 0.55),
+    inset 0 -12px 16px rgba(4, 11, 10, 0.34),
+    0 10px 20px rgba(6, 12, 12, 0.55),
     0 0 0 2.5px var(--amber);
 }
 .up-next .un-text {
@@ -656,7 +656,7 @@
   justify-self: start;
   padding: 3px 9px;
   border-radius: var(--r-pill);
-  background: rgba(10, 6, 20, 0.5);
+  background: rgba(8, 14, 13, 0.5);
   border: 1px solid rgba(73, 228, 210, 0.45);
   font-size: 12px;
   line-height: 1.25;
@@ -664,11 +664,11 @@
 .screen.home .up-next .un-title {
   font-size: 27px;
   line-height: 1;
-  text-shadow: 0 2px 10px rgba(8, 4, 18, 0.55);
+  text-shadow: 0 2px 10px rgba(6, 12, 12, 0.55);
 }
 .up-next .un-text small {
-  color: #ddd2f3;
-  text-shadow: 0 1px 6px rgba(8, 4, 18, 0.6);
+  color: #e2ded5;
+  text-shadow: 0 1px 6px rgba(6, 12, 12, 0.6);
 }
 .screen.home .up-next > .btn-primary {
   min-height: 64px;
@@ -758,9 +758,9 @@
 }
 /* welcome name suggestions sit on the cream bubble: dark ink on a light chip (the dark glass chip read 2.4:1) */
 .wl-bubble .wl-chips .chip-btn {
-  color: #34196a;
+  color: #244a45;
   background: #f0e6ff;
-  border-color: #b79ee6;
+  border-color: #c9c0b0;
 }
 .wl-bubble .wl-chips .chip-btn:active {
   background: #e2d1ff;

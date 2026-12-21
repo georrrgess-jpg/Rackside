@@ -145,3 +145,20 @@ export const lockerUi: {
   scroll: Record<string, number>;
 } = { view: 'owned', more: 'card', pick: {}, scroll: {} };
 export const scrollKey = (g: LockerGroupId, view: LockerView): string => `${g}|${view}`;
+
+// ---------------------------------------------------------------- V24 showroom nameplate
+/** fallbacks the table uses when a slot has nothing equipped */
+const STARTER: Partial<Record<Item['slot'], string>> = { cue: 'cue-house', balls: 'balls-classic', felt: 'felt-teal', trim: 'trim-classic' };
+/**
+ * What the stage's nameplate shows for the open group: the group's equipped item (its first equipped slot, or the
+ * starter the table falls back to), its tier, and a short label for screen readers. Null when nothing applies.
+ */
+export function showcaseOf(s: SaveData, id: LockerGroupId): { kicker: string; name: string; tier: TierKey; id: string } | null {
+  const g = lockerGroupById(id);
+  if (!g) return null;
+  for (const slot of g.slots) {
+    const it = item(s.equipped[slot] ?? STARTER[slot] ?? '');
+    if (it) return { kicker: g.name, name: it.name, tier: lockerTier(it), id: it.id };
+  }
+  return null;
+}

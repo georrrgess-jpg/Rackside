@@ -666,3 +666,307 @@
   .match.v5.hp .strip.fire,
   .match.v5.hp .strip.fire::before { animation: none; }
 }
+
+/* ================================================================ V24 match feel
+ * Countdowns: the shot clock ring drains by one linear animation per turn (v24-drain, started by hud-polish.ts with a
+ * negative delay), each second pops in (.v24-n, a fresh element per second), and the colour ramps teal -> gold -> red
+ * (--cc). Moments: the "Time!" stamp, the "Rack 'em… Break!" lead-in, potted balls flying into the trays, a turn
+ * handoff that sweeps light across the side to play, status lines that slide in, a power strip that eases as it
+ * charges and snaps back on release, and a soft hand-off from the rack's end into Results.
+ * Transform and opacity only (plus small paint-only accents); Reduced Motion shows the end states.
+ */
+@keyframes v24-drain {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: 100; }
+}
+.v24-n {
+  display: inline-block;
+  font-style: normal;
+  animation: v24-pop 0.34s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.v24-n.hot { animation: v24-pop-hot 0.5s cubic-bezier(0.2, 1.7, 0.4, 1) both; }
+@keyframes v24-pop {
+  0% { transform: scale(1.45); opacity: 0.35; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes v24-pop-hot {
+  0% { transform: scale(1.9); opacity: 0.2; }
+  45% { transform: scale(0.94); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+/* ---------- the cup shot clock face (in the scoreboard's middle, in place of the turn badge while it runs) */
+.match.v5 .clock:not(.on) { display: none; }
+.match.v5 .clock.on { display: block; min-height: 0; color: inherit; }
+.match.v5.clk-on .sb-mid .turn-badge { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.v24-cf {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 2px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(20, 13, 36, 0.95), rgba(8, 5, 16, 0.95));
+  box-shadow: inset 0 0 0 1.5px var(--cc), 0 3px 10px rgba(0, 0, 0, 0.4);
+  transition: box-shadow 0.3s;
+}
+.match .clock { --cc: hsl(168 70% 58%); }
+.v24-cf svg { width: 22px; height: 22px; flex: none; transform: rotate(-90deg); overflow: visible; }
+.v24-cf circle { fill: none; stroke-width: 4; }
+.v24-cf .t { stroke: rgba(255, 255, 255, 0.13); }
+.v24-cf .f { stroke: var(--cc); stroke-linecap: round; stroke-dasharray: 100 100; transition: stroke 0.3s; }
+.v24-cfn { min-width: 2.2ch; font: 800 13px/1 var(--ui); color: #fff; text-align: center; }
+.v24-cfn::after { content: 's'; font-size: 10px; opacity: 0.7; margin-left: 1px; }
+.clock[data-lvl='urgent'] .v24-cf {
+  background: linear-gradient(180deg, #e0303c, #a3121f);
+  box-shadow: 0 0 0 1.5px #ff9a9a, 0 0 12px rgba(255, 60, 60, 0.7);
+  animation: v24-throb 1s ease-in-out infinite;
+}
+.clock[data-lvl='urgent'] .v24-cf .f { stroke: #fff; }
+@keyframes v24-throb {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.1); }
+  30% { transform: scale(1); }
+}
+
+/* ---------- the Ranked pill and ring read the same ramp (ranked-arena.ts writes --rkc / --cc) */
+.match.rk-clk-on .rk-clk-pill { box-shadow: inset 0 0 0 1.5px var(--rkc, var(--ra)); transition: box-shadow 0.3s; }
+.rk-clk-pill::after { content: 's'; font-size: 10px; opacity: 0.7; margin-left: 1px; }
+.match.rk-clk-low .rk-clk-pill[data-lvl='urgent'] { animation: v24-throb 1s ease-in-out infinite; }
+
+/* ---------- "Time!" */
+.v24-stamp {
+  position: absolute;
+  z-index: 56;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.v24-stamp b {
+  position: relative;
+  font: 900 italic clamp(54px, 16vw, 96px) / 1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #fff3f0 0%, #ff8a7a 40%, #e2232f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 5px 0 rgba(60, 6, 12, 0.9)) drop-shadow(0 12px 26px rgba(0, 0, 0, 0.6));
+  animation: v24-stamp 1.3s cubic-bezier(0.2, 1, 0.3, 1) both;
+}
+.v24-stamp::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(110%, 520px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 90, 90, 0.42), rgba(255, 60, 60, 0.12) 50%, transparent 72%);
+  transform: translate(-50%, -50%) scale(0.2);
+  animation: v24-stamp-burst 1.3s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes v24-stamp {
+  0% { transform: scale(2.4) rotate(-8deg); opacity: 0; }
+  14% { transform: scale(0.92) rotate(-4deg); opacity: 1; }
+  24% { transform: scale(1) rotate(-4deg); }
+  78% { opacity: 1; }
+  100% { transform: scale(1.06) rotate(-4deg); opacity: 0; }
+}
+@keyframes v24-stamp-burst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+.v24-stamp.still b { animation: v24-fade-out 1.3s linear both; transform: rotate(-4deg); }
+.v24-stamp.still::before { display: none; }
+@keyframes v24-fade-out {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---------- "Rack 'em… Break!" (under a second, never holds input; any touch ends it) */
+.v24-lead {
+  position: absolute;
+  z-index: 54;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.v24-lead::before {
+  content: '';
+  position: absolute;
+  inset: 22% 0;
+  background: radial-gradient(60% 50% at 50% 50%, rgba(6, 4, 12, 0.55), transparent 75%);
+  animation: v24-lead-dim 0.96s ease both;
+}
+.v24-lead > span {
+  grid-area: 1 / 1;
+  position: relative;
+  font: 800 italic 38px/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.v24-lead .l1 {
+  color: var(--cream, #fff2d8);
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 214, 140, 0.35);
+  animation: v24-lead-1 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.v24-lead .l1 i { font-style: normal; }
+.v24-lead .l2 {
+  font-size: clamp(56px, 17vw, 92px);
+  background: linear-gradient(180deg, #fff6d6 0%, #ffd76a 45%, #f29b2f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 5px 0 rgba(42, 18, 7, 0.9)) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.55));
+  animation: v24-lead-2 0.52s 0.42s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.v24-lead .flash {
+  grid-area: 1 / 1;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 230, 160, 0.55), rgba(255, 200, 100, 0.15) 50%, transparent 72%);
+  animation: v24-lead-flash 0.5s 0.42s ease-out both;
+}
+.v24-lead.skip { opacity: 0; transition: opacity 0.12s; }
+@keyframes v24-lead-dim {
+  0% { opacity: 0; }
+  15%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes v24-lead-1 {
+  0% { opacity: 0; transform: translateY(12px) scale(0.92); }
+  30% { opacity: 1; transform: none; }
+  78% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0; transform: translateY(-10px) scale(0.9); }
+}
+@keyframes v24-lead-2 {
+  0% { opacity: 0; transform: scale(2) rotate(-6deg); }
+  32% { opacity: 1; transform: scale(0.94) rotate(-3deg); }
+  52% { transform: scale(1) rotate(-3deg); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.08) rotate(-3deg); }
+}
+@keyframes v24-lead-flash {
+  0% { opacity: 0; transform: scale(0.3); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+
+/* ---------- a potted ball flying to its tray (Web Animations moves it) */
+.v24-fly {
+  position: absolute;
+  z-index: 58;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: inset -3px -3px 5px rgba(0, 0, 0, 0.38), inset 2px 2px 3px rgba(255, 255, 255, 0.35), 0 3px 8px rgba(0, 0, 0, 0.45);
+  will-change: transform, opacity;
+}
+.match.v5.hp .mb.slot.fresh { z-index: 1; }
+
+/* ---------- the turn handoff: light sweeps across the side to play, the other side steps back */
+.match.v5 .sb-side { position: relative; transition: opacity 0.35s ease, border-color 0.3s, box-shadow 0.3s; }
+.match.v5:not(.rack-over) .scoreboard:not([style]) .sb-side:not(.active) { opacity: 0.8; }
+.match.v5 .sb-side.active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 35%, rgba(255, 222, 150, 0.42) 50%, transparent 65%) no-repeat;
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  animation: v24-sweep 0.75s 0.05s ease-out both;
+}
+.match.v5 .sb-side.r.active::after { animation-name: v24-sweep-r; }
+@keyframes v24-sweep {
+  from { background-position: 130% 0; opacity: 1; }
+  to { background-position: -30% 0; opacity: 0.4; }
+}
+@keyframes v24-sweep-r {
+  from { background-position: -30% 0; opacity: 1; }
+  to { background-position: 130% 0; opacity: 0.4; }
+}
+.match.v5 .sb-side.active .avatar { animation: turn-ring 1.8s ease-in-out infinite, v24-av-in 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes v24-av-in {
+  0% { transform: scale(0.86); }
+  100% { transform: scale(1); }
+}
+.match.v5 .turn-badge { transition: background-color 0.3s, color 0.3s, box-shadow 0.3s; }
+.match.v5 .turn-badge > span { animation: v24-tb-in 0.34s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.match.v5 .turn-badge.them > span { animation-name: v24-tb-in-r; }
+@keyframes v24-tb-in { from { opacity: 0; transform: translateX(-10px); } }
+@keyframes v24-tb-in-r { from { opacity: 0; transform: translateX(10px); } }
+
+/* ---------- status lines slide in (data-ann flips per message so the animation restarts without a reflow) */
+.match.v5.hp .status-chip[data-ann='a'] { animation: v24-chip-a 0.34s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.match.v5.hp .status-chip[data-ann='b'] { animation: v24-chip-b 0.34s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.match.v5.hp .status-chip.foul[data-ann='a'] { animation: v24-chip-a 0.3s cubic-bezier(0.2, 1.3, 0.4, 1) both, v24-chip-shake 0.36s 0.12s ease-in-out; }
+.match.v5.hp .status-chip.foul[data-ann='b'] { animation: v24-chip-b 0.3s cubic-bezier(0.2, 1.3, 0.4, 1) both, v24-chip-shake 0.36s 0.12s ease-in-out; }
+@keyframes v24-chip-a { from { opacity: 0; transform: translateY(-6px) scale(0.95); } }
+@keyframes v24-chip-b { from { opacity: 0; transform: translateY(-6px) scale(0.95); } }
+@keyframes v24-chip-shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-4px); }
+  45% { transform: translateX(3px); }
+  70% { transform: translateX(-2px); }
+}
+
+/* ---------- power: the charge eases after the finger and the release snaps the fill home */
+.match.v5.hp .strip.drag .fill { transition: height 0.07s ease-out; }
+.match.v5.hp .strip.drag .handle { transition: transform 0.07s ease-out; }
+.match.v5.hp .strip.fire .fill { transition: height 0.16s cubic-bezier(0.7, 0, 0.9, 0.5); }
+.match.v5.hp .strip.fire .handle { transition: transform 0.16s cubic-bezier(0.7, 0, 0.9, 0.5); }
+.match.v5.hp .strip.drag .handle i { transform: scale(calc(1 + 0.22 * var(--pw, 0))); transition: transform 0.08s; }
+
+/* ---------- the lost-rack banner: the same moment in a cooler key */
+.match.v5 .win-banner.lose span {
+  font-size: clamp(34px, 10vw, 64px);
+  background-image: linear-gradient(180deg, #f4efff 0%, #c9bde6 50%, #8c7cb8 100%);
+  background-size: 100% 100%;
+  filter: drop-shadow(0 5px 0 rgba(20, 12, 40, 0.9)) drop-shadow(0 12px 28px rgba(0, 0, 0, 0.6));
+  animation: v24-lose-in 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  max-width: 92%;
+  text-align: center;
+}
+.match.v5 .win-banner.lose::before { background: radial-gradient(closest-side, rgba(140, 120, 200, 0.4), rgba(90, 70, 150, 0.12) 50%, transparent 72%); }
+@keyframes v24-lose-in {
+  0% { transform: translateY(14px) rotate(-2deg); opacity: 0; }
+  100% { transform: rotate(-2deg); opacity: 1; }
+}
+
+/* ---------- the rack's end hands off to Results: the HUD clears and the table eases back */
+.match.v5.rack-exit .hud:not(.win-banner) { opacity: 0; transition: opacity 0.3s ease; }
+.match.v5.rack-exit .table-canvas,
+.match.v5.rack-exit .match-canvas { opacity: 0.45; transform: scale(0.97); transition: opacity 0.4s ease, transform 0.42s cubic-bezier(0.4, 0, 0.6, 1); }
+.match.v5.rack-exit .win-banner span { transform: scale(1.06) rotate(-3deg); transition: transform 0.42s ease; }
+
+/* ---------- Reduced Motion: end states */
+.reduced .v24-n,
+.reduced .clock[data-lvl='urgent'] .v24-cf,
+.reduced .match.rk-clk-low .rk-clk-pill[data-lvl='urgent'],
+.reduced .match.v5 .sb-side.active::after,
+.reduced .match.v5 .sb-side.active .avatar,
+.reduced .match.v5 .turn-badge > span,
+.reduced .match.v5.hp .status-chip[data-ann],
+.reduced .v24-stamp::before,
+.reduced .match.v5 .win-banner.lose span {
+  animation: none;
+}
+.reduced .match.v5 .sb-side.active::after { display: none; }
+.reduced .match.v5 .win-banner.lose span { transform: rotate(-2deg); }
+.reduced .match.v5.hp .strip .fill,
+.reduced .match.v5.hp .strip .handle { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .v24-n,
+  .clock[data-lvl='urgent'] .v24-cf,
+  .match.v5 .sb-side.active::after,
+  .match.v5 .turn-badge > span,
+  .match.v5.hp .status-chip[data-ann],
+  .match.v5 .win-banner.lose span { animation: none; }
+  .match.v5 .sb-side.active::after { display: none; }
+}
