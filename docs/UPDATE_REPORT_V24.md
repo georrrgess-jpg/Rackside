@@ -100,4 +100,4 @@ Plan: `docs/PLAN_V24.md`. The work ran in three waves:
   - No blank cards when flinging the Shop.
   - Reduced Motion shows end states only, with nothing stuck invisible.
   - No console errors.
-- **Layout sweep:** see the end of this report.
+- **Layout sweep:** the first full sweep found 14 truncated labels in the new Shop. All are fixed, and the final full sweep (660 states) found 0 issues.
