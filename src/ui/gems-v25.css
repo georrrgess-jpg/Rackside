@@ -1,0 +1,184 @@
+/* V25 "epic icons": the coin, the XP gem and the Home mode medals get the metal, facets and lamp light of the
+   Ranked emblems. CSS only (gradients, clip-path), no filters, no new loops beyond the existing sheen/twinkle.
+   Loaded last (press.ts), so it wins over the flat V22/V24 rules of equal specificity. */
+
+/* ---------------------------------------------------------------- the coin: a milled gold piece with a raised star */
+.coin,
+.cb-coin {
+  --cn-hi: #fff6cf;
+  --cn-mid: #f5b52c;
+  --cn-lo: #a8630f;
+}
+.coin {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+  isolation: isolate;
+  border-radius: 50%;
+  /* the rim: a bevelled brass ring, lit from the top left */
+  background:
+    conic-gradient(from 215deg, #fff3b8, #f6b730 14%, #b46f12 34%, #ffe28a 52%, #d98d1c 70%, #7e4608 86%, #fff3b8);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 244, 190, 0.75),
+    0 1px 0 rgba(120, 60, 0, 0.55),
+    0 2px 4px rgba(6, 12, 12, 0.5);
+}
+.coin::before {
+  /* the face: a dished disc with a lit upper-left lip and a small gloss */
+  content: '';
+  position: absolute;
+  inset: 13%;
+  z-index: -1;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 38% 24% at 34% 24%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0)),
+    radial-gradient(circle at 36% 30%, #ffe48a 0, #f7bb33 34%, #e69a1c 70%, #c77a10 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(122, 66, 6, 0.6),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -1.5px 2px rgba(122, 66, 6, 0.5);
+}
+.coin::after {
+  /* the raised star, struck in the centre */
+  content: '';
+  position: absolute;
+  inset: 30%;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 62% 34%, 98% 36%, 69% 57%, 80% 94%, 50% 72%, 20% 94%, 31% 57%, 2% 36%, 38% 34%);
+  background: linear-gradient(160deg, #fffdee 0%, #fff0a8 40%, #ffd04a 100%);
+  filter: none;
+}
+.coin.sm::after {
+  inset: 26%;
+}
+.coin.lg::before {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(122, 66, 6, 0.55),
+    inset 0 2px 2px rgba(255, 255, 255, 0.55),
+    inset 0 -2px 3px rgba(122, 66, 6, 0.45);
+}
+/* a milled edge on the big coins: a dotted ring just inside the rim */
+.coin.lg {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 244, 190, 0.8),
+    0 2px 0 rgba(120, 60, 0, 0.6),
+    0 6px 10px rgba(6, 12, 12, 0.5),
+    0 0 18px -2px rgba(255, 196, 95, 0.45);
+}
+.coin.lg::before {
+  inset: 11%;
+  background:
+    radial-gradient(ellipse 38% 24% at 34% 24%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0)),
+    radial-gradient(circle at 36% 30%, #ffe48a 0, #f7bb33 34%, #e69a1c 70%, #c77a10 100%);
+}
+.coin.lg::after {
+  inset: 28%;
+}
+/* the flying coins (Results, Shop purchase) match the same piece */
+.cb-coin {
+  background:
+    radial-gradient(circle at 50% 50%, #ffd45e 0 44%, rgba(0, 0, 0, 0) 45%),
+    conic-gradient(from 215deg, #fff3b8, #f6b730 14%, #b46f12 34%, #ffe28a 52%, #d98d1c 70%, #7e4608 86%, #fff3b8);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 244, 190, 0.8), inset 0 -2px 0 1px rgba(150, 80, 10, 0.35), 0 0 12px rgba(255, 196, 95, 0.7);
+}
+
+/* ---------------------------------------------------------------- the XP gem: a cut hexagon with a bright table facet */
+.xp {
+  position: relative;
+  isolation: isolate;
+  color: #04332e;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  /* the outer girdle */
+  background: linear-gradient(160deg, #d8fff8 0%, #5beedb 35%, #14a396 75%, #0a5e57 100%);
+}
+.xp::before {
+  /* the crown: an inset hexagon in four facets (lit top, side shade, dark pavilion) */
+  content: '';
+  position: absolute;
+  inset: 9% 8%;
+  z-index: -1;
+  clip-path: polygon(50% 0, 100% 18%, 92% 72%, 50% 100%, 8% 72%, 0 18%);
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.55) 0 22%, rgba(255, 255, 255, 0) 22%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 55%, rgba(4, 60, 54, 0.45) 100%),
+    linear-gradient(90deg, #35d9c6 0 50%, #1cb4a4 50% 100%);
+}
+.xp::after {
+  /* a twinkle on the top-left facet */
+  content: '';
+  position: absolute;
+  left: 20%;
+  top: 14%;
+  width: 22%;
+  height: 22%;
+  z-index: 1;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  background: #fff;
+  opacity: 0.9;
+}
+
+/* ---------------------------------------------------------------- the Home mode medals: a brass bezel, lamp rays, a twinkle */
+.mt-plate {
+  border: 3px solid transparent;
+  background:
+    radial-gradient(90% 70% at 26% 8%, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 60%),
+    repeating-conic-gradient(from 8deg at 50% 70%, rgba(255, 255, 255, 0.13) 0 6deg, rgba(255, 255, 255, 0) 6deg 15deg),
+    radial-gradient(120% 110% at 30% 10%, var(--ma) 0%, var(--mb) 100%) padding-box,
+    linear-gradient(140deg, #fff1bb 0%, #e1a93a 24%, #8a5410 52%, #f4cf75 76%, #fff1bb 100%) border-box;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 244, 200, 0.4),
+    inset 0 2px 2px rgba(255, 255, 255, 0.45),
+    inset 0 -9px 12px rgba(4, 11, 10, 0.4),
+    0 8px 14px rgba(6, 12, 12, 0.5),
+    0 0 20px -2px var(--mg);
+}
+.mt-ico::after {
+  /* a four-point glint on the bezel's top-right corner */
+  content: '';
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  width: 17px;
+  height: 17px;
+  z-index: 2;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  background: radial-gradient(circle, #fff 0, #fff6cf 45%, #ffd45e 100%);
+  animation: mt-tw 3.2s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+  pointer-events: none;
+}
+.mode-tile.locked .mt-plate {
+  background:
+    radial-gradient(90% 70% at 26% 8%, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(160deg, #46544f, #1c2624) padding-box,
+    linear-gradient(140deg, #d5dad7 0%, #7b8682 30%, #414b48 58%, #aeb7b3 80%, #d5dad7 100%) border-box;
+}
+.mode-tile.locked .mt-ico::after {
+  display: none;
+}
+/* the rival portrait frame on Home keeps its amber ring; the bezel is the ring there */
+.up-next .un-face.mt-ico .mt-plate {
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.28),
+    inset 0 3px 3px rgba(255, 255, 255, 0.5),
+    inset 0 -12px 16px rgba(4, 11, 10, 0.34),
+    0 10px 20px rgba(6, 12, 12, 0.55);
+}
+.up-next .un-face.mt-ico::after {
+  display: none;
+}
+
+/* Reduced Motion: the glint stays lit and still */
+.reduced .mt-ico::after {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mt-ico::after {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -15,6 +15,8 @@
 import { registerHook } from './plugins';
 // V24: the felt-and-brass menu layer loads here, after every other menu stylesheet (main.ts imports this module last)
 import './menu-v24.css';
+// V25: epic icons (coin, XP gem, Home mode medals), loaded after everything else
+import './gems-v25.css';
 
 const PRESS = '.btn, .icon-btn, .nav-btn, .chip-btn, .tab, .seg button, .hd-wallet, .switch, .mode-tile, button.card, .td-ring, .td-chest, .coin-btn, .un-badge, .goal-line';
 /** V24: controls that spring back past their rest size when the finger lifts */
