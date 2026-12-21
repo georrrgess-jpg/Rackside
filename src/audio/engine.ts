@@ -564,6 +564,71 @@ export class AudioEngine {
     this.duckBus.gain.setTargetAtTime(base * 0.5, t, 0.05);
     this.duckBus.gain.setTargetAtTime(base, t + STINGER_SECONDS * 0.8, 0.4);
   }
+  /**
+   * V24 countdown tick (synthesized, through the effects bus like every sound effect, so volume, mute and the shared
+   * audio session all apply): a short woody clock knock for second `n`; the last three are a touch higher and firmer.
+   */
+  tick(n: number): void {
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || this.levels.muted || this.levels.sfx <= 0 || !this.fxBus) return;
+    const t = c.currentTime;
+    const hot = n <= 3;
+    const f = hot ? 1560 + (3 - n) * 90 : 1180;
+    // the knock: a sine body that drops quickly in pitch
+    const o = c.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.05);
+    const g = c.createGain();
+    const peak = hot ? 0.42 : 0.26;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (hot ? 0.11 : 0.08));
+    o.connect(g).connect(this.fxBus);
+    // the click on top: a band-passed burst of noise (the wood)
+    const len = Math.floor(c.sampleRate * 0.025);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (((i * 7919) % 97) / 48.5 - 1) * (1 - i / len);
+    const nz = c.createBufferSource();
+    nz.buffer = buf;
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = hot ? 3200 : 2600;
+    bp.Q.value = 3;
+    const ng = c.createGain();
+    ng.gain.value = hot ? 0.3 : 0.18;
+    nz.connect(bp).connect(ng).connect(this.fxBus);
+    o.start(t);
+    o.stop(t + 0.14);
+    nz.start(t);
+  }
+  /** V24 "Time!": a short, rounded two-tone buzzer (synthesized, effects bus), low enough to never sting */
+  timeUp(): void {
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || this.levels.muted || this.levels.sfx <= 0 || !this.fxBus) return;
+    const t = c.currentTime;
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1400;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + 0.015);
+    g.gain.setValueAtTime(0.3, t + 0.34);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.52);
+    lp.connect(g).connect(this.fxBus);
+    for (const [f, type] of [[196, 'sawtooth'], [233, 'square']] as const) {
+      const o = c.createOscillator();
+      o.type = type;
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.linearRampToValueAtTime(f * 0.94, t + 0.5);
+      const og = c.createGain();
+      og.gain.value = type === 'square' ? 0.35 : 0.5;
+      o.connect(og).connect(lp);
+      o.start(t);
+      o.stop(t + 0.55);
+    }
+  }
   foul(): void {
     this.play('foul', 0.8, 1, 1);
   }

@@ -874,21 +874,22 @@ export class MatchController {
         this.phase = 'pace';
         const won = (c.result.winner === 0 || this.versus) && c.result.reason !== 'conceded';
         this.root.classList.add('rack-over');
+        // V24: the rack-end banner owns the centre of the table: praise floats from this shot are cleared
+        this.scene.clearFloats();
         // the match point moment ends with the rack (no heartbeat under the win banner)
         if (this.mode === 'ranked') rkTurn(this.root, false, false, true);
         if (won) {
           if (!this.host.reducedMotion()) this.scene.addConfetti(110);
           // V23: the winning ball blooms where it dropped, the screen edges catch the light, and a run-out says so
           this.scene.winFlash();
+          let ro = '';
           if (!this.versus && c.result.winner === 0) {
             const run = c.stats.curRun;
-            const ro = c.result.breakAndRun ? 'BREAK & RUN!' : run >= 4 ? 'RUN OUT!' : '';
-            if (ro) {
-              this.scene.addFloat(ro, W / 2, H * 0.62, '#ff9ad0', 1.8);
-              sfx.combo(5);
-            }
+            ro = c.result.breakAndRun ? 'Break &amp; run!' : run >= 4 ? 'Run out!' : '';
+            if (ro) sfx.combo(5);
           }
-          this.root.insertAdjacentHTML('beforeend', `<div class="win-banner hud" role="status"><span>${this.versus ? `${esc(this.nameOf(c.result.winner))} wins the rack` : 'Rack won'}</span></div>`);
+          // V24: a run-out is said inside the banner (a float there would sit on top of it)
+          this.root.insertAdjacentHTML('beforeend', `<div class="win-banner hud" role="status"><span>${this.versus ? `${esc(this.nameOf(c.result.winner))} wins the rack` : 'Rack won'}</span>${ro ? `<em class="wb-sub">${ro}</em>` : ''}</div>`);
           this.haptic(30);
         }
         else if (!this.versus && c.result.reason !== 'conceded' && !this.local) {
@@ -1577,7 +1578,7 @@ export class MatchController {
     timeoutFoul(this.core);
     this.saveLive();
     this.toast(`Foul: the shot clock ran out. ${this.rivalName} has ball in hand.`, 'foul');
-    sfx.foul();
+    sfx.timeUp();
     // V24: the clock's last moment: a "Time!" stamp over the table and a buzz
     this.paintClockUi();
     if (this.root && this.els.slot) stamp(this.root, this.slotBox(), 'Time!', 'time', this.host.reducedMotion());

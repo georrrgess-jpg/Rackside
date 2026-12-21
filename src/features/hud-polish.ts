@@ -127,7 +127,7 @@ export function paintClock(host: HTMLElement, ring: Element | null, num: HTMLEle
   }
   if (sound && running && s.prev > 0) {
     const t = tickSecond(s.prev, left);
-    if (t) sfx.ui('toggle');
+    if (t) sfx.tick(t);
   }
   s.prev = running ? left : -1;
 }

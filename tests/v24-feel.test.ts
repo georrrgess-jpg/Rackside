@@ -106,3 +106,60 @@ describe('V24 start-of-rack lead-in', () => {
     expect(priv(ctl).leadPending).toBe(false);
   });
 });
+
+import { AudioEngine } from '../src/audio/engine';
+
+describe('V24 countdown sounds', () => {
+  /** a fake audio graph that counts the nodes a sound builds and where they connect */
+  function rig(levels: { sfx: number; muted: boolean }) {
+    const made: string[] = [];
+    const connected: unknown[] = [];
+    const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} });
+    const node = (kind: string) => {
+      made.push(kind);
+      const n: Record<string, unknown> = { gain: param(), frequency: param(), Q: param(), type: '', buffer: null, start() {}, stop() {} };
+      n.connect = (to: unknown) => {
+        connected.push(to);
+        return to;
+      };
+      return n;
+    };
+    const ctx = {
+      state: 'running',
+      currentTime: 1,
+      sampleRate: 8000,
+      createOscillator: () => node('osc'),
+      createGain: () => node('gain'),
+      createBiquadFilter: () => node('filter'),
+      createBufferSource: () => node('src'),
+      createBuffer: (_c: number, len: number) => ({ getChannelData: () => new Float32Array(len) }),
+    };
+    const fxBus = { bus: 'fx' };
+    const e = new AudioEngine();
+    const p = e as unknown as { ctx: unknown; fxBus: unknown; levels: { music: number; sfx: number; ambience: number; muted: boolean } };
+    p.ctx = ctx;
+    p.fxBus = fxBus;
+    p.levels = { music: 0.5, ambience: 0.3, ...levels };
+    return { e, made, connected, fxBus };
+  }
+
+  it('plays the tick and the time buzzer through the effects bus (so its volume applies)', () => {
+    const r = rig({ sfx: 0.8, muted: false });
+    r.e.tick(5);
+    const n5 = r.made.length;
+    expect(n5).toBeGreaterThan(0);
+    expect(r.connected).toContain(r.fxBus);
+    r.e.tick(2);
+    r.e.timeUp();
+    expect(r.made.length).toBeGreaterThan(n5 * 2);
+  });
+
+  it('stays silent when muted or with effects at zero', () => {
+    for (const lv of [{ sfx: 0.8, muted: true }, { sfx: 0, muted: false }]) {
+      const r = rig(lv);
+      r.e.tick(3);
+      r.e.timeUp();
+      expect(r.made).toEqual([]);
+    }
+  });
+});

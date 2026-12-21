@@ -554,6 +554,12 @@ export class Scene {
     }
     this.floats.push({ text, x, y, t: 0, color, size, ox, oy });
   }
+  /** V24: drop any praise or combo floats (the rack-end banner takes their place) */
+  clearFloats(): void {
+    if (!this.floats.length) return;
+    this.floats = [];
+    this.lastSig = NaN;
+  }
   addShake(k: number): void {
     this.shake = Math.max(this.shake, k);
   }
