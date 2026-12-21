@@ -5,9 +5,9 @@
  * Animation is transform/opacity only (no filters, no blur); .reduced and prefers-reduced-motion switch it off.
  */
 .match.v5.hp {
-  --hp-enamel: linear-gradient(180deg, #4b3876 0%, #35275c 46%, #271b47 100%);
-  --hp-rim: rgba(201, 189, 230, 0.3);
-  --hp-edge: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -2px 0 rgba(10, 6, 22, 0.38);
+  --hp-enamel: linear-gradient(180deg, #486666 0%, #344f4f 46%, #263c3c 100%);
+  --hp-rim: rgba(217, 178, 106, 0.3);
+  --hp-edge: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -2px 0 rgba(10, 18, 18, 0.38);
 }
 
 /* ---------- keys: toggles, fine-aim arrows, pause and rules share one enamel */
@@ -17,15 +17,15 @@
   position: relative;
   background: var(--hp-enamel);
   border: 1.5px solid var(--hp-rim);
-  box-shadow: var(--hp-edge), 0 3px 0 #120a22, 0 7px 12px rgba(0, 0, 0, 0.32);
+  box-shadow: var(--hp-edge), 0 3px 0 #101c1c, 0 7px 12px rgba(0, 0, 0, 0.32);
   color: var(--cream);
 }
 .match.v5.hp .tg:active,
 .match.v5.hp .fine:active,
 .match.v5.hp .mt-top .icon-btn:active {
   transform: translateY(2px);
-  background: linear-gradient(180deg, #3b2b63, #2a1e4a 55%, #20163c);
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35), 0 1px 0 #120a22;
+  background: linear-gradient(180deg, #395555, #293f3f 55%, #1f3232);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35), 0 1px 0 #101c1c;
 }
 .match.v5.hp .tg svg,
 .match.v5.hp .fine svg,
@@ -44,12 +44,12 @@
 .match.v5.hp .fine svg {
   width: 22px;
   height: 22px;
-  color: #e7dcff;
+  color: #f5f0e6;
 }
 .match.v5.hp .mt-top .icon-btn svg {
   width: 24px;
   height: 24px;
-  color: #f3e9ff;
+  color: #f9f6ef;
 }
 /* lit indicator in the key's corner (absolute, so it never changes the key's size) */
 .match.v5.hp .tg[aria-pressed]::after {
@@ -60,14 +60,14 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #1a1230;
-  box-shadow: inset 0 0 0 1px rgba(201, 189, 230, 0.28);
+  background: #192828;
+  box-shadow: inset 0 0 0 1px rgba(217, 178, 106, 0.28);
 }
 .match.v5.hp .tg.on {
   background: linear-gradient(180deg, #7a5424 0%, #583a1a 52%, #3f2912 100%);
   border-color: var(--amber);
   color: #ffe2a6;
-  box-shadow: var(--hp-edge), 0 3px 0 #120a22, 0 0 14px rgba(255, 196, 95, 0.32);
+  box-shadow: var(--hp-edge), 0 3px 0 #101c1c, 0 0 14px rgba(255, 196, 95, 0.32);
 }
 .match.v5.hp .tg.on::after {
   background: var(--amber);
@@ -94,18 +94,18 @@
   border-radius: 1px;
 }
 .match.v5.hp .tg[data-g='short']::after {
-  --l3: #3a2c5c;
+  --l3: #385050;
 }
 .match.v5.hp .tg[data-g='pro']::after {
-  --l2: #3a2c5c;
-  --l3: #3a2c5c;
+  --l2: #385050;
+  --l3: #385050;
 }
 
 /* ---------- fine-aim wheel: a knurled steel roller */
 .match.v5.hp .aimwheel {
-  background: linear-gradient(180deg, #120b24 0%, #2f2252 22%, #54437f 50%, #2b1f4d 78%, #0f0920 100%);
+  background: linear-gradient(180deg, #111e1e 0%, #2e4646 22%, #527070 50%, #2a4242 78%, #0f1a1a 100%);
   border: 1.5px solid var(--hp-rim);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 6px rgba(0, 0, 0, 0.5), 0 3px 0 #120a22, 0 7px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 6px rgba(0, 0, 0, 0.5), 0 3px 0 #101c1c, 0 7px 12px rgba(0, 0, 0, 0.3);
 }
 .match.v5.hp .aimwheel .aw-ridges {
   inset: 3px 0;
@@ -116,7 +116,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(10, 6, 22, 0.6), rgba(10, 6, 22, 0) 32%, rgba(255, 255, 255, 0.07) 50%, rgba(10, 6, 22, 0) 68%, rgba(10, 6, 22, 0.6));
+  background: linear-gradient(180deg, rgba(10, 18, 18, 0.6), rgba(10, 18, 18, 0) 32%, rgba(255, 255, 255, 0.07) 50%, rgba(10, 18, 18, 0) 68%, rgba(10, 18, 18, 0.6));
   pointer-events: none;
 }
 .match.v5.hp .aimwheel::after {
@@ -132,13 +132,13 @@
 }
 .match.v5.hp .aimwheel.on {
   border-color: var(--amber);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 6px rgba(0, 0, 0, 0.5), 0 3px 0 #120a22, 0 0 12px rgba(255, 196, 95, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 6px rgba(0, 0, 0, 0.5), 0 3px 0 #101c1c, 0 0 12px rgba(255, 196, 95, 0.4);
 }
 .match.v5.hp .aimwheel .aw-label {
   z-index: 1;
-  background: rgba(14, 9, 26, 0.88);
-  border: 1px solid rgba(201, 189, 230, 0.22);
-  color: #d9ccf5;
+  background: rgba(13, 22, 22, 0.88);
+  border: 1px solid rgba(217, 178, 106, 0.22);
+  color: #ece4d5;
 }
 
 /* ---------- power meter: a glass tube with LED segments */
@@ -146,17 +146,17 @@
   background: var(--hp-enamel);
   border: 1px solid var(--hp-rim);
   box-shadow: var(--hp-edge);
-  color: #f3e9ff;
+  color: #f9f6ef;
   letter-spacing: 0.6px;
 }
 .match.v5.hp .side .power {
   --pc: 43, 210, 192;
 }
 .match.v5.hp .strip {
-  border: 2px solid rgba(201, 189, 230, 0.4);
+  border: 2px solid rgba(217, 178, 106, 0.4);
   background:
     linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0, rgba(255, 255, 255, 0) 24%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.06) 100%),
-    linear-gradient(180deg, #0c0719, #170f2e);
+    linear-gradient(180deg, #0c1414, #172626);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 10px 14px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04), 0 6px 16px rgba(0, 0, 0, 0.4);
 }
 .match.v5.hp .strip .fill {
@@ -179,7 +179,7 @@
 }
 /* a pull that will cancel (backed off to the top, or dragged sideways): grey hatch and a red cross in the handle */
 .match.v5.hp .strip.cancel .fill {
-  background: repeating-linear-gradient(135deg, #8d8399 0 5px, #5a5070 5px 10px);
+  background: repeating-linear-gradient(135deg, #8d8399 0 5px, #586868 5px 10px);
   opacity: 0.6;
 }
 .match.v5.hp .strip.cancel {
@@ -190,11 +190,11 @@
   background:
     linear-gradient(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.85)) 0 50% / 11px 1.5px no-repeat,
     repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0 1px, transparent 1px 10%) 0 0 / 6px 100% no-repeat,
-    repeating-linear-gradient(180deg, transparent 0 calc(5% - 1.5px), rgba(12, 7, 25, 0.9) calc(5% - 1.5px) 5%);
+    repeating-linear-gradient(180deg, transparent 0 calc(5% - 1.5px), rgba(12, 20, 20, 0.9) calc(5% - 1.5px) 5%);
 }
 .match.v5.hp .strip .handle {
-  background: linear-gradient(180deg, #ffffff 0%, #f1eafc 42%, #cabfe6 100%);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 -2px 0 rgba(120, 100, 170, 0.4);
+  background: linear-gradient(180deg, #ffffff 0%, #f8f5ee 42%, #ddd6c8 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 -2px 0 rgba(118, 152, 152, 0.4);
 }
 .match.v5.hp .strip .handle::before {
   content: '';
@@ -212,14 +212,14 @@
 }
 .match.v5.hp .strip:active .handle,
 .match.v5.hp .strip.hot .handle {
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 -2px 0 rgba(120, 100, 170, 0.4);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 -2px 0 rgba(118, 152, 152, 0.4);
 }
 .match.v5.hp .strip .handle i {
   width: 16px;
   height: 2px;
   border-radius: 1px;
-  background: #8a78b0;
-  box-shadow: 0 -4px 0 #a897cc, 0 4px 0 #a897cc;
+  background: #86a2a2;
+  box-shadow: 0 -4px 0 #c0b6a3, 0 4px 0 #c0b6a3;
 }
 .match.v5.hp .strip.act .handle i {
   opacity: 0;
@@ -234,7 +234,7 @@
   font-weight: 800;
   font-size: 14px;
   line-height: 1;
-  color: #2a1a4a;
+  color: #263e3e;
   opacity: 0;
   pointer-events: none;
 }
@@ -255,14 +255,14 @@
   color: rgb(var(--pc, 255, 196, 95));
   font-size: 17px;
   letter-spacing: 0.3px;
-  text-shadow: 0 1px 0 rgba(10, 6, 22, 0.9), 0 0 6px rgba(10, 6, 22, 0.8);
+  text-shadow: 0 1px 0 rgba(10, 18, 18, 0.9), 0 0 6px rgba(10, 18, 18, 0.8);
 }
 .match.v5.hp .strip.cancel ~ .pval {
   color: #ff9a9a;
 }
 /* cancelled or slipped pull: the pulled fill drops back quickly as a grey hatch */
 .match.v5.hp .strip.flick .echo {
-  background: repeating-linear-gradient(135deg, #a99fb8 0 5px, #6b6082 5px 10px);
+  background: repeating-linear-gradient(135deg, #b2aea5 0 5px, #687a7a 5px 10px);
   animation: hp-echo 0.24s ease-in both;
 }
 .match.v5.hp .strip.flick[data-flick='slip'] .echo {
@@ -308,7 +308,7 @@
 
 /* ---------- spin: a lit cue ball in an enamel bezel */
 .match.v5.hp .side .spin {
-  background: radial-gradient(circle at 50% 35%, #4a3877 0%, #271b47 62%, #170f2c 100%);
+  background: radial-gradient(circle at 50% 35%, #486767 0%, #263c3c 62%, #162525 100%);
   border-color: var(--hp-rim);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -3px 6px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.45);
 }
@@ -328,8 +328,8 @@
   inset: 0;
   border-radius: 50%;
   background:
-    linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(70, 48, 110, 0.3) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
-    linear-gradient(0deg, transparent calc(50% - 0.5px), rgba(70, 48, 110, 0.3) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+    linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(64, 94, 94, 0.3) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(0deg, transparent calc(50% - 0.5px), rgba(64, 94, 94, 0.3) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px));
   pointer-events: none;
 }
 /* the zone ring: the contact dot never leaves the unit disc the spin is clamped to */
@@ -341,7 +341,7 @@
   height: 30px;
   margin: -15px 0 0 -15px;
   border-radius: 50%;
-  border: 1px dashed rgba(70, 48, 110, 0.5);
+  border: 1px dashed rgba(64, 94, 94, 0.5);
   pointer-events: none;
 }
 .match.v5.hp .side .spin .hl {
@@ -373,9 +373,9 @@
   font-style: normal;
   font-weight: 800;
   letter-spacing: 0.2px;
-  background: #1c1331;
+  background: #1a292a;
   border: 1px solid var(--hp-rim);
-  color: #cfc4e8;
+  color: #e0d9cc;
   pointer-events: none;
 }
 .match.v5.hp .side .spin.set .slbl {
@@ -418,7 +418,7 @@
   --ac: 255, 196, 95;
   --ci: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='1.6' fill='%23000'/%3E%3Cpath d='M12 1.5v3.5M12 19v3.5M1.5 12H5M19 12h3.5'/%3E%3C/svg%3E");
   border-color: rgba(var(--ac), 0.6);
-  background: linear-gradient(180deg, rgba(50, 36, 80, 0.96), rgba(26, 18, 44, 0.96));
+  background: linear-gradient(180deg, rgba(47, 69, 69, 0.96), rgba(24, 38, 38, 0.96));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -9px 12px -10px rgba(var(--ac), 0.5), 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 .match.v5.hp .status-chip:empty {
@@ -469,8 +469,8 @@
 .match.v5.hp .mb.slot {
   position: relative;
   border: 0;
-  background: radial-gradient(circle at 50% 38%, #120b24, #2a2048);
-  box-shadow: inset 0 1px 1.5px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(201, 189, 230, 0.2);
+  background: radial-gradient(circle at 50% 38%, #111e1e, #2a3e3e);
+  box-shadow: inset 0 1px 1.5px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(217, 178, 106, 0.2);
   opacity: 1;
   transform: none;
 }
@@ -557,7 +557,7 @@
   font-weight: 700;
   letter-spacing: 0.01em;
   color: #fff6e6;
-  text-shadow: 0 1px 0 rgba(10, 6, 22, 0.6);
+  text-shadow: 0 1px 0 rgba(10, 18, 18, 0.6);
 }
 .match.v5.hp .tg svg { color: #8ff3e6; }
 .match.v5.hp .tg.on,
@@ -584,7 +584,7 @@
   background:
     linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0, rgba(255, 255, 255, 0) 24%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.06) 100%),
     linear-gradient(180deg, rgba(43, 210, 192, 0.12), rgba(255, 196, 95, 0.1)),
-    linear-gradient(180deg, #0c0719, #170f2e);
+    linear-gradient(180deg, #0c1414, #172626);
 }
 
 /* coach tips sit just under the top bar (over the status band), never over the names and score */
@@ -705,7 +705,7 @@
   gap: 4px;
   padding: 2px 9px 2px 2px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(20, 13, 36, 0.95), rgba(8, 5, 16, 0.95));
+  background: linear-gradient(180deg, rgba(19, 30, 30, 0.95), rgba(8, 13, 13, 0.95));
   box-shadow: inset 0 0 0 1.5px var(--cc), 0 3px 10px rgba(0, 0, 0, 0.4);
   transition: box-shadow 0.3s;
 }
@@ -796,7 +796,7 @@
   content: '';
   position: absolute;
   inset: 22% 0;
-  background: radial-gradient(60% 50% at 50% 50%, rgba(6, 4, 12, 0.55), transparent 75%);
+  background: radial-gradient(60% 50% at 50% 50%, rgba(6, 10, 10, 0.55), transparent 75%);
   animation: v24-lead-dim 0.96s ease both;
 }
 .v24-lead > span {
@@ -926,14 +926,14 @@
 /* ---------- the lost-rack banner: the same moment in a cooler key */
 .match.v5 .win-banner.lose span {
   font-size: clamp(34px, 10vw, 64px);
-  background-image: linear-gradient(180deg, #f4efff 0%, #c9bde6 50%, #8c7cb8 100%);
+  background-image: linear-gradient(180deg, #fbf8f3 0%, #d9b26a 50%, #8ba9a9 100%);
   background-size: 100% 100%;
-  filter: drop-shadow(0 5px 0 rgba(20, 12, 40, 0.9)) drop-shadow(0 12px 28px rgba(0, 0, 0, 0.6));
+  filter: drop-shadow(0 5px 0 rgba(19, 33, 33, 0.9)) drop-shadow(0 12px 28px rgba(0, 0, 0, 0.6));
   animation: v24-lose-in 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
   max-width: 92%;
   text-align: center;
 }
-.match.v5 .win-banner.lose::before { background: radial-gradient(closest-side, rgba(140, 120, 200, 0.4), rgba(90, 70, 150, 0.12) 50%, transparent 72%); }
+.match.v5 .win-banner.lose::before { background: radial-gradient(closest-side, rgba(182, 167, 138, 0.4), rgba(90, 130, 130, 0.12) 50%, transparent 72%); }
 @keyframes v24-lose-in {
   0% { transform: translateY(14px) rotate(-2deg); opacity: 0; }
   100% { transform: rotate(-2deg); opacity: 1; }

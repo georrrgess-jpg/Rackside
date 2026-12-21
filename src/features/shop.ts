@@ -429,7 +429,7 @@ function sheetHtml(s: SaveData, it: Item, done = false, from = s.coins): string 
   const setP = col ? collectionProgress(col, s.owned) : null;
   const stats = `<dl class="sp-stats">
       <div class="sp-st-r"><dt>Rarity</dt><dd><i class="sp-gem" aria-hidden="true"></i>${earned ? 'Reward' : TIER_NAME[tier]}</dd></div>
-      <div><dt>Type</dt><dd>${esc(SLOT_NAME[it.slot] ?? it.slot)}</dd></div>
+      ${col ? '' : `<div><dt>Type</dt><dd>${esc(SLOT_NAME[it.slot] ?? it.slot)}</dd></div>`}
       <div><dt>${earned ? 'Earned in' : 'Sold at'}</dt><dd>${esc(v.name)}</dd></div>
       ${col && setP ? `<div><dt>Set</dt><dd class="tnum">${setP.owned}/${setP.total}</dd></div>` : ''}
     </dl>`;

@@ -6,7 +6,7 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: radial-gradient(80% 70% at 50% 45%, rgba(23, 17, 39, 0.72), rgba(10, 7, 18, 0.9));
+  background: radial-gradient(80% 70% at 50% 45%, rgba(22, 33, 34, 0.72), rgba(10, 15, 15, 0.9));
   animation: ci-fade 0.28s ease-out;
 }
 .ci-card {
@@ -19,7 +19,7 @@
   width: 100%;
   padding: 16px;
   border-radius: 22px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--rc) 18%, #2a1e46), #171127 70%);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--rc) 18%, #283c3c), #162122 70%);
   border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
   animation: ci-rise 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.05);
@@ -27,7 +27,7 @@
 .ci-art {
   aspect-ratio: 3 / 4;
   border-radius: 16px;
-  background: #120d1f center 20% / cover no-repeat;
+  background: #111a1a center 20% / cover no-repeat;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 .ci-text { display: grid; gap: 4px; }
@@ -108,7 +108,7 @@
   gap: 10px;
   padding: 6px 14px 6px 6px;
   border-radius: 999px;
-  background: rgba(23, 17, 39, 0.88);
+  background: rgba(22, 33, 34, 0.88);
   border: 1px solid color-mix(in srgb, var(--rc) 40%, transparent);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   pointer-events: none;
@@ -132,7 +132,7 @@
   bottom: 6px;
   height: 3px;
   border-radius: 2px;
-  background: rgba(36, 21, 54, 0.45);
+  background: rgba(29, 46, 46, 0.45);
   transform-origin: left center;
   animation: ci-run 1.6s linear both;
 }
@@ -162,7 +162,7 @@
 .cast-intro .ci-go { animation: v24-ci-up 0.4s 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
 .cast-intro .ci-go::after {
   animation-duration: var(--ci-dur, 1.6s);
-  background: rgba(36, 21, 54, 0.55);
+  background: rgba(29, 46, 46, 0.55);
   box-shadow: 0 0 6px rgba(255, 240, 200, 0.5);
 }
 .cast-intro.out { pointer-events: none; animation: v24-ci-clear 0.24s ease-in both; }

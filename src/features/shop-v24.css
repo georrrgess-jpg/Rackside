@@ -669,15 +669,16 @@
 .sp-stats dd {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   max-width: 100%;
   margin: 0;
   font-size: 13.5px;
   font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
   color: var(--sv-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .sp-stats .sp-st-r dd {
   color: color-mix(in srgb, var(--tc, #49e4d2) 70%, #fff);

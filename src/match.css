@@ -14,7 +14,7 @@
   font-size: 15px;
   padding: 3px 14px;
   border-width: 1.5px;
-  background: rgba(30, 21, 50, 0.9);
+  background: rgba(28, 43, 43, 0.9);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 .match.v5 > .side,
@@ -56,8 +56,8 @@
   width: 40px;
   min-height: 110px;
   border-radius: 20px;
-  border: 2px solid rgba(201, 189, 230, 0.45);
-  background: linear-gradient(90deg, #120b22, #1d1336 50%, #120b22);
+  border: 2px solid rgba(217, 178, 106, 0.45);
+  background: linear-gradient(90deg, #111c1c, #1c2d2d 50%, #111c1c);
   box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6), 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 .match.v5 .strip .fill {
@@ -80,7 +80,7 @@
   bottom: auto;
   height: 22px;
   border-radius: 11px;
-  background: linear-gradient(180deg, #ffffff, #e4dcf2);
+  background: linear-gradient(180deg, #ffffff, #ede9e1);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(255, 196, 95, 0.0);
   display: grid;
   place-items: center;
@@ -89,8 +89,8 @@
   width: 16px;
   height: 3px;
   border-radius: 2px;
-  background: #8a78b0;
-  box-shadow: 0 -5px 0 #b6a8d4, 0 5px 0 #b6a8d4;
+  background: #86a2a2;
+  box-shadow: 0 -5px 0 #cac2b2, 0 5px 0 #cac2b2;
 }
 .match.v5 .strip:active .handle,
 .match.v5 .strip.hot .handle {
@@ -137,7 +137,7 @@
   height: 40px;
   border-radius: 12px;
   border-width: 1.5px;
-  box-shadow: 0 2px 0 #1b1230;
+  box-shadow: 0 2px 0 #192828;
 }
 .match.v5 .fine svg {
   width: 20px;
@@ -150,8 +150,8 @@
   overflow: hidden;
   touch-action: none;
   cursor: ew-resize;
-  background: linear-gradient(180deg, #2a1e46, #1a1230);
-  border: 1.5px solid #7f63b3;
+  background: linear-gradient(180deg, #283c3c, #192828);
+  border: 1.5px solid #779f9f;
   box-shadow: inset 0 6px 10px rgba(0, 0, 0, 0.45), inset 0 -6px 10px rgba(0, 0, 0, 0.45);
 }
 .match.v5 .aimwheel .aw-ridges {
@@ -170,7 +170,7 @@
   font-weight: 700;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: rgba(201, 189, 230, 0.75);
+  color: rgba(217, 178, 106, 0.75);
   pointer-events: none;
 }
 .match.v5 .aimwheel.on {
@@ -360,22 +360,22 @@
  * compact ball trackers that always fit, icon chips and tactile presses.
  */
 .match.v5 .mt-top {
-  background: linear-gradient(180deg, rgba(14, 9, 26, 0.96) 0%, rgba(14, 9, 26, 0.88) 70%, rgba(14, 9, 26, 0) 100%);
+  background: linear-gradient(180deg, rgba(13, 22, 22, 0.96) 0%, rgba(13, 22, 22, 0.88) 70%, rgba(13, 22, 22, 0) 100%);
   padding-bottom: 8px;
 }
 .match.v5.portrait .ctrl {
-  background: linear-gradient(0deg, rgba(14, 9, 26, 0.98) 0%, rgba(14, 9, 26, 0.94) 75%, rgba(14, 9, 26, 0.0) 100%);
-  border-top: 1px solid rgba(201, 189, 230, 0.08);
+  background: linear-gradient(0deg, rgba(13, 22, 22, 0.98) 0%, rgba(13, 22, 22, 0.94) 75%, rgba(13, 22, 22, 0.0) 100%);
+  border-top: 1px solid rgba(217, 178, 106, 0.08);
   padding-top: 10px;
 }
 .match.v5.landscape .ctrl {
-  background: linear-gradient(270deg, rgba(14, 9, 26, 0.96), rgba(14, 9, 26, 0.86));
-  border-left: 1px solid rgba(201, 189, 230, 0.08);
+  background: linear-gradient(270deg, rgba(13, 22, 22, 0.96), rgba(13, 22, 22, 0.86));
+  border-left: 1px solid rgba(217, 178, 106, 0.08);
 }
 .match.v5.landscape.left .ctrl {
-  background: linear-gradient(90deg, rgba(14, 9, 26, 0.96), rgba(14, 9, 26, 0.86));
+  background: linear-gradient(90deg, rgba(13, 22, 22, 0.96), rgba(13, 22, 22, 0.86));
   border-left: 0;
-  border-right: 1px solid rgba(201, 189, 230, 0.08);
+  border-right: 1px solid rgba(217, 178, 106, 0.08);
 }
 
 /* scoreboard */
@@ -383,8 +383,8 @@
   gap: 7px;
   padding: 4px 8px 4px 4px;
   border-radius: 999px;
-  border: 1.5px solid rgba(201, 189, 230, 0.22);
-  background: linear-gradient(180deg, rgba(58, 42, 92, 0.92), rgba(28, 19, 48, 0.92));
+  border: 1.5px solid rgba(217, 178, 106, 0.22);
+  background: linear-gradient(180deg, rgba(55, 80, 80, 0.92), rgba(26, 41, 41, 0.92));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 .match.v5 .sb-side.r {
@@ -395,7 +395,7 @@
   height: 38px;
   border-radius: 50%;
   flex: none;
-  box-shadow: 0 0 0 2px rgba(201, 189, 230, 0.35);
+  box-shadow: 0 0 0 2px rgba(217, 178, 106, 0.35);
   background-size: cover;
   transition: box-shadow 0.25s ease;
 }
@@ -419,7 +419,7 @@
   font-size: 10px;
   padding: 1px 4px;
   border-radius: 4px;
-  background: rgba(201, 189, 230, 0.16);
+  background: rgba(217, 178, 106, 0.16);
   font-style: normal;
   vertical-align: 2px;
 }
@@ -466,7 +466,7 @@
 }
 .match.v5 .turn-badge.them {
   box-shadow: none;
-  border: 1px solid rgba(201, 189, 230, 0.3);
+  border: 1px solid rgba(217, 178, 106, 0.3);
 }
 @keyframes badge-in {
   0% { transform: scale(0.7); opacity: 0.3; }
@@ -474,15 +474,15 @@
 }
 .match.v5 .mt-top .icon-btn {
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(64, 46, 100, 0.95), rgba(32, 22, 54, 0.95));
-  border: 1.5px solid rgba(201, 189, 230, 0.25);
+  background: linear-gradient(180deg, rgba(59, 86, 86, 0.95), rgba(30, 46, 46, 0.95));
+  border: 1.5px solid rgba(217, 178, 106, 0.25);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
 /* status line */
 .match.v5 .status-chip {
   border-color: rgba(255, 196, 95, 0.55);
-  background: linear-gradient(180deg, rgba(44, 31, 70, 0.95), rgba(26, 18, 44, 0.95));
+  background: linear-gradient(180deg, rgba(41, 60, 60, 0.95), rgba(24, 38, 38, 0.95));
 }
 .match.v5 .status-chip.foul {
   border-color: var(--red);
@@ -492,16 +492,16 @@
 /* buttons: tactile chips */
 .match.v5 .fine,
 .match.v5 .tg {
-  background: linear-gradient(180deg, rgba(70, 52, 110, 0.95), rgba(38, 27, 64, 0.95));
-  border: 1.5px solid rgba(201, 189, 230, 0.28);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 0 rgba(10, 6, 20, 0.9), 0 6px 14px rgba(0, 0, 0, 0.3);
+  background: linear-gradient(180deg, rgba(66, 95, 95, 0.95), rgba(36, 55, 55, 0.95));
+  border: 1.5px solid rgba(217, 178, 106, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 0 rgba(10, 16, 16, 0.9), 0 6px 14px rgba(0, 0, 0, 0.3);
   color: var(--cream);
   transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.15s ease;
 }
 .match.v5 .fine:active,
 .match.v5 .tg:active {
   transform: translateY(2px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 rgba(10, 6, 20, 0.9), 0 3px 8px rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 rgba(10, 16, 16, 0.9), 0 3px 8px rgba(0, 0, 0, 0.3);
 }
 .match.v5 .tg {
   display: inline-flex;
@@ -518,11 +518,11 @@
 .match.v5 .tg.on {
   border-color: var(--amber);
   color: var(--amber);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 0 rgba(10, 6, 20, 0.9), 0 0 14px rgba(255, 196, 95, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 0 rgba(10, 16, 16, 0.9), 0 0 14px rgba(255, 196, 95, 0.35);
 }
 .match.v5 .aimwheel {
-  background: linear-gradient(180deg, #33255a, #1a1230 45%, #120c22);
-  border-color: rgba(201, 189, 230, 0.3);
+  background: linear-gradient(180deg, #324d4d, #192828 45%, #121c1c);
+  border-color: rgba(217, 178, 106, 0.3);
 }
 .match.v5 .aimwheel .aw-ridges {
   background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0) 0 5px, rgba(255, 255, 255, 0.32) 5px 6px, rgba(0, 0, 0, 0.35) 6px 7px);
@@ -530,8 +530,8 @@
 
 /* spin: cue ball with crosshair */
 .match.v5 .side .spin {
-  background: radial-gradient(circle at 50% 40%, #4d3a7a, #22183c);
-  border-color: rgba(201, 189, 230, 0.4);
+  background: radial-gradient(circle at 50% 40%, #4a6a6a, #213333);
+  border-color: rgba(217, 178, 106, 0.4);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
 }
 .match.v5 .side .spin .cb {
@@ -544,12 +544,12 @@
 
 /* power strip: framed tube */
 .match.v5 .strip {
-  border: 2px solid rgba(201, 189, 230, 0.35);
+  border: 2px solid rgba(217, 178, 106, 0.35);
   box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.4);
 }
 .match.v5 .side .plabel {
-  background: linear-gradient(180deg, rgba(64, 46, 100, 0.95), rgba(32, 22, 54, 0.95));
-  border: 1px solid rgba(201, 189, 230, 0.3);
+  background: linear-gradient(180deg, rgba(59, 86, 86, 0.95), rgba(30, 46, 46, 0.95));
+  border: 1px solid rgba(217, 178, 106, 0.3);
   letter-spacing: 0.4px;
 }
 .reduced .match.v5 .sb-side.active .avatar,
@@ -619,7 +619,7 @@
   transform: translate(-50%, -50%);
   padding: 2px 8px;
   border-radius: 6px;
-  background: rgba(14, 9, 26, 0.85);
+  background: rgba(13, 22, 22, 0.85);
   font-size: 12px;
   color: var(--lav);
 }
@@ -657,8 +657,8 @@
   gap: 6px;
   padding: 7px 14px;
   font-size: 13px;
-  background: rgba(14, 9, 26, 0.9);
-  border: 1px solid rgba(201, 189, 230, 0.3);
+  background: rgba(13, 22, 22, 0.9);
+  border: 1px solid rgba(217, 178, 106, 0.3);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
 }
 .match.v5 .ff.show {
@@ -760,8 +760,8 @@
 }
 /* the power/spin column sits on its own panel so the cue passes beneath it cleanly */
 .match.v5 .side {
-  background: linear-gradient(180deg, rgba(14, 9, 26, 0.78), rgba(14, 9, 26, 0.9));
-  border: 1px solid rgba(201, 189, 230, 0.1);
+  background: linear-gradient(180deg, rgba(13, 22, 22, 0.78), rgba(13, 22, 22, 0.9));
+  border: 1px solid rgba(217, 178, 106, 0.1);
   border-radius: 18px;
   margin: 2px 0;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);

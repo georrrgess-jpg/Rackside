@@ -416,7 +416,7 @@ export class MatchController {
     this.root = root;
     const s = this.host.save();
     root.innerHTML = this.hudHtml();
-    root.style.background = `url('${art('match_backdrop')}') center/cover no-repeat, #1b1330`;
+    root.style.background = `url('${art('match_backdrop')}') center/cover no-repeat, #0b1616`;
     const q = (sel: string) => root.querySelector(sel) as HTMLElement;
     this.els = {
       canvas: q('.match-canvas'),
