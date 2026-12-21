@@ -857,3 +857,22 @@
 .reduced #app > [data-sheet='shop'] > .sheet * {
   animation: none !important;
 }
+
+/* category tiles: names and counts wrap instead of truncating (narrow phones, the 5-across landscape row) */
+.sp-ct-t b,
+.sp-ct-t small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.sp-ct-t b {
+  line-height: 1.05;
+}
+@container (min-width: 600px) {
+  .sp-ct {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}

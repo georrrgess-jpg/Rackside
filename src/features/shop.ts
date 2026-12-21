@@ -150,8 +150,8 @@ function card(s: SaveData, it: Item, shelf = false): string {
   const over = st === 'equipped' ? `<span class="sp-rib" aria-hidden="true">${icon('check')}On table</span>` : st === 'locked' ? `<span class="sp-lockov" aria-hidden="true">${icon('lock')}</span>` : '';
   return `<button class="sp-card t-${tier} ${st}${earned ? ' earned' : ''}${it.slot === 'cue' ? ' is-cue' : ''}${ui.flash === it.id ? ' flash' : ''}" style="--ac:${accentOf(it)}" data-act="sp-open:${it.id}" aria-label="${esc(cardLabel(s, it, st))}">
     <span class="sp-art"><i class="sp-spot" aria-hidden="true"></i>${cardArt(it)}<i class="sp-spark" aria-hidden="true"></i><i class="sp-floor" aria-hidden="true"></i>${gem}${badge}${over}</span>
-    <span class="sp-nm">${esc(it.name)}</span>
-    <span class="sp-meta">${meta}</span>
+    <span class="sp-nm" title="${esc(it.name)}">${esc(it.name)}</span>
+    <span class="sp-meta" title="${esc(meta.replace(/<[^>]*>/g, ''))}">${meta}</span>
     <span class="sp-foot">${chip(s, it, st)}</span>
   </button>`;
 }
