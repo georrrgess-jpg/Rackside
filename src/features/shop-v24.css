@@ -678,7 +678,7 @@
   line-height: 1.15;
   text-align: center;
   color: var(--sv-text);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .sp-stats .sp-st-r dd {
   color: color-mix(in srgb, var(--tc, #49e4d2) 70%, #fff);
@@ -694,6 +694,18 @@
 }
 .sp-sheet.earned .sp-stats .sp-gem {
   --tc: #ffd680;
+}
+/* the facts strip replaces the kicker's "type · venue" line, except on short phones where it gives way to the button */
+.sp-sheet:has(.sp-stats) .sp-kd {
+  display: none;
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .sp-sheet .sp-stats {
+    display: none;
+  }
+  .sp-sheet:has(.sp-stats) .sp-kd {
+    display: inline;
+  }
 }
 [data-sheet='shop'] .sp-money {
   color: var(--sv-mute);
@@ -794,6 +806,16 @@
   }
   .screen.shop .sp-foot {
     padding: 7px 7px 0;
+  }
+  .sp-stats {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sp-stats > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .sp-stats > div {
+    padding: 5px 6px 6px;
   }
   .sp-stats dd {
     font-size: 12.5px;

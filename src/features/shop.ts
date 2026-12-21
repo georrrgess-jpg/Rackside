@@ -437,7 +437,7 @@ function sheetHtml(s: SaveData, it: Item, done = false, from = s.coins): string 
     <button class="sp-x" data-act="sp-close" aria-label="Close">${X_ICON}</button>
     ${art}
     <div class="sp-info">
-      <span class="kicker">${pill}${newTag}${done ? `<span class="sp-kd">${esc(SLOT_NAME[it.slot] ?? it.slot)} · ${esc(v.name)}</span>` : ''}</span>
+      <span class="kicker">${pill}${newTag}<span class="sp-kd">${esc(SLOT_NAME[it.slot] ?? it.slot)} · ${esc(v.name)}</span></span>
       <h2 id="sp-h">${esc(it.name)}</h2>
       <p class="sp-desc">${esc(it.desc)}</p>
     </div>
