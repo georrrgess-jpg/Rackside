@@ -147,7 +147,7 @@ function card(s: SaveData, it: Item, shelf = false): string {
   const kind = shelf ? '' : ` · ${esc(SLOT_NAME[it.slot] ?? it.slot)}`;
   const meta = earned ? `${icon('trophy')}${esc(earnLabel(it))} reward` : `<i class="sp-tdot" aria-hidden="true"></i>${TIER_NAME[tier]}${kind}`;
   const gem = earned || tier === 'common' ? '' : `<i class="sp-gem" aria-hidden="true"></i>`;
-  const over = st === 'equipped' ? `<span class="sp-rib" aria-hidden="true">${icon('check')}On table</span>` : st === 'locked' ? `<span class="sp-lockov" aria-hidden="true">${icon('lock')}</span>` : '';
+  const over = st === 'equipped' ? `<span class="sp-rib" aria-hidden="true">${icon('check')}On table</span>` : st === 'locked' ? `<span class="sp-lockb" aria-hidden="true">${icon('lock')}</span>` : '';
   return `<button class="sp-card t-${tier} ${st}${earned ? ' earned' : ''}${it.slot === 'cue' ? ' is-cue' : ''}${ui.flash === it.id ? ' flash' : ''}" style="--ac:${accentOf(it)}" data-act="sp-open:${it.id}" aria-label="${esc(cardLabel(s, it, st))}">
     <span class="sp-art"><i class="sp-spot" aria-hidden="true"></i>${cardArt(it)}<i class="sp-spark" aria-hidden="true"></i><i class="sp-floor" aria-hidden="true"></i>${gem}${badge}${over}</span>
     <span class="sp-nm" title="${esc(it.name)}">${esc(it.name)}</span>
@@ -223,18 +223,33 @@ function catTiles(s: SaveData): string {
 // ---------------------------------------------------------------- collections
 function colCard(s: SaveData, col: Collection): string {
   const p = collectionProgress(col, s.owned);
-  const dots = collectionItems(col)
+  const items = collectionItems(col);
+  // owned pieces first, so the icons that fit show progress; the row keeps as many as its width holds
+  const ordered = [...items.filter((it) => isOwned(s, it)), ...items.filter((it) => !isOwned(s, it))];
+  const dots = ordered
     .map((it) => `<i class="sp-cdot${isOwned(s, it) ? ' own' : ''}" style="--ac:${accentOf(it)}"><svg viewBox="0 0 24 24" aria-hidden="true">${slotIcon(it.slot)}</svg></i>`)
     .join('');
   const pct = p.total ? Math.round((p.owned / p.total) * 100) : 0;
-  const newest = collectionItems(col).some(isNewest);
+  const newest = items.some(isNewest);
   return `<button class="sp-col${p.done ? ' done' : ''}" data-act="sp-col:${col.id}" aria-label="${esc(`${col.name} collection, ${p.owned} of ${p.total} owned${p.done ? ', complete' : ''}`)}">
-    <span class="sp-col-dots">${dots}${newest ? '<span class="sp-new v13" aria-hidden="true">New</span>' : ''}</span>
+    ${newest ? '<span class="sp-new v13" aria-hidden="true">New</span>' : ''}<span class="sp-col-dots" aria-hidden="true">${colMore(items.length)}${dots}</span>
     <b>${esc(col.name)}</b>
     <span class="sp-col-p tnum">${p.done ? `${icon('check')}Complete` : `${p.owned} of ${p.total} owned`}</span>
     <span class="sp-col-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
   </button>`;
 }
+/**
+ * "+N" counters for the collection icon row. The row is a size container; at a width that holds `c` slots and a
+ * set larger than that, CSS shows the first c-1 icons and the counter `m{c}` ("+N" for the rest). Counters come
+ * first in the DOM so `~` can hide the icons after them; flex order puts the counter at the end.
+ */
+export function colMore(total: number): string {
+  let out = '';
+  for (let c = COL_SLOTS_MIN; c <= COL_SLOTS_MAX; c++) if (total > c) out += `<b class="sp-cmore m${c}">+${total - c + 1}</b>`;
+  return out;
+}
+const COL_SLOTS_MIN = 2;
+const COL_SLOTS_MAX = 8;
 function colRail(s: SaveData): string {
   const done = COLLECTIONS.filter((c) => collectionProgress(c, s.owned).done).length;
   return `<section class="sp-sec"><div class="sp-sh"><h2 class="sp-h">Collections</h2></div><p class="sp-sub tnum">${done ? `${done} of ${COLLECTIONS.length} complete` : `${COLLECTIONS.length} sets to complete`}</p><div class="sp-rail sp-colrail">${sortedCollections(s).map((c) => colCard(s, c)).join('')}</div></section>`;
@@ -271,9 +286,22 @@ function featured(s: SaveData): string {
   const day = dayIndex();
   const slides = spotlight(s, day);
   const shown = slides.map((x) => x.it.id);
-  const picks = todaysPicks(s, day, 6, shown);
-  const arrivals = newArrivals(s).filter((it) => !shown.includes(it.id) && !picks.includes(it));
+  // V24: new arrivals lead with what can be bought (then saved for, then locked) and keep their buyable pieces;
+  // Today's picks draws from the rest, so the arrivals row is not left with only padlocks
+  const rank = (it: Item): number => ({ buy: 0, short: 1 } as Record<string, number>)[shopState(s, it)] ?? 2;
+  const fresh = newArrivals(s)
+    .filter((it) => !shown.includes(it.id))
+    .map((it, i) => ({ it, i, r: rank(it) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.it);
+  const keep = fresh.filter((it) => rank(it) < 2).slice(0, 4).map((it) => it.id);
+  const picks = todaysPicks(s, day, 6, [...shown, ...keep]);
   const soon = comingSoon(s);
+  const later = new Set(soon?.items.slice(0, 6).map((it) => it.id));
+  const arrivals = fresh.filter((it) => !picks.includes(it) && !later.has(it.id));
+  // at most two padlocked teasers on Top; See all lists the rest
+  const open = arrivals.filter((it) => rank(it) < 2);
+  const newRow = [...open.slice(0, 6), ...arrivals.filter((it) => rank(it) === 2).slice(0, Math.max(0, Math.min(2, 6 - open.length)))];
   const can = affordable(s).length;
   const cheapest = ITEMS.filter((it) => shopState(s, it) === 'short').sort((a, b) => a.price - b.price)[0];
   const empty = can
@@ -285,7 +313,7 @@ function featured(s: SaveData): string {
     ${catTiles(s)}
     ${section('picks', "Today's picks", picks, s, { sub: 'A fresh selection every day', cap: true, fold: false })}
     ${colRail(s)}
-    ${section('new', 'New arrivals', arrivals.slice(0, 6), s, { see: arrivals.length > 4 ? `sp-see:new` : '', cap: true, fold: false })}
+    ${section('new', 'New arrivals', newRow, s, { see: arrivals.length > newRow.length || arrivals.length > 4 ? `sp-see:new` : '', cap: true, fold: false })}
     ${soon ? section('soon', `Coming with ${esc(soon.name)}`, soon.items.slice(0, 6), s, { sub: `Opens at <span class="tnum">${soon.xp.toLocaleString()}</span> XP`, cap: true, fold: false }) : ''}`;
 }
 
@@ -344,7 +372,7 @@ function category(s: SaveData, cat: Cat): string {
 }
 
 function header(s: SaveData): string {
-  return `<header class="top-bar sp-bar"><button class="sp-earn" data-act="quick" aria-label="Earn coins: play a rack">${icon('play')}<span>Earn</span></button><h1 class="screen-title">Pro Shop</h1><span class="hd-wallet tnum sp-wallet" aria-label="${s.coins} coins"><i class="coin"></i><span class="sp-wallet-n">${s.coins.toLocaleString()}</span></span></header>`;
+  return `<header class="top-bar sp-bar"><button class="sp-earn" data-act="quick" aria-label="Earn coins: play a rack"><i class="coin sm" aria-hidden="true"></i><span>Earn</span></button><h1 class="screen-title">Pro Shop</h1><span class="hd-wallet tnum sp-wallet" aria-label="${s.coins} coins"><i class="coin"></i><span class="sp-wallet-n">${s.coins.toLocaleString()}</span></span><i class="sp-top-sen" aria-hidden="true"></i></header>`;
 }
 
 function shopScreen(app: PluginHost): string {
@@ -646,6 +674,30 @@ function wireCarousel(app: PluginHost): void {
   }, SLIDE_MS);
 }
 
+/**
+ * V24: the category rail gets its felt backdrop (covering the screen's top padding and the safe area) only while it
+ * is stuck. A 1px sentinel just above the rail tells an IntersectionObserver when it has scrolled past the sticky
+ * line: no scroll handler, no layout reads while scrolling.
+ */
+let stickIO: IntersectionObserver | null = null;
+function wireStick(app: PluginHost): void {
+  stickIO?.disconnect();
+  stickIO = null;
+  const sc = shopEl(app);
+  const sen = sc?.querySelector('.sp-top-sen') as HTMLElement | null;
+  const top = sc?.querySelector('.sp-top') as HTMLElement | null;
+  if (!sc || !sen || !top || typeof IntersectionObserver === 'undefined') return;
+  const pad = parseFloat(getComputedStyle(sc).paddingTop) || 0;
+  stickIO = new IntersectionObserver(
+    ([e]) => {
+      if (!e?.rootBounds) return;
+      top.classList.toggle('stuck', !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 1);
+    },
+    { root: sc, rootMargin: `${-Math.max(0, Math.round(pad) - 1)}px 0px 0px 0px`, threshold: 0 },
+  );
+  stickIO.observe(sen);
+}
+
 /** remember which affordable items the player has seen, so the Shop tab only lights up for new ones */
 function markSeen(app: PluginHost): void {
   const ids = affordable(app.data).map((it) => it.id);
@@ -665,6 +717,7 @@ registerScreen('shop', {
   after: (app) => {
     markSeen(app);
     wireCarousel(app);
+    wireStick(app);
     // V22: cached sets on the first screenful are copied in now, so the swap's first frame already shows them
     // (a few drawImage calls); the rest of the cached stills (~100 ms at 4x throttle) and every bake wait
     const sc = shopEl(app);

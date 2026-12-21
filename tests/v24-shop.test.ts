@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { ITEMS, item } from '../src/game/data';
 import { newSave, type SaveData } from '../src/game/save';
 import { showcaseOf } from '../src/ui/locker-model';
-import { __shop, hoursToReset } from '../src/features/shop';
+import { __shop, hoursToReset, colMore } from '../src/features/shop';
 import { equip } from '../src/game/economy';
 import type { PluginHost } from '../src/ui/plugins';
 
@@ -35,7 +35,30 @@ describe('V24 storefront', () => {
     // "Classic · Cue" is redundant on the cue shelf
     expect(h).not.toMatch(/sp-meta">[^<]*<i class="sp-tdot"[^>]*><\/i>Classic · Cue/);
     expect(h).toContain('class="sp-rib"');
-    expect(h).toContain('class="sp-lockov"');
+    expect(h).toContain('class="sp-lockb"');
+  });
+
+  it('collection rows carry a "+N" counter for every width that cannot hold the whole set', () => {
+    expect(colMore(2)).toBe('');
+    // 7 pieces: at 2 slots one icon and "+6", at 6 slots five icons and "+2"; 7 or more slots show all seven
+    const h = colMore(7);
+    expect(h).toContain('<b class="sp-cmore m2">+6</b>');
+    expect(h).toContain('<b class="sp-cmore m6">+2</b>');
+    expect(h).not.toContain('m7');
+    expect(colMore(9)).toContain('<b class="sp-cmore m8">+2</b>');
+  });
+
+  it('new arrivals on Top lead with what can be bought, locked pieces last; NEW sits on the collection card', () => {
+    const s = save(4000, 2400);
+    const h = __shop.shopScreen(host(s));
+    const sec = h.slice(h.indexOf('New arrivals'));
+    const cards = sec.slice(0, sec.indexOf('</section>')).match(/class="sp-card t-\w+ (\w+)/g) ?? [];
+    const states = cards.map((c) => c.split(' ').pop()!);
+    expect(states.length).toBeGreaterThan(0);
+    expect(states.filter((x) => x === 'locked').length).toBeLessThanOrEqual(2);
+    const firstLocked = states.indexOf('locked');
+    if (firstLocked >= 0) expect(states.slice(firstLocked).every((x) => x === 'locked')).toBe(true);
+    expect(h).toMatch(/<button class="sp-col[^"]*"[^>]*>\s*(<span class="sp-new v13"[^>]*>New<\/span>)?<span class="sp-col-dots"/);
   });
 
   it('the product sheet shows rarity, type and where it is sold; the bought sheet drops the facts for the result', () => {

@@ -876,3 +876,218 @@
     gap: 6px;
   }
 }
+
+
+/* ---- V24 fixes: header, sticky rail backdrop, collection rows, locked cards */
+/* Earn keeps a short label beside a coin at every width; the title sits dead centre between equal side columns */
+.screen.shop .sp-bar {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.screen.shop .sp-bar .sp-earn {
+  justify-self: start;
+  gap: 6px;
+  padding: 0 13px 0 7px;
+}
+.screen.shop .sp-bar .sp-earn .coin {
+  flex: none;
+}
+.screen.shop .sp-bar .sp-wallet {
+  justify-self: end;
+}
+@media (max-width: 374px) {
+  .screen.shop .sp-bar .sp-earn {
+    width: auto;
+    min-height: 36px;
+    padding: 0 9px 0 5px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .screen.shop .sp-bar .sp-earn span {
+    display: inline;
+  }
+}
+.sp-top-sen {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+/* the rail, once stuck, sits on a full-width felt band that also fills the top padding and the safe area */
+@media not ((orientation: landscape) and (max-height: 500px)) {
+  .screen.shop .sp-top {
+    background: none;
+    isolation: isolate;
+  }
+  .screen.shop .sp-top::before,
+  .screen.shop .sp-top::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+  .screen.shop .sp-top::before {
+    top: 0;
+    bottom: 0;
+    background: #0f201d;
+    box-shadow: 0 0 0 100vmax #0f201d;
+    clip-path: inset(calc(-1 * (var(--sat) + 14px)) -100vmax 0 -100vmax);
+  }
+  .screen.shop .sp-top::after {
+    top: 100%;
+    height: 14px;
+    border-top: 1px solid var(--sv-line);
+    background: linear-gradient(180deg, rgba(4, 10, 9, 0.55), rgba(4, 10, 9, 0));
+  }
+  .screen.shop .sp-top.stuck::before,
+  .screen.shop .sp-top.stuck::after {
+    opacity: 1;
+  }
+}
+
+/* collections: an overlapping row of the icons that fit, "+N" for the rest; NEW is a tab on the card's corner */
+.screen.shop .sp-col {
+  padding-top: 18px;
+}
+.screen.shop .sp-col > .sp-new {
+  top: -1px;
+  right: -1px;
+  padding: 3px 9px 2px;
+  border-radius: 0 17px 0 10px;
+}
+.screen.shop .sp-col-dots {
+  container: spdots / inline-size;
+  gap: 0;
+  padding: 0 0 4px;
+}
+.screen.shop .sp-cdot,
+.screen.shop .sp-cmore {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.screen.shop .sp-cdot {
+  opacity: 1;
+  border: 1.5px dashed color-mix(in srgb, var(--ac, #49e4d2) 45%, #3a4442);
+  background: color-mix(in srgb, var(--ac, #49e4d2) 14%, #121a1b);
+  color: color-mix(in srgb, var(--ac, #49e4d2) 35%, #8d9693);
+  box-shadow: 0 0 0 2px var(--sv-panel);
+}
+.screen.shop .sp-cdot.own {
+  border-style: solid;
+  background: color-mix(in srgb, var(--ac, #49e4d2) 45%, #121a1b);
+  color: color-mix(in srgb, var(--ac, #49e4d2) 40%, #fff);
+}
+.screen.shop .sp-cdot svg {
+  width: 17px;
+  height: 17px;
+}
+.screen.shop .sp-cdot + .sp-cdot {
+  margin-left: -6px;
+}
+.screen.shop .sp-cmore {
+  display: none;
+  order: 99;
+  place-items: center;
+  margin-left: -6px;
+  border: 1px solid var(--sv-line);
+  background: #1c1a14;
+  box-shadow: 0 0 0 2px var(--sv-panel);
+  color: var(--sv-brass-hi);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.3px;
+}
+@container spdots (max-width: 77.98px) {
+  .screen.shop .sp-cmore.m2 {
+    display: grid;
+  }
+  .screen.shop .sp-cmore.m2 ~ .sp-cdot:nth-of-type(n + 2) {
+    display: none;
+  }
+}
+@container spdots (min-width: 78px) and (max-width: 101.98px) {
+  .screen.shop .sp-cmore.m3 {
+    display: grid;
+  }
+  .screen.shop .sp-cmore.m3 ~ .sp-cdot:nth-of-type(n + 3) {
+    display: none;
+  }
+}
+@container spdots (min-width: 102px) and (max-width: 125.98px) {
+  .screen.shop .sp-cmore.m4 {
+    display: grid;
+  }
+  .screen.shop .sp-cmore.m4 ~ .sp-cdot:nth-of-type(n + 4) {
+    display: none;
+  }
+}
+@container spdots (min-width: 126px) and (max-width: 149.98px) {
+  .screen.shop .sp-cmore.m5 {
+    display: grid;
+  }
+  .screen.shop .sp-cmore.m5 ~ .sp-cdot:nth-of-type(n + 5) {
+    display: none;
+  }
+}
+@container spdots (min-width: 150px) and (max-width: 173.98px) {
+  .screen.shop .sp-cmore.m6 {
+    display: grid;
+  }
+  .screen.shop .sp-cmore.m6 ~ .sp-cdot:nth-of-type(n + 6) {
+    display: none;
+  }
+}
+@container spdots (min-width: 174px) and (max-width: 197.98px) {
+  .screen.shop .sp-cmore.m7 {
+    display: grid;
+  }
+  .screen.shop .sp-cmore.m7 ~ .sp-cdot:nth-of-type(n + 7) {
+    display: none;
+  }
+}
+@container spdots (min-width: 198px) and (max-width: 221.98px) {
+  .screen.shop .sp-cmore.m8 {
+    display: grid;
+  }
+  .screen.shop .sp-cmore.m8 ~ .sp-cdot:nth-of-type(n + 8) {
+    display: none;
+  }
+}
+
+/* locked cards: dimmed art and a small padlock badge on the corner; the foot chip says what opens it */
+.screen.shop .sp-card.locked .sp-art {
+  filter: none;
+  box-shadow: inset 0 0 0 999px rgba(4, 9, 10, 0.34);
+}
+.screen.shop .sp-card.locked .sp-art > :not(.sp-lockb):not(.sp-new) {
+  filter: grayscale(0.65) brightness(0.66);
+}
+.sp-lockb {
+  position: absolute;
+  z-index: 3;
+  top: 7px;
+  left: 7px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(8, 12, 13, 0.82);
+  box-shadow: inset 0 0 0 1px var(--sv-line, rgba(226, 182, 106, 0.2)), 0 2px 6px rgba(0, 0, 0, 0.4);
+  color: var(--sv-brass-hi, #ffe2a3);
+  pointer-events: none;
+}
+.sp-lockb svg {
+  width: 13px;
+  height: 13px;
+}
