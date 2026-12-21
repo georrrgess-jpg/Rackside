@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { clockUrgency, clockColor, clockLevel, tickSecond, TICK_LAST } from '../src/features/hud-polish';
 import { liftStep, guideAlpha, GUIDE_IN_T } from '../src/render/fx-v23';
+import { smearAlphas } from '../src/render/scene';
 import { MatchController, type Host } from '../src/game/controller';
 import { newRack } from '../src/core/match';
 import { newSave, type LiveMatch } from '../src/game/save';
@@ -76,6 +77,20 @@ describe('V24 ball in hand lift and aim fade', () => {
   });
 });
 
+describe('V24 motion smear budget', () => {
+  it('draws four trailing copies normally and two when more than six balls are fast (the break)', () => {
+    expect(smearAlphas(1)).toHaveLength(4);
+    expect(smearAlphas(6)).toHaveLength(4);
+    expect(smearAlphas(7)).toHaveLength(2);
+    expect(smearAlphas(15)).toHaveLength(2);
+    // the nearest copy stays the strongest either way
+    for (const n of [1, 15]) {
+      const a = smearAlphas(n);
+      expect([...a].sort((x, y) => y - x)).toEqual([...a]);
+    }
+  });
+});
+
 describe('V24 start-of-rack lead-in', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const priv = (c: MatchController) => c as any;
@@ -94,6 +109,23 @@ describe('V24 start-of-rack lead-in', () => {
     // the break passes to the rival after a clock foul: still the opening break, but no second lead-in
     priv(ctl).beginTurn();
     expect(priv(ctl).leadPending).toBe(false);
+  });
+
+  it('holds the rival break until the lead-in is over', () => {
+    const core = newRack('lead3', 5, 0, 1);
+    const live: LiveMatch = { mode: 'quick', rivalId: 'mia', venueId: 'neighborhood', cupId: null, pinAtStart: null, core, startedAt: 1 };
+    const ctl = new MatchController(fakeHost(), { mode: 'quick', live });
+    const p = priv(ctl);
+    p.beginTurn();
+    expect(p.phase).toBe('ai');
+    expect(p.leadPending).toBe(true);
+    // the rival has decided and waited its minimum, but "Rack 'em…" has not played yet: no strike
+    p.ai = { gen: null, token: p.aiToken, t: 5, min: 0.2, decision: { strike: { ang: 0.3 }, place: null }, skip: true };
+    p.stepAi(0.016);
+    expect(p.phase).toBe('ai');
+    p.leadPending = false;
+    p.stepAi(0.016);
+    expect(p.phase).toBe('ai-move');
   });
 
   it('is not queued after the break', () => {

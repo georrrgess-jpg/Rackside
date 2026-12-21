@@ -1107,7 +1107,8 @@ export class MatchController {
         }
       }
     }
-    if (a.decision && (a.t >= a.min || a.skip)) {
+    // V24: the rival never strikes while the "Rack 'em… Break!" lead-in is still on the table
+    if (a.decision && (a.t >= a.min || a.skip) && !this.leadOn()) {
       const d = a.decision;
       this.ai = null;
       const target = d.strike.ang;
@@ -1516,6 +1517,11 @@ export class MatchController {
     const s = this.els.slot.getBoundingClientRect();
     const r = this.root.getBoundingClientRect();
     return { left: s.left - r.left, top: s.top - r.top, width: s.width, height: s.height };
+  }
+
+  /** the opening lead-in is waiting to show or still showing */
+  private leadOn(): boolean {
+    return this.leadPending || !!this.root?.querySelector?.('.v24-lead');
   }
 
   /** the "Rack 'em… Break!" lead-in, once the intro card (or a story scene) is gone and the table is drawn */

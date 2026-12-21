@@ -148,8 +148,10 @@
 .sb-side.rk-low .rk-clk-ring { animation: rk23-tick 1s ease-in-out infinite; }
 /* the readout: a seconds pill in the turn badge's row, shown while the clock runs, red under 10 s. The mid column wraps
  * into two lines: badge or pill, then the stakes chip. */
-.match.rk-match .sb-mid { flex-flow: row wrap; justify-content: center; align-content: center; column-gap: 4px; }
-.match.rk-match .sb-mid::after { content: ''; flex-basis: 100%; height: 0; order: 1; }
+/* V24: a one-column grid, not a wrapping row: a wrapping flex row is as wide as all its parts in one line (about 90 px
+ * at 320), which squeezed the names to "A…". As a column it is only as wide as the stakes chip. */
+.match.rk-match .sb-mid { display: grid; grid-auto-flow: row; justify-items: center; align-content: center; row-gap: 3px; }
+.match.rk-match .sb-mid::after { content: none; }
 .match.rk-match .sb-mid .rk-stakes { order: 2; }
 .match.rk-match .sb-mid .cupscore:empty { display: none; }
 .rk-clk-pill { display: none; min-width: 34px; padding: 2px 8px; border-radius: 999px; font: 800 12.5px/13px var(--ui); text-align: center; color: #fff; background: rgba(6, 4, 14, 0.85); box-shadow: inset 0 0 0 1.5px var(--ra); pointer-events: none; white-space: nowrap; }
@@ -235,4 +237,18 @@
   .screen.ranked.has-cta .column > .sticky-cta.rk-cta { order: 1; }
   .screen.ranked.has-cta .sticky-cta.rk-cta { position: relative; left: auto; right: auto; bottom: auto; transform: none; width: 100%; z-index: auto; margin: 0; }
   .screen.ranked.has-cta .sticky-cta.rk-cta::before { display: none; }
+}
+
+/* V24: at 320 the names keep their letters (Delphine, a typed player name): a tighter stakes chip and side, a
+ * slightly smaller name */
+@media (max-width: 400px) {
+  .match.v5.portrait.rk-match .rk-stakes { gap: 3px; padding: 1px 5px; }
+  .match.v5.portrait.rk-match .sb-side { gap: 3px; padding-right: 4px; }
+  .match.v5.portrait.rk-match .sb-side.r { padding-right: 3px; padding-left: 4px; }
+  .match.v5.portrait.rk-match .sb-side .nm,
+  .match.v5.portrait.rk-match .sb-side .nm.long { font-size: 12.5px; letter-spacing: 0; }
+}
+@media (max-width: 340px) {
+  .match.v5.portrait.rk-match .sb-side .nm,
+  .match.v5.portrait.rk-match .sb-side .nm.long { font-size: 11.5px; }
 }

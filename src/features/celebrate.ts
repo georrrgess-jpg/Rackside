@@ -196,6 +196,14 @@ let settle = { id: '', at: 0 };
 export function revealSettlesIn(id: string): number {
   return settle.id === id ? Math.max(0, settle.at - performance.now()) : 0;
 }
+/** cancel the opacity fade-ins running on the Results hero itself (transform slides keep playing) */
+export function holdHero(hero: Element | null): void {
+  if (!hero || typeof (hero as HTMLElement).getAnimations !== 'function') return;
+  for (const a of (hero as HTMLElement).getAnimations()) {
+    const kf = (a.effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
+    if (kf.some((k) => 'opacity' in k)) a.cancel();
+  }
+}
 const sheetOpen = (root: HTMLElement): boolean => !!root.querySelector(':scope > .sheet-wrap:not(.closing)');
 registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
   if (p.screen !== 'results') return;
@@ -217,6 +225,9 @@ registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
     if (!fresh) sc.classList.add('res-calm');
     return;
   }
+  // V24: the hero (venue art and headline) is the first thing on screen when a rack hands over, so the menu
+  // fade (fx enterScreen) keeps its slide but not its opacity on it: no blank frame between table and Results
+  holdHero(sc.querySelector('.hero'));
   if (sc.classList.contains('mood-win')) sc.querySelector('.hero')?.insertAdjacentHTML('beforeend', confetti(22));
   const gain = r.coins > 0 ? sc.querySelector('.gain .coin') : null;
   if (!gain || !walletN) return;

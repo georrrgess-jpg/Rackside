@@ -294,7 +294,6 @@
 }
 .screen.results .res-head .kicker {
   display: inline-block;
-  animation: res-fade 0.3s ease-out both;
 }
 .screen.results .res-head h1 {
   animation: res-slam 0.52s cubic-bezier(0.2, 0.9, 0.3, 1) 0.05s both;
@@ -402,9 +401,22 @@
 .screen.results .res-foot > .res-links {
   animation: res-fade 0.4s ease-out 1s both;
 }
+/* V24: the match recording card is the reveal's last step (it never shows alone on an empty field) */
+.screen.results .column > .rec-card {
+  animation: res-fade 0.4s ease-out 1.1s both;
+}
 @keyframes res-rise {
   0% { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.94); }
   100% { opacity: 1; transform: none; }
+}
+/* V24: a short landscape screen has no room for a floating Next rack (it sat over the feature card at 844x390): the
+ * button takes its place in the flow after the column, like the Ranked Play button (ranked-v23.css) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen.results .res-foot > .btn-primary {
+    position: relative;
+    bottom: auto;
+    margin-top: 4px;
+  }
 }
 /* the next action keeps a slow shine once the reveal is done (ui-v23 sweep, paused off screen) */
 .screen.results .res-foot > .btn.btn-primary::before {
@@ -412,7 +424,7 @@
 }
 
 /* a redraw of the same result (an equip, a pin) shows everything in place */
-.screen.results.res-calm :is(.res-head *, .gain, .gain .coin, .lv-strip, .column > .feature, .column > .btn, .column > .progress-card, .column > .tip, .res-foot > *, .res-ring, .res-wallet),
+.screen.results.res-calm :is(.res-head *, .gain, .gain .coin, .lv-strip, .column > .feature, .column > .btn, .column > .progress-card, .column > .tip, .column > .rec-card, .res-foot > *, .res-ring, .res-wallet),
 .screen.results.res-calm .column > .feature::after,
 .screen.results.res-calm .bar > i::before {
   animation: none;

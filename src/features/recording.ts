@@ -466,9 +466,20 @@ function refreshCard(): void {
     const id = el.dataset.rec;
     const tmp = document.createElement('div');
     tmp.innerHTML = cardHtml({ id } as ResultSummary);
-    const fresh = tmp.firstElementChild;
-    if (fresh) el.replaceWith(fresh);
-    else el.remove();
+    const fresh = tmp.firstElementChild as HTMLElement | null;
+    // V24: the card is the last step of the Results reveal (celebrate.css); a swapped-in card keeps the old one's
+    // clock so the busy -> ready swap never restarts (or blanks) the reveal
+    const css = (e: Element): CSSAnimation[] => (typeof e.getAnimations === 'function' ? (e.getAnimations().filter((a) => 'animationName' in a) as CSSAnimation[]) : []);
+    const was = css(el)[0];
+    if (fresh) {
+      el.replaceWith(fresh);
+      for (const a of css(fresh)) {
+        // still pending (the same frame as the render): both start together; none (a calm redraw): show it as is
+        if (was) {
+          if (was.currentTime !== null) a.currentTime = was.currentTime;
+        } else a.finish();
+      }
+    } else el.remove();
   } catch {
     /* cosmetic */
   }

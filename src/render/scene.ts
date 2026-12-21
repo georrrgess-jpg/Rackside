@@ -14,6 +14,13 @@ import { FxLayer, heatColor, C_GOLD, C_WARM, C_WHITE, C_EMBER, liftStep, drawLif
 const { R, W, H } = PHY;
 /** V24 motion smear: alpha of each trailing copy, nearest first */
 const SMEAR_A = [0.3, 0.2, 0.12, 0.05];
+/** the same streak in two copies, for a busy table (a break: more than SMEAR_BUSY balls fast at once) */
+const SMEAR_A2 = [0.32, 0.13];
+const SMEAR_BUSY = 6;
+/** pure: the smear copies' alphas, nearest first: four, or two when more than SMEAR_BUSY balls are fast at once */
+export function smearAlphas(fast: number): readonly number[] {
+  return fast > SMEAR_BUSY ? SMEAR_A2 : SMEAR_A;
+}
 /** ball-ball contact flash: about two frames */
 const HIT_T = 0.036;
 const HIT_N = 8;
@@ -1158,6 +1165,8 @@ export class Scene {
   /** per-frame ball centres in device px (fixed buffers) */
   private bx = new Float32Array(16);
   private by = new Float32Array(16);
+  /** per-frame smear scratch: screen speed, then its x and y parts */
+  private smearV = new Float32Array(48);
 
   /**
    * Balls in screen space (the light is fixed to the screen): soft cast shadows that lean away from the
@@ -1238,22 +1247,35 @@ export class Scene {
     if (!st.reducedMotion && !this.lite) {
       // V24 motion smear: each fast ball leaves a short trail of fading copies of its own sprite along its last
       // frame and a bit of travel (close enough together to read as one streak), under all balls
+      // a busy table (the break) draws each streak in two copies instead of four: the same length and weight
+      const thr = 4 * dpr;
+      const sv = this.smearV;
+      let fast = 0;
       for (let n = 0; n < 16; n++) {
+        sv[n] = 0;
         if (!this.onTable(n)) continue;
         const b = st.balls[n];
         const svx = ((v.a * b.vx + v.c * b.vy) * dpr) / 60;
         const svy = ((v.b * b.vx + v.d * b.vy) * dpr) / 60;
         const sp = Math.hypot(svx, svy);
-        const thr = 4 * dpr;
         if (sp <= thr) continue;
+        sv[n] = sp;
+        sv[n + 16] = svx;
+        sv[n + 32] = svy;
+        fast++;
+      }
+      const A = smearAlphas(fast);
+      for (let n = 0; fast && n < 16; n++) {
+        const sp = sv[n];
+        if (!sp) continue;
         const k = Math.min(1, (sp - thr) / (8 * dpr));
         const len = Math.min(sp * 1.25, S * 1.3);
-        const ux = svx / sp;
-        const uy = svy / sp;
+        const ux = sv[n + 16] / sp;
+        const uy = sv[n + 32] / sp;
         const spr = pt.sprite(n);
-        for (let j = SMEAR_A.length; j >= 1; j--) {
-          const f = (j / SMEAR_A.length) * len;
-          ctx.globalAlpha = SMEAR_A[j - 1] * k;
+        for (let j = A.length; j >= 1; j--) {
+          const f = (j / A.length) * len;
+          ctx.globalAlpha = A[j - 1] * k;
           ctx.drawImage(spr, bx[n] - ux * f - half, by[n] - uy * f - half);
         }
       }
