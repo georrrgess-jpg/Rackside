@@ -117,3 +117,37 @@ Two whole-game critics, one on the match and one on everything else, played the 
   - V26a had 84 flags: 48 clipped-x, 33 covering bars and 3 text overlaps.
   - V26b has no clipping or overlap left. The only flag left was the landscape Career side panel, which is intentional (it sits beside the content; screenshot checked).
   - With the sweep's side-panel rule fixed, a landscape re-run of that panel and its cup sheets (17 states) returns 0 flags.
+
+## V27 finishing round
+Four timeboxed agents, on the same disjoint file groups, then an integrator. They cleared the leftovers above.
+
+- **Rank-up takeover and placement drumroll.**
+  - On a rank-up, the old crest charges, cracks and splits apart. The new crest then slams in with a flash, rings, a burst and a haptic, a light sweep crosses it, and the rank name stamps in, all in about 1.2 s.
+  - On placement, the rating counts up with a drumroll while a five-pip ladder lights each rank it passes, and the rank lands on the drum hit.
+  - Skip and Reduced Motion show the end state.
+- **After Hours win reward card.** A first win against Velvet pays out on the shared reward stage: rays and sparks behind her, a large reward card with Equip, and coins flying into the wallet.
+- **Spin picker at the break.** When the full card would hide the target, it switches to a compact layout. The rack, ghost ball and cue ball stay visible at 320x568 and 844x390.
+- **Small-phone footer.** The practice keys fit on one line at 320 ('Full', 'Undo').
+- **Wrong-ball foul copy.** The stamp names the ball and its group ("Hit the 11, a stripe").
+- **Results tally.** Your side counts your own pots, so it matches the Pots chip. Ranked at 320x568 gives the Play button its own space.
+- **Lighter tab transitions.**
+  - The wallet glide no longer forces a layout in the tap.
+  - The outgoing screen's animation hold moves a frame later.
+  - Far Shop shelves render lazily.
+  - Career to Club is now mostly under 100 ms at a 4x CPU throttle.
+- **Sound.**
+  - A synthesized title sting (lamp hum, break crack, a warm chord).
+  - Gentle per-venue ambience beds (rain, crowd, hum, wind) about 10 dB under the music. They respect the Sound, Music and "keep my music playing" settings.
+  - Two unused tutorial voice clips are removed (82 KB).
+
+**Verification:**
+- tsc clean; vitest 1242/1242 in 79 files.
+- Release 15,530,658 bytes, smaller than V26b.
+- Deep smoke at 3 sizes with 0 console errors.
+- Full layout sweep: see below.
+
+**Still open:**
+- Shop "bought" flip in place (META-12).
+- Cue Studio panel collapse at 320x568.
+- One Club to Shop render task of about 100 ms at 4x.
+- Ball highlight offset toward the nearest lamp.
