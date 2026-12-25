@@ -253,6 +253,21 @@ export function cueLoupe(it: Item, region: 'grip' | 'inlay' | 'tip', cls = 'cue-
   return `<img class="${cls}" src="${u}" alt="" aria-hidden="true" decoding="async" draggable="false">`;
 }
 
+/**
+ * V28: the close-up's frame for the sheet's first frame: the same boxes as showcaseHtml (so nothing moves when the
+ * art arrives) with no art, no loops and no shimmer. openSheet swaps the real close-up in after that frame.
+ */
+export function showcaseSkeleton(it: Item, accent: string): string {
+  const st = `style="--ac:${accent}"`;
+  if (it.slot === 'cue') {
+    const loupes = LOUPES.map((l) => `<figure class="sp-loupe l-${l.region}"><span></span><figcaption>${l.label}</figcaption></figure>`).join('');
+    return `<div class="sp-show sp-show-cue sp-ph" ${st} aria-hidden="true"><div class="sp-cue-main"><i class="sp-ph-cue"></i></div><div class="sp-loupes">${loupes}</div></div>`;
+  }
+  if (it.slot === 'balls') return `<div class="sp-show sp-show-balls sp-ph" ${st} aria-hidden="true"><div class="sp-hero-ball"></div></div>`;
+  if (it.slot === 'felt') return `<div class="sp-show sp-show-felt sp-ph" ${st} aria-hidden="true"></div>`;
+  return `<div class="sp-show sp-show-other s-${it.slot} sp-ph" ${st} aria-hidden="true"></div>`;
+}
+
 /** the close-up panel of a product sheet, by slot (painted by paintShowcase) */
 export function showcaseHtml(it: Item, accent: string): string {
   const st = `style="--ac:${accent}"`;

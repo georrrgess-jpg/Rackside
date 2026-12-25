@@ -17,6 +17,8 @@ import { onEight } from '../core/rules';
 import { icon } from '../ui/icons';
 import { esc, screenHeader, modeTile, bottomNav } from '../ui/screens';
 import { ruleChips } from './v22-kit';
+import { item } from '../game/data';
+import { cueSvg } from '../ui/cue';
 import './versus.css';
 
 export type SeriesLen = 1 | 3 | 5;
@@ -368,15 +370,19 @@ function versusScreen(app: PluginHost): string {
         '<p>Two players, one device. Untimed. Pass the device when the turn changes.</p><p>Player 1 breaks the first rack; the break alternates every rack. Fouls give ball in hand, the 8 must be called. Local play earns nothing and never touches your saved rack.</p>',
         'Local Versus rules',
       )}
-      <div class="vs-names">
-        <label><span>Player 1</span><input id="vs-n1" type="text" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" value="${esc(n[0])}" aria-label="Player 1 name"></label>
-        <label><span>Player 2</span><input id="vs-n2" type="text" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" value="${esc(n[1])}" aria-label="Player 2 name"></label>
-      </div>
+      ${faceOff(app.data, n)}
       <fieldset class="vs-field"><legend>Series</legend><div class="vs-seg">${radio('vs-series', '1', 'Single rack', ser === 1)}${radio('vs-series', '3', 'Best of 3', ser === 3)}${radio('vs-series', '5', 'Best of 5', ser === 5)}</div></fieldset>
       <fieldset class="vs-field"><legend>Guide · shared by both players</legend><div class="vs-seg">${radio('vs-guide', 'full', 'Full', gd === 'full')}${radio('vs-guide', 'short', 'Short', gd === 'short')}${radio('vs-guide', 'pro', 'Pro', gd === 'pro')}</div><small class="muted">Same guide for both; change it at the table any time.</small></fieldset>
       <button class="btn btn-primary btn-lg" data-act="vs-start">${icon('play')}${resumable(saved) ? 'Start new (replaces saved)' : 'Start'}</button>
     </form>
   </div>${bottomNav('play')}</div>`;
+}
+
+/** V28: two facing player plates (P1 teal, P2 amber) around a brass VS stamp, plus the shared table cue */
+function faceOff(s: SaveData, n: readonly string[]): string {
+  const cue = s.equipped.cue ? item(s.equipped.cue) : undefined;
+  const plate = (i: 0 | 1) => `<label class="vs-plate p${i + 1}"><span class="vs-ring" aria-hidden="true"><b>P${i + 1}</b></span><span class="vs-pk">${i ? 'Player 2' : 'Player 1 · breaks'}</span><input id="vs-n${i + 1}" type="text" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" value="${esc(n[i])}" aria-label="Player ${i + 1} name"></label>`;
+  return `<div class="vs-face" role="group" aria-label="Players">${plate(0)}<span class="vs-stamp" aria-hidden="true"><b>VS</b></span>${plate(1)}</div>${cue ? `<p class="vs-cue">${cueSvg(cue, 'cue-art vs-cue-art')}<span><small>Table cue · shared</small><b>${esc(cue.name)}</b></span></p>` : ''}`;
 }
 
 function readForm(app: PluginHost): { names: [string, string]; series: SeriesLen; guide: GuideMode } {

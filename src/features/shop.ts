@@ -21,7 +21,7 @@ import { COLLECTIONS, collectionOf, collectionItems, collectionProgress, isNewSt
 import { bottomNav, esc, swatch } from '../ui/screens';
 import { icon } from '../ui/icons';
 import { paintBallSwatches, paintLook } from './studio';
-import { showcaseHtml, cardBallsHtml, paintCardBalls, paintShowcase, cueLoupe, cardBaked } from './shop-show';
+import { showcaseHtml, showcaseSkeleton, cardBallsHtml, paintCardBalls, paintShowcase, cueLoupe, cardBaked } from './shop-show';
 import { closeSheetAnimated, deferPastSwap } from '../ui/fx';
 import { sfx } from '../audio/engine';
 import { coinFlight, burst, bump } from './celebrate';
@@ -179,7 +179,7 @@ function slideHtml(s: SaveData, sl: Slide, i: number, n: number): string {
   } else if (st === 'locked') foot = `<span class="sp-sl-d">${icon('lock')}${esc(lockInfo(s, it).short === 'After Hours' ? 'After Hours' : `Opens at ${lockInfo(s, it).short}`)}</span><span class="sp-sl-cta ghost">Preview${icon('right')}</span>`;
   else foot = `${chip(s, it, st)}<span class="sp-sl-cta ghost">View${icon('right')}</span>`;
   const label = `${SLIDE_LABEL[sl.kind]}, ${i + 1} of ${n}: ${cardLabel(s, it, st)}`;
-  return `<button class="sp-slide t-${tier} k-${sl.kind}${i === Math.min(ui.slide, n - 1) ? ' on' : ''}" style="--ac:${accentOf(it)}" data-act="sp-open:${it.id}" aria-label="${esc(label)}">
+  return `<button class="sp-slide t-${tier} k-${sl.kind}${i === Math.min(ui.slide, n - 1) ? ' on' : ''}" style="--ac:${accentOf(it)}" data-act="sp-open:${it.id}" data-st="${st}" aria-label="${esc(label)}">
     <span class="sp-sl-art"><i class="sp-spot" aria-hidden="true"></i><i class="sp-cone" aria-hidden="true"></i>${cardArt(it)}<i class="sp-spark" aria-hidden="true"></i><i class="sp-floor" aria-hidden="true"></i><span class="sp-sl-k">${SLIDE_LABEL[sl.kind]}</span></span>
     <span class="sp-sl-t">
       <span class="sp-sl-m"><i class="sp-tdot" aria-hidden="true"></i>${TIER_NAME[tier]} · ${esc(SLOT_NAME[it.slot] ?? it.slot)}</span>
@@ -400,7 +400,7 @@ function moneyRow(s: SaveData, it: Item): string {
   return `<dl class="sp-money tnum"><div><dt class="sr-only">Price</dt><dd>${coins(m.price, 'gold')}</dd></div><div><dt>After buying</dt><dd>${coins(m.after)}</dd></div></dl>`;
 }
 
-function sheetHtml(s: SaveData, it: Item, done = false, from = s.coins): string {
+function sheetHtml(s: SaveData, it: Item, done = false, from = s.coins, skeleton = false): string {
   const st = shopState(s, it);
   const v = venue(it.venue);
   const stage = STAGE_SLOTS.includes(it.slot);
@@ -410,10 +410,12 @@ function sheetHtml(s: SaveData, it: Item, done = false, from = s.coins): string 
   const view = done && stage ? 'table' : 'show';
   const accent = accentOf(it);
   const stamp = done ? '<span class="sp-stamp" aria-hidden="true">Owned</span>' : '';
+  // V28: the first frame carries the close-up's frame only; openSheet swaps the art in after it is painted
+  const show = skeleton ? showcaseSkeleton(it, accent) : showcaseHtml(it, accent);
   const art = stage
-    ? `<div class="sp-view" data-view="${view}">${stamp}<div class="sp-pane sp-pane-show"${view === 'show' ? '' : ' hidden'}>${showcaseHtml(it, accent)}</div><div class="sp-pane sp-pane-table"${view === 'table' ? '' : ' hidden'}><div class="sp-stage"><canvas class="sp-stage-cv" aria-hidden="true"></canvas></div><p class="sp-cap">${done ? 'Your table now' : st === 'equipped' ? 'On your table' : 'Preview on your table'}</p></div>
+    ? `<div class="sp-view" data-view="${view}">${stamp}<div class="sp-pane sp-pane-show"${view === 'show' ? '' : ' hidden'}>${show}</div><div class="sp-pane sp-pane-table"${view === 'table' ? '' : ' hidden'}><div class="sp-stage"><canvas class="sp-stage-cv" aria-hidden="true"></canvas></div><p class="sp-cap">${done ? 'Your table now' : st === 'equipped' ? 'On your table' : 'Preview on your table'}</p></div>
       <div class="sp-seg" role="group" aria-label="Preview"><button class="${view === 'show' ? 'on' : ''}" aria-pressed="${view === 'show'}" data-act="sp-view:show">Close-up</button><button class="${view === 'table' ? 'on' : ''}" aria-pressed="${view === 'table'}" data-act="sp-view:table">On your table</button></div></div>`
-    : `<div class="sp-view" data-view="show">${stamp}<div class="sp-pane sp-pane-show">${showcaseHtml(it, accent)}</div></div>`;
+    : `<div class="sp-view" data-view="show">${stamp}<div class="sp-pane sp-pane-show">${show}</div></div>`;
   const links: string[] = [];
   const link = (act: string, ic: string, text: string): string => `<button class="sp-lnk" data-act="${act}">${icon(ic)}<span>${text}</span></button>`;
   let status = '';
@@ -579,14 +581,31 @@ function openSheet(app: PluginHost, id: string, done = false, from = app.data.co
   const it = item(id);
   if (!it) return;
   app.root.querySelector('[data-sheet="shop"]')?.remove();
-  app.root.insertAdjacentHTML('beforeend', sheetHtml(app.data, it, done, from));
+  // V28 (MOT-16): the tap inserts the sheet with a static frame for the close-up, so the sheet is on screen in the
+  // next frame; the close-up's art is built and painted in the task after that frame, and fades in (opacity only)
+  const lazy = !done && typeof requestAnimationFrame === 'function';
+  app.root.insertAdjacentHTML('beforeend', sheetHtml(app.data, it, done, from, lazy));
   const wrap = app.root.querySelector('[data-sheet="shop"]') as HTMLElement | null;
   if (!wrap) return;
   wireSheet(app, wrap);
   const view = (wrap.querySelector('.sp-view') as HTMLElement | null)?.dataset.view === 'table' ? 'table' : 'show';
-  paintView(app, wrap, it, view);
+  if (lazy) requestAnimationFrame(() => window.setTimeout(() => fillArt(app, wrap, it), 0));
+  else paintView(app, wrap, it, view);
   if (done) tick(wrap.querySelector('.sp-tick'), from, app.data.coins, app.reducedMotion());
   (wrap.querySelector('.sp-buy:not([aria-disabled]), .btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
+}
+
+/** swap a skeleton close-up for the real one (same boxes), paint it, and let it fade up */
+function fillArt(app: PluginHost, wrap: HTMLElement, it: Item): void {
+  const pane = wrap.querySelector('.sp-pane-show') as HTMLElement | null;
+  if (!wrap.isConnected || !pane?.querySelector(':scope > .sp-ph')) return;
+  pane.innerHTML = showcaseHtml(it, accentOf(it));
+  if (!app.reducedMotion()) pane.querySelector('.sp-show')?.classList.add('sp-fill');
+  paintBallSwatches(pane);
+  // the close-up is painted when it is filled; a later switch back to it must not paint it twice
+  const done = (wrap.dataset.painted ?? '').split(',').filter((v) => v && v !== 'show');
+  wrap.dataset.painted = done.join(',');
+  paintView(app, wrap, it, 'show');
 }
 
 function openCollection(app: PluginHost, id: string): void {
@@ -895,12 +914,116 @@ function commitBuy(app: PluginHost, id: string): boolean {
 /** the bought moment for a committed purchase: chime, wallet ticks down, the sheet comes back stamped Owned */
 function showBought(app: PluginHost, id: string, before: number): void {
   sfx.purchase();
+  // V28 (META-12): the sheet and the Shop behind it change in place (no re-render: the art stays mounted, the
+  // scroll stays put and nothing blinks). A sheet that is not open (or a Shop that is not on screen) re-renders.
+  if (morphBought(app, id, before)) {
+    patchCards(app, id);
+    ui.flash = id;
+    const n = app.root.querySelector('.screen.shop:not(.leaving) .sp-wallet-n') as HTMLElement | null;
+    if (n) {
+      n.textContent = app.data.coins.toLocaleString();
+      n.parentElement?.setAttribute('aria-label', `${app.data.coins} coins`);
+    }
+    tick(n, before, app.data.coins, app.reducedMotion());
+    celebrateBuy(app);
+    return;
+  }
   // the card behind the sheet flips to Equipped now, and lights up when the sheet closes
   ui.flash = id;
   rerender(app);
   tick(app.root.querySelector('.screen.shop:not(.leaving) .sp-wallet-n'), before, app.data.coins, app.reducedMotion());
   openSheet(app, id, true, before);
   celebrateBuy(app);
+}
+
+const htmlEl = (html: string): HTMLElement | null => {
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild as HTMLElement | null;
+};
+
+/**
+ * turn the open product sheet into its bought state where it stands: the close-up (or table) keeps its painted
+ * art and gets the Owned stamp; the text, the status and the actions around it are swapped. Cues stay on the
+ * close-up (a shine runs down the shaft); cloth, trim and ball sets move to the table view, where they read.
+ */
+function morphBought(app: PluginHost, id: string, before: number): boolean {
+  const it = item(id);
+  const wrap = app.root.querySelector(`[data-sheet="shop"][data-item="${id}"]:not(.closing)`) as HTMLElement | null;
+  const sh = wrap?.querySelector('.sp-sheet') as HTMLElement | null;
+  const view = sh?.querySelector(':scope > .sp-view') as HTMLElement | null;
+  if (!it || !wrap || !sh || !view || !shopEl(app) || typeof document === 'undefined') return false;
+  const fw = htmlEl(sheetHtml(app.data, it, true, before));
+  const fsh = fw?.querySelector('.sp-sheet') as HTMLElement | null;
+  const fview = fsh?.querySelector(':scope > .sp-view') as HTMLElement | null;
+  if (!fw || !fsh || !fview) return false;
+  // a skeleton still waiting for its art is filled now, so the stamp lands on the real item
+  if (view.querySelector('.sp-pane-show > .sp-ph')) fillArt(app, wrap, it);
+  view.querySelector('.sp-stamp')?.remove();
+  const stamp = fview.querySelector('.sp-stamp');
+  if (stamp) view.prepend(stamp);
+  const cap = view.querySelector('.sp-cap');
+  if (cap) cap.textContent = 'Your table now';
+  if (it.slot === 'cue' && !app.reducedMotion()) view.querySelector('.sp-pane-show .sp-show')?.insertAdjacentHTML('beforeend', '<i class="sp-shine" aria-hidden="true"><i></i></i>');
+  fview.replaceWith(view);
+  sh.className = fsh.className;
+  sh.replaceChildren(...Array.from(fsh.childNodes));
+  wrap.classList.add('sp-bought', 'sp-morph');
+  if (STAGE_SLOTS.includes(it.slot) && it.slot !== 'cue' && view.dataset.view !== 'table') ACTIONS['sp-view']?.(app, ['table']);
+  tick(sh.querySelector('.sp-tick'), before, app.data.coins, app.reducedMotion());
+  (sh.querySelector('.sp-buy') as HTMLElement | null)?.focus({ preventScroll: true });
+  return true;
+}
+
+/**
+ * the Shop behind the sheet catches up in place: every card and spotlight slide whose state the purchase changed
+ * (the item bought, the one it replaced, the ones no longer affordable) gets its new chip, ribbon and label. The
+ * card art (and its painted canvases) is left alone. The bought card plays a short stamp on its chip.
+ */
+function patchCards(app: PluginHost, boughtId: string): void {
+  const sc = shopEl(app);
+  if (!sc) return;
+  const s = app.data;
+  const STATES = ['buy', 'short', 'owned', 'equipped', 'locked', 'earn'];
+  for (const el of sc.querySelectorAll<HTMLElement>('.sp-card[data-act^="sp-open:"], .sp-slide[data-act^="sp-open:"]')) {
+    const it = item((el.dataset.act ?? '').slice('sp-open:'.length));
+    if (!it) continue;
+    const st = shopState(s, it);
+    if (el.classList.contains('sp-slide')) {
+      const foot = el.querySelector('.sp-sl-f');
+      const was = el.dataset.st;
+      if (!foot || was === st) continue;
+      const kind = (Array.from(el.classList).find((c) => c.startsWith('k-')) ?? 'k-best').slice(2) as Slide['kind'];
+      const fresh = htmlEl(slideHtml(s, { kind, it } as Slide, 0, 1));
+      const ff = fresh?.querySelector('.sp-sl-f');
+      if (ff) foot.innerHTML = ff.innerHTML;
+      el.dataset.st = st;
+      const lbl = el.getAttribute('aria-label') ?? '';
+      const cut = lbl.indexOf(': ');
+      if (cut > 0) el.setAttribute('aria-label', `${lbl.slice(0, cut)}: ${cardLabel(s, it, st)}`);
+      continue;
+    }
+    if (el.classList.contains(st)) continue;
+    const fresh = htmlEl(card(s, it));
+    if (!fresh) continue;
+    for (const c of STATES) el.classList.toggle(c, c === st);
+    el.setAttribute('aria-label', fresh.getAttribute('aria-label') ?? '');
+    const foot = el.querySelector('.sp-foot');
+    const ff = fresh.querySelector('.sp-foot');
+    if (foot && ff) foot.innerHTML = ff.innerHTML;
+    const art = el.querySelector('.sp-art');
+    if (art) {
+      art.querySelectorAll(':scope > .sp-rib, :scope > .sp-lockb, :scope > .sp-new').forEach((n) => n.remove());
+      fresh.querySelectorAll('.sp-art > .sp-rib, .sp-art > .sp-lockb, .sp-art > .sp-new').forEach((n) => art.append(n));
+    }
+    if (it.id === boughtId && !app.reducedMotion()) {
+      if (el.classList.contains('sp-flip')) {
+        el.classList.remove('sp-flip');
+        void el.offsetWidth;
+      }
+      el.classList.add('sp-flip');
+    }
+  }
 }
 /** the spent coins leave the wallet for the item; it pops, is stamped Owned, and a coin burst goes off */
 function celebrateBuy(app: PluginHost): void {

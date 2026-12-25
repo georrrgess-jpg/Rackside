@@ -2482,3 +2482,83 @@
     font-size: 18px;
   }
 }
+
+/* ---------------------------------------------------------------- V28 (M6): small phones (320x568 class) */
+/* the preview collapses to a cue strip and the chrome tightens, so the editor panel keeps 300px or more and the
+   Forge button stays whole above the safe area */
+@media (orientation: portrait) and (max-height: 620px) {
+  .screen.cs {
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .screen.cs > .column.cs-col {
+    gap: 8px;
+  }
+  .screen.cs .cs-col > .top-bar {
+    min-height: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin: 0;
+  }
+  .screen.cs .cs-main {
+    gap: 0;
+  }
+  .screen.cs .cs-stage {
+    height: 96px;
+    border-radius: 16px;
+  }
+  /* the strip: the cue scales down to fit it (scale composes with the rig's own transform), the tools and the
+     loupe shrink to the corners, the state pill joins the name plate's row */
+  .screen.cs .cs-rig {
+    scale: 0.62;
+    translate: 0 -12px;
+  }
+  .screen.cs .cs-tools {
+    top: 6px;
+    gap: 4px;
+  }
+  .screen.cs .cs-tools.l {
+    left: 6px;
+  }
+  .screen.cs .cs-tools.r {
+    right: 6px;
+  }
+  .screen.cs .cs-tool {
+    min-width: 38px;
+    height: 38px;
+    padding: 0 8px;
+    border-radius: 12px;
+  }
+  .screen.cs .cs-state {
+    top: auto;
+    bottom: 7px;
+    left: 8px;
+    transform: none;
+  }
+  .screen.cs .cs-plate {
+    left: auto;
+    right: 56px;
+    bottom: 6px;
+    transform: none;
+    max-width: calc(100% - 180px);
+  }
+  .screen.cs .cs-loupe {
+    width: 44px;
+    height: 44px;
+    right: 6px;
+    bottom: 6px;
+  }
+  .screen.cs .cs-loupe figcaption {
+    display: none;
+  }
+  .screen.cs .cs-side {
+    gap: 6px;
+  }
+  .screen.cs .cs-tab {
+    min-height: 36px;
+  }
+  .screen.cs .cs-foot .btn {
+    min-height: 48px;
+    height: 48px;
+  }
+}

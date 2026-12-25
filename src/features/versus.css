@@ -57,3 +57,33 @@
 .vs-sum li span:first-child { color: var(--lav-2); }
 .vs-sum li span:nth-child(2) { font-weight: 700; color: var(--cream); }
 .vs-sum li small { grid-column: 1 / -1; color: var(--lav); }
+
+/* V28: face-off plates (P1 teal, P2 amber) around a brass VS stamp */
+.vs-face { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); align-items: center; gap: 0; }
+.vs-plate { position: relative; display: grid; justify-items: center; gap: 6px; padding: 14px 10px 12px; border-radius: 16px; min-width: 0; background: radial-gradient(120% 90% at 50% 0%, rgba(var(--pl-rgb), 0.22), transparent 62%), linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(0, 0, 0, 0.28)); box-shadow: inset 0 0 0 1px rgba(var(--pl-rgb), 0.35), 0 6px 16px rgba(0, 0, 0, 0.35); animation: vsIn 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+.vs-plate.p1 { --pl-rgb: 73, 228, 210; --pl: var(--turq); --from: -18px; }
+.vs-plate.p2 { --pl-rgb: 255, 196, 95; --pl: var(--amber); --from: 18px; }
+.vs-ring { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, #2a3a36, #0d1614 70%); box-shadow: 0 0 0 3px var(--pl), 0 0 16px rgba(var(--pl-rgb), 0.45); }
+.vs-ring b { font: italic 800 20px/1 var(--display); color: var(--pl); }
+.vs-pk { font: 700 11px/1.1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--pl); text-align: center; }
+.vs-plate input { width: 100%; box-sizing: border-box; text-align: center; font: 600 16px var(--ui); color: var(--cream); background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(var(--pl-rgb), 0.4); border-radius: 12px; padding: 9px 8px; min-width: 0; min-height: 44px; }
+.vs-plate input:focus-visible { outline: 2px solid var(--pl); outline-offset: 1px; }
+.vs-stamp { position: relative; z-index: 1; justify-self: center; width: 52px; height: 52px; margin: 0 -6px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 40% 30%, #ffe3a1, #d9a441 45%, #8a5f1c 100%); box-shadow: 0 0 0 3px #1a1408, 0 0 0 5px rgba(255, 196, 95, 0.55), 0 8px 18px rgba(0, 0, 0, 0.5); transform: rotate(-8deg); animation: vsStamp 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.28s both; }
+.vs-stamp b { font: italic 900 20px/1 var(--display); color: #1a1408; letter-spacing: -0.02em; }
+@keyframes vsIn { from { opacity: 0; transform: translateX(var(--from)); } to { opacity: 1; transform: none; } }
+@keyframes vsStamp { from { opacity: 0; transform: rotate(-8deg) scale(1.9); } to { opacity: 1; transform: rotate(-8deg) scale(1); } }
+html.reduced .vs-plate, html.reduced .vs-stamp { animation: none; }
+.vs-cue { margin: 0; display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; background: rgba(255, 196, 95, 0.06); border: 1px solid rgba(255, 196, 95, 0.16); }
+.vs-cue .vs-cue-art { width: 110px; height: 20px; display: block; object-fit: contain; }
+.vs-cue span { display: grid; gap: 2px; min-width: 0; }
+.vs-cue small { font-size: 12px; color: var(--lav); }
+.vs-cue b { font: italic 800 16px/1.1 var(--display); text-transform: uppercase; color: var(--cream); }
+@media (max-width: 360px) {
+  .vs-face { grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); }
+  .vs-stamp { width: 44px; height: 44px; }
+  .vs-stamp b { font-size: 17px; }
+  .vs-plate { padding: 12px 8px 10px; }
+  .vs-ring { width: 46px; height: 46px; }
+  .vs-cue { grid-template-columns: 84px 1fr; }
+  .vs-cue .vs-cue-art { width: 84px; }
+}

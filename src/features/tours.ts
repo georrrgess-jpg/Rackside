@@ -92,27 +92,64 @@ const LIST_CHIPS = [
 // ---------------------------------------------------------------- Tours list
 function toursScreen(app: PluginHost): string {
   const s = app.data;
-  const cards = TOURS.map((t) => {
-    const open = tourOpen(s, t);
+  const card = (t: Tour): string => {
     const b = tourBests(s, t.id);
     const tot = tourTotal(s, t.id);
     const got = patches(t).filter((p) => s.owned.includes(p.item.id));
     const pics = t.stops.map((st) => `<span class="tr-pic" style="background:${bg(venue(st.venue).art)}" role="img" aria-label="${esc(venue(st.venue).name)}"></span>`).join('');
-    const state = open
-      ? `<span class="tr-total tnum">${tot} / 9 points</span><span class="muted small">${b.map((x, i) => `Stop ${i + 1}: ${x}`).join(' · ')}${got.length ? ` · ${got.length} of 3 patches` : ''}</span>`
-      : lockPill(lockShort(s, t));
-    return `<button class="card tr-card${open ? '' : ' locked'}" data-act="tr-open:${t.id}" aria-label="${esc(t.name)}${open ? `, ${tot} of 9 points` : ', locked'}">
+    const state = `<span class="tr-total tnum">${tot} / 9 points</span><span class="muted small">${b.map((x, i) => `Stop ${i + 1}: ${x}`).join(' · ')}${got.length ? ` · ${got.length} of 3 patches` : ''}</span>`;
+    return `<button class="card tr-card" data-act="tr-open:${t.id}" aria-label="${esc(t.name)}, ${tot} of 9 points">
       <span class="tr-pics">${pics}</span>
       <span class="tr-card-body"><span class="kicker">District Tour · ${esc(guideLabel(t))}</span><b class="tr-name">${esc(t.name)}</b><span class="small">${esc(t.blurb)}</span>${state}</span>
-      ${open ? icon('right') : ''}
+      ${icon('right')}
     </button>`;
-  }).join('');
-  const openN = TOURS.filter((t) => tourOpen(s, t)).length;
+  };
+  const open = TOURS.filter((t) => tourOpen(s, t));
+  const locked = lockedOrder(s);
+  const openN = open.length;
   return `<div class="screen tours-screen has-nav"><div class="column">
     ${screenHeader({ title: 'District Tours', back: 'nav:home' })}
     <section class="card tr-intro"><div class="tr-intro-top"><span class="kicker">${openN ? `${openN} of ${TOURS.length} Tours open` : `${TOURS.length} Tours to open`}</span></div>${ruleChips(LIST_CHIPS, `<p>Three stops per Tour, each one free rack with no shot clock. Replay any stop whenever you like: only your best counts.</p><p>${POINTS_TEXT}.</p><p>Each Tour opens once both of its new venues are open.</p>`, 'How Tours work')}</section>
-    ${cards}
+    ${open.map(card).join('')}
+    ${locked.length ? lockedTeaser(s, locked) : ''}
   </div>${bottomNav('play')}</div>`;
+}
+
+/** V28: locked Tours, nearest to opening first (XP still needed for the last gate) */
+export function lockedOrder(s: SaveData): Tour[] {
+  const need = (t: Tour): number => Math.max(0, ...t.opensWith.map((id) => venue(id).xp - s.xp));
+  return TOURS.filter((t) => !tourOpen(s, t))
+    .map((t, i) => ({ t, i, n: need(t) }))
+    .sort((x, y) => x.n - y.n || x.i - y.i)
+    .map((x) => x.t);
+}
+
+/** V28: one featured "how to unlock" card with a bar per gate, the rest folded into a compact count */
+function lockedTeaser(s: SaveData, locked: Tour[]): string {
+  const [t, ...rest] = locked;
+  const gates = t.opensWith
+    .map((id) => {
+      const v = venue(id);
+      const have = Math.min(s.xp, v.xp);
+      const done = s.xp >= v.xp;
+      return `<li class="tr-gate${done ? ' done' : ''}"><span class="tr-gate-top"><b>${esc(v.name)}</b><span class="tnum">${done ? `${icon('check')}Open` : `${have.toLocaleString()} / ${v.xp.toLocaleString()} XP`}</span></span><span class="tr-gbar" role="img" aria-label="${esc(v.name)}: ${have.toLocaleString()} of ${v.xp.toLocaleString()} XP"><i style="--p:${(v.xp ? have / v.xp : 1).toFixed(3)}"></i></span></li>`;
+    })
+    .join('');
+  const pics = t.stops.map((st) => `<span class="tr-pic" style="background:${bg(venue(st.venue).art)}" role="img" aria-label="${esc(venue(st.venue).name)}"></span>`).join('');
+  const row = (x: Tour): string => {
+    const v = venue(x.stops[0].venue);
+    const xp = Math.max(...x.opensWith.map((id) => venue(id).xp));
+    return `<li><button class="tr-lrow" data-act="tr-open:${x.id}" aria-label="${esc(x.name)}, locked, opens at ${xp.toLocaleString()} XP"><span class="tr-lthumb" style="background:${bg(v.art)}"></span><span class="tr-lname"><b>${esc(x.name)}</b><small>${esc(guideLabel(x))}</small></span><span class="tr-lchip tnum">${icon('lock')}${xp.toLocaleString()} XP</span></button></li>`;
+  };
+  const nextXp = rest.length ? Math.max(...rest[0].opensWith.map((id) => venue(id).xp)) : 0;
+  return `<section class="card tr-teaser" aria-label="Next Tour to open: ${esc(t.name)}">
+      <span class="tr-pics">${pics}</span>
+      <span class="tr-teaser-body"><span class="kicker">${icon('lock')}Next to open · ${esc(guideLabel(t))}</span><b class="tr-name">${esc(t.name)}</b><span class="small">${esc(t.blurb)}</span></span>
+      <p class="tr-how">Open both venues to start this Tour:</p>
+      <ul class="tr-gates">${gates}</ul>
+      <div class="tr-teaser-cta"><button class="btn btn-primary btn-sm" data-act="nav:career">${icon('play')}Play to unlock</button><button class="btn btn-ghost btn-sm" data-act="tr-open:${t.id}">Preview</button></div>
+    </section>
+    ${rest.length ? `<details class="tr-more"><summary><span class="tr-more-ic" aria-hidden="true">${icon('lock')}</span><span><b class="tnum">${rest.length} more Tour${rest.length === 1 ? '' : 's'}</b><small>Next at <span class="tnum">${nextXp.toLocaleString()}</span> XP</small></span>${icon('right')}</summary><ul class="tr-lrows">${rest.map(row).join('')}</ul></details>` : ''}`;
 }
 
 // ---------------------------------------------------------------- Tour detail
@@ -273,27 +310,37 @@ function tourResult(s: SaveData, r: ResultSummary): string {
   const st = t.stops[k.stop];
   const v = venue(st.venue);
   const tourEarned = r.earned.map((e) => item(e)).filter((it): it is Item => !!it && it.earn?.kind === 'tour');
-  const why = r.outcome === 'conceded' ? 'A conceded rack scores 0.' : !r.eligible ? 'This finish was not eligible, so it scores 0.' : r.outcome === 'win' ? (k.bonus ? 'Win with the bonus: 3 points.' : 'Win: 2 points.') : 'Eligible loss: 1 point.';
+  const why = r.outcome === 'conceded' ? 'Conceded · 0 points' : !r.eligible ? 'Not eligible · 0 points' : r.outcome === 'win' ? (k.bonus ? 'Win + bonus · 3 points' : 'Win · 2 points') : 'Eligible loss · 1 point';
   const improved = k.bestAfter > k.bestBefore;
+  const before = Math.max(0, k.total - (k.bestAfter - k.bestBefore));
+  const pips = Array.from({ length: 3 }, (_, i) => `<i class="${i < k.points ? 'on' : ''}" style="--k:${i}"></i>`).join('');
   return `<section class="card tr-res" aria-label="District Tour result" style="--room:${v.accent ?? '#49e4d2'}">
-    <div class="tr-res-top"><span class="kicker">${esc(t.name)} · stop ${k.stop + 1} · ${esc(v.name)}</span><span class="tr-res-pts">${points(k.points)}<small>this rack</small></span></div>
+    <div class="tr-res-top"><span class="tr-res-id"><span class="kicker">${esc(t.name)} · stop ${k.stop + 1}</span><b class="tr-res-why">${esc(why)}</b></span><span class="tr-res-pts"><span class="tr-pips tr-pips-lg" role="img" aria-label="${k.points} of 3 points this rack">${pips}</span><small>this rack</small></span></div>
+    ${routeStrip(s, t, k.stop)}
+    <div class="tr-res-total tnum"><span>Tour total <b>${k.total}<small> / 9</small></b>${improved ? `<em class="tr-res-best">New stop best</em>` : ''}</span><span class="tr-bar" role="img" aria-label="Tour total ${k.total} of 9 points"><i style="--from:${(before / 9).toFixed(3)};--to:${(k.total / 9).toFixed(3)}"></i></span></div>
     <ul class="tr-res-lines">
-      <li>${esc(why)}</li>
-      <li><b>Bonus ${k.bonus ? 'met' : 'not met'}</b> · ${esc(bonusText(st.bonus))}</li>
-      <li class="tnum">Stop best ${k.bestBefore} → ${k.bestAfter}${improved ? ' (new best)' : k.points <= k.bestBefore && k.bestBefore ? ' (best kept)' : ''} · Tour total <b>${k.total} / 9</b></li>
-      <li class="tr-next-line">${nextLine(s, t, k.stop)}</li>
+      <li class="tr-bonus ${k.bonus ? 'met' : 'miss'}"><span class="tr-bonus-ic" aria-hidden="true">${k.bonus ? icon('check') : ''}</span><span><b>Bonus ${k.bonus ? 'met' : 'missed'}</b> · ${esc(bonusText(st.bonus))}</span></li>
       ${tourEarned.length ? `<li class="tr-earned">${icon('check')}Earned: ${tourEarned.map((it) => esc(it.name)).join(', ')}</li>` : ''}
-      <li class="muted small">Coins and XP above paid as an ordinary rack. Tour rewards are granted once and never pay a second time.</li>
     </ul>
+    <details class="tr-res-info"><summary>${icon('info')}<span>How Tour scoring works</span></summary><p>${esc(POINTS_TEXT)}. Stop best ${k.bestBefore} → ${k.bestAfter}${improved ? ' (new best)' : k.points <= k.bestBefore && k.bestBefore ? ' (best kept)' : ''}. Coins and XP above paid as an ordinary rack. Tour rewards are granted once and never pay a second time.</p></details>
   </section>`;
 }
 
-function nextLine(s: SaveData, t: Tour, from: number): string {
-  const n = nextStop(s, t.id, from);
-  if (n === null) return `<b>All three stops at 3 points.</b> Replay any stop from the Tour.`;
-  const st = t.stops[n];
-  const unscored = tourBests(s, t.id)[n] === 0;
-  return `<b>${unscored ? 'Next' : 'Lowest score'}:</b> stop ${n + 1}, ${esc(venue(st.venue).name)} vs ${esc(rival(st.rival).name)}${unscored ? '' : ` (best ${tourBests(s, t.id)[n]}/3)`}`;
+/** V28: the three-stop route: this stop lit, the next stop named, each stop's best as pips */
+export function routeStrip(s: SaveData, t: Tour, cur: number): string {
+  const bests = tourBests(s, t.id);
+  const n = nextStop(s, t.id, cur);
+  const nodes = t.stops
+    .map((st, i) => {
+      const v = venue(st.venue);
+      const state = i === cur ? 'cur' : i === n ? 'next' : '';
+      const tag = i === cur ? 'This stop' : i === n ? 'Next' : `Stop ${i + 1}`;
+      const mini = Array.from({ length: 3 }, (_, j) => `<i class="${j < bests[i] ? 'on' : ''}"></i>`).join('');
+      return `<li class="tr-node${state ? ` ${state}` : ''}${bests[i] ? ' scored' : ''}" style="--i:${i}" aria-current="${i === cur ? 'step' : 'false'}"><span class="tr-dot" style="background:${bg(v.art)}"><b>${i + 1}</b></span><span class="tr-tag">${tag}</span><span class="tr-nv">${esc(v.name)}</span><span class="tr-mini" role="img" aria-label="Best ${bests[i]} of 3">${mini}</span></li>`;
+    })
+    .join('');
+  const nx = n === null ? '<b>All three stops at 3 points.</b> Replay any stop from the Tour.' : n === cur ? `<b>Replay this stop</b> to raise your best (${bests[n]}/3)` : `<b>${bests[n] ? 'Lowest score' : 'Next'}:</b> ${esc(venue(t.stops[n].venue).name)} vs ${esc(rival(t.stops[n].rival).name)}${bests[n] ? ` (best ${bests[n]}/3)` : ''}`;
+  return `<div class="tr-route-wrap"><ol class="tr-route" aria-label="${esc(t.name)} route">${nodes}</ol><p class="tr-next-line">${nx}</p></div>`;
 }
 
 function nextLabel(s: SaveData, r: ResultSummary): string {

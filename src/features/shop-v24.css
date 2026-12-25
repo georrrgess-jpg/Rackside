@@ -715,8 +715,9 @@
 }
 
 /* the sheet opens as a showroom reveal: the product rises into its light, then the facts and the button */
+/* V28: the close-up's frame is part of the sheet's first frame (its art fades in once built: .sp-fill below) */
 #app > [data-sheet='shop'] > .sheet .sp-view {
-  animation: sv-art 0.5s var(--ease-spring-soft, cubic-bezier(0.25, 1.15, 0.45, 1)) 0.05s both;
+  animation: none;
 }
 #app > [data-sheet='shop'] > .sheet .sp-info,
 #app > [data-sheet='shop'] > .sheet .sp-stats {
@@ -1090,4 +1091,112 @@
 .sp-lockb svg {
   width: 13px;
   height: 13px;
+}
+
+/* ---------------------------------------------------------------- V28: a faster sheet, a skeleton, a bought state in place */
+/* the product sheet springs in over 0.4s with a small settle (it was 0.56s after a 50ms wait, with a deep overshoot),
+   and is already most of the way visible in its first frame */
+#app > .sheet-wrap[data-sheet='shop']:not(.closing):not(.sp-bought):not(.cb-again) > .sheet.sp-sheet {
+  animation: sp-sheet-in 0.4s both;
+}
+@keyframes sp-sheet-in {
+  0% { opacity: 0.55; transform: translate3d(0, 36px, 0) scale(0.97); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
+  62% { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.004); animation-timing-function: ease-out; }
+  100% { opacity: 1; transform: none; }
+}
+#app > [data-sheet='shop'] > .sheet .sp-info,
+#app > [data-sheet='shop'] > .sheet .sp-stats {
+  animation-delay: 0.06s;
+}
+#app > [data-sheet='shop'] > .sheet > .btn,
+#app > [data-sheet='shop'] > .sheet .sp-money,
+#app > [data-sheet='shop'] > .sheet .sp-save,
+#app > [data-sheet='shop'] > .sheet .sp-links {
+  animation-delay: 0.1s;
+}
+/* the skeleton: the close-up's lit frame and its boxes, static (no shimmer), with a faint cue line */
+.sp-show.sp-ph .sp-ph-cue {
+  display: block;
+  width: 82%;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 236, 200, 0.16) 70%, rgba(255, 255, 255, 0.24));
+}
+.sp-show.sp-ph .sp-loupe > span {
+  background: rgba(10, 8, 20, 0.6);
+}
+/* the art arrives: opacity only, over the frame that is already there */
+.sp-show.sp-fill > :is(.sp-cue-main, .sp-rack, .sp-patch, .sp-ico),
+.sp-show.sp-fill .sp-loupe > span > * {
+  animation: sp-fill-in 0.22s ease-out both;
+}
+.sp-show.sp-fill > .sp-hero-ball {
+  animation: sp-fill-in 0.22s ease-out both, sp-bob 6s ease-in-out infinite alternate;
+}
+@keyframes sp-fill-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* the bought state in place: the art stays, it is stamped Owned at once, the facts and the actions cross-fade */
+#app > [data-sheet='shop'].sp-morph .sp-stamp {
+  animation: sp-stamp 0.34s cubic-bezier(0.2, 1.3, 0.4, 1) 0.04s both;
+}
+#app > [data-sheet='shop'].sp-morph .sp-view > .sp-pane:not([hidden]) {
+  animation: sp-item-pop 0.45s var(--ease-pop, cubic-bezier(0.3, 1.4, 0.5, 1)) 0.02s both;
+}
+#app > [data-sheet='shop'].sp-morph > .sheet.sp-sheet.done .sp-done {
+  animation: sp-pop 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) 0.1s both, sp-glow 1.2s ease-out 0.16s both;
+}
+#app > [data-sheet='shop'].sp-morph > .sheet :is(.sp-info, .sp-links),
+#app > [data-sheet='shop'].sp-morph > .sheet > .btn {
+  animation: sp-fill-in 0.24s ease-out 0.06s both;
+}
+/* a cue's close-up: one shine down the shaft */
+.sp-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.sp-shine > i {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 32%;
+  background: linear-gradient(100deg, rgba(255, 240, 210, 0), rgba(255, 240, 210, 0.5) 50%, rgba(255, 240, 210, 0));
+  transform: translate3d(-150%, 0, 0) skewX(-16deg);
+  animation: sp-shine 0.9s cubic-bezier(0.4, 0, 0.2, 1) 0.1s both;
+}
+@keyframes sp-shine {
+  from { transform: translate3d(-150%, 0, 0) skewX(-16deg); }
+  to { transform: translate3d(420%, 0, 0) skewX(-16deg); }
+}
+/* the card behind flips to its new chip with a short stamp */
+.screen.shop .sp-card.sp-flip .sp-foot > * {
+  animation: sp-chip-stamp 0.36s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+@keyframes sp-chip-stamp {
+  0% { opacity: 0; transform: scale(1.7); }
+  60% { opacity: 1; transform: scale(0.94); }
+  100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app > .sheet-wrap[data-sheet='shop'] > .sheet.sp-sheet,
+  .screen.shop .sp-card.sp-flip .sp-foot > * {
+    animation: none !important;
+  }
+  .sp-shine {
+    display: none;
+  }
+}
+.reduced #app > .sheet-wrap[data-sheet='shop'] > .sheet.sp-sheet,
+.reduced .screen.shop .sp-card.sp-flip .sp-foot > * {
+  animation: none !important;
+}
+.reduced .sp-shine {
+  display: none;
 }
