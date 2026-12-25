@@ -612,3 +612,139 @@
     min-height: 48px;
   }
 }
+
+/* ---------------------------------------------------------------- V27 rank-up takeover and placement drumroll (META-07)
+ * ranked-reveal.ts marks both reveal sheets `.tk`. Rank-up (about 1.2 s): the old crest charges and cracks (0.2 s, 0.32 s),
+ * splits into two halves that fly apart (0.46 s), the new crest slams in from the viewer (impact 0.62 s) with a flash,
+ * rings, a canvas burst and a hero shake, a light sweep crosses it (0.8 s) and the rank name stamps in (0.8 s).
+ * Placement: the mystery crest shakes harder through the drumroll while the rating rolls up and the ladder pips light,
+ * then the rank lands on the drum hit (0.98 s). Transform and opacity only; .still and Reduced Motion show the end. */
+.rk-rev-wrap > .rk-tko {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(70% 46% at 50% 30%, color-mix(in srgb, var(--rc) 46%, transparent), transparent 72%),
+    radial-gradient(120% 80% at 50% 30%, transparent 40%, rgba(4, 2, 10, 0.55));
+  opacity: 0.55;
+  animation: rk-tk-glow 1.3s ease-out both;
+}
+.rk-rev-wrap > .rk-tko + .sheet { z-index: 1; }
+.rk-rev-wrap.rk-promo > .rk-tko { animation-name: rk-tk-glow-up; }
+@keyframes rk-tk-glow { 0% { opacity: 0; } 70% { opacity: 0.35; } 76% { opacity: 1; } 100% { opacity: 0.55; } }
+@keyframes rk-tk-glow-up { 0% { opacity: 0; } 40% { opacity: 0.25; } 48% { opacity: 1; } 100% { opacity: 0.55; } }
+
+/* the old crest: charge, crack, split */
+.sheet.rk-rev.tk .rk-emb.q { animation: rk-tk-charge 0.5s linear both; }
+.sheet.rk-rev.tk .rk-emb.q > .rk-shard { grid-area: 1 / 1; display: grid; place-items: center; animation: rk-tk-split-l 0.46s 0.46s cubic-bezier(0.3, 0.5, 0.5, 1) both; }
+.sheet.rk-rev.tk .rk-emb.q > .rk-shard.l { clip-path: polygon(0 0, 52% 0, 46% 30%, 55% 41%, 44% 58%, 52% 70%, 49% 100%, 0 100%); }
+.sheet.rk-rev.tk .rk-emb.q > .rk-shard.r { clip-path: polygon(52% 0, 100% 0, 100% 100%, 49% 100%, 52% 70%, 44% 58%, 55% 41%, 46% 30%); animation-name: rk-tk-split-r; }
+.rk-crack { grid-area: 1 / 1; position: relative; z-index: 2; width: 148px; height: 148px; fill: none; stroke: #fff8e6; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px var(--ra)); }
+.rk-crack .c1 { animation: rk-tk-crack 0.66s 0.18s linear both; }
+.rk-crack .c2 { animation: rk-tk-crack 0.52s 0.32s linear both; }
+.rk-dup .rk-crack { width: 112px; height: 112px; }
+@keyframes rk-tk-charge {
+  0% { opacity: 0; transform: scale(0.86); }
+  18% { opacity: 1; transform: scale(1); }
+  40% { transform: translate(-2px, 0) rotate(-1.5deg) scale(1.02); }
+  52% { transform: translate(2px, 0) rotate(1.5deg) scale(1.03); }
+  64% { transform: translate(-3px, 1px) rotate(-2deg) scale(1.04); }
+  76% { transform: translate(3px, -1px) rotate(2deg) scale(1.05); }
+  100% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes rk-tk-crack { 0% { opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rk-tk-split-l { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(-54px, 34px) rotate(-26deg) scale(0.9); } }
+@keyframes rk-tk-split-r { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(54px, 28px) rotate(24deg) scale(0.9); } }
+
+/* the new crest slams in from the viewer, overshoots and settles */
+.sheet.rk-rev.tk .rk-emb.real { animation: rk-tk-slam 0.44s 0.44s both; }
+@keyframes rk-tk-slam {
+  0% { opacity: 0; transform: scale(2.5); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.4); }
+  42% { opacity: 1; transform: scale(0.86); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  70% { transform: scale(1.06); }
+  100% { opacity: 1; transform: none; }
+}
+.sheet.rk-rev.tk .rk-rv-hero { animation: rk-tk-shake 0.3s 0.62s linear both; }
+@keyframes rk-tk-shake {
+  0%, 100% { transform: none; }
+  15% { transform: translate(0, 5px); }
+  35% { transform: translate(-3px, -2px); }
+  55% { transform: translate(3px, 1px); }
+  75% { transform: translate(-1px, 0); }
+}
+.sheet.rk-rev.tk .rk-stage::after { content: ''; position: absolute; left: 50%; top: 50%; width: 220px; height: 220px; margin: -110px 0 0 -110px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255, 250, 235, 0.95), color-mix(in srgb, var(--rc) 50%, transparent) 30%, transparent 64%); opacity: 0; animation: rk-flash 0.7s 0.58s ease-out both; }
+.sheet.rk-rev.tk .rk-ring { animation-delay: 0.6s; }
+.sheet.rk-rev.tk .rk-ring.b { animation-delay: 0.72s; }
+.sheet.rk-rev.tk .rk-rays { animation: rk-rays 0.9s 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.sheet.rk-rev.tk .rk-spark { animation-delay: 0.66s; }
+.sheet.rk-rev.tk .rk-spark.s2, .sheet.rk-rev.tk .rk-spark.s5 { animation-delay: 0.74s; }
+.sheet.rk-rev.tk .rk-spark.s3, .sheet.rk-rev.tk .rk-spark.s6 { animation-delay: 0.82s; }
+
+/* the light sweep across the new crest */
+.rk-sweep { position: absolute; left: 50%; top: 50%; z-index: 3; width: 170px; height: 170px; margin: -85px 0 0 -85px; overflow: hidden; pointer-events: none; mix-blend-mode: screen; -webkit-mask: radial-gradient(circle, #000 38%, transparent 66%); mask: radial-gradient(circle, #000 38%, transparent 66%); }
+.rk-sweep > i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%; background: linear-gradient(90deg, transparent, rgba(255, 249, 228, 0.85), transparent); opacity: 0; transform: translateX(-140%) skewX(-20deg); animation: rk-tk-sweep 0.5s 0.8s ease-in-out both; }
+@keyframes rk-tk-sweep { 0% { opacity: 0; transform: translateX(-140%) skewX(-20deg); } 20% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(380%) skewX(-20deg); } }
+
+/* the rank name stamps down; the lines under it follow */
+.sheet.rk-rev.tk .rk-rv-name { animation: rk-tk-stamp 0.36s 0.8s both; }
+@keyframes rk-tk-stamp {
+  0% { opacity: 0; transform: scale(2.1) rotate(-5deg); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.4); }
+  50% { opacity: 1; transform: scale(0.94) rotate(0deg); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  100% { opacity: 1; transform: none; }
+}
+.sheet.rk-rev.tk .rk-rv-tag, .sheet.rk-rev.tk .rk-pr-from { animation-delay: 0.94s; }
+.sheet.rk-rev.tk .rk-rv-rating { animation-delay: 1s; }
+.sheet.rk-rev.tk .rk-pips-live { animation: rk-fade 0.2s 0.9s both; }
+.sheet.rk-rev.tk .rk-rv-h { animation-delay: 1.08s; }
+
+/* placement: the drumroll, then the landing on the drum hit */
+.sheet.rk-rev.rk-pl .rk-emb.q { animation: rk-tk-roll 1s linear both; }
+@keyframes rk-tk-roll {
+  0% { opacity: 0; transform: scale(0.84); }
+  8% { opacity: 1; transform: scale(1); }
+  30% { transform: rotate(-1.5deg); }
+  40% { transform: rotate(1.5deg) scale(1.01); }
+  50% { transform: rotate(-2.5deg) scale(1.02); }
+  58% { transform: rotate(2.5deg) scale(1.03); }
+  66% { transform: rotate(-3.5deg) scale(1.04); }
+  73% { transform: rotate(3.5deg) scale(1.05); }
+  80% { transform: rotate(-4.5deg) scale(1.06); }
+  86% { transform: rotate(4.5deg) scale(1.08); }
+  92% { opacity: 1; transform: rotate(-2deg) scale(1.1); }
+  100% { opacity: 0; transform: scale(1.4); }
+}
+.sheet.rk-rev.rk-pl .rk-emb.real { animation-delay: 0.8s; }
+.sheet.rk-rev.rk-pl .rk-rv-hero { animation-delay: 0.98s; }
+.sheet.rk-rev.rk-pl .rk-stage::after { animation-delay: 0.94s; }
+.sheet.rk-rev.rk-pl .rk-ring { animation-delay: 0.96s; }
+.sheet.rk-rev.rk-pl .rk-ring.b { animation-delay: 1.08s; }
+.sheet.rk-rev.rk-pl .rk-rays { animation-delay: 0.96s; }
+.sheet.rk-rev.rk-pl .rk-spark { animation-delay: 1s; }
+.sheet.rk-rev.rk-pl .rk-spark.s2, .sheet.rk-rev.rk-pl .rk-spark.s5 { animation-delay: 1.08s; }
+.sheet.rk-rev.rk-pl .rk-spark.s3, .sheet.rk-rev.rk-pl .rk-spark.s6 { animation-delay: 1.16s; }
+.sheet.rk-rev.rk-pl .rk-sweep > i { animation-delay: 1.16s; }
+.sheet.rk-rev.rk-pl .rk-rv-name { animation-delay: 1.12s; }
+.sheet.rk-rev.rk-pl .rk-rv-tag { animation-delay: 1.28s; }
+.sheet.rk-rev.rk-pl .rk-rv-rating { animation: rk-fade 0.2s 0.02s both; }
+.sheet.rk-rev.rk-pl .rk-rv-rating b { display: inline-block; animation: rk-tk-land 0.4s 0.98s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes rk-tk-land { 0% { transform: none; } 35% { transform: scale(1.22); } 100% { transform: none; } }
+.sheet.rk-rev.rk-pl .rk-rv-h { animation-delay: 1.34s; }
+.sheet.rk-rev.rk-pl .rk-rv-note { animation-delay: 1.5s; }
+
+/* the five-rank ladder under the placement rating */
+.rk-lad { display: inline-flex; justify-content: center; gap: 6px; margin: 4px 0 0; }
+.rk-lad > i { position: relative; width: 22px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); transition: transform 0.24s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.rk-lad > i::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--pc); box-shadow: 0 0 8px var(--pc); opacity: 0; transition: opacity 0.14s ease-out; }
+.rk-lad > i.on::after { opacity: 1; }
+.rk-lad > i.on { transform: scaleY(1.3); }
+.rk-lad > i.me { width: 32px; }
+.rk-lad > i.me.on { transform: scale(1.12, 1.45); }
+
+/* end states: a skipped show, the app setting, the OS setting */
+.rk-rev-wrap.still > .rk-tko, .reduced .rk-rev-wrap > .rk-tko { animation: none; opacity: 0.55; }
+.rk-rev.still .rk-sweep, .reduced .rk-rev .rk-sweep, .rk-rev.still .rk-crack, .reduced .rk-rev .rk-crack { display: none; }
+.rk-rev.still .rk-lad > i, .reduced .rk-rev .rk-lad > i, .rk-rev.still .rk-lad > i::after, .reduced .rk-rev .rk-lad > i::after { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rk-rev-wrap > .rk-tko { animation: none; opacity: 0.55; }
+  .rk-rev .rk-sweep, .rk-rev .rk-crack { display: none; }
+  .rk-lad > i, .rk-lad > i::after { transition: none; }
+}

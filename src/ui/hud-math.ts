@@ -185,3 +185,14 @@ export function praiseTier(score: number, run: number): { text: string; tier: 0 
   if (score >= 1.05 && run < 2) return { text: 'NICE!', tier: 1 };
   return { text: '', tier: 0 };
 }
+
+/**
+ * V27: the wrong-ball foul stamp's reason line. The title already says WRONG BALL, so the line names the ball that was
+ * hit and its group ("Hit the 11, a stripe"), or that the 8 came too early. Short enough for the 320 px stamp.
+ */
+export function wrongBallLine(first: number): string {
+  if (first === 8) return 'Hit the 8 too early';
+  if (first >= 1 && first <= 7) return `Hit the ${first}, a solid`;
+  if (first >= 9 && first <= 15) return `Hit the ${first}, a stripe`;
+  return 'Hit the wrong group';
+}

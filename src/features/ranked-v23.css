@@ -271,6 +271,19 @@
   .screen.ranked.rk26 .rk-opp.rk-vc .avatar.xl { width: 44px; height: 56px; }
   .screen.ranked.rk26 .rk-vc-x { font-size: 22px; }
   .screen.ranked.rk26 .rk-vc-n { font-size: 16px; }
+  /* V27: the whole pairing card ends above the Play tray at rest (its facts strip included), so the button reserves
+   * its own space instead of sitting on the card: a tighter crest, portrait and facts strip, and no empty info row */
+  .screen.ranked.rk26 .rk26-top { gap: 6px; }
+  .screen.ranked.rk26 .rk-vc .rk-opp-info { display: none; }
+  .screen.ranked.rk26 .rk-opp.rk-vc { gap: 5px; padding: 7px 10px 7px; }
+  .screen.ranked.rk26 .rk-vc-crest { width: 44px; height: 44px; }
+  .screen.ranked.rk26 .rk-vc-crest .rk-svg { width: 38px; height: 38px; }
+  .screen.ranked.rk26 .rk-opp.rk-vc .avatar.xl { width: 40px; height: 48px; }
+  .screen.ranked.rk26 .rk-vc-side { gap: 2px; }
+  .screen.ranked.rk26 .rk-opp.rk-vc .rk-facts { gap: 6px; }
+  .screen.ranked.rk26 .rk-opp.rk-vc .rk-facts > div { gap: 1px; padding: 5px 8px; border-radius: 10px; }
+  .screen.ranked.rk26 .rk-opp.rk-vc .rk-facts span { font-size: 10px; }
+  .screen.ranked.rk26 .rk-opp.rk-vc .rk-facts b { font-size: 13.5px; }
   .screen.ranked.rk26.has-cta .sticky-cta.rk-cta::after {
     content: '';
     position: absolute;

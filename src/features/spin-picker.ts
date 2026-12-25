@@ -74,6 +74,16 @@ export function pickerFitD(d: number, overhead: number, cue: { y: number }, aim:
   return fit >= 100 ? fit : 0;
 }
 
+/** V27: does a placement still hide the guide's target (the ghost ball, the rack at the break)? */
+export function hidesTarget(at: { cost: number }): boolean {
+  return at.cost >= GHOST_COST;
+}
+
+/** V27: the compact card's ball (chips beside it, not below): small enough to fit above or below a break line */
+export function compactD(d: number, portrait: boolean): number {
+  return Math.min(d, portrait ? 104 : 100);
+}
+
 /** the picker's ball diameter for a screen: 200 px, scaled down on small screens and short landscape tables */
 export function pickerSize(w: number, h: number, slotH: number): number {
   const portrait = h >= w;
@@ -115,7 +125,7 @@ export function segInRect(x0: number, y0: number, x1: number, y1: number, l: num
  * it also keeps off the cue-to-target line and the ghost ball: the first candidate spot that clears both wins, else the
  * one that hides the least of the line, and `clear` is false (the card then ghosts while dragging, so the line shows).
  */
-export function pickerPlace(root: { w: number; h: number }, slot: R, size: { w: number; h: number }, side: 'right' | 'left', cue: { x: number; y: number } | null, aim: { x: number; y: number } | null = null): { left: number; top: number; clear: boolean } {
+export function pickerPlace(root: { w: number; h: number }, slot: R, size: { w: number; h: number }, side: 'right' | 'left', cue: { x: number; y: number } | null, aim: { x: number; y: number } | null = null): { left: number; top: number; clear: boolean; cost: number } {
   const portrait = root.h >= root.w;
   const pad = 8;
   const near = side === 'right' ? slot.left + slot.width - size.w - pad : slot.left + pad;
@@ -134,26 +144,36 @@ export function pickerPlace(root: { w: number; h: number }, slot: R, size: { w: 
   }
   const fit = ([l, t]: [number, number]): [number, number] => [Math.max(4, Math.min(root.w - size.w - 4, l)), Math.max(4, Math.min(root.h - size.h - 4, t))];
   const onCue = (l: number, t: number): boolean => !!cue && cue.x > l - 26 && cue.x < l + size.w + 26 && cue.y > t - 26 && cue.y < t + size.h + 26;
+  // V27: the target is more than the ghost point: the object ball (the whole rack at the break) lies just beyond it
+  const reach = 0.15 * Math.max(slot.width, slot.height);
+  const spread = reach * 0.4 + 4;
+  const len = cue && aim ? Math.hypot(aim.x - cue.x, aim.y - cue.y) || 1 : 1;
+  const far2 = cue && aim ? { x: aim.x + ((aim.x - cue.x) / len) * reach, y: aim.y + ((aim.y - cue.y) / len) * reach } : null;
   // the line from the cue ball to the target, plus the ghost ball at its end (a 16 px margin round the card)
   const hides = (l: number, t: number): number => {
     if (!cue || !aim) return 0;
     const m = 16;
     // V26 fix: hiding the target (the ghost ball, the rack at the break) costs more than any length of line
-    const ghost = aim.x > l - m - 12 && aim.x < l + size.w + m + 12 && aim.y > t - m - 12 && aim.y < t + size.h + m + 12 ? GHOST_COST : 0;
-    return segInRect(cue.x, cue.y, aim.x, aim.y, l - m, t - m, l + size.w + m, t + size.h + m) + ghost;
+    const ghost = aim.x > l - m - 12 && aim.x < l + size.w + m + 12 && aim.y > t - m - 12 && aim.y < t + size.h + m + 12;
+    // the zone widens away from the ghost (a rack is a triangle), so it starts one spread past it: the ghost's own
+    // margin covers the near end
+    const nx = aim.x + ((aim.x - cue.x) / len) * spread;
+    const ny = aim.y + ((aim.y - cue.y) / len) * spread;
+    const beyond = !!far2 && segInRect(nx, ny, far2.x, far2.y, l - spread, t - spread, l + size.w + spread, t + size.h + spread) > 0;
+    return segInRect(cue.x, cue.y, aim.x, aim.y, l - m, t - m, l + size.w + m, t + size.h + m) + (ghost || beyond ? GHOST_COST : 0);
   };
   let best: { l: number; t: number; cost: number } | null = null;
   for (const s of spots) {
     const [l, t] = fit(s);
     if (onCue(l, t)) continue;
     const cost = hides(l, t);
-    if (cost === 0) return { left: Math.round(l), top: Math.round(t), clear: true };
+    if (cost === 0) return { left: Math.round(l), top: Math.round(t), clear: true, cost: 0 };
     if (!best || cost < best.cost) best = { l, t, cost };
   }
-  if (best) return { left: Math.round(best.l), top: Math.round(best.t), clear: false };
+  if (best) return { left: Math.round(best.l), top: Math.round(best.t), clear: false, cost: best.cost };
   // a tiny table: every spot touches the cue ball; the default spot, ghosted
   const [l, t] = fit(spots[0]);
-  return { left: Math.round(l), top: Math.round(t), clear: false };
+  return { left: Math.round(l), top: Math.round(t), clear: false, cost: Number.POSITIVE_INFINITY };
 }
 
 // ---------------------------------------------------------------- DOM
@@ -227,6 +247,24 @@ export function attachSpinPicker(root: HTMLElement, o: SpinPickerOpts): () => vo
       size = { w: el.offsetWidth, h: el.offsetHeight };
       const at2 = pickerPlace({ w: rr.width, h: rr.height }, slot, size, side, cue, aim);
       if (at2.clear || !at.clear) at = at2;
+    }
+    // V27: the target is still hidden (320x568 portrait, short landscape): the compact card, chips beside a smaller
+    // ball, is short enough to sit between the target and the cue ball, or above the line in landscape
+    if (cue && aim && hidesTarget(at)) {
+      const cd = compactD(d2 || d, portrait);
+      el.classList.add('cmp');
+      el.style.width = '';
+      el.style.setProperty('--d', `${cd}px`);
+      const cs = { w: el.offsetWidth, h: el.offsetHeight };
+      const at3 = pickerPlace({ w: rr.width, h: rr.height }, slot, cs, side, cue, aim);
+      if (at3.cost < at.cost) {
+        at = at3;
+        rad = cd / 2 - cd * 0.12;
+      } else {
+        el.classList.remove('cmp');
+        el.style.width = `${Math.max(d + 20, portrait ? 214 : 196)}px`;
+        el.style.setProperty('--d', `${d2 && d2 < d ? d2 : d}px`);
+      }
     }
     // the guide could not be cleared (or is unknown): the card ghosts while the finger drags, so the line shows through
     el.classList.toggle('ghost', !at.clear || !o.aim);

@@ -20,6 +20,8 @@ import { rewardThumb, paintRankBalls } from './ranked-art';
 import { levelUpSheet, levelUpPending } from './levelup';
 import { dismissSheet } from '../ui/fx';
 import { revealSettlesIn } from './celebrate';
+import { haptic, HAPTIC } from '../ui/haptics';
+import './reward-stage.css';
 import { REVEAL_KEY, TOAST_KEY, revealPending, rankedUnlocked } from './ranked-state';
 
 /** set by ranked.ts: the results card markup (so closing the reveal can refresh it without a circular import) */
@@ -33,14 +35,42 @@ function row(id: string | null, name: string, sub: string): string {
 }
 const coinRow = (coins: number, xp: number, sub: string): string => `<li class="rk-rv-it"><span class="rk-rv-pv"><span class="rk-pv coin s-rail"><span class="rk-pv-coin"><i class="coin" aria-hidden="true"></i></span></span></span><span><b class="tnum">${coins} coins · ${xp} XP</b><small>${esc(sub)}</small></span></li>`;
 
-/** the rank crest, its mystery double, the light show and the sparks */
+/** two jagged crack lines over the old crest (they light up as it gives way) */
+const CRACK = `<svg class="rk-crack" viewBox="0 0 64 64" aria-hidden="true"><path class="c1" d="M33 6 L29 19 L35 26 L28 37 L33 45"/><path class="c2" d="M35 26 L45 31 L50 40 M28 37 L18 41 L14 50 M33 45 L31 58"/></svg>`;
+
+/**
+ * The rank crest, its old (or mystery) double, the light show and the sparks. V27 takeover (META-07): on a
+ * promotion the old crest is drawn as two clipped halves that crack and fly apart while the new one slams in;
+ * on the placement reveal the mystery crest shakes through the drumroll. A light sweep crosses the new crest.
+ */
 function stage(from: string | null, to: string, size: number, pips: number | undefined, fromPips?: number): string {
   const sparks = [1, 2, 3, 4, 5, 6].map((n) => `<i class="rk-spark s${n}"></i>`).join('');
+  const old = from === null ? rankEmblem('?', size, { label: '' }) : rankEmblem(from, size, { label: '', pips: fromPips });
+  const q = from === null ? old : `<span class="rk-shard l">${old}</span><span class="rk-shard r">${old}</span>${CRACK}`;
   return `<div class="rk-stage">
       <span class="rk-rays" aria-hidden="true"></span><span class="rk-ring a" aria-hidden="true"></span><span class="rk-ring b" aria-hidden="true"></span>
-      <span class="rk-emb q" aria-hidden="true">${from === null ? rankEmblem('?', size, { label: '' }) : rankEmblem(from, size, { label: '', pips: fromPips })}</span>
-      <span class="rk-emb real">${rankEmblem(to, size, { shine: true, pips })}</span>${sparks}
+      <span class="rk-emb q" aria-hidden="true">${q}</span>
+      <span class="rk-emb real">${rankEmblem(to, size, { shine: true, pips })}</span><span class="rk-sweep" aria-hidden="true"><i></i></span>${sparks}
     </div>`;
+}
+
+/** the takeover glow behind the sheet, in the new rank's colour (a flash on impact, then a soft pool) */
+const takeover = (r: Rank): string => `<span class="rk-tko" style="${rc(r)}" aria-hidden="true"></span>`;
+
+/** the start of the placement count-up (just under the first rank) */
+export const ROLL_FROM = Math.max(0, RANKS[0].min - 50);
+
+/** the five-rank ladder under the placement rating: each pip lights as the count passes that rank */
+export function ladderPips(rating: number): string {
+  const at = rankInfo(rating).rank.id;
+  return `<span class="rk-lad" aria-hidden="true">${RANKS.map((r) => `<i class="${r.min <= rating ? 'on' : ''}${r.id === at ? ' me' : ''}" style="--pc:${r.color}" data-min="${r.min}"></i>`).join('')}</span>`;
+}
+
+/** when (ms after the count starts) an ease-out-cubic count from `from` to `to` over `ms` passes `v` */
+export function passAt(from: number, to: number, v: number, ms: number): number {
+  if (to <= from) return 0;
+  const f = Math.max(0, Math.min(1, (v - from) / (to - from)));
+  return Math.round((1 - Math.cbrt(1 - f)) * ms);
 }
 
 // ---------------------------------------------------------------- the placement reveal
@@ -77,14 +107,15 @@ export function revealSheet(s: SaveData, still: boolean): string {
   const i = rankInfo(rating);
   const label = `Placement complete: ${i.label}, rating ${rating}`;
   const due = stepsDue(s).length;
-  return `<div class="sheet-wrap rk-rev-wrap" data-sheet="rk-reveal"><div class="card sheet rk-rev${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}" style="${rc(i.rank)}">
+  return `<div class="sheet-wrap rk-rev-wrap${still ? ' still' : ''}" data-sheet="rk-reveal">${takeover(i.rank)}<div class="card sheet rk-rev tk rk-pl${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}" style="${rc(i.rank)}">
     ${still ? '' : `<button class="rk-skip" data-act="rk-skip" aria-label="Skip the animation">Skip</button>`}
     <div class="rk-rv-hero" data-act="rk-skip">
       <span class="kicker rk-rv-k">Placement complete</span>
       ${stage(null, i.rank.id, 148, pipsOf(i))}
       <h2 class="rk-rv-name">${esc(i.rank.name)}${i.divName ? ` <span>${i.divName}</span>` : ''}</h2>
       <p class="rk-rv-tag">${esc(i.rank.tag)}</p>
-      <p class="rk-rv-rating"><b class="tnum">${rating}</b> rating</p>
+      <p class="rk-rv-rating rk-roll"><b class="tnum rk-rv-num" data-from="${ROLL_FROM}">${rating}</b> rating</p>
+      ${ladderPips(rating)}
     </div>
     <div class="rk-rv-body">
       <span class="kicker rk-rv-h">Unlocked for you</span>
@@ -115,7 +146,11 @@ registerAction('rk-reveal', (app) => {
 });
 /** jump to the finished picture: the animation is skipped, nothing else changes */
 registerAction('rk-skip', (app) => {
-  app.root.querySelector('.rk-rev')?.classList.add('still');
+  const card = app.root.querySelector('.rk-rev');
+  card?.classList.add('still');
+  card?.closest('.rk-rev-wrap')?.classList.add('still');
+  // the end state at once: every reached ladder pip lit (the counter stops itself on .still)
+  card?.querySelectorAll<HTMLElement>('.rk-lad i[data-on]').forEach((p) => p.classList.add('on'));
   app.root.querySelector('.rk-skip')?.remove();
 });
 registerAction('rk-reveal-close', (app) => {
@@ -174,7 +209,7 @@ export function promoSheet(r: ResultSummary, still: boolean, owned: readonly str
   const set = owned.length && steps.some((p) => p.items.some((id) => RANK_SETS[a.rank.id].items.includes(id))) ? setLine(owned, a.rank) : '';
   const label = `${title}: ${a.label}, rating ${k.after}`;
   const gain = Math.max(0, k.after - k.before);
-  return `<div class="sheet-wrap rk-rev-wrap rk-promo" data-sheet="rk-promo"><div class="card sheet rk-rev ${rankUp ? 'rk-up' : 'rk-dup'}${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}" style="${rc(a.rank)}">
+  return `<div class="sheet-wrap rk-rev-wrap rk-promo${still ? ' still' : ''}" data-sheet="rk-promo">${takeover(a.rank)}<div class="card sheet rk-rev tk ${rankUp ? 'rk-up' : 'rk-dup'}${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}" style="${rc(a.rank)}">
     ${still ? '' : `<button class="rk-skip" data-act="rk-skip" aria-label="Skip the animation">Skip</button>`}
     <div class="rk-rv-hero" data-act="rk-skip">
       <span class="kicker rk-rv-k">${title}</span>
@@ -218,26 +253,49 @@ export function demoteSheet(s: SaveData, r: ResultSummary, still: boolean): stri
   </div></div>`;
 }
 
-/** the motion on an opened promotion or reveal sheet: a particle burst, the rating counting up, pips and rewards flying in */
+/**
+ * The motion on an opened promotion or reveal sheet (CSS runs the choreography; this adds the canvas burst at the
+ * impact, the counters, the pips and the reward fly-in, timed to the same beats).
+ * Rank-up: old crest cracks (0.2 s), shatters (0.46 s), the new crest slams in (impact 0.62 s), the name stamps (0.8 s).
+ * Placement: the rating rolls up with the ladder pips through the drumroll, then the rank lands (impact 0.98 s).
+ */
 function animateSheet(sheet: Element | null, before: number | null): void {
   const card = sheet?.querySelector<HTMLElement>('.rk-rev');
   if (!card || card.classList.contains('still')) return;
+  const place = card.classList.contains('rk-pl');
+  const impact = place ? 980 : 620;
   const st = card.querySelector<HTMLElement>('.rk-stage');
   const cs = getComputedStyle(card);
   const col = [cs.getPropertyValue('--rc').trim() || '#ffd36b', cs.getPropertyValue('--ra').trim() || '#fff', '#ffd36b', '#fff6e0'];
-  const up = card.classList.contains('rk-up') || !card.classList.contains('rk-dup');
-  if (st) burst(st, col, { delay: 640, n: up ? 56 : 30, power: up ? 1 : 0.7 });
+  const up = !card.classList.contains('rk-dup');
+  if (st) burst(st, col, { delay: impact - 20, n: up ? 56 : 30, power: up ? 1 : 0.7 });
+  window.setTimeout(() => card.isConnected && !card.classList.contains('still') && haptic(HAPTIC.reveal), impact);
   const num = card.querySelector<HTMLElement>('.rk-rv-num');
   const to = num ? Number(num.textContent) : NaN;
-  if (num && before !== null && Number.isFinite(to)) countUp(num, before, to, 1000, 900);
-  fillPips(card, 1000);
+  if (place && num && Number.isFinite(to)) {
+    // the drumroll: the rating rolls up while each ladder pip it passes lights with a tick
+    const from = Number(num.dataset.from) || 0;
+    const ms = 840;
+    const lag = 60;
+    countUp(num, from, to, ms, lag);
+    card.querySelectorAll<HTMLElement>('.rk-lad i.on').forEach((p) => {
+      p.classList.remove('on');
+      p.dataset.on = '1';
+      window.setTimeout(() => {
+        if (!p.isConnected) return;
+        p.classList.add('on');
+        if (!card.classList.contains('still')) haptic(HAPTIC.tick);
+      }, lag + passAt(from, to, Number(p.dataset.min), ms));
+    });
+  } else if (num && before !== null && Number.isFinite(to)) countUp(num, before, to, 600, 900);
+  fillPips(card, place ? 1150 : 900);
   const rows = [...card.querySelectorAll<HTMLElement>('.rk-rv-it, .rk-rv-set')];
   if (st && rows.length) {
     card.classList.add('fx');
-    flyIn(rows, st, 1250, 120);
+    flyIn(rows, st, place ? 1380 : 1150, 110);
   }
   // the Skip control has nothing left to skip once the show is over
-  window.setTimeout(() => card.querySelector('.rk-skip')?.remove(), 1400 + rows.length * 120 + 700);
+  window.setTimeout(() => card.querySelector('.rk-skip')?.remove(), 1400 + rows.length * 110 + 700);
 }
 
 /** a result that moved up a division or rank, or down a whole rank (the two results that open a sheet) */

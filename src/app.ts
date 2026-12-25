@@ -553,7 +553,8 @@ export class App implements Host {
       const restore = this.screen !== 'welcome' && dir !== 'fwd' && dir !== 'rise' && !(this.screen === 'results' && (prev === 'match' || !prev));
       const mem = this.scrollMem[this.screen];
       if (restore && mem && next) next.scrollTop = mem;
-      enterScreen(this.root, reduced, dir);
+      // V27: a screen that opens at its top keeps its far sections lazy through the slide (fx.ts .cv-lazy)
+      enterScreen(this.root, reduced, dir, { lazy: !(restore && mem) });
     }
     this.updateRotateCard();
     // V26 (MOT-02): the chip-row scroll read waits for the first paint of the new screen (no forced layout in the tap)

@@ -13,6 +13,7 @@
  */
 import MANIFEST from '../assets/audio/manifest.json';
 import { playStinger, STINGER_SECONDS, noiseBuffer, type Voice } from './venue-stinger';
+import { bedFor, bedNoise, startBed, titleSting, TITLE_STING_SECONDS, type Bed, type BedKind } from './ambience';
 import { CUES, CUE_GAIN, Varier, prng, clamp01, clampPan, pocketGain, pocketCutoff, gullyDelay, rollGain, rollCentre, roomImpulse, ROLL_ON } from './synth';
 
 const URLS = import.meta.glob('../assets/audio/**/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -112,6 +113,11 @@ export class AudioEngine {
   private lastUi = 0;
   private noise: AudioBuffer | null = null;
   private ambStarted = false;
+  /** V27 (AUD-7): the venue's ambience bed (rain, crowd, hum or wind) over the shared room tone */
+  private bed: Bed | null = null;
+  private wantBed: BedKind | null = null;
+  private bedBufs: { white: AudioBuffer; drops: AudioBuffer } | null = null;
+  private stung = false;
   /** listeners for the Now Playing sheet */
   onChange: (() => void) | null = null;
   failures: string[] = [];
@@ -212,6 +218,8 @@ export class AudioEngine {
       void this.loadEffects();
       this.startAmbience();
       this.setContext(this.context, true);
+      // the first gesture usually lands on the title (Play, or a tap that skips to the end card): its sting
+      if (typeof document !== 'undefined' && document.querySelector?.('.title-screen')) this.titleSting();
     } catch {
       this.ctx = null;
     }
@@ -286,6 +294,7 @@ export class AudioEngine {
   setLevels(l: Partial<Levels>): void {
     this.levels = { ...this.levels, ...l };
     this.applyLevels(false);
+    this.syncBed();
     if (this.ctx && !this.playing && !this.levels.muted && this.levels.music > 0) this.setContext(this.context, true);
   }
 
@@ -387,6 +396,11 @@ export class AudioEngine {
   /** route music for a game context; same track = no restart */
   setContext(c: MusicContext, force = false): void {
     this.context = c;
+    // a venue match brings its bed; Results keeps the room it came from; every other screen has room tone only
+    if (c !== 'results') {
+      this.wantBed = typeof c === 'object' ? bedFor(c.venue) : null;
+      this.syncBed();
+    }
     if (c === 'results') {
       this.duck(true);
       return;
@@ -966,6 +980,55 @@ export class AudioEngine {
   }
 
   // ------------------------------------------------------------ ambience
+  /** start, swap or stop the venue bed to match the context, mute and the Ambience slider */
+  private syncBed(): void {
+    const c = this.ctx;
+    if (!c || !this.ambBus) return;
+    const want = this.levels.muted || this.levels.ambience <= 0 ? null : this.wantBed;
+    if ((this.bed?.kind ?? null) === want) return;
+    this.bed?.stop(1.6);
+    this.bed = null;
+    if (!want) return;
+    this.bedBufs ??= bedNoise(c);
+    this.bed = startBed(c, want, this.ambBus, this.bedBufs);
+  }
+  /** the current bed (tests and QA) */
+  get ambienceBed(): BedKind | null {
+    return this.bed?.kind ?? null;
+  }
+
+  /**
+   * V27 (AUD-7) title sting, once per session: lamp hum, break crack and scatter on the effects bus; the warm chord
+   * only when the game's own music may play (music above zero and not "keep my music playing"). The menu theme,
+   * which starts at the same gesture, is dipped under it and rises as the chord fades.
+   */
+  titleSting(): void {
+    const c = this.ctx;
+    if (!c || this.stung || this.levels.muted || !this.fxBus || !this.master) return;
+    this.stung = true;
+    const L = this.levels;
+    const chordOk = !this.mix && !this.preview && L.music > 0;
+    if (L.sfx <= 0 && !chordOk) return;
+    this.synthNoise ??= noiseBuffer(c);
+    const t0 = c.currentTime + 0.02;
+    let chord: GainNode | null = null;
+    if (chordOk) {
+      chord = c.createGain();
+      chord.gain.value = Math.pow(L.music, 1.6) * 0.8 * 2.2;
+      chord.connect(this.master);
+    }
+    titleSting({ c, out: this.fxBus, t0, noise: this.synthNoise }, chord);
+    if (chord) {
+      const g = chord;
+      setTimeout(() => g.disconnect(), (TITLE_STING_SECONDS + 0.5) * 1000);
+    }
+    if (this.duckBus && this.context !== 'results') {
+      this.duckBus.gain.cancelScheduledValues(t0);
+      this.duckBus.gain.setTargetAtTime(0.3, t0, 0.04);
+      this.duckBus.gain.setTargetAtTime(1, t0 + TITLE_STING_SECONDS * 0.7, 0.5);
+    }
+  }
+
   private startAmbience(): void {
     const c = this.ctx;
     if (!c || this.ambStarted) return;

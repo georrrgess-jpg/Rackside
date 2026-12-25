@@ -56,19 +56,20 @@ export function rackCause(reason: string | null | undefined): string {
 }
 
 /**
- * pure: the tally and stats of a finished rack from its live state. The tally is balls cleared per side (group
- * balls down) and the 8 counts for the side it decided the rack for, so a loss on an early 8 reads 6-7, never 6-6.
+ * pure: the tally and stats of a finished rack from its live state. Your side is your own pots (the same number as
+ * the Pots chip, V27), theirs is their group's balls down, and the 8 counts for the side it decided the rack for, so
+ * a loss on an early 8 reads 4-7 beside a "4 Pots" chip, never 6-6.
  */
 export function rackFacts(l: LiveMatch | null | undefined): RackFacts | null {
   const c = l?.core;
   if (!c?.balls || !c.stats) return null;
   const down = (g: 'solid' | 'stripe' | null): number => (g ? c.balls.filter((b) => !b.on && b.n !== 0 && b.n !== 8 && (g === 'solid' ? b.n < 8 : b.n > 8)).length : 0);
-  const [g0, g1] = c.rules?.groups ?? [null, null];
+  const g1 = c.rules?.groups?.[1] ?? null;
   const res = c.result;
   const decided = !!res && res.reason !== 'conceded' && res.reason !== 'restart' && (res.winner === 0 || res.winner === 1);
   const eightDown = c.balls.some((b) => b.n === 8 && !b.on);
   const eight: -1 | 0 | 1 = decided && eightDown ? (res!.winner as 0 | 1) : -1;
-  const you = (g0 ? down(g0) : c.stats.playerPots | 0) + (eight === 0 ? 1 : 0);
+  const you = (c.stats.playerPots | 0) + (eight === 0 ? 1 : 0);
   const them = (g1 ? down(g1) : 0) + (eight === 1 ? 1 : 0);
   return { you, them, bestRun: c.stats.bestRun | 0, pots: c.stats.playerPots | 0, fouls: c.stats.fouls | 0, eight, why: decided ? rackCause(res!.reason) : '' };
 }
@@ -176,7 +177,7 @@ function faceOff(r: ResultSummary, won: boolean): string {
   const out = r.outcome === 'conceded' ? 'Conceded' : won ? 'Won' : 'Lost';
   // the 8 rides beside the number of the side it counted for, so a loss never reads as a draw
   const ball8 = (side: 0 | 1) => (f?.eight === side ? '<em class="rv-8" aria-hidden="true">8</em>' : '');
-  const said = f ? `Balls cleared ${f.you} to ${f.them}${f.eight >= 0 ? `, the 8 counted for ${f.eight === 0 ? 'you' : esc(rv?.name ?? 'them')}` : ''}` : '';
+  const said = f ? `Balls down ${f.you} to ${f.them}${f.eight >= 0 ? `, the 8 counted for ${f.eight === 0 ? 'you' : esc(rv?.name ?? 'them')}` : ''}` : '';
   const tally = f ? `<b class="rv-tally tnum" aria-label="${said}"><span>${ball8(0)}${f.you}</span><i>–</i><span>${f.them}${ball8(1)}</span></b>` : '<b class="rv-tally rv-vs">VS</b>';
   const why = f?.why ? `<small class="rv-why">${esc(f.why)}</small>` : '';
   const side = (cls: string, portrait: string, name: string) => `<span class="rv-side ${cls}"><span class="rv-av" style="background-image:url('${art(portrait)}')"></span><small>${esc(name)}</small></span>`;

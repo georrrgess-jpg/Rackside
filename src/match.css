@@ -1288,3 +1288,17 @@
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------- V27 text-row keys (practice, lessons, sandbox)
+ * The Guide key reads "Guide: Full" where there is room; on narrow phones it becomes the eye and the mode ("Full"),
+ * and "Undo shot" becomes "Undo", so every label stays on one line at 320 px. The full name stays in aria-label.
+ */
+.match.v5 .tg:has(> .tg-v) > svg { display: none; }
+.match.v5 .tg .tg-k,
+.match.v5 .tg .tg-v { white-space: nowrap; }
+.match.v5 .tg:has(> .tg-v) { gap: 4px; }
+@media (max-width: 360px) {
+  .match.v5.portrait .toggles .tg { white-space: nowrap; }
+  .match.v5.portrait .tg .tg-k { display: none; }
+  .match.v5.portrait .tg:has(> .tg-v) > svg { display: block; }
+}

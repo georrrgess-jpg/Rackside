@@ -24,7 +24,7 @@ import { attachSpinPicker } from '../features/spin-picker';
 import { haptic as buzz, HAPTIC } from '../ui/haptics';
 import { rackEquipped } from '../features/studio';
 import { icon } from '../ui/icons';
-import { powerStep, powerColor, powerMilestone, pullIntent, spinLabel, spinStrength, traySlots, pullLen, pullPowerOf, bihLift, bihPoint, sweepDur, breakMph, rollLevel, panOf, foulLine, praiseTier } from '../ui/hud-math';
+import { powerStep, powerColor, powerMilestone, pullIntent, spinLabel, spinStrength, traySlots, pullLen, pullPowerOf, bihLift, bihPoint, sweepDur, breakMph, rollLevel, panOf, foulLine, praiseTier, wrongBallLine } from '../ui/hud-math';
 import { esc } from '../ui/screens';
 
 const { R, W, H } = PHY;
@@ -559,18 +559,20 @@ export class MatchController {
       : isLesson
       ? `<div class="card lesson-card hud"><div class="lesson-row" style="grid-template-columns:44px 1fr"><div class="badge" style="width:44px;height:44px"><b>${lessonTarget(this.lesson!) >= 0 ? lessonTarget(this.lesson!) : '•'}</b></div><div><div class="kicker">${isNight ? `Encounter ${this.encounter + 1} · <span class="night-shots">${this.shotsLabel()}</span>` : `${this.lesson!.skill}${this.lesson!.precision === 'precise' ? ' · precise' : ''}`}</div><div class="lc-text">${this.lesson!.text}</div></div></div></div>`
       : '';
+    // V27: the text-row Guide key carries its mode in its own span, so narrow phones can show the eye and the mode alone
+    const gKey = `<button class="tg" data-act="guide">${icon('hud-guide')}<span class="tg-k">Guide:</span><span class="tg-v">Full</span></button>`;
     const toggles = this.local?.kind === 'breaklab'
-      ? `<button class="tg" data-act="guide">Guide</button>${(this.local.toggles ?? []).map(([a, l]) => `<button class="tg" data-act="${a}">${esc(l)}</button>`).join('')}`
+      ? `${gKey}${(this.local.toggles ?? []).map(([a, l]) => `<button class="tg" data-act="${a}">${esc(l)}</button>`).join('')}`
       : isPractice
-      ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="rerack">Re-rack</button><button class="tg" data-act="undo">Undo shot</button><button class="tg" data-act="review">Review</button>`
+      ? `${gKey}<button class="tg" data-act="rerack">Re-rack</button><button class="tg" data-act="undo" aria-label="Undo shot">Undo<span class="tg-k">shot</span></button><button class="tg" data-act="review">Review</button>`
       : isSandbox
-        ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="retry">Retry</button>${(this.sandbox!.toggles ?? []).map(([a, l]) => `<button class="tg" data-act="${a}">${esc(l)}</button>`).join('')}`
+        ? `${gKey}<button class="tg" data-act="retry">Retry</button>${(this.sandbox!.toggles ?? []).map(([a, l]) => `<button class="tg" data-act="${a}">${esc(l)}</button>`).join('')}`
         : isTut
         ? `<button class="tg" data-act="tutorial-skip">Skip tutorial</button>`
         : isNight
-        ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="skip-encounter">Skip</button>`
+        ? `${gKey}<button class="tg" data-act="skip-encounter">Skip</button>`
         : isLesson
-        ? `<button class="tg" data-act="guide">Guide</button><button class="tg" data-act="hint">Hint</button><button class="tg" data-act="retry">Retry</button>`
+        ? `${gKey}<button class="tg" data-act="hint">Hint</button><button class="tg" data-act="retry">Retry</button>`
         : `<button class="tg" data-act="safety" aria-pressed="false">${icon('hud-safety')}<span>Safety</span></button><button class="tg" data-act="bank" aria-pressed="false">${icon('hud-bank')}<span>Bank</span></button><button class="tg" data-act="guide">${icon('hud-guide')}<span>Guide</span></button>`;
     return `
       <canvas class="table-canvas" aria-hidden="true"></canvas>
@@ -1204,7 +1206,8 @@ export class MatchController {
     const title = r === 'scratch' ? 'SCRATCH' : r === 'wrong-first' ? 'WRONG BALL' : 'FOUL';
     // the wrong-ball reason says what was hit (the title already says it was the wrong ball)
     const fc = j.firstContact;
-    const wrong = fc === 8 ? 'Hit the 8 too early' : groupOf(fc) === 'solid' ? 'Hit a solid first' : groupOf(fc) === 'stripe' ? 'Hit a stripe first' : 'Hit the wrong group first';
+    // V27: it names the ball and its group ("Hit the 11, a stripe"), so the line adds what the title cannot
+    const wrong = wrongBallLine(fc);
     const why: Record<string, string> = { scratch: 'Cue ball potted', 'wrong-first': wrong, 'no-rail': 'No rail after contact', 'no-contact': 'No ball hit', 'illegal-break': 'Too few balls to a rail' };
     const still = this.host.reducedMotion();
     sfx.foul();
@@ -3121,8 +3124,12 @@ export class MatchController {
       const label = `Guide: ${cap(this.guideMode())}`;
       const gm = this.guideMode();
       if ((gb as HTMLElement).dataset.g !== gm) (gb as HTMLElement).dataset.g = gm;
+      const gv = gb.querySelector('.tg-v');
       const sp = gb.querySelector('span');
-      if (sp) {
+      if (gv) {
+        if (gv.textContent !== cap(gm)) gv.textContent = cap(gm);
+        if (gb.getAttribute('aria-label') !== label) gb.setAttribute('aria-label', label);
+      } else if (sp) {
         if (sp.textContent !== label) sp.textContent = label;
         if (gb.getAttribute('aria-label') !== label) gb.setAttribute('aria-label', label);
       } else if (gb.textContent !== label) gb.textContent = label;

@@ -740,9 +740,13 @@ registerScreen('shop', {
     const sc = shopEl(app);
     if (sc?.querySelector('canvas.sp-ball-cv[data-set]')) {
       const vh = window.innerHeight || 800;
+      // V27: a Shop that opens at its top (fx.ts .cv-lazy) fills its cards after the first frame (deferPastSwap
+      // below, while the incoming layer is still clear): a canvas fill in the tap forced a whole-Shop style and
+      // layout inside it. A restored scroll position still fills what shows before the first frame
+      const top = sc.classList.contains('cv-lazy');
       let n = 0;
       paintCardBalls(sc, (cv) => {
-        if (n >= 8 || !cardBaked(cv.dataset.set ?? '')) return false;
+        if (top || n >= 8 || !cardBaked(cv.dataset.set ?? '')) return false;
         const r = cv.getBoundingClientRect();
         return r.bottom > 0 && r.top < vh && ++n > 0;
       });

@@ -3723,11 +3723,12 @@ body {
 .screen.leaving {
   pointer-events: none;
 }
-/* V22 (item 12): loops hold still where nobody can see them: on the outgoing layer, under an open sheet, and
+/* V22 (item 12): loops hold still where nobody can see them: on the outgoing layer (V27: .leave-hold, a frame
+ * after it starts leaving, so the hold's restyle is not in the tap), under an open sheet, and
  * (anim-pause.ts) while scrolled out of view. A pause freezes the frame in place, so nothing visibly changes. */
-.screen.leaving *,
-.screen.leaving *::before,
-.screen.leaving *::after,
+.screen.leave-hold *,
+.screen.leave-hold *::before,
+.screen.leave-hold *::after,
 /* V26 (MOT-05): under an open sheet only the screen's looping elements are held (.anim-hold, set by
  * sheet-x.ts via anim-pause holdLoops), not every element of the screen */
 .anim-hold,
@@ -4818,4 +4819,12 @@ body {
     inset 0 -2px 4px rgba(10, 90, 80, 0.35),
     0 2px 0 rgba(8, 60, 54, 0.6),
     0 0 16px -2px rgba(73, 228, 210, 0.55);
+}
+
+/* V27: an entering screen's far-below-the-fold Shop shelves skip style, layout and paint through the slide
+ * (fx.ts enterScreen .cv-lazy), then build in full once it has settled */
+.screen.cv-lazy .sp-body > .sp-sec:nth-child(n + 4),
+.screen.cv-lazy .sp-slides > .sp-slide:not(.on) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 360px;
 }

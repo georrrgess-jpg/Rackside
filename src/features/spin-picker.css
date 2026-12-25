@@ -139,6 +139,30 @@
   border-color: #fff3d0;
 }
 .v26-spin.land .sp-chips { max-width: calc(var(--d, 180px) + 16px); }
+/* V27 compact card (the break on short screens): the ball on the left, the readout and chips stacked beside it, so the
+   card is short enough to leave the rack, the ghost ball and the cue ball in view */
+.v26-spin.cmp {
+  grid-template-columns: var(--d, 104px) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+  padding: 8px 10px 8px 8px;
+}
+.v26-spin.cmp .sp-ball { grid-row: 1 / span 2; }
+.v26-spin.cmp .sp-read { align-self: end; justify-self: center; min-height: 18px; font-size: 14px; }
+.v26-spin.cmp .sp-chips,
+.v26-spin.cmp.land .sp-chips {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  align-self: start;
+  gap: 3px 4px;
+  max-width: none;
+}
+.v26-spin.cmp.land .sp-chips { grid-template-columns: repeat(3, auto); }
+.v26-spin.cmp:not(.land) .sp-chip:first-child { grid-column: 1 / -1; }
+.v26-spin.cmp .sp-chip { min-height: 28px; padding: 0 8px; white-space: nowrap; }
+.v26-spin.cmp .sp-tip { width: 22px; height: 22px; margin: -11px 0 0 -11px; }
 .v26-spin.still,
 .v26-spin.still.out { animation: none; }
 .reduced .v26-spin,

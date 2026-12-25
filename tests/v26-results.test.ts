@@ -58,20 +58,22 @@ describe('Results timeline', () => {
   it('reads the ball tally from the rack (group balls down per side)', () => {
     const balls = [1, 2, 3, 9, 10, 11, 12, 8, 0].map((n) => ({ n, on: ![1, 2, 3, 9].includes(n) }));
     const f = rackFacts({ core: { balls, rules: { groups: ['solid', 'stripe'] }, stats: { bestRun: 3, playerPots: 4, fouls: 1 } } } as never);
-    expect(f).toEqual({ you: 3, them: 1, bestRun: 3, pots: 4, fouls: 1, eight: -1, why: '' });
+    expect(f).toEqual({ you: 4, them: 1, bestRun: 3, pots: 4, fouls: 1, eight: -1, why: '' });
   });
   it('counts the 8 for the side it decided the rack for, so a loss never reads as a draw', () => {
-    // six solids and six stripes down, then the player sinks the 8 early: 6-7, lost on "8 early"
+    // six solids (four of them the player's own pots) and six stripes down, then the player sinks the 8 early:
+    // 4-7 (your side matches the 4 Pots chip), lost on "8 early"
     const down = [1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 8];
     const balls = Array.from({ length: 16 }, (_, n) => ({ n, on: !down.includes(n) }));
     const stats = { bestRun: 2, playerPots: 4, fouls: 0 };
     const lost = rackFacts({ core: { balls, rules: { groups: ['solid', 'stripe'] }, stats, result: { winner: 1, reason: 'early-8' } } } as never)!;
-    expect([lost.you, lost.them, lost.eight, lost.why]).toEqual([6, 7, 1, '8 early']);
+    expect([lost.you, lost.them, lost.eight, lost.why]).toEqual([4, 7, 1, '8 early']);
+    expect(lost.you).toBe(lost.pots);
     const won = rackFacts({ core: { balls, rules: { groups: ['solid', 'stripe'] }, stats, result: { winner: 0, reason: '8-win' } } } as never)!;
-    expect([won.you, won.them, won.eight, won.why]).toEqual([7, 6, 0, '']);
+    expect([won.you, won.them, won.eight, won.why]).toEqual([5, 6, 0, '']);
     // a concession leaves the 8 uncounted and gives no cause line
     const gaveUp = rackFacts({ core: { balls, rules: { groups: ['solid', 'stripe'] }, stats, result: { winner: 1, reason: 'conceded' } } } as never)!;
-    expect([gaveUp.you, gaveUp.them, gaveUp.eight, gaveUp.why]).toEqual([6, 6, -1, '']);
+    expect([gaveUp.you, gaveUp.them, gaveUp.eight, gaveUp.why]).toEqual([4, 6, -1, '']);
     expect(rackCause('8-on-foul')).toBe('Foul on the 8');
     expect(rackCause('wrong-pocket')).toBe('Wrong pocket');
   });
@@ -108,9 +110,9 @@ describe('Results timeline', () => {
     const r = { id: 'fo-1', kind: 'rack', mode: 'quick', outcome: 'loss', title: 'Rack lost', detail: 'Mia takes it.', coins: 20, xp: 30, xpBefore: 0, xpAfter: 30, earned: [], cupBonus: 0, cup: null, tip: 'Play position.', rivalId: 'mia', tracks: [], records: [] } as unknown as ResultSummary;
     emit('rack-settled', { summary: r, live: { core: { balls, rules: { groups: ['solid', 'stripe'] }, stats: { bestRun: 2, playerPots: 4, fouls: 0 }, result: { winner: 1, reason: 'early-8' } } } });
     const html = resultsScreenV26(newSave(), r);
-    expect(html).toContain('<span>6</span><i>–</i><span>7<em class="rv-8" aria-hidden="true">8</em></span>');
+    expect(html).toContain('<span>4</span><i>–</i><span>7<em class="rv-8" aria-hidden="true">8</em></span>');
     expect(html).toContain('<small class="rv-why">8 early</small>');
-    expect(html).toContain('aria-label="Balls cleared 6 to 7, the 8 counted for Mia"');
+    expect(html).toContain('aria-label="Balls down 4 to 7, the 8 counted for Mia"');
   });
   it('coins report their landing order, not their index (the pitch ladder rises as they arrive)', () => {
     const src = readFileSync('src/features/celebrate.ts', 'utf8');

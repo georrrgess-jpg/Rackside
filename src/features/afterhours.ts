@@ -18,6 +18,7 @@ import { shotForReview, captureShot, clipProblem, restoreLesson, compareEnds, ty
 import type { SaveData, ResultSummary, LiveMatch } from '../game/save';
 import type { SandboxResult } from '../game/controller';
 import { levelUpSheet } from './levelup';
+import { rewardCardHtml, walletChipHtml, stageBurst, coinsIntoWallet } from './reward-stage';
 import { hubArt, layoutTable, shotTable, ghostTable, cardGlyph, medalDisc, medalLadder } from './afterhours-art';
 import type { ReviewShot } from '../ui/review';
 import { nextObjective as storyNext } from '../game/story';
@@ -435,15 +436,31 @@ function onEncounterDone(app: PluginHost, e: Enc & { snapshot: RackSnap }, won: 
   const first = rw.claimed.length > 0;
   const got = gained(rw, e.item);
   const nx = (ENCOUNTERS as Enc[]).find((x) => !vs(app.data).wins.includes(x.id) && encounterUnlocked(app.data, x.id));
+  // V27 (META-13): a first win pays on the reward stage: rays and sparks behind Velvet, big item cards with Equip,
+  // and the coins flying into a wallet chip; a replay keeps the plain sheet
+  const after = app.data.coins;
+  const before = Math.max(0, after - (first ? rw.coins : 0));
+  const cards = got.map((id) => rewardCardHtml(app.data, id)).join('');
   sheet(
     app,
     'ah-end',
     `<div class="ah-scene">${velvetFace}<blockquote class="ah-line-say">${esc(e.win)}<cite>Velvet</cite></blockquote></div><h2>${esc(e.name)} cleared</h2>
-    <div class="ah-chips center">${first ? rewardChips(rw) : '<span class="ah-chip done">Already won · no new reward</span>'}</div>${itemRows(app.data, got)}
+    <div class="ah-chips center">${first ? `${rewardChips(rw)}${walletChipHtml(before)}` : '<span class="ah-chip done">Already won · no new reward</span>'}</div>${first && cards ? `<div class="ah-win-cards">${cards}</div>` : itemRows(app.data, got)}
     ${got[0] ? `<button class="btn btn-ghost btn-sm" data-act="ah-club:${got[0]}">${icon('club')}View in Club</button>` : ''}
     ${nx ? `<button class="btn btn-primary" data-act="ah-enc:${nx.id}">${icon('play')}Next: ${esc(nx.name)}</button>` : ''}<button class="btn ${nx ? 'btn-secondary' : 'btn-primary'}" data-act="ah-runback:${e.id}">${icon('retry')}Play again</button>${back}`,
     true,
   );
+  if (first) winStage(app, before, after);
+}
+/** the stage motion on a first-win sheet (under Reduced Motion: the rays at rest and the total at once) */
+function winStage(app: PluginHost, before: number, after: number): void {
+  const host = matchRoot(app) || app.root;
+  const sh = host.querySelector<HTMLElement>('[data-sheet="ah-end"] .ah-sheet');
+  if (!sh) return;
+  sh.classList.add('ah-win');
+  const still = app.reducedMotion();
+  stageBurst(host, sh.querySelector('.ah-face'), '#ffd27a', still);
+  coinsIntoWallet(host, sh.querySelector('.ah-chips .coin'), sh, before, after, still ? 0 : 420);
 }
 registerAction('ah-runback', (app, [id]) => {
   const e = encOf(id);

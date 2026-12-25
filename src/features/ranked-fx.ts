@@ -27,7 +27,8 @@ export function countUp(el: HTMLElement, from: number, to: number, ms = 900, del
   const t0 = performance.now() + delay;
   const tick = (t: number): void => {
     if (!el.isConnected) return;
-    if (document.hidden) {
+    // a skipped show (.still) or a hidden tab jumps to the end
+    if (document.hidden || el.closest('.still')) {
       el.textContent = fmt(to);
       return;
     }

@@ -19,7 +19,7 @@ import { tableLook } from '../render/look';
 import { Scene, type CueLook } from '../render/scene';
 import { drawBallPreview, warmBallPreview } from '../render/balls';
 import { cueInspectSvg, idleSlice } from '../ui/cue';
-import { deferPastSwap, dismissSheet, swapSheet } from '../ui/fx';
+import { deferPastSwap, dismissSheet, swapSheet, menuBusy } from '../ui/fx';
 import { whenIdle } from '../ui/idle-gate';
 import { cueTier } from '../render/cuemodel';
 import { isCustomId, customLook, customId, storeOf, syncStudioItems } from '../game/cuestudio';
@@ -1102,6 +1102,13 @@ function paintSwatchBall(job: { cv: HTMLCanvasElement; k: number }): boolean {
 }
 function pumpSwatches(): void {
   swatchRaf = 0;
+  // V27: no swatch bakes inside a screen slide (each ball is a long frame under a slow CPU): wait it out
+  if (menuBusy()) {
+    swatchRaf = window.setTimeout(() => {
+      swatchRaf = requestAnimationFrame(pumpSwatches);
+    }, 150);
+    return;
+  }
   while (swatchQueue.length) {
     const job = swatchQueue[0];
     if (!job.cv.isConnected || swatchDone.get(job.cv) === (job.cv.dataset.set ?? '')) {

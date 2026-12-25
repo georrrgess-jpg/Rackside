@@ -241,11 +241,17 @@ function slidingParts(sc: HTMLElement): { parts: HTMLElement[]; fixed: HTMLEleme
  * Slide/fade a freshly rendered menu screen in (~220 ms). Web Animations on one layer per part (the column,
  * the Home band), transform and opacity only, so the compositor runs it and nothing restyles at the end.
  */
-export function enterScreen(root: HTMLElement, reduced: boolean, dir: Dir = 'fade'): void {
+export function enterScreen(root: HTMLElement, reduced: boolean, dir: Dir = 'fade', opts: { lazy?: boolean } = {}): void {
   lastNav = performance.now();
   if (reduced) return;
   const sc = root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
   if (!sc) return;
+  // V27: a screen that opens at its top builds its far-below-the-fold sections lazily (.cv-lazy: content-visibility
+  // auto) through the slide, then in full once it has settled, so the tap only styles and lays out what shows
+  if (opts.lazy) {
+    sc.classList.add('cv-lazy');
+    window.setTimeout(() => sc.classList.remove('cv-lazy'), LAZY_MS);
+  }
   const m = screenMotion(dir);
   const key = root.dataset.screen ?? '';
   // V26 (MOT-01): Results stages its own reveal (results-v26): no cascade class and no dealt cards here, or the
@@ -268,6 +274,8 @@ export function enterScreen(root: HTMLElement, reduced: boolean, dir: Dir = 'fad
   animateIn(sc, dir, 0, stagger);
 }
 
+/** how long an entering screen keeps its far sections lazy (past the slide and its card deal) */
+export const LAZY_MS = 900;
 /** screens already shown this session: only a first showing (or a drill-in) staggers its cards */
 const shownOnce = new Set<string>();
 
@@ -300,12 +308,22 @@ function animateIn(sc: HTMLElement, dir: Dir, elapsed: number, stagger = false):
       return;
     }
     for (const c of [...bar.children] as HTMLElement[]) if (c !== w) anims.push(c.animate({ opacity: [0, 1] }, fade));
-    const a = oldWallet.getBoundingClientRect();
-    const b = w.getBoundingClientRect();
-    oldWallet.style.visibility = 'hidden';
-    const dx = a.right - b.right;
-    const dy = a.top - b.top;
-    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) anims.push(w.animate({ transform: [`translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`, 'none'] }, { duration: m.enterMs, easing: EASE_TAB }));
+    // V27: measured in the first frame's rAF (before that frame's style, layout and paint), not in the tap: the
+    // read would force a whole-screen layout inside the tap task. Nothing paints between, so no frame is lost
+    const glide = (): void => {
+      if (!w.isConnected || !oldWallet.isConnected || entering.get(sc)?.anims !== anims) return;
+      const a = oldWallet.getBoundingClientRect();
+      const b = w.getBoundingClientRect();
+      oldWallet.style.visibility = 'hidden';
+      const dx = a.right - b.right;
+      const dy = a.top - b.top;
+      if (Math.abs(dx) <= 0.5 && Math.abs(dy) <= 0.5) return;
+      const g = w.animate({ transform: [`translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`, 'none'] }, { duration: m.enterMs, easing: EASE_TAB });
+      if (elapsed > 0) g.currentTime = elapsed;
+      anims.push(g);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(glide);
+    else glide();
   };
   for (const el of parts) {
     const kids = !stagger ? null : el.classList.contains('column') ? ([...el.children] as HTMLElement[]) : el.parentElement !== sc ? [el] : null;
@@ -371,6 +389,9 @@ export function leaveScreen(old: HTMLElement, dir: Dir): void {
   }
   old.classList.remove('enter', 'enter-fwd', 'enter-back', 'enter-left', 'enter-right', 'enter-rise', 'enter-fade');
   old.classList.add('leaving', `leave-${dir}`);
+  // V27: the outgoing layer's loops are held (.leave-hold) a frame later, not in the tap: the hold restyles every
+  // element of the old screen, which would otherwise land in the same task as the incoming screen's build
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => window.setTimeout(() => old.isConnected && old.classList.add('leave-hold'), 0));
   old.setAttribute('aria-hidden', 'true');
   old.inert = true;
   const done = () => old.remove();
