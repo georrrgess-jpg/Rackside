@@ -332,4 +332,5 @@ If this session stops part-way through, start here:
   - 10:10 UTC: V26a verified (tsc clean, vitest 1210/1210, release 15,612,738 bytes, deep smoke at 3 sizes with 0 errors). Committed with the release build; the artifact goes to Version 52 next. The critic round follows.
   - 11:20 UTC: V26b shipped (critic round, artifact Version 53, commit e57e96a). The V27 finishing round (4 agents and an integrator) is running; it must end by 12:10 UTC. If it does not verify, Version 53 stays live.
   - 11:50 UTC: V27 shipped (artifact Version 54, release commit 13a0c8b): tsc clean, vitest 1242/1242, release 15,530,658 bytes, smoke 0 errors, full sweep 660 states with 0 issues.
+  - 12:22 UTC: V28 shipped (artifact Version 55, commit 649bb44): tsc clean, vitest 1248/1248, release 15,553,066 bytes, smoke 0 errors, sweep 660 states with 0 issues. The session is done; no work is in flight.
 - **Rule:** never publish a build that hasn't passed tsc, vitest, the size check and the smoke tests. If a workstream ends broken, revert its owned files before shipping.

@@ -152,7 +152,7 @@ Four timeboxed agents, on the same disjoint file groups, then an integrator. The
 - One Club to Shop render task of about 100 ms at 4x.
 - Ball highlight offset toward the nearest lamp.
 
-## V28 mini round
+## V28 mini round (artifact Version 55)
 Two agents with a 25-minute timebox; the lead verified.
 
 - **Shop "bought" in place.**
@@ -171,6 +171,7 @@ Two agents with a 25-minute timebox; the lead verified.
 - tsc clean; vitest 1248/1248 in 81 files.
 - Release 15,553,066 bytes.
 - Deep smoke at 3 sizes with 0 console errors.
+- Full layout sweep: 660 states, 0 issues.
 
 **Known follow-ups:**
 - After a purchase, the Shop category tiles' "N to buy now" counts refresh on the next Shop render, not instantly.
