@@ -118,7 +118,7 @@ Two whole-game critics, one on the match and one on everything else, played the 
   - V26b has no clipping or overlap left. The only flag left was the landscape Career side panel, which is intentional (it sits beside the content; screenshot checked).
   - With the sweep's side-panel rule fixed, a landscape re-run of that panel and its cup sheets (17 states) returns 0 flags.
 
-## V27 finishing round
+## V27 finishing round (artifact Version 54)
 Four timeboxed agents, on the same disjoint file groups, then an integrator. They cleared the leftovers above.
 
 - **Rank-up takeover and placement drumroll.**
@@ -144,7 +144,7 @@ Four timeboxed agents, on the same disjoint file groups, then an integrator. The
 - tsc clean; vitest 1242/1242 in 79 files.
 - Release 15,530,658 bytes, smaller than V26b.
 - Deep smoke at 3 sizes with 0 console errors.
-- Full layout sweep: see below.
+- Full layout sweep: 660 states, 0 issues.
 
 **Still open:**
 - Shop "bought" flip in place (META-12).
