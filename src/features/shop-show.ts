@@ -17,6 +17,7 @@ import { tableLook } from '../render/look';
 import { cueSvg, cueInspectSvg } from '../ui/cue';
 import { swatch, esc, inputQuiet } from '../ui/screens';
 import { BlobCache } from '../ui/blob-cache';
+import { menuBusy } from '../ui/fx';
 
 const dprOf = (): number => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
 
@@ -114,7 +115,8 @@ function pumpLoupes(): void {
   if (!loupeQueue.length) return;
   // never while a finger is scrolling or a sheet is opening: the bake waits for a still moment.
   // But a loupe on screen is never left empty meanwhile: it shows its SVG straight away (the bitmap replaces it later)
-  if (!inputQuiet(350) || document.querySelector('[data-sheet="shop"][data-item]')) {
+  // V26: nor while a screen swap is still settling (menuBusy): the decode, raster and encode stacked onto the slide
+  if (!inputQuiet(350) || menuBusy() || document.querySelector('[data-sheet="shop"][data-item]')) {
     for (const el of document.querySelectorAll<HTMLImageElement>('img[data-lk]:not([src])')) {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.bottom < -vh * 0.25 || r.top > vh * 1.25) continue;

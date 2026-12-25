@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { spinDrag, clampUnit, snapCentre, pickerPlace, pickerSize, segInRect, SPIN_PER_PX, SNAP, SPIN_CHIPS } from '../src/features/spin-picker';
+import { spinDrag, clampUnit, snapCentre, pickerPlace, pickerSize, pickerFitD, segInRect, SPIN_PER_PX, SNAP, SPIN_CHIPS } from '../src/features/spin-picker';
 import { tableRect, feltRect, bannerWidth, streakTier, centreBusy } from '../src/features/hud-polish';
 import { reactBox } from '../src/features/cast';
 
@@ -148,6 +148,33 @@ describe('V26 spin picker keeps off the aim line', () => {
     const p = pickerPlace(root, slot, size, 'right', cue, aim);
     expect(p.clear).toBe(true);
     expect(p.left + size.w).toBeLessThan(cue.x - 12);
+  });
+});
+
+describe('V26 fix: the spin card at the break keeps the rack in view', () => {
+  it('shrinks the ball to fit between the target and the cue ball, or gives up (0)', () => {
+    // 390x844 practice break: ghost ball at y 287, cue ball at y 583, card overhead 119 px
+    const d2 = pickerFitD(200, 119, { y: 583 }, { y: 287 });
+    expect(d2).toBeGreaterThanOrEqual(100);
+    expect(d2).toBeLessThan(200);
+    expect(pickerFitD(200, 119, { y: 583 }, { y: 100 })).toBe(200);
+    // 320x568: no room for even the smallest ball
+    expect(pickerFitD(166, 119, { y: 365 }, { y: 160 })).toBe(0);
+  });
+  it('a guide straight up the table: the fitted card sits between target and cue ball, off both', () => {
+    const root = { w: 390, h: 844 };
+    const slot = { left: 10, top: 95, width: 328, height: 638 };
+    const cue = { x: 174, y: 583 };
+    const aim = { x: 174, y: 287 };
+    const d2 = pickerFitD(200, 119, cue, aim);
+    const size = { w: 220, h: d2 + 119 };
+    const p = pickerPlace(root, slot, size, 'right', cue, aim);
+    expect(p.top).toBeGreaterThan(aim.y + 12);
+    expect(p.top + size.h).toBeLessThan(cue.y - 12);
+    // a full-size card has nowhere to go but over the rack or the cue ball: it never takes the cue ball
+    const big = { w: 220, h: 319 };
+    const q = pickerPlace(root, slot, big, 'right', cue, aim);
+    expect(cue.y > q.top && cue.y < q.top + big.h).toBe(false);
   });
 });
 

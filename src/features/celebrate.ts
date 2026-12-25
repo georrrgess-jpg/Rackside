@@ -57,7 +57,8 @@ export function countTo(el: Element | null, from: number, to: number, ms = 700, 
 }
 
 /**
- * Coins arc from `from` into `to`. `onLand` runs as each coin arrives (index, total); returns false when nothing flew.
+ * Coins arc from `from` into `to`. `onLand` runs as each coin arrives (its landing order 0..total-1, total), so a
+ * rising pitch ladder or an "i === total - 1" check follows what the eye sees; returns false when nothing flew.
  */
 export function coinFlight(root: HTMLElement, from: Element | null, to: Element | null, n = 7, onLand?: (i: number, total: number) => void, size = 22): boolean {
   if (!from || !to || reduced() || typeof Element.prototype.animate !== 'function') return false;
@@ -71,6 +72,8 @@ export function coinFlight(root: HTMLElement, from: Element | null, to: Element 
   const x1 = b.left + b.width / 2 - rr.left;
   const y1 = b.top + b.height / 2 - rr.top;
   const lift = Math.max(40, Math.abs(x1 - x0) * 0.25);
+  // coins take slightly different times (620-700 ms), so they land out of index order: count arrivals instead
+  let landedN = 0;
   for (let i = 0; i < n; i++) {
     const c = document.createElement('i');
     c.className = 'cb-coin';
@@ -90,7 +93,7 @@ export function coinFlight(root: HTMLElement, from: Element | null, to: Element 
     const anim = c.animate(frames, { duration: 620 + (i % 3) * 40, delay: i * 55, easing: 'cubic-bezier(0.45, 0, 0.6, 1)', fill: 'both' });
     const end = (): void => {
       c.remove();
-      onLand?.(i, n);
+      onLand?.(landedN++, n);
     };
     anim.onfinish = end;
     anim.oncancel = () => c.remove();
@@ -189,18 +192,50 @@ export const flightMs = (n: number): number => {
   return end;
 };
 const coinsFor = (coins: number): number => Math.min(8, 3 + Math.round(coins / 25));
-let settle = { id: '', at: 0 };
+let settle = { id: '', at: 0, hold: 0 };
+/** while coins are in the air the settle point is unknown: callers poll at this interval until the last one lands */
+export const FLIGHT_POLL_MS = 120;
 /**
  * ms until the Results reveal and its coin flight have finished for result `id` (0 when done, under Reduced
  * Motion, or for a result this module did not stage). Sheets owed by the result (the level-up) wait for this.
+ * While a flight is held open (holdSettle) it never reads 0, however late the timers run, up to a safety cap.
  */
 export function revealSettlesIn(id: string): number {
-  return settle.id === id ? Math.max(0, settle.at - performance.now()) : 0;
+  if (settle.id !== id) return 0;
+  const now = performance.now();
+  const left = Math.max(0, settle.at - now);
+  return settle.hold > now ? Math.max(left, FLIGHT_POLL_MS) : left;
 }
 /** V26: the Results timeline (results-v26.ts) reports when its reveal, level pop and coin flight have played out */
 export function markSettle(id: string, ms: number): void {
-  settle = { id, at: performance.now() + Math.max(0, ms) };
+  settle = { id, at: performance.now() + Math.max(0, ms), hold: 0 };
 }
+/**
+ * V26: the Results coin flight for `id` has started (on) or its last coin has landed (off). While on, the sheets
+ * wait (at most `capMs`); when off, the settle point is at least `beatMs` from now so the wallet count can land.
+ */
+export function holdSettle(id: string, on: boolean, capMs = 2400, beatMs = 180): void {
+  if (settle.id !== id) return;
+  const now = performance.now();
+  if (on) settle.hold = now + Math.max(0, capMs);
+  else {
+    settle.hold = 0;
+    settle.at = Math.max(settle.at, now + Math.max(0, beatMs));
+  }
+}
+/** V26: one-shot cues a result has already played (Results plays the level-up jingle as the bar crosses; the sheet then skips it) */
+const cues = new Map<string, Set<string>>();
+export function markCue(id: string, cue: string): void {
+  if (!id) return;
+  let set = cues.get(id);
+  if (!set) {
+    set = new Set();
+    cues.set(id, set);
+    if (cues.size > 6) cues.delete(cues.keys().next().value as string);
+  }
+  set.add(cue);
+}
+export const cuePlayed = (id: string | undefined, cue: string): boolean => !!id && !!cues.get(id)?.has(cue);
 /** cancel the opacity fade-ins running on the Results hero itself (transform slides keep playing) */
 export function holdHero(hero: Element | null): void {
   if (!hero || typeof (hero as HTMLElement).getAnimations !== 'function') return;
@@ -228,7 +263,7 @@ registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
     // the reveal (celebrate.css) runs ~1.9 s; a flight that ends later pushes the settle point back
     const flies = r.coins > 0 && !!sc.querySelector('.gain .coin') && !!walletN;
     const ms = reduced() ? 0 : Math.max(REVEAL_MS, flies ? FLIGHT_AT + flightMs(coinsFor(r.coins)) + 150 : 0);
-    settle = { id: r.id, at: performance.now() + ms };
+    settle = { id: r.id, at: performance.now() + ms, hold: 0 };
   }
   if (!fresh || reduced()) {
     // the same result drawn again (an equip, a pin): everything shows in place, nothing replays

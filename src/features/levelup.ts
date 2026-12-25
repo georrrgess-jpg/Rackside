@@ -9,7 +9,7 @@ import { item } from '../game/data';
 import { MAX_LEVEL, masteryInfo } from '../game/economy';
 import type { SaveData } from '../game/save';
 import { icon } from '../ui/icons';
-import { revealSettlesIn, finishFlights } from './celebrate';
+import { revealSettlesIn, finishFlights, cuePlayed } from './celebrate';
 import { rewardCardHtml, walletChipHtml, stageBurst, coinsIntoWallet } from './reward-stage';
 import { dismissSheet } from '../ui/fx';
 import { audio } from '../audio/engine';
@@ -109,13 +109,18 @@ function openLevelUp(app: PluginHost, r: ResultSummary): boolean {
   app.root.insertAdjacentHTML('beforeend', html);
   const w = app.root.querySelector<HTMLElement>('[data-sheet="levelup"]');
   if (w) w.dataset.at = String(performance.now());
-  playLevelUp(app, w, r.levelUp?.coins ?? 0);
+  // Results already played the jingle and haptic as its bar crossed the level: the sheet does not play them again
+  playLevelUp(app, w, r.levelUp?.coins ?? 0, cuePlayed(r.id, 'levelUp'));
   (app.root.querySelector('[data-sheet="levelup"] .btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
   return true;
 }
 
-/** the stage motion on an opened level-up sheet: rays and a burst on the badge, the sound and haptic as the number lands, coins into the wallet */
-export function playLevelUp(app: PluginHost, wrap: Element | null, coins: number): void {
+/**
+ * the stage motion on an opened level-up sheet: rays and a burst on the badge, the sound and haptic as the number
+ * lands, coins into the wallet. `cueDone`: the level-up jingle already played for this level-up (Results' bar
+ * crossing), so the landing stays visual and the sheet's open whoosh and coins carry the sound.
+ */
+export function playLevelUp(app: PluginHost, wrap: Element | null, coins: number, cueDone = false): void {
   const sheet = wrap?.querySelector('.lvl-sheet');
   if (!sheet) return;
   const still = app.reducedMotion();
@@ -123,7 +128,7 @@ export function playLevelUp(app: PluginHost, wrap: Element | null, coins: number
   stageBurst(app.root, big, '#ffd27a', still);
   audio.sheet(true);
   const land = (): void => {
-    if (!sheet.isConnected) return;
+    if (!sheet.isConnected || cueDone) return;
     audio.levelUp();
     haptic(HAPTIC.levelUp);
   };

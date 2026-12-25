@@ -1,10 +1,10 @@
 /** V26 Results (workstream D): the payout ledger, the timeline plans, the queue and the reward card. */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { payoutLedger, compact, ledgerTimes, levelPlan, rackFacts } from '../src/features/results-v26';
+import { payoutLedger, compact, ledgerTimes, levelPlan, rackFacts, rackCause } from '../src/features/results-v26';
 import { ORDER, owedList, skipAllMarks, pickNext, pager, pagerPlace } from '../src/features/sheet-queue';
 import { rewardCardHtml } from '../src/features/reward-stage';
-import { markSettle, revealSettlesIn } from '../src/features/celebrate';
+import { markSettle, revealSettlesIn, holdSettle, markCue, cuePlayed, FLIGHT_POLL_MS } from '../src/features/celebrate';
 import { ITEMS } from '../src/game/data';
 import type { ResultSummary, SaveData } from '../src/game/save';
 
@@ -58,7 +58,63 @@ describe('Results timeline', () => {
   it('reads the ball tally from the rack (group balls down per side)', () => {
     const balls = [1, 2, 3, 9, 10, 11, 12, 8, 0].map((n) => ({ n, on: ![1, 2, 3, 9].includes(n) }));
     const f = rackFacts({ core: { balls, rules: { groups: ['solid', 'stripe'] }, stats: { bestRun: 3, playerPots: 4, fouls: 1 } } } as never);
-    expect(f).toEqual({ you: 3, them: 1, bestRun: 3, pots: 4, fouls: 1 });
+    expect(f).toEqual({ you: 3, them: 1, bestRun: 3, pots: 4, fouls: 1, eight: -1, why: '' });
+  });
+  it('counts the 8 for the side it decided the rack for, so a loss never reads as a draw', () => {
+    // six solids and six stripes down, then the player sinks the 8 early: 6-7, lost on "8 early"
+    const down = [1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 8];
+    const balls = Array.from({ length: 16 }, (_, n) => ({ n, on: !down.includes(n) }));
+    const stats = { bestRun: 2, playerPots: 4, fouls: 0 };
+    const lost = rackFacts({ core: { balls, rules: { groups: ['solid', 'stripe'] }, stats, result: { winner: 1, reason: 'early-8' } } } as never)!;
+    expect([lost.you, lost.them, lost.eight, lost.why]).toEqual([6, 7, 1, '8 early']);
+    const won = rackFacts({ core: { balls, rules: { groups: ['solid', 'stripe'] }, stats, result: { winner: 0, reason: '8-win' } } } as never)!;
+    expect([won.you, won.them, won.eight, won.why]).toEqual([7, 6, 0, '']);
+    // a concession leaves the 8 uncounted and gives no cause line
+    const gaveUp = rackFacts({ core: { balls, rules: { groups: ['solid', 'stripe'] }, stats, result: { winner: 1, reason: 'conceded' } } } as never)!;
+    expect([gaveUp.you, gaveUp.them, gaveUp.eight, gaveUp.why]).toEqual([6, 6, -1, '']);
+    expect(rackCause('8-on-foul')).toBe('Foul on the 8');
+    expect(rackCause('wrong-pocket')).toBe('Wrong pocket');
+  });
+  it('holds the sheets while coins are in the air, then releases a beat after the last lands', () => {
+    markSettle('res-fly', 0);
+    expect(revealSettlesIn('res-fly')).toBe(0);
+    holdSettle('res-fly', true, 5000);
+    // however late the frames run, a held flight never reads as settled
+    expect(revealSettlesIn('res-fly')).toBeGreaterThanOrEqual(FLIGHT_POLL_MS);
+    holdSettle('res-fly', false, 0, 200);
+    const left = revealSettlesIn('res-fly');
+    expect(left).toBeGreaterThan(100);
+    expect(left).toBeLessThanOrEqual(200);
+    // a hold for another result changes nothing
+    holdSettle('other', true, 5000);
+    expect(revealSettlesIn('res-fly')).toBeLessThanOrEqual(200);
+  });
+  it('plays the level-up jingle once: the sheet skips it when Results already played it', () => {
+    expect(cuePlayed('res-lv', 'levelUp')).toBe(false);
+    markCue('res-lv', 'levelUp');
+    expect(cuePlayed('res-lv', 'levelUp')).toBe(true);
+    expect(cuePlayed('res-other', 'levelUp')).toBe(false);
+    const src = readFileSync('src/features/levelup.ts', 'utf8');
+    expect(src).toMatch(/cuePlayed\(r\.id, 'levelUp'\)/);
+    expect(src).toMatch(/!sheet\.isConnected \|\| cueDone/);
+    expect(readFileSync('src/features/results-v26.ts', 'utf8')).toMatch(/markCue\(r\.id, 'levelUp'\)/);
+  });
+  it('the face-off shows the 8 beside the winning number and the cause under the outcome', async () => {
+    const { emit } = await import('../src/ui/plugins');
+    const { resultsScreenV26 } = await import('../src/features/results-v26');
+    const { newSave } = await import('../src/game/save');
+    const down = [1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 8];
+    const balls = Array.from({ length: 16 }, (_, n) => ({ n, on: !down.includes(n) }));
+    const r = { id: 'fo-1', kind: 'rack', mode: 'quick', outcome: 'loss', title: 'Rack lost', detail: 'Mia takes it.', coins: 20, xp: 30, xpBefore: 0, xpAfter: 30, earned: [], cupBonus: 0, cup: null, tip: 'Play position.', rivalId: 'mia', tracks: [], records: [] } as unknown as ResultSummary;
+    emit('rack-settled', { summary: r, live: { core: { balls, rules: { groups: ['solid', 'stripe'] }, stats: { bestRun: 2, playerPots: 4, fouls: 0 }, result: { winner: 1, reason: 'early-8' } } } });
+    const html = resultsScreenV26(newSave(), r);
+    expect(html).toContain('<span>6</span><i>–</i><span>7<em class="rv-8" aria-hidden="true">8</em></span>');
+    expect(html).toContain('<small class="rv-why">8 early</small>');
+    expect(html).toContain('aria-label="Balls cleared 6 to 7, the 8 counted for Mia"');
+  });
+  it('coins report their landing order, not their index (the pitch ladder rises as they arrive)', () => {
+    const src = readFileSync('src/features/celebrate.ts', 'utf8');
+    expect(src).toMatch(/onLand\?\.\(landedN\+\+, n\)/);
   });
 });
 

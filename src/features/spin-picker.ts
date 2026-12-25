@@ -58,6 +58,22 @@ export const SPIN_CHIPS: ReadonlyArray<[string, number, number]> = [
   ['Right', 0.7, 0],
 ];
 
+/** what hiding the guide's target costs in pickerPlace, against px of line hidden (more than any line on a phone) */
+const GHOST_COST = 2000;
+
+/**
+ * V26 fix: a smaller ball when no spot clears the guide in portrait (the break: a straight line up the table), so the
+ * card fits in the gap between the target and the cue ball. `overhead` is the card's height beyond the ball; the
+ * result is never above `d`, and 0 when even the smallest ball (100: drags are relative, so a smaller ball loses no
+ * precision) cannot fit.
+ */
+export function pickerFitD(d: number, overhead: number, cue: { y: number }, aim: { y: number }): number {
+  // the cue-ball margin (26) below, the ghost margin (28) above, and a little air
+  const gap = Math.abs(cue.y - aim.y) - 26 - 28 - 8;
+  const fit = Math.floor(Math.min(d, gap - overhead));
+  return fit >= 100 ? fit : 0;
+}
+
 /** the picker's ball diameter for a screen: 200 px, scaled down on small screens and short landscape tables */
 export function pickerSize(w: number, h: number, slotH: number): number {
   const portrait = h >= w;
@@ -110,13 +126,20 @@ export function pickerPlace(root: { w: number; h: number }, slot: R, size: { w: 
   const spots: Array<[number, number]> = portrait
     ? [[near, low], [far, low], [near, high], [far, high], [near, mid], [far, mid]]
     : [[near, mid], [far, mid], [near, high], [near, low], [far, high], [far, low]];
+  // V26 fix: a guide straight up the table (the break) crosses every side spot; the card may sit between the target
+  // and the cue ball instead, hiding only the middle of the line
+  if (portrait && cue && aim) {
+    const between = (cue.y + aim.y) / 2 - size.h / 2;
+    spots.push([near, between], [far, between]);
+  }
   const fit = ([l, t]: [number, number]): [number, number] => [Math.max(4, Math.min(root.w - size.w - 4, l)), Math.max(4, Math.min(root.h - size.h - 4, t))];
   const onCue = (l: number, t: number): boolean => !!cue && cue.x > l - 26 && cue.x < l + size.w + 26 && cue.y > t - 26 && cue.y < t + size.h + 26;
   // the line from the cue ball to the target, plus the ghost ball at its end (a 16 px margin round the card)
   const hides = (l: number, t: number): number => {
     if (!cue || !aim) return 0;
     const m = 16;
-    const ghost = aim.x > l - m - 12 && aim.x < l + size.w + m + 12 && aim.y > t - m - 12 && aim.y < t + size.h + m + 12 ? 40 : 0;
+    // V26 fix: hiding the target (the ghost ball, the rack at the break) costs more than any length of line
+    const ghost = aim.x > l - m - 12 && aim.x < l + size.w + m + 12 && aim.y > t - m - 12 && aim.y < t + size.h + m + 12 ? GHOST_COST : 0;
     return segInRect(cue.x, cue.y, aim.x, aim.y, l - m, t - m, l + size.w + m, t + size.h + m) + ghost;
   };
   let best: { l: number; t: number; cost: number } | null = null;
@@ -192,8 +215,19 @@ export function attachSpinPicker(root: HTMLElement, o: SpinPickerOpts): () => vo
     el.innerHTML = `<div class="sp-ball"><i class="sp-grid"></i><i class="sp-tip"></i></div><div class="sp-read">${readout(a, b)}</div><div class="sp-chips">${SPIN_CHIPS.map(([n, x, y]) => `<button type="button" class="sp-chip" data-sp="${x},${y}">${n}</button>`).join('')}</div>`;
     root.appendChild(el);
     // placed once it has its real size (one layout read, at tap time)
-    const size = { w: el.offsetWidth, h: el.offsetHeight };
-    const at = pickerPlace({ w: rr.width, h: rr.height }, slot, size, side, o.cue?.() ?? null, o.aim?.() ?? null);
+    let size = { w: el.offsetWidth, h: el.offsetHeight };
+    const cue = o.cue?.() ?? null;
+    const aim = o.aim?.() ?? null;
+    let at = pickerPlace({ w: rr.width, h: rr.height }, slot, size, side, cue, aim);
+    // V26 fix: nothing clears the guide in portrait (the break): a smaller ball, so the card fits between target and cue
+    const d2 = !at.clear && portrait && cue && aim ? pickerFitD(d, size.h - d, cue, aim) : 0;
+    if (d2 && d2 < d) {
+      rad = d2 / 2 - d2 * 0.12;
+      el.style.setProperty('--d', `${d2}px`);
+      size = { w: el.offsetWidth, h: el.offsetHeight };
+      const at2 = pickerPlace({ w: rr.width, h: rr.height }, slot, size, side, cue, aim);
+      if (at2.clear || !at.clear) at = at2;
+    }
     // the guide could not be cleared (or is unknown): the card ghosts while the finger drags, so the line shows through
     el.classList.toggle('ghost', !at.clear || !o.aim);
     el.style.left = `${at.left}px`;

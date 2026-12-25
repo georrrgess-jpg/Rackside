@@ -81,7 +81,7 @@ const CHECK = () => {
   if (de.scrollWidth > de.clientWidth + 1) issues.push({ kind: 'doc-overflow-x', detail: `${de.scrollWidth} > ${de.clientWidth}` });
   const vis = (el) => {
     const r = el.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1) return null;
+    if (r.width < 1 || r.height < 1 || (r.width <= 1 && r.height <= 1)) return null; // 1px clipped = screen-reader-only label
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none') return null;
     for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
@@ -253,6 +253,12 @@ const CHECK = () => {
     if (el.querySelector('.screen, .match')) continue;
     const r = vis(el);
     if (!r || !(el.textContent.trim() || el.querySelector('button, svg, img'))) continue;
+    // a sticky side panel laid out beside its siblings (landscape grid column) covers nothing
+    if (cs.position === 'sticky' && el.parentElement && ![...el.parentElement.children].some((c) => {
+      if (c === el) return false;
+      const q = c.getBoundingClientRect();
+      return q.width > 0 && q.height > 0 && q.left < r.right - 1 && q.right > r.left + 1 && q.top < r.bottom - 1 && q.bottom > r.top + 1;
+    })) continue;
     const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
     const h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
     if (w > 0 && h > 0 && (w * h) / vpArea > 0.12) issues.push({ kind: 'bar-covers-viewport', el: path(el), text: `${Math.round(((w * h) / vpArea) * 100)}% of the viewport (${Math.round(w)}x${Math.round(h)})` });

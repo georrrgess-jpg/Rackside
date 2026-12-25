@@ -231,7 +231,7 @@ export class Coach {
       this.spoken.add(o.vo);
       audio.voice(o.vo);
     }
-    if (o.hideMs) this.hideTimer = window.setTimeout(() => this.clear(), o.hideMs);
+    if (o.hideMs) this.hideTimer = window.setTimeout(() => this.expire(), o.hideMs);
   }
   /** three pips: done, current, to come */
   private pips(step: number): string {
@@ -247,21 +247,68 @@ export class Coach {
     root.addEventListener(
       'pointerdown',
       (e) => {
+        // a new primary pointer means every earlier one has lifted (a lost pointerup never pins the band)
+        if (e.isPrimary) this.downs.clear();
+        this.downs.add(e.pointerId);
         const t = e.target as Element | null;
-        if (!t?.closest?.('.match-canvas')) return;
-        const tip = root.querySelector('.coach-tip') as HTMLElement | null;
-        if (!tip) return;
-        tip.classList.add('gone');
-        const fold = () => {
-          window.removeEventListener('pointerup', fold, true);
-          window.removeEventListener('pointercancel', fold, true);
-          if (tip.isConnected && tip.classList.contains('gone')) this.clear();
-        };
-        window.addEventListener('pointerup', fold, true);
-        window.addEventListener('pointercancel', fold, true);
+        if (t?.closest?.('.match-canvas')) this.hideTip();
       },
       true,
     );
+    if (this.liftArmed) return;
+    this.liftArmed = true;
+    const lift = (e: PointerEvent) => {
+      if (!this.downs.delete(e.pointerId) || this.downs.size) return;
+      // after this release's own handlers run: a release that fires the shot keeps the band (see 'shot')
+      window.setTimeout(() => this.foldIfIdle(), 0);
+    };
+    window.addEventListener('pointerup', lift, true);
+    window.addEventListener('pointercancel', lift, true);
+  }
+  /** fingers on the match right now (a hidden tip folds only once the last one lifts) */
+  private downs = new Set<number>();
+  private liftArmed = false;
+  /** a shot is in flight: the hidden tip keeps its band space until the balls stop */
+  private shotHold = 0;
+  /** a tip is waiting for the table to be free: a hidden one keeps its space so the new one can take it */
+  private queued = false;
+  /** hide the first-rack tip this frame; its band space stays until foldIfIdle() */
+  private hideTip(): boolean {
+    const tip = this.host.ctl?.root.querySelector('.coach-tip');
+    tip?.classList.add('gone');
+    return !!tip;
+  }
+  /**
+   * A hidden tip folds (the band shrinks and the table refits) only with no finger down and no ball moving:
+   * a refit mid-drag would cancel the aim, and one mid-shot would re-bake the table while the balls roll.
+   */
+  private foldIfIdle(): void {
+    if (this.downs.size || this.shotHold || this.queued) return;
+    if (this.host.ctl?.root.querySelector('.coach-tip.gone')) this.clear();
+  }
+  /** after a shot: wait (a cheap timer, not a frame loop) until the balls have stopped, then fold */
+  private holdForShot(): void {
+    clearTimeout(this.shotHold);
+    const ctl = this.host.ctl;
+    const t0 = performance.now();
+    const check = () => {
+      this.shotHold = 0;
+      const now = this.host.ctl;
+      if (!now || now !== ctl) return;
+      const ph = (now as unknown as { phase?: string }).phase;
+      // 'pace' too: the next turn's tip (if any) is queued before the band would fold, so it swaps in place
+      if ((ph === 'stroke' || ph === 'roll' || ph === 'pace') && performance.now() - t0 < 30000) {
+        this.shotHold = window.setTimeout(check, 200);
+        return;
+      }
+      this.foldIfIdle();
+    };
+    this.shotHold = window.setTimeout(check, 200);
+  }
+  /** a tip's own timer: it hides now and folds once nothing is touching or rolling */
+  private expire(): void {
+    if (this.hideTip()) this.foldIfIdle();
+    else this.clear();
   }
   clear(replacing = false): void {
     clearTimeout(this.hideTimer);
@@ -294,17 +341,28 @@ export class Coach {
     // one-time tips during the first few real racks
     if (s.onboarding.tutorial === 'pending' || s.stats.racks >= 3) return;
     if (ctl.mode !== 'quick' && ctl.mode !== 'career') return;
+    // fingers are tracked from the first real turn, so a tip never lands (and refits the table) mid-drag
+    this.armTouch(ctl.root);
     if (ev.t === 'shot') {
       clearTimeout(this.holdTimer);
-      return this.clear();
+      clearTimeout(this.hideTimer);
+      this.queued = false;
+      // gone this frame, but its band space stays until the balls stop (no refit or re-bake mid-shot)
+      if (this.hideTip()) this.holdForShot();
+      return;
     }
     const tip = (id: string, o: Say) => {
       if (s.onboarding.tips.includes(id)) return;
+      this.queued = true;
       this.whenFree(() => {
-        if (s.onboarding.tips.includes(id)) return;
-        s.onboarding.tips.push(id);
-        this.host.persist();
-        this.say({ hideMs: 6000, ...o });
+        this.queued = false;
+        if (!s.onboarding.tips.includes(id)) {
+          s.onboarding.tips.push(id);
+          this.host.persist();
+          // a new tip takes the hidden one's place in the same frame: the band keeps its height
+          this.say({ hideMs: 6000, ...o });
+        }
+        this.foldIfIdle();
       });
     };
     const c = this.c;
@@ -320,13 +378,21 @@ export class Coach {
     clearTimeout(this.holdTimer);
     const c = this.c;
     if (!c) return;
-    // the rival intro takes hold a moment after the first turn begins: always look again after a beat
-    const busy = c.isHeld || !!c.root.querySelector('.ci-go') || tries === 0;
+    // the rival intro takes hold a moment after the first turn begins: always look again after a beat;
+    // a finger on the match waits too (a tip that grew the band mid-drag would refit the table under it)
+    const busy = c.isHeld || !!c.root.querySelector('.ci-go') || tries === 0 || this.downs.size > 0;
     if (busy && tries < 70) {
-      this.holdTimer = window.setTimeout(() => this.host.ctl === (c as unknown) && this.whenFree(fn, tries + 1), 300);
+      this.holdTimer = window.setTimeout(() => {
+        if (this.host.ctl === (c as unknown)) this.whenFree(fn, tries + 1);
+        else this.queued = false;
+      }, 300);
       return;
     }
-    if (c.isHeld) return;
+    if (c.isHeld) {
+      this.queued = false;
+      this.foldIfIdle();
+      return;
+    }
     fn();
   }
 

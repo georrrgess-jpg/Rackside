@@ -753,3 +753,121 @@
     margin-top: 8px;
   }
 }
+
+/* ---------------------------------------------------------------- V26 fix: the 8 that decided the rack, and how */
+.rv-tally > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.rv-tally .rv-8 {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  font: 800 8px/1 var(--ui);
+  font-style: normal;
+  color: #111;
+  background: radial-gradient(circle at 50% 50%, #fff 0 38%, transparent 40%), radial-gradient(circle at 35% 30%, #5a5a5a, #0b0b0b 70%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  opacity: 1;
+}
+.rv-why {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--lav-2, var(--lav));
+  white-space: nowrap;
+}
+.rv-tally:has(.rv-8) {
+  align-items: center;
+}
+
+/* ---------------------------------------------------------------- V26 fix: the sticky CTA and the page around it (portrait) */
+/* a soft fade above the sticky Next Rack: content dissolves into the button instead of being sliced by it. The scrim
+ * is the column's last child, sticky just above the CTA (its lower half tucks behind the button); at the end of the
+ * scroll it sits over the empty strip between the last card and the CTA, so no content is ever left faded. */
+.screen.results.rv26 .rv-scrim {
+  position: sticky;
+  bottom: calc(var(--sab) + 36px);
+  z-index: 39;
+  display: block;
+  flex: none;
+  height: 60px;
+  margin: -10px 0 -48px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(10, 19, 17, 0) 0%, rgba(10, 19, 17, 0.78) 48%, rgba(10, 19, 17, 0.94) 100%);
+}
+@media not all and (orientation: landscape) and (max-height: 500px) {
+  /* a short result on a tall phone: the venue art grows into the spare height (up to about half the screen), so
+   * Next Rack sits under the content instead of below a band of bare felt. A long result never grows it. */
+  .screen.results.rv26 > .column {
+    flex: 1 0 auto;
+  }
+  .screen.results.rv26 .rv-hero {
+    flex: 1 0 auto;
+    max-height: max(262px, 46svh);
+  }
+}
+/* short portrait phones (320x568): a tighter hero and rhythm, so a plain result ends with the link row in view */
+@media (max-height: 600px) and (orientation: portrait) {
+  .screen.results.rv26 > .column,
+  .screen.results.rv26 .rv-a,
+  .screen.results.rv26 .rv-b {
+    gap: 8px;
+  }
+  .screen.results.rv26 .rv-hero {
+    min-height: 0;
+    padding-top: calc(var(--sat) + 40px);
+    padding-bottom: 8px;
+  }
+  .screen.results.rv26 .rv-head h1 {
+    font-size: clamp(34px, 10.5vw, 44px);
+  }
+  .screen.results.rv26 .rv-head p {
+    font-size: 12.5px;
+  }
+  .screen.results.rv26 .rv-face {
+    margin-top: 8px;
+    padding: 5px 10px;
+  }
+  .screen.results.rv26 .rv-av {
+    width: 34px;
+    height: 34px;
+  }
+  .screen.results.rv26 .rv-gain {
+    padding: 9px 9px;
+  }
+  .screen.results.rv26 .rv-b > .btn {
+    min-height: 48px;
+  }
+  .screen.results.rv26 .rv-b > .tip {
+    margin: -2px 0 0;
+  }
+  .screen.results.rv26 .res-foot > .btn-primary {
+    min-height: 54px;
+  }
+  .screen.results.rv26 .rv-links > .btn {
+    min-height: 46px;
+    padding: 4px;
+  }
+  .screen.results.rv26 .res-foot > .rv-links {
+    margin-top: 6px;
+  }
+  .screen.results.rv26.has-foot {
+    padding-bottom: calc(var(--sab) + 8px);
+  }
+  .screen.results.rv26 > .column {
+    margin-bottom: 6px;
+  }
+  .screen.results.rv26 .rv-scrim {
+    bottom: calc(var(--sab) + 34px);
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen.results.rv26 .rv-scrim {
+    display: none;
+  }
+}

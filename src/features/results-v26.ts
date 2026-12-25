@@ -20,29 +20,57 @@ import { icon } from '../ui/icons';
 import { esc, swatch } from '../ui/screens';
 import { audio } from '../audio/engine';
 import { haptic, HAPTIC } from '../ui/haptics';
-import { coinFlight, countTo, bump, burst, markSettle, flightMs, holdHero, confetti } from './celebrate';
+import { coinFlight, countTo, bump, burst, markSettle, holdSettle, markCue, flightMs, holdHero, confetti } from './celebrate';
 import './results-v26.css';
 
 // ---------------------------------------------------------------- rack facts (the face-off and stat chips)
 /** what the rack itself did, captured when it settles (memory only: a reload shows Results without the tally) */
 export interface RackFacts {
+  /** balls cleared per side: the group balls down, plus the 8 for the side it won the rack for */
   you: number;
   them: number;
   bestRun: number;
   pots: number;
   fouls: number;
+  /** which side the 8 is counted for (0 you, 1 them, -1 not down or no winner) */
+  eight: -1 | 0 | 1;
+  /** how an 8 settled it when that is not a plain clearance ('8 early', 'Wrong pocket', 'Foul on the 8', 'Golden break') */
+  why: string;
 }
 const facts = new Map<string, RackFacts>();
 
-/** pure: the tally and stats of a finished rack from its live state (group balls down per side) */
+/** pure: a short cause line for how the rack ended (empty for a plain clearance, a concession or no result) */
+export function rackCause(reason: string | null | undefined): string {
+  switch (reason) {
+    case 'early-8':
+      return '8 early';
+    case 'wrong-pocket':
+      return 'Wrong pocket';
+    case '8-on-foul':
+      return 'Foul on the 8';
+    case 'golden-break':
+      return 'Golden break';
+    default:
+      return '';
+  }
+}
+
+/**
+ * pure: the tally and stats of a finished rack from its live state. The tally is balls cleared per side (group
+ * balls down) and the 8 counts for the side it decided the rack for, so a loss on an early 8 reads 6-7, never 6-6.
+ */
 export function rackFacts(l: LiveMatch | null | undefined): RackFacts | null {
   const c = l?.core;
   if (!c?.balls || !c.stats) return null;
   const down = (g: 'solid' | 'stripe' | null): number => (g ? c.balls.filter((b) => !b.on && b.n !== 0 && b.n !== 8 && (g === 'solid' ? b.n < 8 : b.n > 8)).length : 0);
   const [g0, g1] = c.rules?.groups ?? [null, null];
-  const you = g0 ? down(g0) : c.stats.playerPots;
-  const them = g1 ? down(g1) : 0;
-  return { you, them, bestRun: c.stats.bestRun | 0, pots: c.stats.playerPots | 0, fouls: c.stats.fouls | 0 };
+  const res = c.result;
+  const decided = !!res && res.reason !== 'conceded' && res.reason !== 'restart' && (res.winner === 0 || res.winner === 1);
+  const eightDown = c.balls.some((b) => b.n === 8 && !b.on);
+  const eight: -1 | 0 | 1 = decided && eightDown ? (res!.winner as 0 | 1) : -1;
+  const you = (g0 ? down(g0) : c.stats.playerPots | 0) + (eight === 0 ? 1 : 0);
+  const them = (g1 ? down(g1) : 0) + (eight === 1 ? 1 : 0);
+  return { you, them, bestRun: c.stats.bestRun | 0, pots: c.stats.playerPots | 0, fouls: c.stats.fouls | 0, eight, why: decided ? rackCause(res!.reason) : '' };
 }
 export const factsFor = (id: string): RackFacts | null => facts.get(id) ?? null;
 registerHook('rack-settled', (p: { summary: ResultSummary; live: LiveMatch }) => {
@@ -146,9 +174,13 @@ function faceOff(r: ResultSummary, won: boolean): string {
   const rv = r.rivalId ? rival(r.rivalId) : null;
   const f = factsFor(r.id);
   const out = r.outcome === 'conceded' ? 'Conceded' : won ? 'Won' : 'Lost';
-  const tally = f ? `<b class="rv-tally tnum" aria-label="Balls ${f.you} to ${f.them}"><span>${f.you}</span><i>–</i><span>${f.them}</span></b>` : '<b class="rv-tally rv-vs">VS</b>';
+  // the 8 rides beside the number of the side it counted for, so a loss never reads as a draw
+  const ball8 = (side: 0 | 1) => (f?.eight === side ? '<em class="rv-8" aria-hidden="true">8</em>' : '');
+  const said = f ? `Balls cleared ${f.you} to ${f.them}${f.eight >= 0 ? `, the 8 counted for ${f.eight === 0 ? 'you' : esc(rv?.name ?? 'them')}` : ''}` : '';
+  const tally = f ? `<b class="rv-tally tnum" aria-label="${said}"><span>${ball8(0)}${f.you}</span><i>–</i><span>${f.them}${ball8(1)}</span></b>` : '<b class="rv-tally rv-vs">VS</b>';
+  const why = f?.why ? `<small class="rv-why">${esc(f.why)}</small>` : '';
   const side = (cls: string, portrait: string, name: string) => `<span class="rv-side ${cls}"><span class="rv-av" style="background-image:url('${art(portrait)}')"></span><small>${esc(name)}</small></span>`;
-  return `<div class="rv-face${won ? ' won' : ''}" aria-label="You ${out.toLowerCase()}${rv ? ` against ${esc(rv.name)}` : ''}">${side('me', 'avatar_player', 'You')}<span class="rv-mid">${tally}<span class="rv-out">${out}</span></span>${rv ? side('them', rv.portrait, rv.name) : '<span class="rv-side them"></span>'}</div>`;
+  return `<div class="rv-face${won ? ' won' : ''}" aria-label="You ${out.toLowerCase()}${rv ? ` against ${esc(rv.name)}` : ''}">${side('me', 'avatar_player', 'You')}<span class="rv-mid">${tally}<span class="rv-out">${out}</span>${why}</span>${rv ? side('them', rv.portrait, rv.name) : '<span class="rv-side them"></span>'}</div>`;
 }
 
 function statChips(r: ResultSummary): string {
@@ -256,6 +288,7 @@ export function resultsScreenV26(s: SaveData, r: ResultSummary, canReview = fals
     ${watch}
     ${progress}
     </div>
+    <i class="rv-scrim" aria-hidden="true"></i>
   </div>
   <footer class="res-foot">${slot('results-primary', s, r) || primary}<div class="res-links rv-links">${slot('results-links', s, r)}${review}${back}<button class="btn btn-ghost btn-sm" data-act="nav:home">${icon('home2')}Home</button></div></footer>
   </div>`;
@@ -365,8 +398,10 @@ function playResults(app: PluginHost, sc: HTMLElement, r: ResultSummary): number
         if (sub) sub.textContent = finalSub;
         if (ring) ring.style.setProperty('--p', finalRing);
         burst(app.root, pc.querySelector('.rv-badge'), { n: 14, reach: 64, hue: '#ffd27a' });
+        // the jingle plays once per level-up: here, as the bar crosses; the level-up sheet that follows skips it
         audio.levelUp();
         haptic(HAPTIC.levelUp);
+        markCue(r.id, 'levelUp');
         fill.getAnimations().forEach((a) => a.cancel());
         fill.animate({ transform: [sx(0), sx(to)] }, { duration: plan.restMs, delay: 280, easing: 'cubic-bezier(0.3, 0.6, 0.3, 1)', fill: 'both' });
       }, plan.popAt);
@@ -386,7 +421,9 @@ function playResults(app: PluginHost, sc: HTMLElement, r: ResultSummary): number
     const n = coinsFor(r.coins);
     flightEnd = startAt + flightMs(n);
     later(() => {
-      if (!sc.isConnected) return;
+      if (!sc.isConnected) return holdSettle(r.id, false, 0, 0);
+      // the sheets wait for the last coin to really land (timers and frames can run late), not for an estimate
+      holdSettle(r.id, true, flightMs(n) + 1200);
       let landed = 0;
       const ok = coinFlight(app.root, gainCoin, wallet.querySelector('.coin'), n, (i, total) => {
         landed++;
@@ -397,9 +434,13 @@ function playResults(app: PluginHost, sc: HTMLElement, r: ResultSummary): number
         if (landed === total) {
           wallet.classList.add('full');
           walletN.textContent = compact(after);
+          holdSettle(r.id, false, 0, 220);
         }
       });
-      if (!ok) walletN.textContent = compact(after);
+      if (!ok) {
+        walletN.textContent = compact(after);
+        holdSettle(r.id, false, 0, 0);
+      }
     }, startAt);
   }
   return Math.max(1900, ledgerEnd, levelEnd, flightEnd) + 150;

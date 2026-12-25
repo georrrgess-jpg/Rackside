@@ -659,6 +659,11 @@ function pumpTrims(): void {
       return;
     }
     pick ??= TRIM_PENDING.keys().next().value;
+  } else if (menuBusy()) {
+    // V26: a swatch on screen still waits out the screen swap itself (the table bake is ~300 ms at 4x CPU, one task):
+    // its placeholder shows through the slide and the bake lands just after
+    trimTimer = window.setTimeout(pumpTrims, 250);
+    return;
   }
   const it = pick === undefined ? undefined : TRIM_PENDING.get(pick);
   if (!it || pick === undefined) return;

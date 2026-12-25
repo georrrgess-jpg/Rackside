@@ -425,7 +425,7 @@ export function rackBanner(root: HTMLElement, box: Box, o: { win: boolean; title
   const chips = (o.chips ?? []).filter(Boolean);
   const pic = o.portrait ? (/^(url\(|data:|https?:|\/|\.)/.test(o.portrait) || o.portrait.includes('/') ? o.portrait : '') : '';
   const emblem = o.rankId ? `<span class="rb-emblem">${rankEmblem(o.rankId, 56, { label: '' })}</span>` : '';
-  el.innerHTML = `<div class="rb-plate">${emblem}<div class="rb-ribbon"><span class="rb-title">${o.title}</span></div>${o.sub ? `<div class="rb-sub">${o.sub}</div>` : ''}${chips.length ? `<div class="rb-chips">${chips.map((c, i) => `<span class="rb-chip" style="--i:${i}">${c}</span>`).join('')}</div>` : ''}<div class="rb-react${pic ? ' on' : ''}">${pic ? `<span class="cr-pic" style="background-image:url('${pic.replace(/^url\(['"]?|['"]?\)$/g, '')}')"></span>` : ''}</div></div>`;
+  el.innerHTML = `<div class="rb-plate">${emblem}<div class="rb-ribbon"><span class="rb-title">${o.title}</span></div>${o.sub ? `<div class="rb-sub">${o.sub}</div>` : ''}${chips.length ? `<div class="rb-chips">${chips.map((c, i) => `<span class="rb-chip" style="--i:${i}">${c}</span>`).join('')}</div>` : ''}<div class="rb-react">${pic ? `<span class="cr-pic" style="background-image:url('${pic.replace(/^url\(['"]?|['"]?\)$/g, '')}')"></span>` : ''}</div></div>`;
   root.appendChild(el);
   try {
     sfx.outcome(o.win ? 'win' : 'loss');

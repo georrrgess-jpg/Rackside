@@ -988,3 +988,27 @@
 @keyframes v24-sub-in { from { opacity: 0; transform: translateX(-50%) rotate(-3deg) scale(0.6); } }
 .reduced .match.v5 .win-banner .wb-sub { animation: none; }
 @media (prefers-reduced-motion: reduce) { .match.v5 .win-banner .wb-sub { animation: none; } }
+
+/* ---------- V26 fix: the ball-in-hand chip is a ribbon across the foot of the avatar. It is no wider than the
+ * portrait plus the gap beside it, so it never covers the tray, and the avatar is lifted above the tray balls (whose
+ * transforms made their own layers) so nothing paints over its label. (Selectors doubled to beat hud-v26.css.) */
+.match.v5 .sb-side .avatar:has(.v26-bih) { position: relative; z-index: 4; }
+.match.v5 .sb-side.me .avatar > .v26-bih.v26-bih,
+.match.v5 .sb-side.them .avatar > .v26-bih.v26-bih {
+  left: -7px;
+  right: -7px;
+  bottom: -7px;
+  justify-content: center;
+  gap: 0;
+  height: 16px;
+  padding: 0 1px;
+  font-size: 9.5px;
+  letter-spacing: 0;
+}
+@media (max-width: 360px) {
+  .match.v5 .sb-side.me .avatar > .v26-bih.v26-bih,
+  .match.v5 .sb-side.them .avatar > .v26-bih.v26-bih { left: -5px; right: -5px; padding: 0; font-size: 9px; letter-spacing: -0.02em; }
+}
+.match.v5 .sb-side .avatar > .v26-bih.v26-bih svg { display: none; }
+.match.v5 .sb-side .avatar > .v26-bih.v26-bih .l { display: none; }
+.match.v5 .sb-side .avatar > .v26-bih.v26-bih .s { display: inline; }

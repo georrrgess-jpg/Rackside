@@ -650,6 +650,32 @@ nav.bottom-nav .nav-btn.on svg {
     min-width: 0;
     flex: 1 1 auto;
   }
+  /* a segmented row keeps its label readable: the label holds its text width and the segment fills the rest
+   * of the line; a segment whose options don't fit beside the label drops under it at full width (the
+   * full-width Shot control segment always does) */
+  .screen.settings .set-row:has(> .seg) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .screen.settings .set-row:has(> .seg) > label {
+    flex: 0 0 auto;
+    min-width: max-content;
+  }
+  .screen.settings .set-row:has(> .seg) > .seg {
+    flex: 1 1 0;
+    width: auto;
+    min-width: max-content;
+  }
+  .screen.settings .set-row .seg button {
+    padding: 0 5px;
+  }
+  .screen.settings .set-row:has(> .seg[aria-label='input']) > label {
+    flex: 1 1 100%;
+  }
+  .screen.settings .set-row:has(> .seg[aria-label='input']) > .seg {
+    flex: 1 1 100%;
+    max-width: none;
+  }
   .screen.settings .set-row > .switch {
     flex: none;
   }

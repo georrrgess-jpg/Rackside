@@ -150,6 +150,33 @@
   align-items: center;
   gap: 4px;
 }
+/* portrait: the band really grows around the tip, so the slot ResizeObserver refits the table below it and both
+   top pockets stay clear. The :has(> .coach-bubble.coach-tip) argument out-ranks match.css's fixed 38 px band and
+   hud-v26's --v26-band track (26 px on short phones, 0 px at 320x568) whatever the load order. */
+.match.v5.portrait > .mt-status:has(> .coach-bubble.coach-tip) {
+  height: auto;
+  min-height: var(--v26-band, 38px);
+  max-height: none;
+  padding-top: 3px;
+  padding-bottom: 4px;
+  overflow: visible;
+}
+/* the tip says it all, so the plain turn prompt steps aside (a rule or foul line still shows, and announce()
+   then retires the tip) */
+.match.v5.portrait > .mt-status:has(> .coach-bubble.coach-tip:not(.gone)) > .status-chip:not(.announce) {
+  display: none;
+}
+/* touched or shot: the hidden tip keeps its space until the finger lifts or the balls stop (a band that folded
+   mid-drag or mid-shot would refit and re-bake the table); the prompt comes back over that space meanwhile */
+.match.v5.portrait > .mt-status:has(> .coach-bubble.coach-tip.gone) > .status-chip {
+  position: absolute;
+}
+.match.v5.portrait > .mt-status > .coach-bubble.coach-tip.hud,
+.match.v5.portrait.left > .mt-status > .coach-bubble.coach-tip.hud {
+  align-self: center;
+  margin: 0 auto;
+  width: min(100%, 460px);
+}
 .match.v5 .mt-status > .coach-bubble.coach-tip {
   position: relative;
   inset: auto;
@@ -205,30 +232,46 @@
 .match.v5.landscape .ctrl .mt-status > .coach-tip {
   display: none;
 }
-/* landscape: a slim one-line chip over the scoreboard strip (the felt starts below it) */
+/* landscape: a slim two-line chip over the middle of the scoreboard strip (the felt starts below it). It covers
+   only the turn badge, which it restates; both nameplates and their trays stay readable */
 .match.v5 > .coach-bubble.coach-tip.coach-float {
-  top: calc(var(--sat) + 3px);
-  width: min(calc(100% - 300px), 560px);
+  top: calc(var(--sat) + 2px);
+  width: clamp(280px, 40%, 400px);
+  /* nudged toward the player's short "You", away from long rival names */
+  margin-left: -10px;
   min-height: 0;
-  grid-template-columns: 28px minmax(0, 1fr) 36px;
-  padding: 2px 2px 2px 6px;
+  grid-template-columns: 26px minmax(0, 1fr) 34px;
+  gap: 6px;
+  padding: 2px 2px 2px 5px;
   border-radius: 14px;
   background: linear-gradient(180deg, #fff9ec, #f6ead2);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 196, 95, 0.55);
 }
 .match.v5 > .coach-tip.coach-float .cb-face {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
 }
 .match.v5 > .coach-tip.coach-float .cb-x {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
 }
 .match.v5 > .coach-tip.coach-float .cb-text p {
-  font-size: 13.5px;
+  font-size: 13px;
+  line-height: 1.22;
   -webkit-line-clamp: unset;
   display: block;
+}
+/* small landscape phones (568 px class): a touch narrower, so the longest rival names (Delphine, Leander, Octavia)
+   stay whole */
+@media (orientation: landscape) and (max-width: 640px) {
+  .match.v5 > .coach-bubble.coach-tip.coach-float {
+    width: 258px;
+  }
+  .match.v5 > .coach-tip.coach-float .cb-text p {
+    font-size: 12.5px;
+    letter-spacing: -0.1px;
+  }
 }
 .match.v5 .coach-tip.gone {
   opacity: 0;

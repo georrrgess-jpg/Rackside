@@ -521,7 +521,17 @@ export class App implements Host {
     this.navEl = (next?.querySelector(':scope > .bottom-nav') as HTMLElement | null) ?? this.navEl;
     this.root.insertBefore(tpl.content, host.parentElement === this.root ? host : null);
     this.root.dataset.screen = this.screen;
-    if (navFocus?.isConnected && document.activeElement !== navFocus) navFocus.focus({ preventScroll: true });
+    // V26: handed back after the new screen's first frame: a focus() here forced a synchronous style and layout of
+    // the whole incoming screen inside the tap (~170 ms at 4x CPU); only if nothing else took focus meanwhile
+    if (navFocus) {
+      const nf = navFocus;
+      requestAnimationFrame(() =>
+        window.setTimeout(() => {
+          const a = document.activeElement;
+          if (nf.isConnected && a !== nf && (!a || a === document.body)) nf.focus({ preventScroll: true });
+        }, 0),
+      );
+    }
     if (keepScroll) {
       if (next) next.scrollTop = scroll;
       if (!reduced) carryEnter(cur, next);

@@ -80,7 +80,7 @@ describe('V26 fine-aim lesson', () => {
   const realWin = g.window;
   function rig(step: number) {
     g.document = { createElement: () => fakeEl(), querySelector: () => null };
-    g.window = { setTimeout: () => 0, clearTimeout() {} };
+    g.window = { setTimeout: () => 0, clearTimeout() {}, addEventListener() {} };
     const aims: number[] = [];
     const ctl = { mode: 'tutorial', tutorialStep: step, root: fakeEl(), ang: 0, aimedSent: true, setAim(a: number) { this.ang = a; aims.push(a); }, isHeld: false };
     const data = newSave(1);
@@ -110,5 +110,73 @@ describe('V26 fine-aim lesson', () => {
     coach.stepDone(false);
     coach.onEvent({ t: 'turn', bih: false, on8: false, shots: 0 });
     expect(ctl.ang).toBeCloseTo(w, 6);
+  });
+});
+
+describe('V26 first-rack tip: the band folds only at rest', () => {
+  const g = globalThis as { document?: unknown; window?: unknown };
+  const realDoc = g.document;
+  const realWin = g.window;
+  afterEach(() => {
+    g.document = realDoc;
+    g.window = realWin;
+  });
+  function rig() {
+    const timers: (() => void)[] = [];
+    const winOn: Record<string, ((e: unknown) => void)[]> = {};
+    const rootOn: Record<string, ((e: unknown) => void)[]> = {};
+    g.document = { createElement: () => fakeEl(), querySelector: () => null };
+    g.window = {
+      setTimeout: (f: () => void) => timers.push(f),
+      clearTimeout() {},
+      addEventListener: (t: string, f: (e: unknown) => void) => (winOn[t] ??= []).push(f),
+    };
+    const cls = new Set<string>();
+    let on = true;
+    const tip = { classList: { add: (c: string) => cls.add(c), contains: (c: string) => cls.has(c) }, remove: () => (on = false) };
+    const root = {
+      ...fakeEl(),
+      classList: { contains: () => false },
+      addEventListener: (t: string, f: (e: unknown) => void) => (rootOn[t] ??= []).push(f),
+      querySelector: (s: string) => (!on ? null : s === '.coach-tip' ? tip : s === '.coach-tip.gone' && cls.has('gone') ? tip : null),
+      querySelectorAll: (s: string) => (on && s.includes('.coach-bubble') ? [tip] : []),
+    };
+    const ctl = { mode: 'quick', tutorialStep: 0, root, phase: 'aim', isHeld: false };
+    const data = newSave(1);
+    data.onboarding.tutorial = 'done';
+    data.onboarding.tips = ['break', 'bih', 'on8', 'spin', 'group', 'spinreset'];
+    const host = { data, root: fakeEl(), ctl, persist() {}, startMatch() {}, reducedMotion: () => true };
+    const coach = new Coach(host as never);
+    const run = () => timers.splice(0).forEach((f) => f());
+    const fire = (on: Record<string, ((e: unknown) => void)[]>, t: string, e: unknown) => (on[t] ?? []).forEach((f) => f(e));
+    return { coach, ctl, tip, cls, run, rootOn, winOn, fire, attached: () => on };
+  }
+  it('a shot hides the tip at once but keeps its band space until the balls stop', () => {
+    const r = rig();
+    r.coach.onEvent({ t: 'shot' });
+    expect(r.cls.has('gone')).toBe(true);
+    expect(r.attached()).toBe(true);
+    r.ctl.phase = 'roll';
+    r.run();
+    r.ctl.phase = 'pace';
+    r.run();
+    expect(r.attached()).toBe(true); // no refit (and no table re-bake) while anything moves
+    r.ctl.phase = 'ai';
+    r.run();
+    expect(r.attached()).toBe(false);
+  });
+  it('a touch on the table hides the tip now and folds the band when the finger lifts', () => {
+    const r = rig();
+    r.coach.onEvent({ t: 'turn', bih: false, on8: false, shots: 0 }); // arms the touch tracking
+    const canvas = { closest: (s: string) => (s === '.match-canvas' ? {} : null) };
+    r.fire(r.rootOn, 'pointerdown', { pointerId: 1, isPrimary: true, target: canvas });
+    expect(r.cls.has('gone')).toBe(true);
+    // the tip's own timer runs out mid-drag: still no fold
+    (r.coach as unknown as { expire(): void }).expire();
+    r.run();
+    expect(r.attached()).toBe(true);
+    r.fire(r.winOn, 'pointerup', { pointerId: 1 });
+    r.run();
+    expect(r.attached()).toBe(false);
   });
 });

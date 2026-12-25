@@ -222,12 +222,19 @@ registerHook('turn-shot', (s: TurnShot) => {
   cur.run = !j.foul && j.pottedOwn.length ? cur.run + 1 : 0;
   // restrained, rare: at most four per rack, never two within three of the player's shots
   // V26: the rack-end line always plays (it lives in the banner plate, not over the table)
-  if (j.shooterWins) return react('bad', 'tips their cap. Well played.', true);
+  if (j.shooterWins) return react('bad', "nods. Well played, rack's yours.", true);
   if (j.shooterLoses) return react('good', 'saw that one coming.', true);
   if (cur.count >= 4 || cur.shots - cur.lastAt < 3) return;
   if (cur.run === 3) return react('bad', "isn't enjoying this run.");
   if (j.scratched) return react('good', 'will take ball in hand, thanks.');
   if (s.rules.onEight && !j.potted.includes(8) && !j.foul) return react('good', 'breathes again.');
+});
+
+// V26: the rival's own shot ended the rack (the player's turn-shot never fires): their line still fills the banner
+registerHook('rival-rack-end', (p: { matchId: string; mode: string; rivalWon: boolean }) => {
+  if (!cur || !RACK_MODES.includes(p.mode) || p.matchId !== cur.matchId) return;
+  if (p.rivalWon) react('good', "smiles. That one's mine.", true);
+  else react('bad', "winces. That rack's yours.", true);
 });
 
 registerHook('rack-settled', () => {

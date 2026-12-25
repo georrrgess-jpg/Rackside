@@ -1003,7 +1003,7 @@ export class MatchController {
         this.balls = c.balls;
         this.saveLive();
         this.phase = 'lesson-end';
-        if (j.legalBreak) sfx.chime();
+        if (j.legalBreak) sfx.praise(2);
         else sfx.foul();
         const cue = pend.pre[0];
         const r: BreakShot = { pre: cloneBalls(pend.pre), post: cloneBalls(c.balls), events: sim.events.slice(), judgement: j, strike: this.lastStrike ? { ...this.lastStrike } : { ...pend.strike }, cue: { x: cue.x, y: cue.y } };
@@ -1038,7 +1038,7 @@ export class MatchController {
           if (!this.versus && c.result.winner === 0) {
             const run = c.stats.curRun;
             ro = c.result.breakAndRun ? 'Break &amp; run!' : run >= 4 ? 'Run out!' : '';
-            if (ro) sfx.combo(5);
+            if (ro) sfx.praise(4);
           }
           // V24: a run-out is said inside the banner (a float there would sit on top of it)
           this.banner(true, this.versus ? `${esc(this.nameOf(c.result.winner))} wins the rack` : 'Rack won', ro);
@@ -1048,6 +1048,9 @@ export class MatchController {
           // V24: a lost rack gets its own quieter banner, so the hand-off to Results reads the same either way
           this.banner(false, `${esc(this.rivalName)} takes it`, '');
         }
+        // V26: a rack the rival's own shot ended gets the rival's line in the banner too (features/cast); the player's
+        // own rack-ending shot already carries it on 'turn-shot'
+        if (shooterSide === 1 && !this.versus && !this.local && c.result.reason !== 'conceded') emit('rival-rack-end', { matchId: c.id, mode: this.mode, rivalWon: c.result.winner === 1 });
         this.setTone('open');
         this.pace = { t: 0, dur: won ? 2.0 : 1.5, next: () => this.endRack() };
       } else {
@@ -1063,13 +1066,13 @@ export class MatchController {
         const r: SandboxResult = { success: out.success, next: !!(out.success && out.next), message: out.message, step: this.lessonStep, pre: preShot ? cloneBalls(preShot) : cloneBalls(this.balls), post: cloneBalls(this.balls), strike: this.lastStrike ? { ...this.lastStrike } : { ang: this.ang, pow: 0, a: 0, b: 0 }, events: sim.events.slice(), call: this.pocket8 };
         if (r.next) {
           this.lessonStep++;
-          sfx.chime();
+          sfx.praise(2);
           this.announce(out.message, 'good');
           this.phase = 'pace';
           this.pace = { t: 0, dur: 0.35, next: () => this.beginTurn() };
         } else {
           this.phase = 'lesson-end';
-          if (out.success) sfx.chime();
+          if (out.success) sfx.praise(3);
           else sfx.foul();
         }
         this.updateHud();
@@ -1083,14 +1086,14 @@ export class MatchController {
       if (this.mode === 'tutorial') {
         if (out.success && out.next) {
           this.lessonStep++;
-          sfx.chime();
+          sfx.praise(2);
           this.phase = 'pace';
           this.pace = { t: 0, dur: 0.35, next: () => this.beginTurn() };
           return;
         }
         if (out.success) {
           this.phase = 'lesson-end';
-          sfx.chime();
+          sfx.praise(3);
           this.scene.addFloat('NICE!', W / 2, H / 2, '#49e4d2');
           setTimeout(() => this.owned() && this.host.finishTutorialStep?.(true, out.message), 1300);
         } else {
@@ -1107,7 +1110,7 @@ export class MatchController {
         const steps = lessonSteps(this.lesson);
         if (out.success && out.next) {
           this.lessonStep++;
-          sfx.chime();
+          sfx.praise(2);
           this.announce(out.message, 'good');
           this.phase = 'pace';
           this.pace = { t: 0, dur: 0.35, next: () => this.beginTurn() };
@@ -1125,7 +1128,7 @@ export class MatchController {
         }
         this.phase = 'lesson-end';
         if (out.success) {
-          sfx.chime();
+          sfx.praise(3);
           this.scene.addFloat('★', W / 2, H / 2, '#ffd76a');
         } else sfx.foul();
         const msg = out.message;
@@ -1134,7 +1137,7 @@ export class MatchController {
       }
       if (out.success && out.next) {
         this.lessonStep++;
-        sfx.chime();
+        sfx.praise(2);
         this.announce(out.message, 'good');
         this.phase = 'pace';
         this.pace = { t: 0, dur: 0.35, next: () => this.beginTurn() };
@@ -1144,7 +1147,7 @@ export class MatchController {
       this.lessonAttempt++;
       this.phase = 'lesson-end';
       if (out.success) {
-        sfx.chime();
+        sfx.praise(3);
         this.scene.addFloat('CLEARED!', W / 2, H / 2, '#49e4d2');
       } else sfx.foul();
       const msg = out.message;
@@ -1199,7 +1202,10 @@ export class MatchController {
     const c = this.core!;
     const r = j.foulReason ?? '';
     const title = r === 'scratch' ? 'SCRATCH' : r === 'wrong-first' ? 'WRONG BALL' : 'FOUL';
-    const why: Record<string, string> = { scratch: 'Cue ball potted', 'wrong-first': 'Wrong ball first', 'no-rail': 'No rail after contact', 'no-contact': 'No ball hit', 'illegal-break': 'Too few balls to a rail' };
+    // the wrong-ball reason says what was hit (the title already says it was the wrong ball)
+    const fc = j.firstContact;
+    const wrong = fc === 8 ? 'Hit the 8 too early' : groupOf(fc) === 'solid' ? 'Hit a solid first' : groupOf(fc) === 'stripe' ? 'Hit a stripe first' : 'Hit the wrong group first';
+    const why: Record<string, string> = { scratch: 'Cue ball potted', 'wrong-first': wrong, 'no-rail': 'No rail after contact', 'no-contact': 'No ball hit', 'illegal-break': 'Too few balls to a rail' };
     const still = this.host.reducedMotion();
     sfx.foul();
     this.haptic(HAPTIC.foul);
@@ -1709,10 +1715,9 @@ export class MatchController {
     const P = POCKETS[p];
     this.scene.addPraise(t.text, t.tier as 1 | 2 | 3, P.mx, P.my);
     this.potPraise = t.tier;
-    if (t.tier >= 3) {
-      sfx.chime();
-      this.haptic(18);
-    }
+    // V26: praise has its own synthesized cue per tier ('unlock' is kept for real unlocks)
+    sfx.praise(t.tier);
+    if (t.tier >= 3) this.haptic(18);
   }
 
   private draw(): void {
@@ -1892,10 +1897,8 @@ export class MatchController {
           if (this.potPraise) this.scene.clearFloats(120);
           this.scene.addPraise(t.text, t.tier as 1 | 2 | 3, P.mx, P.my, { balls: j.pottedOwn.slice(), glyph });
           this.praiseGlyph = !!glyph;
-          if (t.tier >= 3 && this.potPraise < 3) {
-            sfx.chime();
-            this.haptic(18);
-          }
+          sfx.praise(t.tier as 1 | 2 | 3);
+          if (t.tier >= 3 && this.potPraise < 3) this.haptic(18);
           this.potPraise = t.tier;
         }
       }
@@ -1987,7 +1990,9 @@ export class MatchController {
       this.leadPending = false;
       return;
     }
-    if (!this.scene.warm || this.root.querySelector('.cast-intro') || document.querySelector('.st-scene')) return;
+    // V26: a leaving intro card (.out) counts as gone, so the rack-in starts as it fades: the full rack is never shown
+    // under the fade and then dropped in again
+    if (!this.scene.warm || this.root.querySelector('.cast-intro:not(.out)') || document.querySelector('.st-scene')) return;
     this.leadPending = false;
     if (this.phase !== 'aim' && this.phase !== 'ai') return;
     const still = this.host.reducedMotion();
@@ -2124,6 +2129,17 @@ export class MatchController {
         const c = this.balls[0];
         if (!c?.on || !this.scene) return null;
         const p = this.scene.view.toScreen(c.x, c.y);
+        const cr = this.els.canvas.getBoundingClientRect();
+        const rr = this.root.getBoundingClientRect();
+        return { x: p.x + cr.left - rr.left, y: p.y + cr.top - rr.top };
+      },
+      // V26 fix: the guide's far end (the ghost ball), so the card keeps off the line and the target
+      aim: () => {
+        const c = this.balls[0];
+        if (!c?.on || !this.scene) return null;
+        const h = this.guide().hit;
+        if (h.kind === 'none') return null;
+        const p = this.scene.view.toScreen(h.x, h.y);
         const cr = this.els.canvas.getBoundingClientRect();
         const rr = this.root.getBoundingClientRect();
         return { x: p.x + cr.left - rr.left, y: p.y + cr.top - rr.top };

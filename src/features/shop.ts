@@ -680,6 +680,23 @@ function wireCarousel(app: PluginHost): void {
  * line: no scroll handler, no layout reads while scrolling.
  */
 let stickIO: IntersectionObserver | null = null;
+/**
+ * V26: wired after the Shop's first frame, not in the tap: reading the screen's computed padding straight after the
+ * new Shop DOM went in forced a style pass over the whole Shop on the tap's task (~190 ms at 4x CPU). By the next
+ * task the frame has resolved style, so the read is free. The observer's first callback lands after a frame anyway.
+ */
+let stickJob = 0;
+function wireStickSoon(app: PluginHost): void {
+  stickIO?.disconnect();
+  stickIO = null;
+  const id = ++stickJob;
+  if (typeof requestAnimationFrame !== 'function') return wireStick(app);
+  requestAnimationFrame(() =>
+    window.setTimeout(() => {
+      if (id === stickJob) wireStick(app);
+    }, 0),
+  );
+}
 function wireStick(app: PluginHost): void {
   stickIO?.disconnect();
   stickIO = null;
@@ -717,7 +734,7 @@ registerScreen('shop', {
   after: (app) => {
     markSeen(app);
     wireCarousel(app);
-    wireStick(app);
+    wireStickSoon(app);
     // V22: cached sets on the first screenful are copied in now, so the swap's first frame already shows them
     // (a few drawImage calls); the rest of the cached stills (~100 ms at 4x throttle) and every bake wait
     const sc = shopEl(app);
