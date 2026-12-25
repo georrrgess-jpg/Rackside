@@ -115,4 +115,5 @@ Two whole-game critics, one on the match and one on everything else, played the 
 - Deep smoke at 390x844, 320x568 and 844x390, with 0 console errors.
 - **Full layout sweep, 660 states:**
   - V26a had 84 flags: 48 clipped-x, 33 covering bars and 3 text overlaps.
-  - V26b has no clipping or overlap left. The only remaining flag is the landscape Career side panel, which is intentional (it sits beside the content; screenshot checked), and it's handled by the sweep change above.
+  - V26b has no clipping or overlap left. The only flag left was the landscape Career side panel, which is intentional (it sits beside the content; screenshot checked).
+  - With the sweep's side-panel rule fixed, a landscape re-run of that panel and its cup sheets (17 states) returns 0 flags.
