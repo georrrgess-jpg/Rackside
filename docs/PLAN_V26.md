@@ -330,4 +330,5 @@ If this session stops part-way through, start here:
   - 08:40 UTC: audit and plan done (120 findings, 8 workstreams). The build wave starts next.
   - 09:27 UTC: all 8 build agents finished. Verifiers and fixes are running. WIP checkpoint committed: the source is mid-wave, and release/ is still V25.
   - 10:10 UTC: V26a verified (tsc clean, vitest 1210/1210, release 15,612,738 bytes, deep smoke at 3 sizes with 0 errors). Committed with the release build; the artifact goes to Version 52 next. The critic round follows.
+  - 11:20 UTC: V26b shipped (critic round, artifact Version 53, commit e57e96a). The V27 finishing round (4 agents and an integrator) is running; it must end by 12:10 UTC. If it does not verify, Version 53 stays live.
 - **Rule:** never publish a build that hasn't passed tsc, vitest, the size check and the smoke tests. If a workstream ends broken, revert its owned files before shipping.

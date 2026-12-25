@@ -86,5 +86,33 @@
 - Some timing re-measures that agents ran out of time for.
 - The 15 findings the planner deferred, listed in `docs/PLAN_V26.md`.
 
-## Critic round (V26b)
-_Pending._
+## Critic round (V26b, artifact Version 53)
+Two whole-game critics, one on the match and one on everything else, played the merged build and logged 19 findings (8 major). Four fix agents, each owning a disjoint group of workstream files, and an integrator closed them.
+
+**Fixed:**
+- **Match:**
+  - The rack no longer shows, vanishes and re-racks behind the rival intro card.
+  - The ball-in-hand chip no longer hides under the tray balls.
+  - When the rival wins, the rack banner no longer shows an empty speech slot.
+  - The early-8 stamp no longer sits on the banner.
+  - The spin picker no longer hides the aim line.
+- **Results:**
+  - The level-up jingle and haptic play once.
+  - The director recovers after a story scene.
+  - Queued sheets have no dead time between them.
+- **Menus and Ranked:**
+  - The landscape Settings rows are fixed (the "Shot control" label had stacked one letter per line).
+  - Ranked in short landscape fits.
+  - Toasts and swapped sheets keep their full text and close button.
+- **Audio:** the shop purchase, rank-up and placement cues are wired to their own sounds.
+- **Layout sweep tooling:**
+  - Screen-reader-only labels (the compact HUD's icon keys) are no longer flagged as clipped.
+  - A side panel laid out beside the content (the landscape Career "Up next" panel) is no longer flagged as a covering bar.
+
+**Verification:**
+- tsc clean; vitest 1219/1219.
+- Release 15,621,962 bytes (+236 KB over V25).
+- Deep smoke at 390x844, 320x568 and 844x390, with 0 console errors.
+- **Full layout sweep, 660 states:**
+  - V26a had 84 flags: 48 clipped-x, 33 covering bars and 3 text overlaps.
+  - V26b has no clipping or overlap left. The only remaining flag is the landscape Career side panel, which is intentional (it sits beside the content; screenshot checked), and it's handled by the sweep change above.

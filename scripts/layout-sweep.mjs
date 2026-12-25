@@ -253,11 +253,13 @@ const CHECK = () => {
     if (el.querySelector('.screen, .match')) continue;
     const r = vis(el);
     if (!r || !(el.textContent.trim() || el.querySelector('button, svg, img'))) continue;
-    // a sticky side panel laid out beside its siblings (landscape grid column) covers nothing
-    if (cs.position === 'sticky' && el.parentElement && ![...el.parentElement.children].some((c) => {
+    // a side panel laid out beside its siblings (landscape column) covers nothing. A fixed panel counts as
+    // covering any sibling in its horizontal band, since that content scrolls under it.
+    if (el.parentElement && el.parentElement !== document.body && ![...el.parentElement.children].some((c) => {
       if (c === el) return false;
       const q = c.getBoundingClientRect();
-      return q.width > 0 && q.height > 0 && q.left < r.right - 1 && q.right > r.left + 1 && q.top < r.bottom - 1 && q.bottom > r.top + 1;
+      const across = q.width > 0 && q.height > 0 && q.left < r.right - 1 && q.right > r.left + 1;
+      return across && (cs.position === 'fixed' || (q.top < r.bottom - 1 && q.bottom > r.top + 1));
     })) continue;
     const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
     const h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
