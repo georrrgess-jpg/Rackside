@@ -152,7 +152,7 @@ function tx<T>(s: SaveData, fn: (c: SaveData, v: V11State, rw: V11Reward) => T):
     c.coins += rw.coins;
     c.xp += rw.xp;
     grantEarned(c);
-    rw.levelUp = settleLevels(c);
+    rw.levelUp = settleLevels(c, xb);
     rw.venues = venuesOpenedBetween(xb, c.xp);
     rw.items = c.owned.filter((i) => !have.has(i));
   }

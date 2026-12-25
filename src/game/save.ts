@@ -303,7 +303,7 @@ export interface SaveData {
 }
 
 export function defaultSettings(): Settings {
-  return { sfx: 0.8, ambience: 0.35, music: 0.55, muted: false, voice: true, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: false, showStats: false, rivalPace: 'normal', clarity: false, recordMatches: true, mixAudio: true };
+  return { sfx: 0.8, ambience: 0.35, music: 0.55, muted: false, voice: true, guide: 'full', hand: 'right', input: 'pull', motion: 'system', quality: 'auto', haptics: true, showStats: false, rivalPace: 'normal', clarity: false, recordMatches: true, mixAudio: true };
 }
 
 export function newSave(now = Date.now()): SaveData {
@@ -558,7 +558,8 @@ export function repair(raw: unknown, now = Date.now()): { save: SaveData; repair
     input: oneOf(se.input, ['pull', 'shoot'] as const, ds.input),
     motion: oneOf(se.motion, ['system', 'reduced', 'full'] as const, ds.motion),
     quality: oneOf(se.quality, ['auto', 'high', 'low'] as const, ds.quality),
-    haptics: bool(se.haptics, ds.haptics),
+    // V26 (HAP-1): new saves feel taps by default; a save written before the setting existed keeps it off
+    haptics: bool(se.haptics, o.settings ? false : ds.haptics),
     showStats: bool(se.showStats, ds.showStats),
     rivalPace: oneOf(se.rivalPace, ['quick', 'normal'] as const, ds.rivalPace),
     clarity: bool(se.clarity, ds.clarity),
@@ -694,9 +695,21 @@ export function persist(store: Store, s: SaveData, json: string = JSON.stringify
       /* do not back up a corrupt save */
     }
   }
-  const ok = store.write(SAVE_KEY, json);
+  let ok = store.write(SAVE_KEY, json);
+  // V26 (BUG-3): a full device drops the backup copy and tries once more before giving up
+  if (!ok && store.available) {
+    store.remove(BACKUP_KEY);
+    ok = store.write(SAVE_KEY, json);
+  }
   if (ok) lastGood = json;
+  storageFull = !ok && store.available;
   return ok;
+}
+
+/** V26: the last write failed on a device that has storage (it is full): progress is not being kept */
+let storageFull = false;
+export function isStorageFull(): boolean {
+  return storageFull;
 }
 
 export function exportSave(s: SaveData): string {

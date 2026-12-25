@@ -1,6 +1,7 @@
 import type { Item } from '../game/data';
 import { cueMarkup, cueTier, cueBuildOf, CUE_SECTIONS } from '../render/cuemodel';
 import { menuBusy } from './fx';
+import { whenIdle } from './idle-gate';
 import { BlobCache } from './blob-cache';
 
 const DEFAULT_COLORS = { butt: '#5a3420', wrap: '#2a1810', shaft: '#e9c98f', accent: '#c48a4a' };
@@ -126,30 +127,20 @@ export function drawCueInspect(ctx: CanvasRenderingContext2D, it: Item, x: numbe
   });
 }
 
-type Idle = { didTimeout: boolean; timeRemaining(): number };
-const idleCb: (cb: (d?: Idle) => void, timeout?: number) => void = (cb, timeout = 4000) =>
-  typeof requestIdleCallback === 'function' ? void requestIdleCallback(cb, { timeout }) : void setTimeout(cb, 60);
 /**
- * Resolve in an idle period with at least `ms` to spare (or once `timeout` ms have passed), and never while a match,
- * the title or a screen swap owns the frames. V22: each step of a bake waits for one of these, so no step can stack
- * onto a busy frame and become a long task.
+ * Resolve in an idle period with at least `ms` to spare, and never while a match, the title or a finger owns the
+ * frames. V26 (PERF-2): routed through the one idle gate (idle-gate.ts): no forced idle timeouts, ≤ 8 ms slices.
+ * `timeout` is kept for callers; a step is never forced in while a match runs.
  */
-export function idleSlice(ms: number, timeout = 4000): Promise<void> {
-  const t0 = performance.now();
-  return new Promise((resolve) => {
-    const step = (d?: Idle): void => {
-      if (typeof document !== 'undefined' && (document.querySelector('.match, .title-screen') || menuBusy())) {
-        setTimeout(() => idleCb(step, timeout), 600);
-        return;
-      }
-      if (d && !d.didTimeout && d.timeRemaining() < ms && performance.now() - t0 < timeout) {
-        idleCb(step, timeout);
-        return;
-      }
-      resolve();
-    };
-    idleCb(step, timeout);
-  });
+export function idleSlice(ms: number, _timeout = 4000): Promise<void> {
+  return new Promise((resolve) => whenIdle(() => {
+    if (menuBusy()) {
+      // a screen swap is still settling: wait for the next idle slice
+      window.setTimeout(() => void idleSlice(ms).then(resolve), 300);
+      return;
+    }
+    resolve();
+  }, Math.min(8, ms)));
 }
 
 /**
@@ -157,8 +148,10 @@ export function idleSlice(ms: number, timeout = 4000): Promise<void> {
  * generating 112 SVGs at once. Safe to call more than once.
  */
 let prewarming = false;
+const todo: Item[] = [];
 export function prewarmCueArt(items: readonly Item[]): void {
-  const todo = items.filter((it) => it.slot === 'cue' && !BITMAP.has(artKey(it)));
+  // V26: later calls add to the queue (in order) instead of being dropped while a warm-up runs
+  for (const it of items) if (it.slot === 'cue' && !BITMAP.has(artKey(it)) && !todo.includes(it)) todo.push(it);
   if (!todo.length || prewarming) return;
   prewarming = true;
   // SVG images rasterise on the main thread wherever they are shown; a bitmap copy decodes off-thread

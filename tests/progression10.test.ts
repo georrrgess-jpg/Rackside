@@ -45,7 +45,9 @@ describe('V10 level curve', () => {
     expect(levelOf(21325)).toBe(38);
   });
   it('every new level has a reward and pays 200 coins once', () => {
-    for (let l = 1; l <= 17; l++) expect(levelRewards(l).coins, `level ${l}`).toBe(0);
+    // V26: levels 2-17 pay 50-150 coins (never level 1); from 18 on, LEVEL_COINS
+    expect(levelRewards(1).coins).toBe(0);
+    for (let l = 2; l <= 17; l++) expect(levelRewards(l).coins, `level ${l}`).toBeGreaterThanOrEqual(50), expect(levelRewards(l).coins).toBeLessThanOrEqual(150);
     for (let l = 18; l <= 38; l++) expect(levelRewards(l).coins, `level ${l}`).toBe(LEVEL_COINS);
     expect(levelRewards(19).items).toEqual(['frame-level-19']);
     expect(levelRewards(21).items).toEqual(['chalk-level-21']);

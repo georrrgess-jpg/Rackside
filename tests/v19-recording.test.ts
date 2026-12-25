@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   pickMime, extFor, capReached, REC_CAP_MS, MIME_ORDER, REC_MODES, recFilename, fmtDuration, fmtMB, recSize, parseCamera, cropRect,
   saveRecording, releaseRecording, recordingSupported, type Recording,
+  recGap, recWants, recPlayMs, recCardShown, REC_SLOW_FPS, REC_MAX_FPS, REC_FAST_AFTER, REC_SLOW_AFTER,
 } from '../src/features/recording';
 import { ACTIONS, slot } from '../src/ui/plugins';
 import { newSave } from '../src/game/save';
@@ -45,13 +46,36 @@ describe('V19 recording: formats and limits', () => {
     expect(REC_MODES).toEqual(['career', 'quick', 'cup', 'ranked', 'tour']);
     for (const m of ['practice', 'academy', 'tutorial', 'sandbox', 'breaklab', 'night', 'versus']) expect(REC_MODES).not.toContain(m);
   });
-  it('keeps the video small: long side 720, aspect kept, even sizes', () => {
-    expect(recSize(390, 844)).toEqual({ w: 332, h: 720 });
-    expect(recSize(1200, 800)).toEqual({ w: 720, h: 480 });
+  it('keeps the video small: long side 540 (V26), aspect kept, even sizes', () => {
+    expect(recSize(390, 844)).toEqual({ w: 250, h: 540 });
+    expect(recSize(1200, 800)).toEqual({ w: 540, h: 360 });
     const s = recSize(333, 777);
-    expect(Math.max(s.w, s.h)).toBe(720);
+    expect(Math.max(s.w, s.h)).toBe(540);
     expect(s.w % 2 + s.h % 2).toBe(0);
     expect(recSize(0, 10)).toEqual({ w: 0, h: 0 });
+  });
+  it('V26: captures at 15 fps until the device check passes, and never fights a slow device', () => {
+    const fps = (g: number) => Math.round(1000 / (g + 2));
+    expect(fps(recGap(0, 0))).toBe(REC_SLOW_FPS);
+    expect(fps(recGap(REC_FAST_AFTER - 1, 0))).toBe(REC_SLOW_FPS);
+    expect(fps(recGap(REC_FAST_AFTER, 0))).toBe(REC_MAX_FPS);
+    expect(fps(recGap(REC_FAST_AFTER * 5, REC_SLOW_AFTER))).toBe(REC_SLOW_FPS);
+  });
+  it('V26: skips frames where only the cue breathes, or the game itself was busy', () => {
+    expect(recWants(2, false)).toBe(true);
+    expect(recWants(2, true)).toBe(false);
+    expect(recWants(9, false)).toBe(false);
+    expect(recWants(8, false)).toBe(true);
+  });
+  it('V26: no recording card on the first Results', () => {
+    expect(recCardShown(1)).toBe(false);
+    expect(recCardShown(2)).toBe(true);
+  });
+  it('V26: the clip length leaves out time in the background', () => {
+    expect(recPlayMs(30_000, 0, 20_000, 0)).toBe(10_000);
+    // still hidden: the hidden stretch so far is left out too
+    expect(recPlayMs(30_000, 0, 0, 12_000)).toBe(12_000);
+    expect(recPlayMs(5, 10, 0, 0)).toBe(0);
   });
   it('reads the scene camera transform and crops to the table', () => {
     expect(parseCamera('')).toEqual({ x: 0, y: 0, s: 1 });

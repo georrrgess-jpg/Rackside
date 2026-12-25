@@ -4,7 +4,7 @@ import { LEAVE_LAYOUTS, BOARD_CARDS, ENCOUNTERS, V11_ITEMS } from '../src/game/c
 import { playLeave, boardSpotlight, nextObjective } from '../src/game/afterHours';
 import { commitLeave, commitEncounterWin, cardProgress, newV11, v11BuyBlock } from '../src/game/v11';
 import { newSave, repair, type SaveData } from '../src/game/save';
-import { levelOf } from '../src/game/economy';
+import { levelOf, LOW_LEVEL_COINS } from '../src/game/economy';
 
 const call = (l: (typeof LEAVE_LAYOUTS)[number]) => (l.kind === 'eight' ? (l.call ?? -1) : -1);
 const fresh = (): SaveData => {
@@ -47,7 +47,10 @@ describe('V11 QA: real content, real physics', () => {
     for (const e of ENCOUNTERS) commitEncounterWin(s, e.id);
     for (const e of ENCOUNTERS) commitEncounterWin(s, e.id);
     expect(levelOf(s.xp)).toBeLessThan(18);
-    expect(wallet(s)).toEqual([860, 570]);
+    // V26: levels 2-17 reached on the way pay their coins once
+    let lv = 0;
+    for (let l = 2; l <= levelOf(s.xp); l++) lv += LOW_LEVEL_COINS[l];
+    expect(wallet(s)).toEqual([860 + lv, 570]);
     const earned = V11_ITEMS.filter((i) => i.price < 0).map((i) => i.id);
     expect(earned).toHaveLength(4);
     for (const id of earned) expect(s.owned).toContain(id);

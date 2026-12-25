@@ -13,7 +13,8 @@ import { audio } from '../audio/engine';
 import type { ResultSummary, SaveData } from '../game/save';
 
 // ---------------------------------------------------------------- constants
-export const REC_LONG_SIDE = 720;
+/** V26: the video's long side; small enough that a capture costs little on a phone */
+export const REC_LONG_SIDE = 540;
 export const REC_BITRATE = 1_200_000;
 export const REC_AUDIO_BITRATE = 64_000;
 export const REC_MAX_FPS = 30;
@@ -22,9 +23,39 @@ export const REC_SLICE_MS = 2000;
 /** modes whose racks end on the Results screen */
 export const REC_MODES = ['career', 'quick', 'cup', 'ranked', 'tour'];
 const MIN_GAP_MS = 1000 / REC_MAX_FPS - 2;
-/** a weak device (many painted frames slower than ~35 fps) drops to this capture rate so recording never fights the game */
+/**
+ * V26: captures start at this rate; a device that proves it has room (a run of quick paints and cheap captures)
+ * is promoted to REC_MAX_FPS. A weak device (paints slower than ~35 fps) drops back here so recording never fights
+ * the game.
+ */
 export const REC_SLOW_FPS = 15;
+const SLOW_GAP_MS = 1000 / REC_SLOW_FPS - 2;
 export const REC_SLOW_AFTER = 12;
+/** V26: a frame whose own draw took longer than this is not captured (the game needs the time more) */
+export const REC_WORK_SKIP_MS = 8;
+/** V26: clean painted frames before captures may go to REC_MAX_FPS */
+export const REC_FAST_AFTER = 90;
+
+/**
+ * V26: the capture gap for a session, from its device check. Pure (unit tested): `clean` counts consecutive painted
+ * frames that were quick to paint and cheap to capture, `slow` counts slow paints; a slow device never promotes.
+ */
+export function recGap(clean: number, slow: number): number {
+  if (slow >= REC_SLOW_AFTER) return SLOW_GAP_MS;
+  return clean >= REC_FAST_AFTER ? MIN_GAP_MS : SLOW_GAP_MS;
+}
+/** V26: whether a painted frame is captured: never while the game is busy, never when only the cue breathes */
+export function recWants(work: number, minor: boolean): boolean {
+  return !minor && !(work > REC_WORK_SKIP_MS);
+}
+/** V26 (ONB-7): the recording card shows from the second finished rack on (the first Results stays simple) */
+export function recCardShown(racks: number): boolean {
+  return racks >= 2;
+}
+/** V26: the clip's real length, without the time the app spent in the background */
+export function recPlayMs(now: number, t0: number, hiddenMs: number, hiddenAt: number): number {
+  return Math.max(0, now - t0 - hiddenMs - (hiddenAt > 0 ? now - hiddenAt : 0));
+}
 export const MIME_ORDER = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
 
 // ---------------------------------------------------------------- pure helpers (unit tested)
@@ -213,6 +244,17 @@ interface Session {
   paintAt: number;
   bgUrl: string;
   bgImg: HTMLImageElement | null;
+  /** V26: the table pre-scaled to the video size (re-made only when the table image or the crop changes) */
+  base: HTMLCanvasElement | null;
+  baseKey: string;
+  /** V26 device check: consecutive clean painted frames, and the cost of the last capture (ms) */
+  clean: number;
+  capMs: number;
+  /** V26 background pause: when the page was hidden (0: visible), total time hidden, and cap time left */
+  hiddenAt: number;
+  hiddenMs: number;
+  capLeft: number;
+  capT1: number;
 }
 
 let sess: Session | null = null;
@@ -289,7 +331,7 @@ function begin(app: PluginHost, label: string): void {
   const opts: MediaRecorderOptions = { mimeType: mime, videoBitsPerSecond: REC_BITRATE };
   if (hasAudio) opts.audioBitsPerSecond = REC_AUDIO_BITRATE;
   const mr = new MediaRecorder(stream, opts);
-  const s: Session = { mr, stream, track, cv, cx, mime, chunks: [], t0: performance.now(), last: 0, trail: 0, capTimer: 0, capped: false, stopped: false, settled: false, dead: false, audio: hasAudio, root, table, live, label, resultId: '', ms: 0, errs: 0, gap: MIN_GAP_MS, slow: 0, paintAt: 0, bgUrl: '', bgImg: null };
+  const s: Session = { mr, stream, track, cv, cx, mime, chunks: [], t0: performance.now(), last: 0, trail: 0, capTimer: 0, capped: false, stopped: false, settled: false, dead: false, audio: hasAudio, root, table, live, label, resultId: '', ms: 0, errs: 0, gap: SLOW_GAP_MS, slow: 0, paintAt: 0, bgUrl: '', bgImg: null, base: null, baseKey: '', clean: 0, capMs: 0, hiddenAt: 0, hiddenMs: 0, capLeft: REC_CAP_MS, capT1: 0 };
   mr.ondataavailable = (e) => {
     if (e.data && e.data.size > 0 && !s.dead) s.chunks.push(e.data);
   };
@@ -299,15 +341,55 @@ function begin(app: PluginHost, label: string): void {
   mr.onstop = () => onStopped(s);
   sess = s;
   mr.start(REC_SLICE_MS);
-  s.capTimer = window.setTimeout(() => {
-    s.capped = true;
-    stopSession(s);
-  }, REC_CAP_MS);
+  armCap(s);
   frameTap.fn = onFrame;
+  // the app went to the background mid-rack: the clip pauses (no frozen stretch) and so does the 8-minute cap
+  if (!visWired) {
+    visWired = true;
+    document.addEventListener('visibilitychange', onVisibility);
+  }
+  if (document.hidden) onVisibility();
   try {
     capture(s, performance.now()); // the opening frame
   } catch {
     s.errs++;
+  }
+}
+
+function armCap(s: Session): void {
+  window.clearTimeout(s.capTimer);
+  const t1 = performance.now();
+  s.capTimer = window.setTimeout(() => {
+    s.capped = true;
+    stopSession(s);
+  }, Math.max(0, s.capLeft));
+  s.capT1 = t1;
+}
+let visWired = false;
+function onVisibility(): void {
+  const s = sess;
+  if (!s || s.stopped || s.dead) return;
+  try {
+    const now = performance.now();
+    if (document.hidden) {
+      if (s.hiddenAt) return;
+      s.hiddenAt = now;
+      window.clearTimeout(s.capTimer);
+      s.capTimer = 0;
+      s.capLeft -= now - s.capT1;
+      window.clearTimeout(s.trail);
+      s.trail = 0;
+      if (s.mr.state === 'recording') s.mr.pause();
+    } else if (s.hiddenAt) {
+      s.hiddenMs += now - s.hiddenAt;
+      s.hiddenAt = 0;
+      if (s.mr.state === 'paused') s.mr.resume();
+      armCap(s);
+      s.paintAt = 0;
+      capture(s, now); // the table as it is now, so the clip resumes on the current picture
+    }
+  } catch {
+    if (++s.errs > 8) discardSession();
   }
 }
 
@@ -330,59 +412,115 @@ function capture(s: Session, now: number): void {
   const t = s.table && s.table.isConnected ? s.table : (s.table = s.root.querySelector('.table-canvas') as HTMLCanvasElement | null);
   const l = s.live && s.live.isConnected ? s.live : (s.live = s.root.querySelector('.match-canvas') as HTMLCanvasElement | null);
   if (!t || !l || !l.clientWidth || !l.width || !l.height) return;
-  // the table is either a painted canvas or, when a match reuses the previous table image, a CSS background (blob url)
-  let tsrc: CanvasImageSource | null = null;
-  if (t.width && t.height) tsrc = t;
-  else {
-    const m = /url\(["']?([^"')]+)["']?\)/.exec(t.style.backgroundImage);
-    if (m) {
-      if (s.bgUrl !== m[1]) {
-        s.bgUrl = m[1];
-        s.bgImg = new Image();
-        s.bgImg.src = m[1];
-      }
-      if (s.bgImg && s.bgImg.complete && s.bgImg.naturalWidth) tsrc = s.bgImg;
-    }
-  }
-  if (!tsrc) return; // mid-resize or the table image is still decoding: skip this frame
   const { cv, cx } = s;
   const cr = cropOf(l);
   const k = Math.min(cv.width / cr.w, cv.height / cr.h);
-  const cam = parseCamera(l.style.transform);
   const W = l.clientWidth;
   const H = l.clientHeight;
+  const offX = (cv.width - cr.w * k) / 2;
+  const offY = (cv.height - cr.h * k) / 2;
+  // V26: the static table is scaled down to the video size once (from its frozen image when the scene has handed it
+  // to the compositor); every capture then draws that small copy instead of re-reading the full-DPR table canvas
+  const base = baseOf(s, t, cr, k, offX, offY, W, H);
+  if (!base) return; // mid-resize or the table image is still decoding: skip this frame
+  const t0 = performance.now();
+  const cam = parseCamera(l.style.transform);
   cx.setTransform(1, 0, 0, 1, 0, 0);
   cx.fillStyle = '#150f27';
   cx.fillRect(0, 0, cv.width, cv.height);
   // CSS px -> video px, centred on the table; then the page's camera transform (translate, scale about the canvas centre)
-  cx.setTransform(k, 0, 0, k, (cv.width - cr.w * k) / 2 - cr.x * k, (cv.height - cr.h * k) / 2 - cr.y * k);
+  cx.setTransform(k, 0, 0, k, offX - cr.x * k, offY - cr.y * k);
   cx.translate(W / 2 + cam.x, H / 2 + cam.y);
   cx.scale(cam.s, cam.s);
   cx.translate(-W / 2, -H / 2);
-  cx.drawImage(tsrc, 0, 0, W, H);
-  cx.drawImage(l, 0, 0, W, H);
+  cx.drawImage(base, cr.x - offX / k, cr.y - offY / k, cv.width / k, cv.height / k);
+  // only the cropped part of the live layer is read (device px), not the whole full-screen canvas
+  const dx = l.width / W;
+  const dy = l.height / H;
+  cx.drawImage(l, cr.x * dx, cr.y * dy, cr.w * dx, cr.h * dy, cr.x, cr.y, cr.w, cr.h);
   s.track?.requestFrame();
+  s.capMs = performance.now() - t0;
 }
 
-/** the scene painted: capture it, at most REC_MAX_FPS, with one trailing capture so the settled picture is never lost */
+/** the table background at video size for this crop; null while it is not ready */
+function baseOf(s: Session, t: HTMLCanvasElement, cr: { x: number; y: number; w: number; h: number }, k: number, offX: number, offY: number, W: number, H: number): HTMLCanvasElement | null {
+  // the table is either a painted canvas or, when the scene froze it (or a match reuses the previous table image), a CSS background (blob url)
+  let src: CanvasImageSource | null = null;
+  let id = '';
+  const m = !t.width || !t.height ? /url\(["']?([^"')]+)["']?\)/.exec(t.style.backgroundImage) : null;
+  if (m) {
+    if (s.bgUrl !== m[1]) {
+      s.bgUrl = m[1];
+      s.bgImg = new Image();
+      s.bgImg.src = m[1];
+    }
+    if (s.bgImg && s.bgImg.complete && s.bgImg.naturalWidth) {
+      src = s.bgImg;
+      id = m[1];
+    }
+  } else if (t.width && t.height) {
+    src = t;
+    // a live table canvas is re-read only when its size changes or every ~2 s (it is static, the scene freezes it soon)
+    id = `c${t.width}x${t.height}|${Math.floor(performance.now() / 2000)}`;
+  }
+  if (!src) return s.base;
+  const key = `${id}|${cr.x},${cr.y},${cr.w},${cr.h}|${W}x${H}|${s.cv.width}x${s.cv.height}`;
+  if (key === s.baseKey && s.base) return s.base;
+  const b = s.base ?? document.createElement('canvas');
+  b.width = s.cv.width;
+  b.height = s.cv.height;
+  const g = b.getContext('2d', { alpha: false });
+  if (!g) return null;
+  g.fillStyle = '#150f27';
+  g.fillRect(0, 0, b.width, b.height);
+  g.setTransform(k, 0, 0, k, offX - cr.x * k, offY - cr.y * k);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, W, H);
+  s.base = b;
+  s.baseKey = key;
+  return b;
+}
+
+/**
+ * The scene painted: capture it at the session's rate, with one trailing capture so the settled picture is never
+ * lost. V26: frames where only the cue breathes are not captured, nor frames whose own draw took more than 8 ms;
+ * captures run at 15 fps until the device proves it has room for 30.
+ */
 function onFrame(): void {
   const s = sess;
-  if (!s || s.stopped || s.dead) return;
+  if (!s || s.stopped || s.dead || s.hiddenAt) return;
   try {
     const now = performance.now();
     // painted frames arriving 28-150 ms apart mean the game itself is struggling: back the recorder off
     const pg = now - s.paintAt;
+    const work = frameTap.work;
+    if (s.paintAt && pg > 28 && pg < 150) {
+      s.slow++;
+      s.clean = 0;
+    } else if (s.paintAt && pg <= 20 && work < 4 && s.capMs < 3) s.clean++;
+    else if (work >= 4 || s.capMs >= 3) s.clean = 0;
     s.paintAt = now;
-    if (s.paintAt && pg > 28 && pg < 150 && s.gap === MIN_GAP_MS && ++s.slow >= REC_SLOW_AFTER) s.gap = 1000 / REC_SLOW_FPS - 2;
+    s.gap = recGap(s.clean, s.slow);
+    if (!recWants(work, frameTap.minor)) return;
     const gap = now - s.last;
     if (gap >= s.gap) {
       window.clearTimeout(s.trail);
-      s.trail = 0;
-      capture(s, now);
+      s.last = now;
+      // V26: the copy runs just after the frame (its own task), so the game's frame is presented without waiting for it
+      s.trail = window.setTimeout(() => {
+        s.trail = 0;
+        if (!s.stopped && !s.dead && !s.hiddenAt) {
+          try {
+            capture(s, performance.now());
+          } catch {
+            if (++s.errs > 8) discardSession();
+          }
+        }
+      }, 0);
     } else if (!s.trail) {
       s.trail = window.setTimeout(() => {
         s.trail = 0;
-        if (!s.stopped && !s.dead) {
+        if (!s.stopped && !s.dead && !s.hiddenAt) {
           try {
             capture(s, performance.now());
           } catch {
@@ -407,7 +545,8 @@ function stopSession(s: Session): void {
   } catch {
     /* keep what we have */
   }
-  s.ms = performance.now() - s.t0;
+  const now = performance.now();
+  s.ms = recPlayMs(now, s.t0, s.hiddenMs, s.hiddenAt);
   try {
     if (s.mr.state !== 'inactive') s.mr.stop();
     else onStopped(s);
@@ -449,7 +588,7 @@ const DOWN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
 function cardHtml(r: ResultSummary): string {
   if (rec && rec.resultId === r.id) {
     const capNote = rec.capped ? `<p class="rec-note">Recording saved the first 8 minutes.</p>` : '';
-    return `<section class="card rec-card" aria-label="Match recording" data-rec="${esc(r.id)}"><div class="rec-top"><span class="rec-ico">${FILM}</span><div class="rec-meta"><span class="kicker">Match recording</span><b class="tnum">${fmtDuration(rec.ms)} · ${fmtMB(rec.blob.size)}</b></div><button class="btn btn-primary btn-sm rec-save" data-act="rec-save">${DOWN}Save video</button></div>${capNote}<p class="rec-note rec-msg" role="status" aria-live="polite">${esc(note)}</p></section>`;
+    return `<section class="card rec-card" aria-label="Match recording" data-rec="${esc(r.id)}"><div class="rec-top"><span class="rec-ico">${FILM}</span><div class="rec-meta"><span class="kicker">Match recording</span><b class="tnum">${fmtDuration(rec.ms)} · ${fmtMB(rec.blob.size)}</b></div><button class="btn btn-secondary btn-sm rec-save" data-act="rec-save">${DOWN}Save video</button></div>${capNote}<p class="rec-note rec-msg" role="status" aria-live="polite">${esc(note)}</p></section>`;
   }
   if (sess && sess.settled && sess.resultId === r.id) {
     return `<section class="card rec-card busy" aria-label="Match recording" data-rec="${esc(r.id)}"><div class="rec-top"><span class="rec-ico">${FILM}</span><div class="rec-meta"><span class="kicker">Match recording</span><b>Finishing your video…</b></div></div></section>`;
@@ -516,9 +655,9 @@ function wire(): void {
     const on = s.settings.recordMatches !== false;
     return `<div class="set-row"><label id="sw-recordMatches">Record matches</label><button class="switch" role="switch" aria-checked="${on}" aria-labelledby="sw-recordMatches" aria-label="Record matches" data-act="set:recordMatches:${!on}"></button></div><p class="muted small preview">Keeps a short video of each match so you can save it from the results screen.</p>`;
   });
-  registerSlot('results-detail', (_s, r) => {
+  registerSlot('results-detail', (s, r) => {
     try {
-      return r && r.kind === 'rack' ? cardHtml(r) : '';
+      return r && r.kind === 'rack' && recCardShown(s?.stats?.racks ?? 0) ? cardHtml(r) : '';
     } catch {
       return '';
     }
@@ -534,7 +673,8 @@ function wire(): void {
     try {
       discardAll();
       host = p.app;
-      if (!p.live || !REC_MODES.includes(p.mode) || !enabled(p.app)) return;
+      // V26 (ONB-7): the first Results stays simple, so the first rack is not recorded at all
+      if (!p.live || !REC_MODES.includes(p.mode) || !enabled(p.app) || !recCardShown((p.app.data.stats?.racks ?? 0) + 1)) return;
       const live = p.live as { venueId?: string };
       const label = live.venueId || p.mode;
       // never ahead of the first frame: wait for an idle moment (the rival intro card holds the table anyway)

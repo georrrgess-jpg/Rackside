@@ -234,7 +234,6 @@ function busy(app: PluginHost): boolean {
 
 let visit = '';
 let visitPlayed = false;
-let resultsWait = false;
 let timer = 0;
 let titleWait = 0;
 
@@ -253,19 +252,24 @@ function autoPlay(app: PluginHost, screen: string, delay: number): void {
       return;
     }
     if (busy(app)) return;
-    const sc = nextScene(app.data, { arrivals: screen !== 'results' });
+    const sc = nextScene(app.data);
     if (!sc) return;
     visitPlayed = true;
-    if (screen === 'results') resultsWait = false;
     playScene(app, sc, true, () => {
       if (app.screen === 'home' || app.screen === 'story') app.render();
     });
   }, delay);
 }
 
-registerHook('rack-settled', () => {
-  resultsWait = true;
-});
+/**
+ * V26 (ONB-3): where a waiting scene may start by itself, and after how long (ms). Never over Results:
+ * the coins, XP and rank reveal own that screen, so the scene waits for the next Home visit.
+ */
+export function autoPlayDelay(screen: string, still: boolean): number | null {
+  if (screen === 'home') return still ? 200 : 600;
+  if (screen === 'career') return still ? 200 : 450;
+  return null;
+}
 
 registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
   const { screen, app } = p;
@@ -280,10 +284,8 @@ registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
     visit = screen;
     visitPlayed = false;
   }
-  if (screen === 'results') {
-    if (resultsWait) autoPlay(app, 'results', reduced(app) ? 700 : 1700);
-  } else if (screen === 'home') autoPlay(app, 'home', reduced(app) ? 200 : 600);
-  else if (screen === 'career') autoPlay(app, 'career', reduced(app) ? 200 : 450);
+  const wait = autoPlayDelay(screen, reduced(app));
+  if (wait !== null) autoPlay(app, screen, wait);
   else window.clearTimeout(timer);
 });
 

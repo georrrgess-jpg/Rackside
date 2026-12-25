@@ -320,3 +320,22 @@
   60% { opacity: 1; transform: rotateY(10deg) scale(1.03); }
   100% { opacity: 1; transform: none; }
 }
+
+/* V26 (MV19): while the room's art decodes, the stage holds a blurred felt-and-brass glow instead of black */
+.vu.pre {
+  background:
+    radial-gradient(46% 36% at 50% 38%, rgba(255, 196, 95, 0.26), transparent 70%),
+    radial-gradient(120% 90% at 50% 62%, #13554d, #0a201d 62%, #040b0a);
+}
+.vu.pre::before {
+  content: '';
+  position: absolute;
+  inset: 30% 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 226, 160, 0.3), transparent 70%);
+  animation: vu-pre-glow 1.2s ease-in-out both;
+}
+@keyframes vu-pre-glow {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: none; }
+}

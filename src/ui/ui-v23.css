@@ -92,6 +92,10 @@
 #app[data-screen='welcome']::before {
   display: none;
 }
+/* V26 (PERF-8): a menu left idle goes calm; the room's drift holds where it is */
+#app.calm::before {
+  animation-play-state: paused;
+}
 #app:has(> .sheet-wrap)::before,
 #app:has(> .title-screen)::before {
   animation-play-state: paused;

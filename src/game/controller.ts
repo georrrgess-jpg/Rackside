@@ -19,10 +19,12 @@ import { sfx } from '../audio/engine';
 import { art } from '../art';
 import { tableLook, arenaLook } from '../render/look';
 import { rkClock, rkTurn } from '../features/ranked-arena';
-import { paintClock, CLOCK_FACE, stamp, rackLead, flyBall } from '../features/hud-polish';
+import { paintClock, CLOCK_FACE, stamp, rackLead, flyBall, foulStamp, outcomeStamp, breakChip, bihChip, groupMoment, turnPulse, streakChip, rackBanner, centreBusy } from '../features/hud-polish';
+import { attachSpinPicker } from '../features/spin-picker';
+import { haptic as buzz, HAPTIC } from '../ui/haptics';
 import { rackEquipped } from '../features/studio';
 import { icon } from '../ui/icons';
-import { powerStep, powerColor, powerMilestone, pullIntent, spinLabel, spinStrength, traySlots } from '../ui/hud-math';
+import { powerStep, powerColor, powerMilestone, pullIntent, spinLabel, spinStrength, traySlots, pullLen, pullPowerOf, bihLift, bihPoint, sweepDur, breakMph, rollLevel, panOf, foulLine, praiseTier } from '../ui/hud-math';
 import { esc } from '../ui/screens';
 
 const { R, W, H } = PHY;
@@ -201,6 +203,44 @@ interface StrokeAnim {
  */
 let autoDprCap = 2;
 const AUTO_DPR_FLOOR = 1.5;
+/** V26 (PERF-3): shots judged this session and the run of smooth ones (3 in a row step the ceiling back up) */
+const gov = { shots: 0, smooth: 0 };
+
+/**
+ * One governor verdict for a shot's frame intervals (ms): step the resolution ceiling down a notch when most frames
+ * are late, back up a notch after three smooth shots in a row. The first shot of a session (cold caches) is ignored.
+ */
+export function governStep(cap: number, iv: number[], st: { shots: number; smooth: number }, deviceDpr: number): number {
+  if (iv.length < 45) return cap;
+  st.shots++;
+  if (st.shots === 1) return cap;
+  const f = [...iv].sort((a, b) => a - b);
+  const med = f[f.length >> 1];
+  const p75 = f[Math.floor(f.length * 0.75)];
+  // smooth: on time at 60 Hz (16.7 ms) with no dropped frames in the bulk
+  if (med < 17.4 && p75 < 18) {
+    st.smooth++;
+    if (st.smooth >= 3 && cap < 2 && deviceDpr > cap) {
+      st.smooth = 0;
+      return Math.min(2, cap + 0.25);
+    }
+    return cap;
+  }
+  st.smooth = 0;
+  // most frames late, not one hitch: a 60 Hz frame is 16.7 ms
+  if (med < 19.5 && p75 < 26) return cap;
+  if (cap <= AUTO_DPR_FLOOR || deviceDpr <= AUTO_DPR_FLOOR) return cap;
+  return Math.max(AUTO_DPR_FLOOR, cap - 0.25);
+}
+/** test hook: the session's governor state */
+export function governorState(reset = false): { cap: number; shots: number; smooth: number } {
+  if (reset) {
+    autoDprCap = 2;
+    gov.shots = 0;
+    gov.smooth = 0;
+  }
+  return { cap: autoDprCap, ...gov };
+}
 
 export class MatchController {
   host: Host;
@@ -242,7 +282,7 @@ export class MatchController {
   private releasePull = -1;
   private pace: { t: number; dur: number; next: () => void } | null = null;
   private ai: { gen: Generator<void, Decision>; token: number; t: number; min: number; decision: Decision | null; skip: boolean } | null = null;
-  private aiMove: { t: number; dur: number; from: number; to: number; place: { x: number; y: number } | null; decision: Decision } | null = null;
+  private aiMove: (AiMove & { place: { x: number; y: number } | null; decision: Decision }) | null = null;
   private aiToken = 0;
   private drag: { kind: 'aim' | 'cue' | 'power' | 'spin' | 'wheel'; id: number; x0: number; y0: number; last: number; cancel?: boolean; fine?: boolean; t0?: number; moved?: number; lx?: number; ly?: number; lt?: number; spd?: number } | null = null;
   private fineTimer = 0;
@@ -299,6 +339,48 @@ export class MatchController {
   local: LocalOpts | null = null;
   /** input ignored until this time (a handoff's Continue gesture never aims or shoots) */
   private inputAfter = 0;
+  // ---- V26 match moments (presentation only: the simulation and the rules never read these)
+  /** destroyed: deferred host calls from this controller are dropped (BUG-2) */
+  private dead = false;
+  /** praise tier already shown at the pot this stroke (0 none) and whether it carried a glyph */
+  private potPraise = 0;
+  private praiseGlyph = false;
+  /** hit-stop: seconds left and the time scale while it lasts (the sim steps are unchanged, only paced) */
+  private hitStop = 0;
+  private hitSlow = 1;
+  /** the 8 dropped this stroke: the rest of the roll hurries to the result */
+  private eightDown = false;
+  private rush = false;
+  /** shot cam pocket (clutch slow-mo on the 8), -1 at rest */
+  cam = -1;
+  /** break: the first cue-to-rack contact was seen; the speed chip waits for the spread */
+  private breakHit = false;
+  private breakChipAt = -1;
+  private breakMph = 0;
+  /** rack-in drop running until this time (a tap skips it) */
+  private rackInUntil = 0;
+  /** the player's aim would be a foul: '' legal, 'ball' an opponent ball first, 'eight' the 8 too early */
+  aimWarn: '' | 'ball' | 'eight' = '';
+  /** the first aim input of the turn clears any praise left on the cloth */
+  private aimTouched = false;
+  /** ball in hand chip is showing (cleared on that side's next stroke) */
+  private bihShown = false;
+  /** one tap on the speed-up pill: 3x for the rest of the rival's turn */
+  private ffTap = false;
+  /** the side that played the last stroke (turn moments) */
+  private lastShooter = -1;
+  /** the last player-turn status line (held while a stroke plays) */
+  private lastTurnText = '';
+  /** fine-aim detent and pull ratchet bookkeeping */
+  private detentAcc = 0;
+  private detentAt = 0;
+  private ratchet = 0;
+  /** the spin picker's detach (B's features/spin-picker) */
+  private spinDetach: (() => void) | null = null;
+  /** touch ball in hand: the grab offset (screen px) and when the finger came down */
+  private bihGrab: { x: number; y: number; t: number; touch: boolean; fx: number; fy: number } | null = null;
+  /** the music mood last asked for */
+  private tone: 'open' | 'pause' | 'tense' = 'open';
 
   constructor(host: Host, opts: StartOpts) {
     this.host = host;
@@ -594,7 +676,12 @@ export class MatchController {
     this.pocket8 = -1;
     this.pocket8Manual = false;
     this.aimMoved = false;
-    this.ff = this.ffHeld;
+    // V26: one tap on the speed-up pill lasts the rival's whole turn; the player's own turn always starts at 1x
+    if (!this.core || this.isHuman(this.core.rules.turn)) this.ffTap = false;
+    this.ff = this.ffHeld || this.ffTap;
+    this.resetMoments();
+    // V26 (MV3): praise never outstays the shot: the cloth is clear when the next turn starts
+    if (this.core) this.scene?.clearFloats(150);
     for (const b of this.balls) {
       this.prevX[b.n] = b.x;
       this.prevY[b.n] = b.y;
@@ -626,12 +713,19 @@ export class MatchController {
       if (this.isHuman(c.rules.turn)) {
         this.phase = 'aim';
         this.aimedSent = false;
-        queueMicrotask(() => this.phase === 'aim' && this.host.coach?.({ t: 'turn', bih: this.bihActive() && !this.core?.rules.isBreak, brk: !!this.core?.rules.isBreak, on8: this.isOn8(), shots: this.playerShots }));
+        queueMicrotask(() => this.phase === 'aim' && this.owned() && this.host.coach?.({ t: 'turn', bih: this.bihActive() && !this.core?.rules.isBreak, brk: !!this.core?.rules.isBreak, on8: this.isOn8(), shots: this.playerShots }));
         const cupDef = this.live?.cupId ? getCup(this.live.cupId) : null;
         this.clock = cupDef && cupDef.clock > 0 ? cupDef.clock : this.mode === 'ranked' ? rankedClock(c.rules.isBreak) : -1;
         this.clockTotal = this.clock;
         if (this.mode === 'ranked') rkTurn(this.root, true, this.isOn8(), this.host.reducedMotion());
         this.updateCall();
+        this.checkAim(true);
+        // V26 (PC-17): the turn coming back to the player after the rival's is felt as well as read
+        if (!this.versus && this.lastShooter === 1) {
+          sfx.turn();
+          if (this.domOk()) turnPulse(this.root, this.host.reducedMotion());
+        }
+        this.setTone(this.isOn8() ? 'tense' : 'open');
         // Local Versus: the feature shows the handoff card and holds input until Continue
         if (this.versus) this.local!.onTurn?.(c.rules.turn);
       } else {
@@ -651,9 +745,46 @@ export class MatchController {
       this.phase = 'aim';
       this.clock = -1;
       this.aimedSent = false;
-      queueMicrotask(() => this.phase === 'aim' && this.host.coach?.({ t: 'turn', bih: this.bihActive() && !this.core?.rules.isBreak, brk: !!this.core?.rules.isBreak, on8: this.isOn8(), shots: this.playerShots }));
+      queueMicrotask(() => this.phase === 'aim' && this.owned() && this.host.coach?.({ t: 'turn', bih: this.bihActive() && !this.core?.rules.isBreak, brk: !!this.core?.rules.isBreak, on8: this.isOn8(), shots: this.playerShots }));
     }
     this.updateHud();
+  }
+
+  /** V26: per-stroke moment state back to rest */
+  private resetMoments(): void {
+    this.hitStop = 0;
+    this.cam = -1;
+    this.breakHit = false;
+    this.breakChipAt = -1;
+    this.potPraise = 0;
+    this.praiseGlyph = false;
+    this.aimTouched = false;
+    this.aimWarn = '';
+    this.eightReset();
+    this.rollQuiet();
+  }
+
+  /** V26 (AUD-6): the music mood (only sent when it changes) */
+  private setTone(t: 'open' | 'pause' | 'tense'): void {
+    if (this.tone === t) return;
+    this.tone = t;
+    sfx.musicTone(t);
+  }
+
+  /**
+   * V26 (PC-12): warn before an illegal first contact. Re-checked when the aim or the white moves; the status line
+   * says so (written only when the warning changes, never a sound per frame).
+   */
+  checkAim(quiet = false): void {
+    let w: '' | 'ball' | 'eight' = '';
+    const c = this.core;
+    if (c && this.phase === 'aim' && this.isHuman(c.rules.turn) && !c.rules.isBreak && this.balls[0].on) {
+      const g = this.guide();
+      if (g.hit.kind === 'ball' && !legalTargets(c.rules, this.balls, c.rules.turn).includes(g.hit.ball)) w = g.hit.ball === 8 ? 'eight' : 'ball';
+    }
+    if (w === this.aimWarn) return;
+    this.aimWarn = w;
+    if (!quiet) this.updateHud();
   }
 
   private defaultAim(): void {
@@ -698,6 +829,8 @@ export class MatchController {
     if (!this.balls[0].on) return;
     const pow = Math.max(0.02, Math.min(1, power));
     const call: ShotCall = { pocket8: this.pocket8, safety: this.safety, bankPocket: this.bankOn ? this.bankPocket : -1 };
+    // V26 (PC-08): Power + Shoot strokes forward from the pull it was already showing (no backswing to wait for)
+    if (this.releasePull < 0 && this.settings().input === 'shoot' && this.scene) this.releasePull = this.scene.shownPull > 0 ? this.scene.shownPull : 6 + 70 * pow;
     this.stroke = this.newStroke({ ang: this.ang, pow, a: this.spinA, b: this.spinB }, call, false);
     this.phase = 'stroke';
     this.clock = -1;
@@ -713,7 +846,7 @@ export class MatchController {
     const st = this.els.strip;
     if (!st || this.host.reducedMotion()) return;
     const echo = st.querySelector<HTMLElement>('.echo');
-    if (echo) echo.style.height = `${Math.round(p * this.stripLen())}px`;
+    if (echo) echo.style.height = `${Math.round(p * this.stripVis())}px`;
     st.style.setProperty('--fc', powerColor(powerStep(p)));
     st.classList.remove('fire');
     void st.offsetWidth;
@@ -738,7 +871,8 @@ export class MatchController {
     if (rm) return { t: 0, dur, strike, call, ai, pull, from: pull, prac: 0, back: 0, hold: 0 };
     if (from >= 0) return { t: 0, dur, strike, call, ai, pull: from, from, prac: 0, back: 0, hold: 0.04 };
     const prac = ai && this.settings().rivalPace !== 'quick' ? 0.46 : 0;
-    return { t: 0, dur, strike, call, ai, pull, from: 0, prac, back: 0.22 + 0.1 * pow, hold: 0.05 };
+    // V26 (MV8): the backswing is trimmed to at most 0.2 s
+    return { t: 0, dur, strike, call, ai, pull, from: 0, prac, back: Math.min(0.2, 0.14 + 0.06 * pow), hold: 0.05 };
   }
 
   /** the pull to draw for the stroke in flight (table units behind the cue ball; -4 = tip on the ball) */
@@ -774,7 +908,13 @@ export class MatchController {
     this.potHeat = !st.ai && this.core ? Math.min(4, this.core.stats.curRun >> 1) : 0;
     this.scene.setHeat(!st.ai && this.core ? this.core.stats.curRun : 0);
     sfx.strike(st.strike.pow);
-    this.haptic(12);
+    this.haptic(HAPTIC.strike(st.strike.pow));
+    this.lastShooter = this.core ? this.core.rules.turn : 0;
+    this.resetMoments();
+    this.aimWarn = '';
+    // the ball in hand chip leaves with the stroke it was for
+    if (this.bihShown && this.domOk()) bihChip(this.root, null);
+    this.bihShown = false;
     if (!st.ai) {
       this.reviewPre = cloneBalls(this.balls);
       this.praisePre = this.reviewPre;
@@ -813,19 +953,20 @@ export class MatchController {
     const iv = this.rollIv;
     this.rollIv = [];
     if (iv.length < 45 || this.settings().quality !== 'auto') return;
-    if (autoDprCap <= AUTO_DPR_FLOOR || (window.devicePixelRatio || 1) <= AUTO_DPR_FLOOR) return;
-    iv.sort((a, b) => a - b);
-    const med = iv[iv.length >> 1];
-    const p75 = iv[Math.floor(iv.length * 0.75)];
-    // most frames late, not one hitch: a 60 Hz frame is 16.7 ms
-    if (med < 19.5 && p75 < 26) return;
-    autoDprCap = Math.max(AUTO_DPR_FLOOR, autoDprCap - 0.25);
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 2;
+    const next = governStep(autoDprCap, iv, gov, dpr);
+    if (next === autoDprCap) return;
+    autoDprCap = next;
     this.layout();
   }
 
   private onRollEnd(): void {
     const sim = this.sim!;
-    this.ff = this.ffHeld;
+    this.ff = this.ffHeld || this.ffTap;
+    this.hitStop = 0;
+    this.cam = -1;
+    this.rollQuiet();
+    if (this.breakChipAt >= 0) this.breakChipNow();
     this.governQuality();
     if (this.core) {
       const c = this.core;
@@ -856,7 +997,7 @@ export class MatchController {
         const cue = pend.pre[0];
         const r: BreakShot = { pre: cloneBalls(pend.pre), post: cloneBalls(c.balls), events: sim.events.slice(), judgement: j, strike: this.lastStrike ? { ...this.lastStrike } : { ...pend.strike }, cue: { x: cue.x, y: cue.y } };
         this.updateHud();
-        setTimeout(() => this.local?.onBreak?.(r), 350);
+        setTimeout(() => this.owned() && this.local?.onBreak?.(r), 350);
         return;
       }
       if ((!this.local || this.local.onShot) && turnPre && turnRules && turnCall && this.lastStrike) {
@@ -889,13 +1030,14 @@ export class MatchController {
             if (ro) sfx.combo(5);
           }
           // V24: a run-out is said inside the banner (a float there would sit on top of it)
-          this.root.insertAdjacentHTML('beforeend', `<div class="win-banner hud" role="status"><span>${this.versus ? `${esc(this.nameOf(c.result.winner))} wins the rack` : 'Rack won'}</span>${ro ? `<em class="wb-sub">${ro}</em>` : ''}</div>`);
-          this.haptic(30);
+          this.banner(true, this.versus ? `${esc(this.nameOf(c.result.winner))} wins the rack` : 'Rack won', ro);
+          this.haptic(HAPTIC.win);
         }
         else if (!this.versus && c.result.reason !== 'conceded' && !this.local) {
           // V24: a lost rack gets its own quieter banner, so the hand-off to Results reads the same either way
-          this.root.insertAdjacentHTML('beforeend', `<div class="win-banner lose hud" role="status"><span>${esc(this.rivalName)} takes it</span></div>`);
+          this.banner(false, `${esc(this.rivalName)} takes it`, '');
         }
+        this.setTone('open');
         this.pace = { t: 0, dur: won ? 2.0 : 1.5, next: () => this.endRack() };
       } else {
         const dur = j.foul ? 0.8 : j.continueTurn ? 0.28 : 0.4;
@@ -924,7 +1066,7 @@ export class MatchController {
         // the white's resting spot stays marked (ghost ring) until Retry; a Retry before the host hears of the stroke drops it
         const b0 = this.balls[0];
         this.leaveMark = !r.next && this.sandbox!.zones && b0.on ? { x: b0.x, y: b0.y } : null;
-        setTimeout(() => gen === this.sbxGen && this.host.finishSandbox?.(r), r.next ? 0 : this.sandbox!.delay ?? 450);
+        setTimeout(() => gen === this.sbxGen && this.owned() && this.host.finishSandbox?.(r), r.next ? 0 : this.sandbox!.delay ?? 450);
         return;
       }
       if (this.mode === 'tutorial') {
@@ -939,7 +1081,7 @@ export class MatchController {
           this.phase = 'lesson-end';
           sfx.chime();
           this.scene.addFloat('NICE!', W / 2, H / 2, '#49e4d2');
-          setTimeout(() => this.host.finishTutorialStep?.(true, out.message), 1300);
+          setTimeout(() => this.owned() && this.host.finishTutorialStep?.(true, out.message), 1300);
         } else {
           // a miss never ends the lesson: the coach reacts and the table resets
           this.phase = 'pace';
@@ -976,7 +1118,7 @@ export class MatchController {
           this.scene.addFloat('★', W / 2, H / 2, '#ffd76a');
         } else sfx.foul();
         const msg = out.message;
-        setTimeout(() => this.host.finishEncounter(out.success, msg), out.success ? 700 : 450);
+        setTimeout(() => this.owned() && this.host.finishEncounter(out.success, msg), out.success ? 700 : 450);
         return;
       }
       if (out.success && out.next) {
@@ -995,7 +1137,7 @@ export class MatchController {
         this.scene.addFloat('CLEARED!', W / 2, H / 2, '#49e4d2');
       } else sfx.foul();
       const msg = out.message;
-      setTimeout(() => this.host.finishLesson(this.lesson!.id, out.success, msg), out.success ? 700 : 350);
+      setTimeout(() => this.owned() && this.host.finishLesson(this.lesson!.id, out.success, msg), out.success ? 700 : 350);
     } else {
       // practice
       this.pushReview();
@@ -1013,6 +1155,38 @@ export class MatchController {
     this.updateHud();
   }
 
+  /** V26 (MV5): the rack-end banner plate (features/hud-polish) with the rival's portrait and the rack's numbers */
+  private banner(win: boolean, title: string, sub: string): void {
+    const c = this.core;
+    if (!c || typeof document === 'undefined' || !this.root) return;
+    const chips: string[] = [];
+    if (!this.versus) {
+      if (c.stats.playerPots) chips.push(`${c.stats.playerPots} pot${c.stats.playerPots === 1 ? '' : 's'}`);
+      if (c.stats.bestRun >= 3) chips.push(`Best run ${c.stats.bestRun}`);
+      else if (win && c.stats.fouls === 0) chips.push('No fouls');
+    }
+    const rv = this.live && !this.local ? rival(this.live.rivalId) : null;
+    rackBanner(this.root, this.slotBox(), { win, title, sub: sub || undefined, chips, portrait: rv ? art(rv.portrait) : undefined, still: this.host.reducedMotion() });
+  }
+
+  /** V26 (PC-06): a foul is said where it happened: a stamp over the table, the buzz, and who has ball in hand */
+  private foulMoment(j: Judgement, shooter: number): void {
+    const c = this.core!;
+    const r = j.foulReason ?? '';
+    const title = r === 'scratch' ? 'SCRATCH' : r === 'wrong-first' ? 'WRONG BALL' : 'FOUL';
+    const why: Record<string, string> = { scratch: 'Cue ball potted', 'wrong-first': 'Wrong ball first', 'no-rail': 'No rail after contact', 'no-contact': 'No ball hit', 'illegal-break': 'Too few balls to a rail' };
+    const still = this.host.reducedMotion();
+    sfx.foul();
+    this.haptic(HAPTIC.foul);
+    if (!this.domOk()) return;
+    foulStamp(this.root, this.slotBox(), title, why[r] ?? 'Foul', still);
+    if (c.rules.bih !== 'none' && !c.result) {
+      bihChip(this.root, c.rules.turn as 0 | 1);
+      this.bihShown = true;
+    }
+    void shooter;
+  }
+
   private feedback(j: Judgement, silent: boolean): void {
     const c = this.core!;
     const shooter = c.rules.winner >= 0 ? (j.shooterWins ? c.rules.winner : 1 - c.rules.winner) : j.continueTurn ? c.rules.turn : 1 - c.rules.turn;
@@ -1022,8 +1196,9 @@ export class MatchController {
       const cb = this.balls[0];
       const fx = cb.on ? cb.x : W / 2;
       const fy = cb.on ? cb.y : H / 2;
-      if (j.banks.length) this.scene.addFloat('BANK!', fx, fy);
-      if (j.combos.length) this.scene.addFloat('COMBO!', fx, fy, '#b68cff');
+      // a praised player bank or combination already carries its glyph: no second label
+      if (j.banks.length && !this.praiseGlyph) this.scene.addFloat('BANK!', fx, fy);
+      if (j.combos.length && !this.praiseGlyph) this.scene.addFloat('COMBO!', fx, fy, '#b68cff');
       // V23: several balls in one stroke escalate (double, triple, quad) in colour, size and pitch
       const cl = j.potted.length >= 2 ? comboLabel(j.potted.length) : null;
       if (cl) {
@@ -1038,8 +1213,10 @@ export class MatchController {
       const nx = c.rules.turn;
       if (j.foul && j.foulReason) {
         const bih = c.rules.bih === 'kitchen' ? 'ball in hand behind the line' : 'ball in hand';
-        this.toast(`${this.nameOf(shooter)} fouled: ${FOUL_TEXT[j.foulReason]}. ${this.nameOf(nx)} has ${bih}.`, 'foul');
-        if (!silent) sfx.foul();
+        const full = `${this.nameOf(shooter)} fouled: ${FOUL_TEXT[j.foulReason]}. ${this.nameOf(nx)} has ${bih}.`;
+        this.announce(foulLine(j.foulReason, true, this.nameOf(nx), c.rules.bih === 'kitchen'), 'foul', full);
+        if (!silent && !c.result) this.foulMoment(j, shooter);
+        else if (!silent) sfx.foul();
       } else if (j.assigned) {
         const g0 = c.rules.groups[0];
         this.toast(`${this.nameOf(0)} is ${g0 === 'solid' ? 'solids (1‑7)' : 'stripes (9‑15)'}. ${this.nameOf(1)} is ${g0 === 'solid' ? 'stripes (9‑15)' : 'solids (1‑7)'}.`, 'good');
@@ -1054,11 +1231,23 @@ export class MatchController {
       const t = FOUL_TEXT[j.foulReason];
       const bih = c.rules.bih === 'kitchen' ? 'ball in hand behind the line' : 'ball in hand';
       const msg = shooter === 0 ? `Foul: ${t}. ${other} ${other === 'You' ? 'have' : 'has'} ${bih}.` : `${who} fouled: ${t}. You have ${bih}.`;
-      this.toast(msg, 'foul');
-      if (!silent) sfx.foul();
+      // V26: one short line in the status chip; the full sentence goes to screen readers
+      // a rack the foul ended is said by the stamp and the banner (the status line has stepped aside)
+      if (!c.result) this.announce(foulLine(j.foulReason, shooter === 0, this.rivalName, c.rules.bih === 'kitchen'), 'foul', msg);
+      if (!silent && !c.result) this.foulMoment(j, shooter);
+      else if (!silent) sfx.foul();
     } else if (j.assigned) {
       const mine = c.rules.groups[0];
-      if (!silent) this.host.coach?.({ t: 'group' });
+      if (!silent) {
+        this.host.coach?.({ t: 'group' });
+        // V26 (MV18): the group call is a moment, and the ball that decided it flies to its tray
+        if (this.domOk() && mine) {
+          groupMoment(this.root, mine === 'solid' ? 'solids' : 'stripes', this.host.reducedMotion());
+          const ev = this.sim?.events ?? [];
+          const dec = ev.find((e) => e.t === 'pk' && e.a !== 0 && e.a !== 8) as Extract<SimEvent, { t: 'pk' }> | undefined;
+          if (dec) this.flyToTray(dec.a, dec.p, true);
+        }
+      }
       this.toast(`You are ${mine === 'solid' ? 'solids (1‑7)' : 'stripes (9‑15)'}. ${this.rivalName} is ${mine === 'solid' ? 'stripes' : 'solids'}.`, 'good');
     } else if (j.respot8) {
       this.toast('The 8 dropped with a scratch on the break, so it goes back on the spot.', 'foul');
@@ -1117,9 +1306,16 @@ export class MatchController {
       while (diff > Math.PI) diff -= 2 * Math.PI;
       while (diff < -Math.PI) diff += 2 * Math.PI;
       from = target - diff;
-      const fast = a.skip || this.host.reducedMotion() || this.settings().rivalPace === 'quick';
-      this.aiMove = { t: 0, dur: fast ? 0.14 : 0.38, from, to: target, place: d.place, decision: d };
+      const fast = a.skip || this.settings().rivalPace === 'quick';
+      // V26 (PC-17): ball in hand glides from where the white sits to its spot; the cue never sweeps faster than
+      // 300 deg/s (a wide turn cross-fades instead) and lands with a small correction, like a player settling in
+      const c0 = this.balls[0];
+      const g0 = d.place && c0.on ? { x: c0.x, y: c0.y } : null;
       if (d.place && this.core) placeCueBall(this.core, d.place.x, d.place.y);
+      const c1 = this.balls[0];
+      const moved = !!g0 && Math.hypot(c1.x - g0.x, c1.y - g0.y) > 2;
+      const seed = this.core ? mixSeed(this.core.seed, this.core.shotNo, 0x5c) : 7;
+      this.aiMove = { ...aiMovePlan(from, target, moved ? g0 : null, fast, this.host.reducedMotion(), seed), place: d.place, decision: d };
       this.phase = 'ai-move';
     }
   }
@@ -1143,6 +1339,8 @@ export class MatchController {
     let rolledDt = 0;
     switch (this.phase) {
       case 'aim':
+        // V26: a finger holding the cue ball still keeps easing it up into view
+        if (this.bihGrab?.touch && this.drag?.kind === 'cue' && performance.now() - this.bihGrab.t < 200) this.bihFollow();
         if (this.clock > 0 && !this.paused) {
           const was = this.clock;
           this.clock -= dt;
@@ -1162,10 +1360,19 @@ export class MatchController {
       case 'roll': {
         const sim = this.sim!;
         if (dtRaw > 0 && dtRaw < 0.25) this.rollIv.push(dtRaw * 1000);
-        const target = this.ff || this.host.reducedMotion() ? 1 : this.slowTarget();
+        const calm = this.ff || this.rush || this.host.reducedMotion();
+        if (calm) this.cam = -1;
+        const target = calm ? 1 : this.slowTarget();
         this.slow += (target - this.slow) * Math.min(1, dt * (target < this.slow ? 14 : 5));
-        this.acc += dt * (this.ff ? 3 : this.slow);
-        const maxSteps = this.ff ? 60 : 28;
+        // V26: a hit-stop holds the table for a beat (the fixed steps are only paced, so the outcome never changes);
+        // once the 8 is down the rest of the roll hurries to the result
+        let pace = this.ff ? 3 : this.slow;
+        if (this.hitStop > 0) {
+          this.hitStop -= dt;
+          pace = this.hitSlow;
+        } else if (this.rush) pace = Math.max(pace, 7);
+        this.acc += dt * pace;
+        const maxSteps = this.rush ? 130 : this.ff ? 60 : 28;
         let n = 0;
         while (this.acc >= PHY.DT && n < maxSteps) {
           for (const b of this.balls) {
@@ -1184,6 +1391,10 @@ export class MatchController {
           }
         }
         if (n >= maxSteps) this.acc = Math.min(this.acc, PHY.DT);
+        if (this.phase === 'roll') {
+          if (this.breakChipAt >= 0 && sim.time >= this.breakChipAt) this.breakChipNow();
+          this.rollSound();
+        }
         break;
       }
       case 'pace':
@@ -1202,16 +1413,14 @@ export class MatchController {
       case 'ai-move': {
         const m = this.aiMove!;
         m.t += dt * (this.ff ? 3 : 1);
-        const k = Math.min(1, m.t / m.dur);
-        const e = k * k * (3 - 2 * k);
-        this.ang = m.from + (m.to - m.from) * e;
-        if (k >= 1) {
+        this.ang = aiCueAt(m, m.t).ang;
+        if (m.t >= m.dur) {
           const d = m.decision;
           this.aiMove = null;
           this.ang = d.strike.ang;
           this.stroke = this.newStroke(d.strike, d.call, true);
           // a skipped or quick rival goes straight into its stroke
-          if (m.dur < 0.2) this.stroke.prac = 0;
+          if (m.fast) this.stroke.prac = 0;
           this.phase = 'stroke';
         }
         break;
@@ -1240,23 +1449,176 @@ export class MatchController {
     for (; this.evIdx < ev.length; this.evIdx++) {
       const e = ev[this.evIdx];
       if (e.t === 'bb') {
-        sfx.ball(e.s);
         const a = this.balls[e.a];
         const b = this.balls[e.b];
-        this.scene.addSpark((a.x + b.x) / 2, (a.y + b.y) / 2, e.s, b.x - a.x, b.y - a.y);
-        if (breakShot && e.s > 900 && (e.a === 0 || e.b === 0) && !this.host.reducedMotion()) this.scene.addShake(0.6);
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        sfx.ball(e.s, this.panAt(mx, my));
+        this.scene.addSpark(mx, my, e.s, b.x - a.x, b.y - a.y);
+        const cueHit = e.a === 0 || e.b === 0;
+        // V26 (MV8): the break's first contact is a moment: a short hit-stop, a flash, the crack and a thump
+        if (breakShot && cueHit && !this.breakHit) this.breakMoment(mx, my);
+        if (breakShot && e.s > 900 && cueHit && !this.host.reducedMotion()) this.scene.addShake(0.6);
         // V24: any other hard contact gives the table a small nudge (scaled by the impact; off in reduced motion)
         else if (!breakShot && e.s > 1400 && !this.host.reducedMotion()) this.scene.addShake(Math.min(0.32, 0.1 + (e.s - 1400) / 4000));
       } else if (e.t === 'cu') {
-        sfx.cushion(e.s, !!e.j);
-        this.scene.addCushionHit(e.w, this.balls[e.a].x, this.balls[e.a].y, e.s);
+        const a = this.balls[e.a];
+        sfx.cushion(e.s, !!e.j, this.panAt(a.x, a.y));
+        this.scene.addCushionHit(e.w, a.x, a.y, e.s);
       } else if (e.t === 'pk') {
-        sfx.pocket(e.a, this.evPots === 0, this.evPots + this.potHeat);
+        const P = POCKETS[e.p];
+        sfx.pocket(e.a, this.evPots === 0, this.evPots + this.potHeat, e.s, !!P && !P.corner);
         this.evPots++;
-        this.haptic(8);
+        if (e.a !== 8) this.haptic(HAPTIC.pot);
         this.scene.addPocket(e.a, this.prevX[e.a], this.prevY[e.a], e.p);
         this.flyToTray(e.a, e.p);
+        // V26: the drop is answered where it happens: a red rim for a scratch, the 8's beat, praise at the pot
+        if (e.a === 0) this.scene.pocketFlash(e.p, 'foul');
+        else if (e.a === 8) this.eightBeat(e.p);
+        else this.potPraiseAt(e.a, e.p);
       }
+    }
+  }
+
+  /** V26 (AUD-3): the rolling bed follows the summed ball speed (0 when nothing moves, so the loop can sleep) */
+  private rollLvl = 0;
+  private rollSound(): void {
+    let sum = 0;
+    for (const b of this.balls) if (b.on) sum += Math.hypot(b.vx, b.vy);
+    const lv = rollLevel(sum);
+    if (Math.abs(lv - this.rollLvl) < 0.02 && lv !== 0) return;
+    if (lv === 0 && this.rollLvl === 0) return;
+    this.rollLvl = lv;
+    sfx.roll(lv);
+  }
+  private rollQuiet(): void {
+    if (this.rollLvl !== 0) {
+      this.rollLvl = 0;
+      sfx.roll(0);
+    }
+  }
+
+  /** a mounted HUD in a real document (unit tests drive the controller without one) */
+  private domOk(): boolean {
+    return typeof document !== 'undefined' && !!this.root && !!this.els.slot;
+  }
+
+  /** stereo pan -0.5..0.5 for a table point, from where it sits on screen */
+  private panAt(x: number, y: number): number {
+    const v = this.scene?.view;
+    if (!v) return 0;
+    const o = v.outer();
+    return panOf(v.toScreen(x, y).x - o.x, o.w);
+  }
+
+  /** V26 (MV8): the first cue-to-rack contact of a break */
+  private breakMoment(x: number, y: number): void {
+    this.breakHit = true;
+    const pow = this.core?.pending?.strike.pow ?? this.lastStrike?.pow ?? 0.8;
+    // 60 ms at a tenth of the speed: the rack holds for a beat, then explodes (the steps themselves never change)
+    if (!this.host.reducedMotion()) this.startHitStop(0.06, 0.1);
+    this.scene.breakImpact(x, y, pow);
+    sfx.breakHit(pow);
+    this.haptic(HAPTIC.break);
+    this.breakMph = breakMph(pow, PHY.BREAKV, PHY.MAXV);
+    // the chip waits for the spread to read (about half a second of play)
+    this.breakChipAt = (this.sim?.time ?? 0) + 0.45;
+  }
+
+  /** the break speed chip once the spread reads: golden when the 8 is already down, big when the rack opened wide */
+  private breakChipNow(): void {
+    this.breakChipAt = -1;
+    if (!this.domOk()) return;
+    let verdict = '';
+    if (!this.balls[8].on) verdict = 'Golden break';
+    else {
+      let far = 0;
+      for (const b of this.balls) if (b.n !== 0 && (!b.on || Math.hypot(b.x - FOOT_SPOT.x, b.y - FOOT_SPOT.y) > 150)) far++;
+      if (far >= 9) verdict = 'Big spread';
+    }
+    breakChip(this.root, this.slotBox(), this.breakMph, verdict, this.host.reducedMotion());
+  }
+
+  private startHitStop(sec: number, scale: number): void {
+    this.hitStop = Math.max(this.hitStop, sec);
+    this.hitSlow = Math.min(this.hitStop > sec ? this.hitSlow : 1, scale);
+  }
+
+  /** what the 8 dropping already decides, before the roll ends ('' when only the settled table can tell) */
+  eightVerdict(p: number): string {
+    const c = this.core;
+    const pend = c?.pending;
+    if (!c || !pend || pend.rules.isBreak) return '';
+    const side = pend.side;
+    const ev = this.sim?.events ?? [];
+    const wasOn8 = onEight(pend.rules, pend.pre, side);
+    const first = ev.find((e) => e.t === 'bb' && (e.a === 0 || e.b === 0)) as Extract<SimEvent, { t: 'bb' }> | undefined;
+    const fc = first ? (first.a === 0 ? first.b : first.a) : -1;
+    const scratched = ev.some((e) => e.t === 'pk' && e.a === 0);
+    const wrongFirst = fc < 0 || !legalTargets(pend.rules, pend.pre, side).includes(fc);
+    let why = '';
+    if (!wasOn8) why = 'EARLY 8';
+    else if (scratched || wrongFirst) why = '8 ON A FOUL';
+    else if (pend.call.pocket8 !== p) why = 'WRONG POCKET';
+    if (!why) return '';
+    if (this.versus) return `${why} · ${esc(this.nameOf(side)).toUpperCase()} LOSES`;
+    return `${why} · RACK ${side === 0 ? 'LOST' : 'WON'}`;
+  }
+
+  /** V26 (MV2): the 8 drops: a gold flash, a short hit-stop, '8 down…', and the rest of the roll hurries to the banner */
+  private eightBeat(p: number): void {
+    this.scene.pocketFlash(p, 'eight');
+    this.haptic(HAPTIC.eight);
+    this.cam = -1;
+    if (!this.core || this.local?.kind === 'breaklab') return;
+    this.eightDown = true;
+    if (!this.host.reducedMotion()) this.startHitStop(0.08, 0.15);
+    this.rush = true;
+    const out = this.eightVerdict(p);
+    if (out && this.domOk()) outcomeStamp(this.root, this.slotBox(), out, this.host.reducedMotion());
+    const st = this.els.status;
+    if (st && !this.announcing) st.textContent = '8 down\u2026';
+    // the status line steps aside until the banner: nothing there can read "your shot" now
+    const ms = this.domOk() ? (this.root.querySelector('.mt-status') as HTMLElement | null) : null;
+    if (ms) {
+      ms.style.transition = 'opacity .18s ease .22s';
+      ms.style.opacity = '0';
+    }
+  }
+  private eightReset(): void {
+    this.eightDown = false;
+    this.rush = false;
+    const ms = this.domOk() ? (this.root.querySelector('.mt-status') as HTMLElement | null) : null;
+    if (ms && ms.style.opacity === '0') {
+      ms.style.opacity = '';
+      ms.style.transition = '';
+    }
+  }
+
+  /** V26 (MV3): score the shot the moment the player's own ball drops (pre-shot table, first contact, pocket) */
+  private potPraiseAt(n: number, p: number): void {
+    const c = this.core;
+    const pre = this.praisePre;
+    const pend = c?.pending;
+    if (this.potPraise || !c || !pre || !pend || pend.rules.isBreak || !this.isHuman(pend.side)) return;
+    const grp = pend.rules.open ? null : pend.rules.groups[pend.side];
+    if (grp ? groupOf(n) !== grp : n === 8) return;
+    const ev = this.sim?.events ?? [];
+    const first = ev.find((e) => e.t === 'bb' && (e.a === 0 || e.b === 0)) as Extract<SimEvent, { t: 'bb' }> | undefined;
+    if (!first) return;
+    const fb = first.a === 0 ? first.b : first.a;
+    // a wrong first contact is already a foul: nothing to praise
+    if (fb === 8 || (grp && groupOf(fb) !== grp)) return;
+    if (this.domOk() && centreBusy(this.root)) return;
+    const score = praiseScore(pre, fb, fb === n ? p : -1, 0, 0, 0);
+    const t = praiseTier(score, c.stats.curRun + 1);
+    if (!t.tier) return;
+    const P = POCKETS[p];
+    this.scene.addPraise(t.text, t.tier as 1 | 2 | 3, P.mx, P.my);
+    this.potPraise = t.tier;
+    if (t.tier >= 3) {
+      sfx.chime();
+      this.haptic(18);
     }
   }
 
@@ -1266,6 +1628,14 @@ export class MatchController {
     for (const b of this.balls) {
       this.ix[b.n] = live ? this.prevX[b.n] + (b.x - this.prevX[b.n]) * alpha : b.x;
       this.iy[b.n] = live ? this.prevY[b.n] + (b.y - this.prevY[b.n]) * alpha : b.y;
+    }
+    // V26: the rival's ball in hand glides to its spot (the rules already hold the final spot)
+    const am = this.phase === 'ai-move' ? this.aiMove : null;
+    const amAt = am ? aiCueAt(am, am.t) : null;
+    if (am && amAt && am.g0 && amAt.glide < 1) {
+      const c0 = this.balls[0];
+      this.ix[0] = am.g0.x + (c0.x - am.g0.x) * amAt.glide;
+      this.iy[0] = am.g0.y + (c0.y - am.g0.y) * amAt.glide;
     }
     const s = this.host.save();
     // the rack-start equipment (Collection Studio snapshot): equipping mid-rack waits for the next rack
@@ -1286,9 +1656,13 @@ export class MatchController {
     };
     let pull = 0;
     let showCue = false;
+    let cueAlpha = 1;
     if (this.phase === 'aim' || this.phase === 'ai' || this.phase === 'ai-move') {
       showCue = true;
       if (this.drag?.kind === 'power' && !this.drag.cancel) pull = 6 + 70 * this.dragPower();
+      // V26 (PC-08): Power + Shoot shows the set power as the cue drawn back (the scene eases it as power changes)
+      else if (this.phase === 'aim' && this.playerTurn() && this.settings().input === 'shoot' && this.drag?.kind !== 'cue') pull = 6 + 70 * this.power;
+      if (amAt) cueAlpha = amAt.alpha;
     } else if (this.phase === 'stroke' && this.stroke) {
       showCue = true;
       pull = this.strokePull(this.stroke);
@@ -1333,14 +1707,16 @@ export class MatchController {
       balls: this.balls,
       px: this.ix,
       py: this.iy,
-      cue: showCue ? { show: true, ang: this.ang, pull, alpha: 1, look, stroke: this.phase === 'stroke' } : null,
+      cue: showCue ? { show: true, ang: this.ang, pull, alpha: cueAlpha, look, stroke: this.phase === 'stroke' } : null,
       guide,
       ownBalls: own,
       callPocket: showCall ? (callKind === '8' ? this.pocket8 : this.bankPocket) : -1,
       callKind: showCall ? callKind : null,
       bih: this.core ? this.core.rules.bih : this.lesson?.place === 'kitchen' ? 'kitchen' : 'anywhere',
       bihGhost: this.drag?.kind === 'cue' ? this.bihWant : null,
-      bihHeld: this.drag?.kind === 'cue' && !this.drag.cancel,
+      bihHeld: (this.drag?.kind === 'cue' && !this.drag.cancel) || (!!amAt && amAt.glide < 1),
+      liftCue: !!amAt && amAt.lifted,
+      cam: this.cam,
       bihActive: this.bihActive(),
       zones,
       targetPocket,
@@ -1364,93 +1740,81 @@ export class MatchController {
     (this.root.querySelector('[data-act="skip-yes"]') as HTMLElement)?.focus();
   }
   /** slow motion: the 8 approaching a pocket on a clutch shot, or any ball creeping toward a pocket mouth */
-  private slowTarget(): number {
+  slowTarget(): number {
+    let cam = -1;
+    const t = this.slowScan((p) => (cam = p));
+    // V26 (MV9): the shot cam leans in on the called (or approached) pocket only during clutch slow motion
+    this.cam = cam >= 0 && !this.eightDown ? (this.pocket8 >= 0 ? this.pocket8 : cam) : -1;
+    return t;
+  }
+  private slowScan(clutchAt: (p: number) => void): number {
     if (!this.praisePre) return 1;
     let t = 1;
     for (const b of this.balls) {
       if (!b.on || b.n === 0) continue;
       const sp = Math.hypot(b.vx, b.vy);
       if (sp < 1) continue;
-      for (const P of POCKETS) {
+      for (let pi = 0; pi < POCKETS.length; pi++) {
+        const P = POCKETS[pi];
         const d = Math.hypot(b.x - P.x, b.y - P.y);
         // only balls actually moving toward the pocket
         const toward = ((P.x - b.x) * b.vx + (P.y - b.y) * b.vy) / (d * sp + 1e-6);
         if (toward < 0.6) continue;
-        if (this.clutch && b.n === 8 && d < 110) t = Math.min(t, 0.32);
-        else if (d < 52 && sp < 170) t = Math.min(t, 0.55);
+        if (this.clutch && b.n === 8 && d < 110) {
+          t = Math.min(t, 0.32);
+          clutchAt(pi);
+        } else if (d < 52 && sp < 170) t = Math.min(t, 0.55);
       }
     }
     return t;
   }
 
-  /** praise for difficult player pots: long, thin, banked, combined or several balls at once */
+  /**
+   * Roll-end praise. The pot itself was praised the moment it dropped (potPraiseAt); here a foul withdraws it, and a
+   * bank, a combination or several balls (only known once the table settles) can raise it a tier.
+   */
   private praise(j: Judgement): void {
     const pre = this.praisePre;
     const c = this.core;
-    if (!pre || !c || j.foul || !j.pottedOwn.length) return;
-    const ev = this.sim?.events ?? [];
-    const first = ev.find((e) => e.t === 'bb' && (e.a === 0 || e.b === 0)) as Extract<SimEvent, { t: 'bb' }> | undefined;
-    if (!first) return;
-    const fb = first.a === 0 ? first.b : first.a;
-    const pk = ev.find((e) => e.t === 'pk' && e.a === fb) as Extract<SimEvent, { t: 'pk' }> | undefined;
-    let score = 0;
-    const cb = pre[0];
-    const ob = pre[fb];
-    if (pk) {
-      const P = POCKETS[pk.p];
-      const d1 = Math.hypot(ob.x - cb.x, ob.y - cb.y);
-      const d2 = Math.hypot(P.mx - ob.x, P.my - ob.y);
-      const a1 = Math.atan2(ob.y - cb.y, ob.x - cb.x);
-      const a2 = Math.atan2(P.my - ob.y, P.mx - ob.x);
-      let cut = Math.abs(a1 - a2);
-      if (cut > Math.PI) cut = 2 * Math.PI - cut;
-      score += d1 / 380 + d2 / 380 + (cut * 180) / Math.PI / 28;
-    } else score += 1.2; // potted something other than the first ball: combination or carom
-    score += j.banks.length * 1.6 + j.combos.length * 1.3 + Math.max(0, j.pottedOwn.length - 1) * 0.9;
-    const run = c.stats.curRun;
-    const W2 = PHY.W / 2;
-    const H2 = PHY.H * 0.38;
-    let tier = '';
-    if (score >= 3.3) tier = 'INCREDIBLE!';
-    else if (score >= 2.4) tier = 'SUPERB!';
-    else if (score >= 1.6) tier = 'GREAT SHOT!';
-    else if (score >= 1.05 && run < 2) tier = 'NICE!';
-    if (tier) {
-      const big = score >= 2.4;
-      this.scene.addFloat(tier, W2, H2, big ? '#ffd76a' : '#9fffd6', big ? 1.75 : 1.35);
-      if (big) {
-        sfx.chime();
-        this.haptic(18);
-      }
-    }
-    this.showStreak(run);
-  }
-
-  private showStreak(run: number): void {
-    let el = this.root.querySelector('.streak-badge') as HTMLElement | null;
-    if (run < 2) {
-      el?.classList.remove('show');
+    if (!pre || !c) return;
+    if (j.foul) {
+      if (this.potPraise) this.scene.clearFloats(150);
+      this.potPraise = 0;
       return;
     }
-    if (!el) {
-      el = document.createElement('div');
-      el.className = 'streak-badge hud';
-      el.setAttribute('role', 'status');
-      this.root.appendChild(el);
+    if (!j.pottedOwn.length) return;
+    const extra = j.banks.length + j.combos.length + Math.max(0, j.pottedOwn.length - 1);
+    if (extra && !(this.domOk() && centreBusy(this.root))) {
+      const ev = this.sim?.events ?? [];
+      const first = ev.find((e) => e.t === 'bb' && (e.a === 0 || e.b === 0)) as Extract<SimEvent, { t: 'bb' }> | undefined;
+      if (first) {
+        const fb = first.a === 0 ? first.b : first.a;
+        const pk = ev.find((e) => e.t === 'pk' && e.a === fb) as Extract<SimEvent, { t: 'pk' }> | undefined;
+        const score = praiseScore(pre, fb, pk ? pk.p : -1, j.banks.length, j.combos.length, Math.max(0, j.pottedOwn.length - 1));
+        const t = praiseTier(score, c.stats.curRun);
+        if (t.tier > this.potPraise) {
+          const last = [...ev].reverse().find((e) => e.t === 'pk' && e.a !== 0 && e.a !== 8) as Extract<SimEvent, { t: 'pk' }> | undefined;
+          const P = POCKETS[last ? last.p : pk ? pk.p : 0];
+          const glyph = j.banks.length ? 'bank' : j.combos.length ? 'combo' : undefined;
+          if (this.potPraise) this.scene.clearFloats(120);
+          this.scene.addPraise(t.text, t.tier as 1 | 2 | 3, P.mx, P.my, { balls: j.pottedOwn.slice(), glyph });
+          this.praiseGlyph = !!glyph;
+          if (t.tier >= 3 && this.potPraise < 3) {
+            sfx.chime();
+            this.haptic(18);
+          }
+          this.potPraise = t.tier;
+        }
+      }
     }
-    const slot = this.els.slot.getBoundingClientRect();
-    const pr = this.root.getBoundingClientRect();
-    el.style.top = `${slot.top - pr.top + 8}px`;
-    el.textContent = run >= 5 ? `🔥 ${run} IN A ROW · ON FIRE` : `🔥 ${run} IN A ROW`;
-    // V23: the badge heats up with the run (match.css)
-    el.dataset.tier = run >= 7 ? '3' : run >= 5 ? '2' : run >= 3 ? '1' : '0';
-    el.classList.remove('show');
-    void el.offsetWidth;
-    el.classList.add('show');
-    clearTimeout(this.streakTimer);
-    this.streakTimer = window.setTimeout(() => el?.classList.remove('show'), 2200);
+    this.showStreak(c.stats.curRun);
   }
-  private streakTimer = 0;
+
+  /** V26 (PC-01): the pot streak is a flame chip on the player's nameplate (features/hud-polish), never over the table */
+  private showStreak(run: number): void {
+    if (!this.domOk()) return;
+    streakChip(this.root, run, this.host.reducedMotion());
+  }
 
   /** pocket name as the player sees it on screen (the portrait table is rotated) */
   private pocketName(i: number): string {
@@ -1533,7 +1897,11 @@ export class MatchController {
     if (!this.scene.warm || this.root.querySelector('.cast-intro') || document.querySelector('.st-scene')) return;
     this.leadPending = false;
     if (this.phase !== 'aim' && this.phase !== 'ai') return;
-    if (rackLead(this.root, this.slotBox(), 'Break!', this.host.reducedMotion())) sfx.ui('confirm');
+    const still = this.host.reducedMotion();
+    // V26 (MV10): the balls drop into the rack under the lead-in (a tap on the table skips the drop)
+    const ms = this.scene.rackIn(still);
+    this.rackInUntil = ms > 0 ? performance.now() + ms : 0;
+    if (rackLead(this.root, this.slotBox(), 'Break!', still)) sfx.ui('confirm');
   }
 
   /** the shot clock: the Ranked avatar ring, or the cup clock face in the scoreboard (ring, seconds, colour ramp, ticks) */
@@ -1565,11 +1933,23 @@ export class MatchController {
   }
 
   /** a potted object ball flies from its pocket into its owner's tray (when the groups are set and the slot is shown) */
-  private flyToTray(n: number, p: number): void {
+  private flyToTray(n: number, p: number, held = false): void {
     if (!this.core || n === 0 || n === 8 || this.host.reducedMotion() || typeof document === 'undefined' || !this.root?.querySelector) return;
+    // held: the tray was just assigned (the group call), so its slot is drawn empty first and the ball flies in
+    if (held) {
+      if (this.flying.has(n)) return;
+      this.flying.add(n);
+      this.renderMiniBalls();
+    }
     const slot = this.root.querySelector(`.mini-balls .mb[data-n="${n}"]`);
     const P = POCKETS[p];
-    if (!slot || !P || this.flying.has(n)) return;
+    if (!slot || !P || (!held && this.flying.has(n))) {
+      if (held) {
+        this.flying.delete(n);
+        this.renderMiniBalls();
+      }
+      return;
+    }
     this.flying.add(n);
     const from = this.scene.view.toScreen(P.x, P.y);
     flyBall(this.root, from, slot, ballCss(n), () => {
@@ -1637,38 +2017,25 @@ export class MatchController {
     strip.addEventListener('lostpointercapture', (e) => {
       if (this.drag?.kind === 'power' && this.drag.id === e.pointerId) this.cancelPower('Shot cancelled.');
     });
-    // spin
-    const spin = this.els.spin;
-    let lastTap = 0;
-    spin.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      sfx.unlock();
-      const now = performance.now();
-      if (now - lastTap < 300) {
-        this.setSpin(0, 0);
-        lastTap = 0;
-        spin.classList.remove('reset');
-        void spin.offsetWidth;
-        spin.classList.add('reset');
-        return;
-      }
-      lastTap = now;
-      spin.setPointerCapture(e.pointerId);
-      this.drag = { kind: 'spin', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: 0 };
-      this.spinFromEvent(e);
+    // V26 (PC-03): the spin ball opens B's picker (a big cue ball above the controls; a double tap still resets)
+    this.spinDetach?.();
+    this.spinDetach = attachSpinPicker(this.root, {
+      get: () => [this.spinA, this.spinB],
+      set: (a, b) => {
+        this.setSpin(a, b);
+        if (a !== 0 || b !== 0) this.host.coach?.({ t: 'spin' });
+      },
+      enabled: () => this.phase === 'aim' && this.playerTurn() && !this.paused,
+      still: () => this.host.reducedMotion(),
+      cue: () => {
+        const c = this.balls[0];
+        if (!c?.on || !this.scene) return null;
+        const p = this.scene.view.toScreen(c.x, c.y);
+        const cr = this.els.canvas.getBoundingClientRect();
+        const rr = this.root.getBoundingClientRect();
+        return { x: p.x + cr.left - rr.left, y: p.y + cr.top - rr.top };
+      },
     });
-    spin.addEventListener('pointermove', (e) => {
-      if (this.drag?.kind === 'spin' && this.drag.id === e.pointerId) this.spinFromEvent(e);
-    });
-    const endSpin = (e: PointerEvent) => {
-      if (this.drag?.kind === 'spin' && this.drag.id === e.pointerId) {
-        this.drag = null;
-        // the first time spin is set off-centre, the tips system says how to undo it
-        if (this.spinA !== 0 || this.spinB !== 0) this.host.coach?.({ t: 'spin' });
-      }
-    };
-    spin.addEventListener('pointerup', endSpin);
-    spin.addEventListener('pointercancel', endSpin);
     // fine-aim wheel: drag sideways, 0.06 degrees per pixel, ridges roll under the finger
     const wheel = this.root.querySelector('.aimwheel') as HTMLElement | null;
     if (wheel) {
@@ -1720,15 +2087,23 @@ export class MatchController {
     // hold to speed up: the finger is captured, so sliding off the button (or the page scrolling) never drops it
     const ff = this.els.ff;
     let ffId = -1;
+    let ffT0 = 0;
+    let tapWas = false;
+    // V26 (PC-13): a quick tap latches 3x for the rest of the turn (a second tap stops it); holding works as before
     const ffOff = (e?: Event) => {
       if (e && 'pointerId' in e && (e as PointerEvent).pointerId !== ffId) return;
+      if (ffId < 0) return;
       ffId = -1;
       this.ffHeld = false;
-      this.ff = false;
+      if (e?.type === 'pointerup' && performance.now() - ffT0 < 260) this.ffTap = !tapWas;
+      this.ff = this.ffTap;
+      if (!this.ffTap && this.ai) this.ai.skip = false;
     };
     ff.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       sfx.unlock();
+      ffT0 = performance.now();
+      tapWas = this.ffTap;
       ffId = e.pointerId;
       try {
         ff.setPointerCapture(e.pointerId);
@@ -1738,11 +2113,7 @@ export class MatchController {
       this.ffHeld = true;
       this.ff = true;
       if (this.ai) this.ai.skip = true;
-      try {
-        navigator.vibrate?.(8);
-      } catch {
-        /* no haptics */
-      }
+      this.haptic(HAPTIC.tick);
     });
     ff.addEventListener('pointerup', ffOff);
     ff.addEventListener('pointercancel', ffOff);
@@ -1782,7 +2153,7 @@ export class MatchController {
           this.safety = !this.safety;
           this.toast(this.safety ? 'Safety on · your turn ends after this shot, even if you pot' : 'Safety off', 'good');
           this.updateHud();
-        }
+        } else this.dimmedTap();
         break;
       case 'bank':
         if (this.phase === 'aim' && this.playerTurn() && !this.core?.rules.isBreak && !this.isOn8()) {
@@ -1791,7 +2162,7 @@ export class MatchController {
           this.updateCall();
           this.toast(this.bankOn ? 'Bank on · tap a pocket · the ball must hit a rail first' : 'Bank off', 'good');
           this.updateHud();
-        }
+        } else this.dimmedTap();
         break;
       case 'guide': {
         if (this.local?.guide && this.local.setGuide) {
@@ -1870,6 +2241,22 @@ export class MatchController {
         this.paused = true;
         this.host.openRules();
         break;
+      case 'ps-sound':
+        this.host.setSetting('muted', !this.settings().muted);
+        this.refreshQuick();
+        break;
+      case 'ps-music': {
+        const m = this.settings().music;
+        if (m > 0) this.musicWas = m;
+        this.host.setSetting('music', m > 0 ? 0 : this.musicWas || 0.55);
+        if (this.settings().muted && m === 0) this.host.setSetting('muted', false);
+        this.refreshQuick();
+        break;
+      }
+      case 'ps-guide':
+        this.action('guide');
+        this.refreshQuick();
+        break;
       case 'set-input-pull':
       case 'set-input-shoot':
         this.host.setSetting('input', act === 'set-input-pull' ? 'pull' : 'shoot');
@@ -1882,6 +2269,13 @@ export class MatchController {
         this.openPause();
         break;
     }
+  }
+
+  /** V26 (PC-18): a dimmed toggle tapped while the table is busy says why instead of doing nothing */
+  private dimmedTap(): void {
+    if (this.root?.dataset?.hud !== 'wait') return;
+    sfx.invalid();
+    this.announce('On your turn', 'good');
   }
 
   resetLesson(keepShots = false): void {
@@ -1942,26 +2336,87 @@ export class MatchController {
     wrap.className = 'sheet-wrap hud';
     wrap.innerHTML = `<div class="card sheet" role="dialog" aria-modal="true" aria-label="Paused">
       <h2>Paused</h2>
+      ${this.pauseHead()}
+      ${this.pauseQuick()}
       <button class="btn btn-primary" data-act="resume">Resume</button>
       <button class="btn btn-secondary" data-act="pause-rules">Rules</button>
       <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Pull strip</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
       <div class="set-row"><label>Controls side</label><div class="seg"><button class="${s.hand === 'left' ? 'on' : ''}" data-act="${s.hand === 'left' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'left'}">Left</button><button class="${s.hand === 'right' ? 'on' : ''}" data-act="${s.hand === 'right' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'right'}">Right</button></div></div>
-      ${this.local ? `<button class="btn btn-ghost" data-act="leave">${esc(this.local.leaveLabel ?? 'Leave')}</button>${this.versus && this.core && !this.core.result ? `<button class="btn btn-ghost btn-concede" data-act="concede-ask">${esc(this.nameOf(this.core.rules.turn))} concedes the rack</button>` : ''}` : isRack && this.mode === 'ranked' ? `<button class="btn btn-ghost" data-act="leave">${this.core && this.core.shotNo === 0 ? 'Leave · no loss, pairing kept' : 'Leave · rack stays saved'}</button><button class="btn btn-ghost btn-concede" data-act="concede-ask">Concede · counts as a rated loss</button>` : isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost btn-concede" data-act="concede-ask">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : this.sandbox?.leaveLabel ?? 'Leave practice'}</button>`}
+      ${this.local ? `<button class="btn btn-ghost" data-act="leave">${esc(this.local.leaveLabel ?? 'Leave')}</button>${this.versus && this.core && !this.core.result ? `<button class="btn btn-ghost btn-concede ps-danger" data-act="concede-ask">${esc(this.nameOf(this.core.rules.turn))} concedes the rack</button>` : ''}` : isRack && this.mode === 'ranked' ? `<button class="btn btn-ghost" data-act="leave">${this.core && this.core.shotNo === 0 ? 'Leave · no loss, pairing kept' : 'Leave · rack stays saved'}</button><button class="btn btn-ghost btn-concede ps-danger" data-act="concede-ask">Concede · counts as a rated loss</button>` : isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost btn-concede ps-danger" data-act="concede-ask">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : this.sandbox?.leaveLabel ?? 'Leave practice'}</button>`}
     </div>`;
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) this.closeSheet();
     });
+    psFallback();
     this.root.appendChild(wrap);
+    this.setTone('pause');
     (wrap.querySelector('[data-act="resume"]') as HTMLElement).focus();
+  }
+
+  /** V26 (M12): the rack at a glance: both players, their groups and balls left */
+  private pauseHead(): string {
+    const c = this.core;
+    if (!c || this.local?.kind === 'breaklab') return '';
+    const side = (i: 0 | 1): string => {
+      const g = c.rules.groups[i];
+      const left = g ? this.balls.filter((b) => b.on && groupOf(b.n) === g).length : -1;
+      const grp = g ? `${g === 'solid' ? 'Solids' : 'Stripes'} · ${left ? `${left} left` : 'on the 8'}` : 'Open table';
+      const pic = this.versus ? '' : i === 0 ? art('avatar_player') : this.live ? art(rival(this.live.rivalId).portrait) : '';
+      const nm = this.versus ? this.nameOf(i) : i === 0 ? this.host.save().onboarding.name || 'You' : this.rivalName;
+      const turn = c.rules.turn === i && !c.result;
+      return `<div class="ps-side ${i ? 'them' : 'me'}${turn ? ' turn' : ''}"><i class="ps-av"${pic ? ` style="background-image:url('${pic}')"` : ''} aria-hidden="true">${pic ? '' : `P${i + 1}`}</i><b class="ps-nm">${esc(nm)}</b><span class="ps-g">${grp}</span></div>`;
+    };
+    return `<div class="ps-head" role="group" aria-label="This rack">${side(0)}<span class="ps-vs" aria-hidden="true">vs</span>${side(1)}</div>`;
+  }
+
+  /** V26 (M12): one-tap Sound, Music and Aim guide toggles */
+  private pauseQuick(): string {
+    const s = this.settings();
+    const sound = !s.muted;
+    const music = s.music > 0 && !s.muted;
+    const g = this.guideMode();
+    const b = (act: string, ic: string, label: string, on: boolean, aria: string) => `<button class="ps-tg${on ? ' on' : ''}" data-act="${act}" aria-pressed="${on}" aria-label="${aria}">${icon(ic)}<span>${label}</span></button>`;
+    return `<div class="ps-quick">${b('ps-sound', sound ? 'sound' : 'mute', 'Sound', sound, sound ? 'Sound on: tap to mute' : 'Sound off: tap to turn on')}${b('ps-music', 'note', 'Music', music, music ? 'Music on: tap to turn off' : 'Music off: tap to turn on')}${b('ps-guide', 'hud-guide', `Guide: ${cap(g)}`, g !== 'pro', `Aim guide: ${cap(g)}. Tap to change`)}</div>`;
+  }
+  private musicWas = 0.55;
+  /** re-render the quick row in place after a toggle (the sheet stays open) */
+  private refreshQuick(): void {
+    const q = this.root.querySelector('.ps-quick');
+    if (q) q.outerHTML = this.pauseQuick();
   }
 
   closeSheet(): void {
     this.root.querySelector('.sheet-wrap')?.remove();
     this.paused = false;
+    this.setTone(this.phase === 'aim' && this.isOn8() ? 'tense' : 'open');
   }
 
   resumeFromOverlay(): void {
     this.paused = false;
+    this.setTone(this.phase === 'aim' && this.isOn8() ? 'tense' : 'open');
+  }
+
+  /** Escape: the top sheet closes (Pause here, or a host sheet such as Rules the way its own button does) */
+  private escape(): boolean {
+    if (typeof document === 'undefined' || !this.root) return false;
+    const all = document.querySelectorAll<HTMLElement>('.sheet-wrap');
+    const top = all[all.length - 1];
+    if (top) {
+      if (this.root.contains(top)) this.closeSheet();
+      else {
+        const btn = top.querySelector<HTMLElement>('[data-act="close-sheet"]');
+        if (btn) btn.click();
+        else top.remove();
+        this.resumeFromOverlay();
+      }
+      return true;
+    }
+    if (this.paused) {
+      this.resumeFromOverlay();
+      return true;
+    }
+    this.openPause();
+    return true;
   }
 
   private concede(): void {
@@ -2003,6 +2458,10 @@ export class MatchController {
   private onTableDown(e: PointerEvent): void {
     sfx.unlock();
     if (this.paused) return;
+    if (this.rackInUntil && performance.now() < this.rackInUntil) {
+      this.rackInUntil = 0;
+      this.scene.rackInSkip();
+    }
     if (this.phase === 'ai' && this.ai) {
       this.ai.skip = true;
       return;
@@ -2040,6 +2499,12 @@ export class MatchController {
     if (this.bihActive() && Math.hypot(p.x - c.x, p.y - c.y) < Math.max(2.4 * R, 30 / s)) {
       this.els.canvas.setPointerCapture(e.pointerId);
       this.drag = { kind: 'cue', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: 0 };
+      // V26 (PC-07): the ball keeps its offset from the finger (no jump on touch-down) and, for a finger, rides up
+      // above it so it stays in sight; mouse and pen place it exactly under the pointer as before
+      const cr = this.els.canvas.getBoundingClientRect();
+      const bs = this.scene.view.toScreen(c.x, c.y);
+      this.bihGrab = { x: bs.x - (e.clientX - cr.left), y: bs.y - (e.clientY - cr.top), t: performance.now(), touch: e.pointerType === 'touch', fx: e.clientX, fy: e.clientY };
+      this.touchAim();
       return;
     }
     this.els.canvas.setPointerCapture(e.pointerId);
@@ -2054,7 +2519,12 @@ export class MatchController {
     if (!this.drag || this.drag.id !== e.pointerId) return;
     const p = this.toTable(e);
     if (this.drag.kind === 'cue') {
-      this.moveCueBall(p.x, p.y);
+      const g = this.bihGrab;
+      if (g) {
+        g.fx = e.clientX;
+        g.fy = e.clientY;
+        this.bihFollow();
+      } else this.moveCueBall(p.x, p.y);
       return;
     }
     if (this.drag.kind === 'aim') {
@@ -2107,11 +2577,25 @@ export class MatchController {
       const ty = best >= 0 ? this.balls[best].y : p.y;
       if (Math.hypot(tx - c.x, ty - c.y) > R) {
         this.setAim(Math.atan2(ty - c.y, tx - c.x));
-        sfx.tap();
+        // V26 (AUD-4): a tap that snaps onto a ball locks with a click; a tap on open cloth stays a plain tap
+        if (best >= 0) sfx.aimLock();
+        else sfx.tap();
       }
     }
     if (d0.kind === 'cue' || d0.kind === 'aim') this.drag = null;
     this.bihWant = null;
+    this.bihGrab = null;
+  }
+
+  /** the held cue ball follows the finger: grab offset plus the eased lift (touch only), through the view */
+  private bihFollow(): void {
+    const g = this.bihGrab;
+    if (!g || this.drag?.kind !== 'cue') return;
+    const cr = this.els.canvas.getBoundingClientRect();
+    const lift = bihLift(performance.now() - g.t, g.touch ? 'touch' : 'mouse');
+    const pt = bihPoint({ x: g.fx - cr.left, y: g.fy - cr.top }, g, lift);
+    const tp = this.scene.view.toTable(pt.x, pt.y);
+    this.moveCueBall(tp.x, tp.y);
   }
 
   private pocketAt(x: number, y: number): number {
@@ -2137,6 +2621,7 @@ export class MatchController {
     this.bihWant = Math.hypot(p.x - x, p.y - y) > 6 ? { x, y } : null;
     this.guideCache = null;
     this.updateCall();
+    this.checkAim();
   }
 
   /** Break Lab: keep a requested cue ball spot inside the preset's allowed circle */
@@ -2152,6 +2637,7 @@ export class MatchController {
   setAim(a: number): void {
     this.ang = a;
     this.aimMoved = true;
+    this.touchAim();
     if (!this.aimedSent && this.phase === 'aim') {
       this.aimedSent = true;
       this.host.coach?.({ t: 'aimed' });
@@ -2162,11 +2648,30 @@ export class MatchController {
     this.updateCall();
     // the HUD only shows the called pocket: leave it alone unless that changed
     if (this.pocket8 !== p8 || this.bankPocket !== pb) this.updateCallHud();
+    this.checkAim();
+  }
+
+  /** the first aim input of a turn sweeps any praise off the cloth */
+  private touchAim(): void {
+    if (this.aimTouched || this.phase !== 'aim') return;
+    this.aimTouched = true;
+    this.scene?.clearFloats(150);
   }
 
   nudge(d: number): void {
     if (this.phase !== 'aim' || !this.playerTurn() || this.paused) return;
     this.setAim(this.ang + d);
+    // V26 (AUD-4): fine aim clicks like a detent every quarter degree (at most every 35 ms)
+    this.detentAcc += Math.abs(d);
+    const q = (0.25 * Math.PI) / 180;
+    if (this.detentAcc >= q) {
+      this.detentAcc %= q;
+      const now = performance.now();
+      if (now - this.detentAt > 35) {
+        this.detentAt = now;
+        sfx.detent();
+      }
+    }
   }
 
   private onPowerDown(e: PointerEvent): void {
@@ -2177,6 +2682,8 @@ export class MatchController {
     this.stripLenCache = 0;
     this.drag = { kind: 'power', id: e.pointerId, x0: e.clientX, y0: e.clientY, last: e.clientY, t0: performance.now(), moved: 0 };
     this.milestone = 0;
+    this.ratchet = 0;
+    this.touchAim();
     if (this.settings().input === 'shoot') this.setPowerFromY(e.clientY);
     this.updatePower();
   }
@@ -2195,9 +2702,13 @@ export class MatchController {
       // a short tick as the pull crosses 25, 50, 75 and 100 % (a longer one at the top)
       const ms = d.cancel ? 0 : powerMilestone(this.dragPower());
       if (ms !== this.milestone) {
-        if (ms > this.milestone) this.haptic(ms === 4 ? 14 : 6);
+        if (ms > this.milestone) this.haptic(ms === 4 ? 14 : HAPTIC.tick);
         this.milestone = ms;
       }
+      // V26 (AUD-4): the pull ratchets every 10 %, with a brighter click at full power
+      const rs = d.cancel ? 0 : Math.min(10, Math.floor(this.dragPower() * 10 + 0.02));
+      if (rs > this.ratchet) sfx.ratchet(rs);
+      this.ratchet = rs;
     }
     this.updatePower();
   }
@@ -2234,7 +2745,7 @@ export class MatchController {
     const st = this.els.strip;
     if (!st || this.host.reducedMotion()) return;
     const echo = st.querySelector<HTMLElement>('.echo');
-    if (echo) echo.style.height = `${Math.round(Math.max(0.04, p) * this.stripLen())}px`;
+    if (echo) echo.style.height = `${Math.round(Math.max(0.04, p) * this.stripVis())}px`;
     st.dataset.flick = kind;
     st.classList.remove('flick');
     void st.offsetWidth;
@@ -2245,15 +2756,20 @@ export class MatchController {
   private flickTimer = 0;
   /** strip length in CSS px, measured once per layout / gesture (a rect read every frame forced a layout after each HUD write) */
   private stripLenCache = 0;
-  private stripLen(): number {
+  /** the strip as drawn (CSS px): the fill and the handle reach its bottom at 100 % */
+  private stripVis(): number {
     if (this.stripLenCache > 0) return this.stripLenCache;
     const r = this.els.strip.getBoundingClientRect();
     return (this.stripLenCache = Math.max(60, r.height - 22));
   }
+  /** V26 (PC-04): the finger travel for a full pull, the same 240-320 px on every phone (capture lets it pass the strip) */
+  private stripLen(): number {
+    return pullLen(this.stripVis());
+  }
   private pullPower(clientY: number, from?: { y0: number }): number {
     const d = from ?? this.drag;
     const y0 = d ? d.y0 : clientY;
-    return Math.max(0, Math.min(1, (clientY - y0) / this.stripLen()));
+    return pullPowerOf(clientY - y0, this.stripLen());
   }
   private dragPower(): number {
     const d = this.drag;
@@ -2263,7 +2779,7 @@ export class MatchController {
   }
   private setPowerFromY(clientY: number): void {
     const r = this.els.strip.getBoundingClientRect();
-    this.power = Math.max(0.02, Math.min(1, (clientY - r.top - 11) / this.stripLen()));
+    this.power = Math.max(0.02, Math.min(1, (clientY - r.top - 11) / this.stripVis()));
   }
 
   private cancelPower(msg?: string): void {
@@ -2283,19 +2799,6 @@ export class MatchController {
     this.ff = this.ffHeld;
   }
 
-  private spinFromEvent(e: PointerEvent): void {
-    const r = this.els.spin.getBoundingClientRect();
-    const rad = r.width * 0.38;
-    let a = (e.clientX - (r.left + r.width / 2)) / rad;
-    let b = -(e.clientY - (r.top + r.height / 2)) / rad;
-    const l = Math.hypot(a, b);
-    if (l > 1) {
-      a /= l;
-      b /= l;
-    }
-    this.setSpin(Math.round(a * 20) / 20, Math.round(b * 20) / 20);
-  }
-
   setSpin(a: number, b: number): void {
     this.spinA = Math.max(-1, Math.min(1, a));
     this.spinB = Math.max(-1, Math.min(1, b));
@@ -2305,6 +2808,8 @@ export class MatchController {
 
   // ---------------------------------------------------------------- keys
   onKey(e: KeyboardEvent, down: boolean): boolean {
+    // BUG-1: Escape is handled before the paused guard: it closes the top sheet, or opens Pause
+    if (down && e.key === 'Escape' && !(this.held && this.local)) return this.escape();
     if (this.paused || (this.held && this.local)) return false;
     const k = e.key;
     if (!down) {
@@ -2324,11 +2829,6 @@ export class MatchController {
         this.ff = this.ffHeld = true;
         if (this.ai) this.ai.skip = true;
       }
-      return true;
-    }
-    if (k === 'Escape') {
-      if (this.root.querySelector('.sheet-wrap')) this.closeSheet();
-      else this.openPause();
       return true;
     }
     if (!aim) return false;
@@ -2423,7 +2923,12 @@ export class MatchController {
       const g = c.rules.groups[0];
       const grp = g ? (g === 'solid' ? 'Solids' : 'Stripes') : 'Open table';
       if (this.phase === 'ai' || this.phase === 'ai-move' || (this.phase === 'stroke' && this.stroke?.ai)) text = `${this.rivalName} is thinking · tap to skip`;
+      // V26 (MV2): once the 8 is down nothing reads "your shot" until the banner
+      else if (this.eightDown && (this.phase === 'roll' || this.phase === 'pace')) text = c.result ? (c.result.winner === 0 ? 'Rack won!' : `${this.rivalName} wins the rack`) : '8 down\u2026';
+      else if (this.phase === 'pace' && c.result) text = c.result.winner === 0 ? 'Rack won!' : `${this.rivalName} wins the rack`;
       else if (this.phase === 'roll' || this.phase === 'pace') text = c.rules.turn === 0 ? `${grp} · your shot` : `${this.rivalName}'s shot`;
+      // V26 (PC-15): the player's own stroke keeps the turn line (the chip never blanks mid-shot)
+      else if (this.phase === 'stroke') text = this.lastTurnText || `${grp} · your shot`;
       else if (playerAim) {
         if (c.rules.isBreak) text = 'Your break · place the cue ball';
         else if (c.rules.bih !== 'none') text = c.rules.bih === 'kitchen' ? 'Ball in hand · behind the line' : 'Ball in hand · place the cue ball';
@@ -2431,7 +2936,13 @@ export class MatchController {
         else if (this.bankOn) text = this.bankPocket >= 0 ? `Bank · ${this.pocketName(this.bankPocket)} pocket` : 'Bank · tap a pocket to call it';
         else if (this.safety) text = `${grp} · safety on`;
         else text = `${grp} · your shot`;
+        // V26 (PC-12): the aim would be a foul: say so before the shot (C draws the cross on the cloth)
+        if (this.aimWarn && !c.rules.isBreak) {
+          text = this.aimWarn === 'eight' ? 'Clear your group before the 8' : 'Not your ball · foul';
+          foul = true;
+        } else this.lastTurnText = text;
       }
+      if (this.held && this.lastTurnText) text = this.lastTurnText;
       if (this.phase === 'done') text = c.result?.winner === 0 ? 'Rack won!' : `${this.rivalName} wins the rack`;
       this.els.me?.classList.toggle('active', c.rules.turn === 0 && this.phase !== 'done');
       this.els.them?.classList.toggle('active', c.rules.turn === 1 && this.phase !== 'done');
@@ -2510,11 +3021,11 @@ export class MatchController {
     // available through the rival's whole turn and while a shot plays; the player's own aim ends a hold
     const humanAim = this.phase === 'aim' && (!this.core || this.isHuman(this.core.rules.turn));
     const live = this.phase === 'roll' || this.phase === 'ai' || this.phase === 'ai-move' || this.phase === 'pace' || this.phase === 'stroke' || (this.phase === 'aim' && !humanAim);
-    if (humanAim || this.phase === 'done' || this.phase === 'lesson-end') this.ffHeld = false;
+    if (humanAim || this.phase === 'done' || this.phase === 'lesson-end') this.ffHeld = this.ffTap = false;
     const ffShow = live && !humanAim && (this.phase !== 'stroke' || !!this.stroke?.ai || this.ffHeld);
-    this.els.ff.classList.toggle('show', ffShow || this.ffHeld);
+    this.els.ff?.classList.toggle('show', ffShow || this.ffHeld);
     // a hidden button can no longer be released by the finger: let go for it
-    if (!ffShow && !this.ffHeld) this.ff = false;
+    if (!ffShow && !this.ffHeld) this.ff = this.ffTap = false;
     else if (!this.ffHeld && this.ff && humanAim) this.ff = false;
     // the power strip, spin ball and fine-aim row rest (dimmed in CSS) while a shot plays or the rival is at the table
     const hudState = playerAim && !this.held ? 'aim' : 'wait';
@@ -2567,7 +3078,7 @@ export class MatchController {
     const pull = this.settings().input === 'pull';
     const d = this.drag?.kind === 'power' ? this.drag : null;
     const p = pull ? (d ? this.dragPower() : 0) : this.power;
-    const len = this.stripLen();
+    const len = this.stripVis();
     const strip = this.els.strip;
     // writes only when the pixel position changes: pointermove runs faster than the screen refreshes
     const px = Math.round(p * len);
@@ -2629,11 +3140,15 @@ export class MatchController {
     this.announce(msg, kind);
   }
   /** One-line explanations live in the reserved status slot outside the felt. */
-  announce(msg: string, kind: 'foul' | 'good' = 'good'): void {
+  announce(msg: string, kind: 'foul' | 'good' = 'good', full?: string): void {
     const st = this.els.status;
     if (!st) return;
     this.announcing = true;
     st.textContent = msg;
+    // V26: a short line on screen; the whole sentence for screen readers (the toast region is a polite live region)
+    if (full && full !== msg) st.setAttribute('aria-label', full);
+    else st.removeAttribute('aria-label');
+    if (this.els.toast) this.els.toast.textContent = full ?? msg;
     st.classList.toggle('foul', kind === 'foul');
     st.classList.toggle('good', kind === 'good');
     st.classList.add('announce');
@@ -2643,21 +3158,18 @@ export class MatchController {
     const tip = this.root.querySelector<HTMLElement>('.coach-bubble');
     if (tip && tip.offsetTop + tip.offsetHeight > st.getBoundingClientRect().top - this.root.getBoundingClientRect().top + 1) tip.remove();
     clearTimeout(this.announceTimer);
-    this.announceTimer = window.setTimeout(() => {
+    this.announceTimer = (setTimeout as typeof window.setTimeout)(() => {
+      if (this.dead) return;
       this.announcing = false;
+      st.removeAttribute('aria-label');
       st.classList.remove('announce', 'foul', 'good');
       this.updateHud();
     }, kind === 'foul' ? 3400 : 2600);
   }
 
-  private haptic(ms: number): void {
-    if (this.settings().haptics && navigator.vibrate) {
-      try {
-        navigator.vibrate(ms);
-      } catch {
-        /* unsupported */
-      }
-    }
+  /** V26 (HAP-1): every buzz goes through ui/haptics (gated by the Haptics setting there) */
+  private haptic(p: number | number[]): void {
+    buzz(p);
   }
 
   // ---------------------------------------------------------------- lifecycle
@@ -2669,7 +3181,7 @@ export class MatchController {
       // the gesture that released the hold (Continue) is consumed: nothing aims or fires for a moment
       this.cancelGestures();
       this.inputAfter = performance.now() + 250;
-      setTimeout(() => this.updateHud(), 270);
+      setTimeout(() => this.owned() && this.updateHud(), 270);
     }
     this.held = on;
     this.updateHud();
@@ -2743,14 +3255,19 @@ export class MatchController {
   /** the speed-up control is held (finger or key): it stays on across every shot until the player's own aim begins */
   private ffHeld = false;
   /** speed-up effect: the table gets speed lines and the button lights up while fast-forward is held */
+  private ffShown = '';
   private syncFf(): void {
     const on = this.ff;
     const r = this.root;
-    if (r.classList.contains('ff-on') === on) return;
+    // V26 (PC-13): a tapped speed-up says how to stop it
+    const label = this.ffTap ? '3\u00d7 \u00b7 tap to stop' : on ? 'Fast forward' : 'Hold to speed up';
+    if (r.classList.contains('ff-on') === on && this.ffShown === label) return;
     r.classList.toggle('ff-on', on);
+    this.ffShown = label;
     this.els.ff?.setAttribute('aria-pressed', on ? 'true' : 'false');
+    this.els.ff?.setAttribute('aria-label', this.ffTap ? 'Speeding up 3 times: tap to stop' : 'Hold or tap to speed up');
     const sp = this.els.ff?.querySelector('span');
-    if (sp) sp.textContent = on ? 'Fast forward' : 'Hold to speed up';
+    if (sp) sp.textContent = label;
   }
 
   private workTimes: number[] = [];
@@ -2805,11 +3322,26 @@ export class MatchController {
     return true;
   }
 
+  /** BUG-2: this controller is still the host's live one (a stale timer from a left drill never ends the next) */
+  private owned(): boolean {
+    if (this.dead) return false;
+    const h = this.host as unknown as { ctl?: unknown };
+    return !('ctl' in h) || h.ctl === this;
+  }
+
   destroy(): void {
+    this.dead = true;
+    this.spinDetach?.();
+    this.spinDetach = null;
+    clearTimeout(this.announceTimer);
+    clearTimeout(this.flareTimer);
+    clearTimeout(this.flickTimer);
+    this.rollQuiet();
     this.aiToken++;
     this.ai = null;
     if (this.mode === 'practice' && this.practiceShots) this.host.recordPractice(this.practiceShots, this.practicePots);
     clearTimeout(this.toastTimer);
+    if (this.slotWatch) cancelAnimationFrame(this.slotWatch.raf);
     this.slotWatch?.ro.disconnect();
     this.slotWatch = null;
   }
@@ -2824,4 +3356,95 @@ export function ballCss(n: number): string {
   const c = MB[n > 8 ? n - 8 : n];
   if (n > 8) return `background:linear-gradient(180deg,#f7f3e8 0 28%,${c} 28% 72%,#f7f3e8 72%)`;
   return `background:${c}`;
+}
+
+/**
+ * Shot difficulty for praise: distances, the cut angle into the pocket `p` (-1 when the first ball hit was not the one
+ * that dropped: a combination or a carom), plus banks, combinations and extra balls.
+ */
+export function praiseScore(pre: Ball[], fb: number, p: number, banks: number, combos: number, extra: number): number {
+  let score = 0;
+  const cb = pre[0];
+  const ob = pre[fb];
+  const P = p >= 0 ? POCKETS[p] : null;
+  if (P && ob) {
+    const d1 = Math.hypot(ob.x - cb.x, ob.y - cb.y);
+    const d2 = Math.hypot(P.mx - ob.x, P.my - ob.y);
+    const a1 = Math.atan2(ob.y - cb.y, ob.x - cb.x);
+    const a2 = Math.atan2(P.my - ob.y, P.mx - ob.x);
+    let cut = Math.abs(a1 - a2);
+    if (cut > Math.PI) cut = 2 * Math.PI - cut;
+    score += d1 / 380 + d2 / 380 + (cut * 180) / Math.PI / 28;
+  } else score += 1.2;
+  return score + banks * 1.6 + combos * 1.3 + extra * 0.9;
+}
+
+/** the rival's turn into its shot: an optional ball-in-hand glide, then a sweep or a cross-fade (V26 PC-17) */
+export interface AiMove {
+  t: number;
+  dur: number;
+  from: number;
+  to: number;
+  /** the white glides from here (null: no glide) */
+  g0: { x: number; y: number } | null;
+  glide: number;
+  /** cross-fade: fade the old cue out, then in at to + off with two small corrections */
+  cross: boolean;
+  fadeOut: number;
+  fadeIn: number;
+  adjust: number;
+  off: number;
+  /** a quick or skipped rival: no practice stroke afterwards */
+  fast: boolean;
+}
+
+/** plan the rival's move from angle `from` to `to` (radians) */
+export function aiMovePlan(from: number, to: number, g0: { x: number; y: number } | null, fast: boolean, reduced: boolean, seed: number): AiMove {
+  const gap = Math.abs(to - from) * (180 / Math.PI);
+  if (reduced) return { t: 0, dur: 0.05, from: to, to, g0: null, glide: 0, cross: false, fadeOut: 0, fadeIn: 0, adjust: 0, off: 0, fast: true };
+  const glide = g0 ? (fast ? 0.16 : 0.29) : 0;
+  const cross = !!g0 || gap > (fast ? 25 : 60);
+  // land 8-14 degrees short of the line on the side the cue came from, then correct twice
+  const side = to >= from ? -1 : 1;
+  const off = cross ? side * ((fast ? 5 : 8) + (seed % 7)) * (Math.PI / 180) : 0;
+  const fadeOut = cross && !g0 ? (fast ? 0.05 : 0.1) : 0;
+  const fadeIn = cross ? (fast ? 0.08 : 0.14) : 0;
+  const adjust = cross ? (fast ? 0.12 : 0.3) : 0;
+  const dur = cross ? glide + fadeOut + Math.max(fadeIn + (fadeOut > 0 ? 0.02 : 0), adjust) : sweepDur(gap, fast ? 0.14 : 0.38);
+  return { t: 0, dur, from, to, g0, glide, cross, fadeOut, fadeIn, adjust, off, fast };
+}
+
+const smooth = (k: number): number => {
+  const c = Math.max(0, Math.min(1, k));
+  return c * c * (3 - 2 * c);
+};
+
+/** cue angle and alpha, glide progress (0..1, 1 = landed) and whether the cue is lifted, `t` seconds into the move */
+export function aiCueAt(m: AiMove, t: number): { ang: number; alpha: number; glide: number; lifted: boolean } {
+  const glide = m.glide > 0 ? 1 - Math.pow(1 - Math.min(1, t / m.glide), 3) : 1;
+  if (!m.cross) return { ang: m.from + (m.to - m.from) * smooth(t / m.dur), alpha: 1, glide, lifted: false };
+  if (t < m.glide) return { ang: m.to + m.off, alpha: 0, glide, lifted: true };
+  let u = t - m.glide;
+  if (u < m.fadeOut) return { ang: m.from, alpha: 1 - u / m.fadeOut, glide, lifted: false };
+  u -= m.fadeOut;
+  // a beat with no cue between the two (the angle changes only while nothing is drawn)
+  const alpha = m.fadeIn > 0 ? Math.max(0, Math.min(1, (u - (m.fadeOut > 0 ? 0.02 : 0)) / m.fadeIn)) : 1;
+  const k = m.adjust > 0 ? Math.min(1, u / m.adjust) : 1;
+  // two corrections: past the line by a quarter of the offset, then onto it
+  const a1 = m.to - m.off * 0.25;
+  const ang = k < 0.55 ? m.to + m.off + (a1 - (m.to + m.off)) * smooth(k / 0.55) : a1 + (m.to - a1) * smooth((k - 0.55) / 0.45);
+  return { ang, alpha: alpha * alpha * (3 - 2 * alpha), glide, lifted: alpha <= 0 };
+}
+
+/**
+ * Zero-specificity layout for the V26 pause header and quick toggles (M12), so the sheet reads well before (or
+ * without) the HUD stylesheet's own rules for these classes: any rule in match.css wins over :where().
+ */
+let psStyled = false;
+function psFallback(): void {
+  if (psStyled || typeof document === 'undefined') return;
+  psStyled = true;
+  const st = document.createElement('style');
+  st.textContent = ':where(.ps-head){display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px}:where(.ps-side){display:grid;grid-template-columns:30px minmax(0,auto);column-gap:7px;align-items:center;min-width:0;text-align:left}:where(.ps-side.them){grid-template-columns:minmax(0,auto) 30px;text-align:right}:where(.ps-side.them .ps-av){grid-column:2}:where(.ps-side.them .ps-nm,.ps-side.them .ps-g){grid-column:1;grid-row:auto}:where(.ps-av){grid-row:1/span 2;width:30px;height:30px;border-radius:50%;background:#1d2b2b center 15%/cover;display:grid;place-items:center;font-style:normal;font-size:11px;box-shadow:0 0 0 1.5px rgba(232,193,112,.55)}:where(.ps-side.turn .ps-av){box-shadow:0 0 0 2px #49e4d2}:where(.ps-nm){font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}:where(.ps-g){font-size:11px;line-height:1.2;opacity:.75;white-space:nowrap}:where(.ps-vs){font-size:10px;letter-spacing:.08em;opacity:.55;text-transform:uppercase}:where(.ps-quick){display:flex;gap:8px;justify-content:center;margin:0 0 10px}:where(.ps-tg){display:flex;flex-direction:column;align-items:center;gap:3px;min-width:66px;padding:7px 8px 6px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:inherit;font:inherit;font-size:11px;line-height:1.1;opacity:.7}:where(.ps-tg) svg{width:20px;height:20px}:where(.ps-tg.on){opacity:1;border-color:rgba(73,228,210,.55);background:rgba(73,228,210,.1)}';
+  document.head.appendChild(st);
 }

@@ -22,15 +22,17 @@ import { art } from '../art';
 import { icon } from '../ui/icons';
 import { esc, screenHeader, modeTile, bottomNav } from '../ui/screens';
 import { rankEmblem } from './rank-emblem';
-import { seasonBanner, trackCard, ladderV12, seasonResult, rollSeason, focusRail, cacheCard } from './ranked-v12';
+import { seasonCard, seasonResult, rollSeason, focusRail, cacheCard, setLadderExtra } from './ranked-v12';
+import { dismissSheet } from '../ui/fx';
 import { countUp, burst } from './ranked-fx';
 import { spark, rewardThumb, paintRankBalls } from './ranked-art';
 import { rankedUnlocked, revealPending, ranksHidden, REVEAL_KEY } from './ranked-state';
 import { showReveal, revealSheet, promoSheet, revealHooks } from './ranked-reveal';
-import { seasonView, shieldedLoss, claimableCount, winStreak, ladderRows, seasonHonours, cachePreview } from '../game/v12';
+import { seasonView, shieldedLoss, claimableCount, winStreak, seasonHonours } from '../game/v12';
 import { lockedHero, lockedPreview, toGo } from './v22-kit';
 import './ranked.css';
 import './ranked-v23.css';
+import './ranked-v26.css';
 import './ranked-arena';
 
 export { rankEmblem, rankInfo };
@@ -113,28 +115,6 @@ function runOf(s: SaveData): { n: number; win: boolean } {
 }
 
 // ---------------------------------------------------------------- rank card
-/** V23: the crest on a lit pedestal: a spotlight beam, turning rays, the crest and a rank-coloured pedestal */
-function stage(emblem: string): string {
-  return `<div class="rk-h23-stage"><span class="rk-h23-beam" aria-hidden="true"></span><span class="rk-h23-ped" aria-hidden="true"><i></i></span><span class="rk-emb rk-hero-emb"><span class="rk-hero-rays" aria-hidden="true"></span><span class="rk-halo" aria-hidden="true"></span>${emblem}</span></div>`;
-}
-
-function hiddenRankCard(s: SaveData): string {
-  const rk = s.ranked;
-  const ready = revealPending(s);
-  const n = Math.min(rk.placement, RATING.placementRacks);
-  const note = ready
-    ? 'Five racks played. Your rank is ready.'
-    : n === 0
-      ? `Five racks decide your starting rank. Your rating stays hidden until then.`
-      : `${n} of ${RATING.placementRacks} racks played, each against an opponent matched to even odds. Your rank, rating and rewards are revealed after rack ${RATING.placementRacks}.`;
-  return `<section class="card rk-rank rk-hero rk-h23 hid" style="${HIDDEN_RC}" aria-label="Your rank: hidden">
-    ${stage(rankEmblem('?', 132, { label: '' }))}
-    <div class="rk-rank-txt"><span class="kicker">${ready ? 'Placement complete' : 'Placement'}</span><b class="rk-rank-name">${ready ? 'Rank ready' : 'Unranked'}</b>${placementPips(s)}</div>
-    <p class="rk-note">${note}</p>
-    ${ready ? `<button class="btn btn-primary rk-reveal-btn" data-act="rk-reveal">${icon('star')}Reveal my rank</button>` : ''}
-  </section>`;
-}
-
 /** the division meter: three segments (III, II, I) that fill in turn, and the next rank's crest at the end */
 function meter(i: RankInfo, floor = false): string {
   if (i.div === 0 || !i.next) return '';
@@ -159,40 +139,38 @@ function trend(s: SaveData, wide = false): string {
   return `<span class="rk-trend${wide ? ' wide' : ''} ${net >= 0 ? 'up' : 'down'}" role="img" aria-label="Rating over your last ${h.length} racks, ${net >= 0 ? 'up' : 'down'} ${Math.abs(net)}">${wide ? `<em class="rk-trend-l">Rating, last ${h.length}</em>` : ''}${spark(vals, 120, 34)}<small class="tnum">${net >= 0 ? '+' : '−'}${Math.abs(net)}</small></span>`;
 }
 
-/** V20: the next ladder reward on the hero card (the next unpaid step above the peak), or the season cache at the top */
-function nextReward(s: SaveData): string {
-  const nx = ladderRows(s).find((x) => x.next);
-  if (nx) {
-    const st = nx.step;
-    const pcs = st.items.map((id) => `<i>${rewardThumb(id, 'mini')}</i>`).join('');
-    return `<button class="rk-next" data-act="rk-track" aria-label="Next reward at ${esc(st.label)}: ${st.coins} coins, ${st.xp} XP${st.items.length ? ` and ${st.items.length} cosmetic${st.items.length === 1 ? '' : 's'}` : ''}. Open the rewards track">
-      <span class="rk-next-t"><span class="rk-next-k">Next reward · ${esc(st.label)}</span><span class="rk-next-m tnum"><i class="coin sm" aria-hidden="true"></i>${st.coins}<small>${st.xp} XP</small></span></span>
-      <span class="rk-next-pcs">${pcs}</span><span class="rk-next-go" aria-hidden="true">${icon('right')}</span></button>`;
-  }
-  const p = cachePreview(s);
-  return `<button class="rk-next" data-act="rk-track" aria-label="Every ladder reward earned. Season Cache so far${p.view ? `: ${p.view.coins} coins` : ''}. Open the rewards track"><span class="rk-next-t"><span class="rk-next-k">Ladder complete · Season Cache so far</span><span class="rk-next-m tnum">${p.view ? `<i class="coin sm" aria-hidden="true"></i>${p.view.coins}<small>${p.view.xp} XP</small>${p.need ? `<em>${p.racks}/5 racks</em>` : ''}` : 'Opens at month end'}</span></span><span class="rk-next-go" aria-hidden="true">${icon('right')}</span></button>`;
-}
-
-function rankCard(s: SaveData): string {
-  if (ranksHidden(s)) return hiddenRankCard(s);
+/**
+ * V26 (M4): the compact hero: crest, rank, rating and the division meter in one short card, with a "View ladder"
+ * chip (the Rank Ladder moved into a sheet). The tall V23 pedestal stage is gone so the opponent and Play fit above the fold.
+ */
+const ladderChip = `<button class="rk26-lchip" data-act="rk-ladder"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 14h3.4V9.5H2zM6.3 14h3.4V6H6.3zM10.6 14H14V2h-3.4z" fill="currentColor"/></svg><span>View ladder</span></button>`;
+function heroCard(s: SaveData): string {
   const rk = s.ranked;
+  if (ranksHidden(s)) {
+    const ready = revealPending(s);
+    const n = Math.min(rk.placement, RATING.placementRacks);
+    const note = ready ? 'Five racks played. Your rank is ready.' : n === 0 ? 'Five racks decide your starting rank.' : `${n} of ${RATING.placementRacks} placement racks played. Your rank is revealed after rack ${RATING.placementRacks}.`;
+    return `<section class="card rk-rank rk26-hero hid" style="${HIDDEN_RC}" aria-label="Your rank: hidden">
+      <span class="rk26-emb">${rankEmblem('?', 84, { label: '' })}</span>
+      <div class="rk26-id"><span class="kicker">${ready ? 'Placement complete' : 'Placement'}</span><b class="rk-rank-name">${ready ? 'Rank ready' : 'Unranked'}</b>${placementPips(s)}</div>
+      <p class="rk-note rk26-note">${note}</p>
+      ${ready ? `<button class="btn btn-primary rk-reveal-btn" data-act="rk-reveal">${icon('star')}Reveal my rank</button>` : ''}
+      <div class="rk26-chips">${ladderChip}</div>
+    </section>`;
+  }
   const i = rankInfo(rk.rating);
   const peak = rankInfo(rk.peak);
   const top = i.div === 0;
-  // V18: the floor sits at the start of the rank you hold, so the lock tick marks the left end of the meter
   const fl = rankFloor(rk.tiers);
   const floorOn = fl > 0 && rankInfo(fl).index === i.index;
-  const body = top
-    ? `<p class="rk-note tnum">Top rank. ${esc(i.rank.tag)}.</p>${floorLine(fl)}`
-    : `${meter(i, floorOn)}
-       <p class="rk-note rk-tonext tnum"><b>${i.toNext}</b> to ${esc(i.next!.label)}${i.next!.isRank ? ' <em class="rk-up-tag">Rank up</em>' : ''}</p>${floorOn ? floorLine(fl) : ''}`;
-  return `<section class="card rk-rank rk-hero rk-h23" style="${rc(i.rank)}" aria-label="Your rank: ${esc(i.label)}, rating ${rk.rating}">
-    ${stage(rankEmblem(i.rank.id, 132, { shine: true, pips: top ? undefined : 4 - i.div }))}
-    <div class="rk-rank-txt"><span class="kicker">${esc(i.rank.tag)}</span><b class="rk-rank-name">${esc(i.rank.name)}${i.divName ? ` <span class="rk-rn">${i.divName}</span>` : ''}</b><span class="rk-rating tnum"><b>${rk.rating}</b> rating</span><span class="small muted tnum rk-peak">Peak ${esc(peak.label)}${peak.div === 0 ? ` ${rk.peak}` : ''}</span>${shieldChip(s)}</div>
-    ${body}
-    ${calibration(s)}
-    ${nextReward(s)}
-    <div class="rk-foot">${formChips(s)}${trend(s)}</div>
+  const prog = top
+    ? `<p class="rk-note tnum rk26-next">Top rank. ${esc(i.rank.tag)}.</p>`
+    : `${meter(i, floorOn)}<p class="rk-note rk-tonext rk26-next tnum"><b>${i.toNext}</b> to ${esc(i.next!.label)}${i.next!.isRank ? ' <em class="rk-up-tag">Rank up</em>' : ''}</p>`;
+  return `<section class="card rk-rank rk26-hero" style="${rc(i.rank)}" aria-label="Your rank: ${esc(i.label)}, rating ${rk.rating}">
+    <span class="rk26-emb"><span class="rk-hero-rays" aria-hidden="true"></span>${rankEmblem(i.rank.id, 84, { shine: true, pips: top ? undefined : 4 - i.div })}</span>
+    <div class="rk26-id"><span class="kicker">${esc(i.rank.tag)}</span><b class="rk-rank-name">${esc(i.rank.name)}${i.divName ? ` <span class="rk-rn">${i.divName}</span>` : ''}</b><span class="rk-rating tnum"><b>${rk.rating}</b> rating</span></div>
+    <div class="rk26-prog">${prog}</div>
+    <div class="rk26-chips">${ladderChip}<span class="rk26-peak tnum">Peak ${esc(peak.label)}</span>${shieldChip(s)}${floorOn ? floorLine(fl) : ''}</div>
   </section>`;
 }
 
@@ -360,23 +338,21 @@ function rankedScreen(app: PluginHost): string {
     return `<div class="screen ranked has-nav">${top}<div class="column">${lockedRanked(s)}</div>${bottomNav('play')}</div>`;
   }
   const broken = !!s.ranked.pending && !pendingOk(s.ranked.pending);
-  // the only fixed control is the Play button; the next reward lives inside the Season Track card
+  // V26 (M4/M5): one story above the fold: hero, then the opponent and Play (side by side in landscape). The season is
+  // one card below; the ladder and Milestones open in a sheet from the hero's chip.
   const cta = s.ranked.pending && !broken ? `<div class="sticky-cta rk-cta"><button class="btn btn-primary rk-play" data-act="rk-play">${icon('play')}<span>${playLabel(s)}</span></button></div>` : '';
   const sv = seasonView(s);
-  return `<div class="screen ranked has-nav${cta ? ' has-cta' : ''}">${top}<div class="column">
-    ${rankCard(s)}
+  return `<div class="screen ranked rk26 has-nav${cta ? ' has-cta' : ''}">${top}<div class="column">
+    <div class="rk26-top"><div class="rk26-a">${heroCard(s)}</div><div class="rk26-b">${pairingCard(s)}${cta}</div></div>
+    ${calibration(s)}
     ${restoreNote(s)}
     ${roughPatch(s)}
     ${ranksHidden(s) ? '' : cacheCard(s)}
-    ${pairingCard(s)}
-    ${seasonBanner(s, sv)}
-    ${trackCard(s, sv)}
-    ${ladderV12(s, ranksHidden(s))}
-    ${milestoneTrack(s)}
+    ${seasonCard(s, sv)}
     ${history(s)}
-    ${cta}
   </div>${bottomNav('play')}</div>`;
 }
+setLadderExtra((s) => milestoneTrack(s));
 
 function rulesSheet(): string {
   return `<div class="sheet-wrap" data-sheet="rk-rules"><div class="card sheet rules" role="dialog" aria-modal="true" aria-label="Ranked rules">
@@ -468,7 +444,7 @@ registerAction('rk-restore-ok', (app) => {
   app.render();
 });
 registerAction('rk-close', (app) => {
-  app.root.querySelector('[data-sheet="rk-rules"]')?.remove();
+  dismissSheet(app.root.querySelector('[data-sheet="rk-rules"]'));
 });
 registerAction('rk-recover', (app) => {
   // recovery: drop an unusable pairing (nothing was rated) and commit a fresh one

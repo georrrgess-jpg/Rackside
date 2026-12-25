@@ -8,10 +8,16 @@
  * wires input. Self-registers on import. Animation is transform/opacity only (quests.css) and honours reduced motion.
  */
 import './quests.css';
+import './quests-v26.css';
 import { registerScreen, registerAction, ACTIONS, type PluginHost } from '../ui/plugins';
 import type { SaveData } from '../game/save';
 import { icon } from '../ui/icons';
-import { esc, screenHeader, swatch } from '../ui/screens';
+import { esc, screenHeader, swatch, bottomNav } from '../ui/screens';
+import { dismissSheet } from '../ui/fx';
+import { haptic, HAPTIC } from '../ui/haptics';
+import { coinFlight, countTo, bump, finishFlights } from './celebrate';
+import { levelUpSheet } from './levelup';
+import type { LevelUp } from '../game/economy';
 import { item, type Item } from '../game/data';
 import { audio } from '../audio/engine';
 import { DAILY, ensureDaily, claimQuest, openChest, chestReady, chestCoins, questText, questAct, type Quest } from '../game/daily';
@@ -20,8 +26,11 @@ import { CHEST_TIER } from '../game/chapters-v13';
 import { QDEFS, QCOLOR, QTAG, TIER_COL, TIER_NAME, qIcon, questScene, weekBanner, medalSvg, chestSvg, coinStack, xpBadge, flameSvg, type QTier } from '../ui/quest-icons';
 import { paintBallSwatches } from './studio';
 
-/** the card that just paid (its claim animation plays on the next render) */
-const ui = { just: '' };
+/**
+ * the card that just paid (its claim animation plays on the next render); V26: `wallet` is the pre-claim coin count the
+ * header shows until the flight lands, and `lvl` a level-up waiting for the claim moment (or the reveal sheet) to finish
+ */
+const ui: { just: string; wallet: number | null; lvl: LevelUp | null } = { just: '', wallet: null, lvl: null };
 
 type Tier = QTier;
 const tierOfItem = (id: string, fallback: Tier = 'rare'): Tier => (CHEST_TIER[id] as Tier | undefined) ?? (item(id)?.tier as Tier | undefined) ?? fallback;
@@ -131,7 +140,7 @@ function hero(s: SaveData, w: WeeklyView, nx: Next, now: number): string {
         : 'Claim one quest today to light your streak';
   const cta = waiting
     ? ''
-    : `<div class="qs-cta"><button class="btn ${nx.claim ? 'btn-primary' : 'btn-secondary'} qs-cta-btn" data-act="${esc(nx.act)}"><b>${esc(nx.label)}</b><small>${esc(nx.sub)}</small></button></div>`;
+    : `<div class="qs-cta"><button class="btn btn-primary qs-cta-btn${nx.claim ? ' claim' : ''}" data-act="${esc(nx.act)}"><b>${esc(nx.label)}</b><small>${esc(nx.sub)}</small></button></div>`;
   return `<section class="card qs-hero${lit ? ' lit' : ''}${all ? ' all-done' : ''}${waiting ? ' hot' : ''}" aria-label="Today's progress">
     <i class="qs-hero-fx" aria-hidden="true"></i>
     <div class="qs-hero-top">
@@ -315,10 +324,14 @@ export function questsScreen(app: PluginHost): string {
   ensureQuests(s, now);
   const w = weeklyView(s, now);
   const nx = nextClaim(s, now);
-  return `<div class="screen quests-screen">${QDEFS}<div class="column">
-    ${screenHeader({ title: 'Quests', back: 'nav:home', right: 'wallet', coins: s.coins, walletStatic: true })}
+  // V26 (META-11): the header wallet shows the pre-claim count until the coins land; (M19) Quests keeps the dock
+  const shown = ui.wallet ?? s.coins;
+  const wallet = `<span class="hd-wallet tnum qs-wallet" aria-label="${s.coins} coins"><i class="coin"></i><b data-qw>${shown.toLocaleString()}</b></span>`;
+  const head = screenHeader({ title: 'Quests', back: 'nav:home' }).replace(/<span class="hd-slot" aria-hidden="true"><\/span><\/header>$/, `${wallet}</header>`);
+  return `<div class="screen quests-screen has-nav">${QDEFS}<div class="column">
+    ${head}
     <div class="qs-grid"><div class="qs-col">${hero(s, w, nx, now)}${today(s, now)}${chestCard(s, now)}</div><div class="qs-col">${ladder(s, w)}${weekly(s, w, now)}</div></div>
-  </div></div>`;
+  </div>${bottomNav('play')}</div>`;
 }
 
 // ---------------------------------------------------------------- chest reveal
@@ -329,14 +342,22 @@ function findCard(it: Item, tier: Tier, equipped: boolean): string {
     <span class="qr-find-t"><em>${TIER_NAME[tier]} ${it.slot === 'cue' ? 'cue' : it.slot === 'felt' ? 'cloth' : it.slot === 'balls' ? 'ball set' : it.slot === 'frame' ? 'card frame' : it.slot === 'emblem' ? 'card emblem' : 'cosmetic'}</em><b>${esc(it.name)}</b><small>Added to your Club</small></span>
     ${equipped ? `<span class="chip open sm">${icon('check')}Equipped</span>` : `<button class="btn btn-secondary btn-sm" data-act="qs-equip:${it.id}">Equip</button>`}</div>`;
 }
-export function chestReveal(coins: number, xp: number, streak: number, nextLine: string, find?: string | null, equipped = false): string {
+/**
+ * V26 (META-08): the chest opens in two steps. The sheet shows the closed chest wobbling in the rarity colour of the best
+ * thing inside; a tap (or 700 ms) shakes it three times with rising ticks, the lid blasts open and coins fountain into
+ * the sheet's wallet chip, then the prizes land. `still` (Reduced Motion) renders the end state.
+ */
+export function chestReveal(coins: number, xp: number, streak: number, nextLine: string, find?: string | null, equipped = false, walletFrom?: number, still = false): string {
   const bonus = DAILY.streakCoins * Math.min(7, streak);
   const it = find ? item(find) : undefined;
   const tier = it ? tierOfItem(it.id) : null;
   const rc = tier ? TIER_COL[tier] : '#ffc45f';
-  const rays = Array.from({ length: 9 }, (_, i) => `<i class="qr-coin" style="--x:${(i - 4) * 17}px;--h:${46 + ((i * 37) % 28)}px;--d:${(0.95 + i * 0.07).toFixed(2)}s"></i>`).join('');
-  return `<div class="sheet-wrap qs-wrap" data-sheet="qs-chest"><div class="card sheet qs-reveal${it ? ' has-find' : ''}" style="--rc:${rc}" role="dialog" aria-modal="true" aria-label="Daily chest opened">
-    <div class="qr-stage" aria-hidden="true"><i class="qr-rays"></i><i class="qr-rays r2"></i>${chestSvg('qr-chest', true)}${rays}<i class="qr-spark a"></i><i class="qr-spark b"></i><i class="qr-spark c"></i></div>
+  const rays = Array.from({ length: 9 }, (_, i) => `<i class="qr-coin" style="--x:${(i - 4) * 17}px;--h:${46 + ((i * 37) % 28)}px;--d:${(i * 0.05).toFixed(2)}s"></i>`).join('');
+  const w = walletFrom ?? 0;
+  return `<div class="sheet-wrap qs-wrap" data-sheet="qs-chest"><div class="card sheet qs-reveal v26${it ? ' has-find' : ''} ${still ? 'open revealed' : 'closed'}" style="--rc:${rc}" role="dialog" aria-modal="true" aria-label="Daily chest">
+    <span class="qr-wallet tnum" aria-hidden="true"><i class="coin"></i><b data-qrw>${(still ? w + coins : w).toLocaleString()}</b></span>
+    <div class="qr-stage"><i class="qr-glow" aria-hidden="true"></i><i class="qr-rays" aria-hidden="true"></i><i class="qr-rays r2" aria-hidden="true"></i><button class="qr-chest-btn" data-act="qs-chest-open" aria-label="Open the chest">${chestSvg('qr-chest', false)}</button>${rays}<i class="qr-spark a"></i><i class="qr-spark b"></i><i class="qr-spark c"></i></div>
+    <p class="qr-hint" aria-hidden="true">${tier ? `<b style="color:${rc}">${TIER_NAME[tier]}</b> find inside · ` : ''}Tap to open</p>
     <h2 class="qr-title">${it && tier ? `A ${TIER_NAME[tier].toLowerCase()} find!` : 'Chest opened!'}</h2>
     <div class="qr-prizes">
       <div class="qr-prize p1">${coinStack('qr-pi')}<b class="tnum" data-count="${coins}">+${fmt(coins)}</b><span>Coins</span></div>
@@ -345,57 +366,37 @@ export function chestReveal(coins: number, xp: number, streak: number, nextLine:
     ${it && tier ? findCard(it, tier, equipped) : ''}
     <p class="qr-note">${bonus ? `Includes +${bonus} for your ${Math.min(7, streak)}-day streak.` : 'Claim a quest tomorrow to start a streak: every day adds to the chest.'}</p>
     <p class="qr-next">${icon('flame')}<span>${esc(nextLine)}</span></p>
-    <button class="btn btn-primary" data-act="close-sheet">Collect</button>
+    <button class="btn btn-primary" data-act="qs-collect">Collect</button>
   </div></div>`;
 }
-/** a smaller reveal for a streak-ladder cosmetic */
+/** a smaller reveal for a streak cosmetic (7, 14 and 30 days) */
 function rewardSheet(it: Item, tier: Tier, headline: string, coins: number, xp: number, equipped = false): string {
   return `<div class="sheet-wrap qs-wrap" data-sheet="qs-reward"><div class="card sheet qs-reveal has-find rung" style="--rc:${TIER_COL[tier]}" role="dialog" aria-modal="true" aria-label="${esc(headline)}">
     <div class="qr-stage short" aria-hidden="true"><i class="qr-rays"></i><i class="qr-rays r2"></i><span class="qr-big-sw">${swatch(it)}</span><i class="qr-spark a"></i><i class="qr-spark b"></i><i class="qr-spark c"></i></div>
     <h2 class="qr-title">${esc(headline)}</h2>
     ${coins || xp ? `<div class="qr-prizes">${coins ? `<div class="qr-prize p1">${coinStack('qr-pi')}<b class="tnum">+${fmt(coins)}</b><span>Coins</span></div>` : ''}${xp ? `<div class="qr-prize p2">${xpBadge('qr-pi')}<b class="tnum">+${xp}</b><span>XP</span></div>` : ''}</div>` : ''}
     ${findCard(it, tier, equipped)}
-    <button class="btn btn-primary" data-act="close-sheet">Collect</button>
+    <button class="btn btn-primary" data-act="qs-collect">Collect</button>
   </div></div>`;
 }
 
-/** count the coin prize up while the chest opens (text only; skipped under reduced motion or a tap) */
+/** count the coin prize up as the prizes land (text only; skipped under reduced motion) */
 function countUp(app: PluginHost): void {
   const el = app.root.querySelector<HTMLElement>('.qs-reveal [data-count]');
-  const sheet = app.root.querySelector<HTMLElement>('.qs-reveal');
-  if (!el || !sheet) return;
-  const n = Number(el.dataset.count);
-  if (app.reducedMotion()) return;
-  sheet.addEventListener('pointerdown', () => sheet.classList.add('skip'), { once: true });
-  const t0 = performance.now() + 1350;
-  const step = (t: number) => {
-    if (!el.isConnected) return;
-    const k = Math.max(0, Math.min(1, (t - t0) / 700));
-    el.textContent = `+${fmt(sheet.classList.contains('skip') ? n : Math.round(n * (1 - Math.pow(1 - k, 3))))}`;
-    if (k < 1 && !sheet.classList.contains('skip')) requestAnimationFrame(step);
-    else el.textContent = `+${fmt(n)}`;
-  };
-  el.textContent = '+0';
-  requestAnimationFrame(step);
+  if (!el || app.reducedMotion()) return;
+  countTo(el, 0, Number(el.dataset.count), 650, '+');
 }
 
 // ---------------------------------------------------------------- actions
-function sound(kind: 'unlock' | 'cup-title'): void {
+const sfx = (fn: () => void): void => {
   try {
-    audio.outcome(kind);
+    fn();
   } catch {
     /* no audio in this environment */
   }
-}
-function paid(app: PluginHost, key: string, msg: string, big = false): void {
-  app.persist();
-  sound(big ? 'cup-title' : 'unlock');
-  ui.just = key;
-  app.render();
-  setTimeout(() => {
-    if (ui.just === key) ui.just = '';
-  }, 1200);
-  app.toast(msg);
+};
+function sound(kind: 'unlock' | 'cup-title'): void {
+  sfx(() => audio.outcome(kind));
 }
 const ok = (app: PluginHost, r: { ok: boolean; reason?: string }): boolean => {
   if (!r.ok) app.toast(r.reason ?? 'Nothing to claim.');
@@ -403,8 +404,9 @@ const ok = (app: PluginHost, r: { ok: boolean; reason?: string }): boolean => {
 };
 /** put a reveal sheet on top of the freshly rendered screen */
 function showSheet(app: PluginHost, html: string): void {
-  app.root.querySelector('.sheet-wrap')?.remove();
+  app.root.querySelector('.sheet-wrap:not(.closing)')?.remove();
   app.root.insertAdjacentHTML('beforeend', html);
+  sfx(() => audio.sheet(true));
   (app.root.querySelector('.qs-reveal .btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
   try {
     paintBallSwatches(app.root);
@@ -412,56 +414,171 @@ function showSheet(app: PluginHost, html: string): void {
     /* swatches paint on the next render */
   }
 }
+/** V26 (META-03): a level the claim crossed is shown over Quests once the claim moment (or its reveal) is done */
+function showLevel(app: PluginHost): void {
+  const lu = ui.lvl;
+  ui.lvl = null;
+  if (!lu || (!lu.levels.length && !lu.stars) || app.screen !== 'quests' || app.root.querySelector('.sheet-wrap:not(.closing)')) return;
+  const html = levelUpSheet({ levelUp: lu } as never, app.data.xp);
+  if (!html) return;
+  app.root.insertAdjacentHTML('beforeend', html);
+  sfx(() => audio.levelUp());
+  haptic(HAPTIC.levelUp);
+  (app.root.querySelector('[data-sheet="levelup"] .btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
+}
+const later = (app: PluginHost, ms: number, fn: () => void): void => {
+  window.setTimeout(() => {
+    if (app.screen === 'quests') fn();
+  }, ms);
+};
+
+/**
+ * V26 (META-11): a claim's coins fly from its card into the header wallet, which shows the pre-claim count and counts up
+ * as they land (sfx.coin per coin, a light haptic). No toast when the flight plays; under Reduced Motion the wallet just
+ * shows the new count and a short toast confirms. `next` runs once the coins are in (the streak sheet, a level-up).
+ */
+function paid(app: PluginHost, key: string, r: { coins: number; levelUp?: LevelUp }, msg: string, big = false, next?: () => void): void {
+  app.persist();
+  const total = app.data.coins;
+  ui.just = key;
+  ui.wallet = total - r.coins - (r.levelUp?.coins ?? 0);
+  ui.lvl = r.levelUp ?? null;
+  const from = ui.wallet;
+  app.render();
+  ui.wallet = null;
+  if (big) sound('cup-title');
+  haptic(HAPTIC.reveal);
+  setTimeout(() => {
+    if (ui.just === key) ui.just = '';
+  }, 1200);
+  const src = app.root.querySelector(`.just .qs-chips, .just .qs-sw-frame, .qs-card.just, .qs-wbonus.just, .qs-rung.just`);
+  const to = app.root.querySelector<HTMLElement>('.qs-wallet');
+  const num = to?.querySelector<HTMLElement>('[data-qw]') ?? null;
+  const flew = coinFlight(app.root, src, to, 7, (i, n) => {
+    sfx(() => audio.coin(i));
+    if (i % 2 === 0) haptic(HAPTIC.coin);
+    if (i === 0) countTo(num, from, total, 520);
+    if (i === n - 1) bump(to);
+  });
+  const done = () => (next ? next() : showLevel(app));
+  if (!flew) {
+    if (num) num.textContent = total.toLocaleString();
+    app.toast(msg);
+    done();
+    return;
+  }
+  later(app, 1050, done);
+}
 
 registerScreen('quests', { render: questsScreen, tab: 'play' });
 
 registerAction('qs-claim', (app, [i]) => {
   const r = claimQuest(app.data, Number(i), Date.now());
   if (!ok(app, r) || !r.ok) return;
-  paid(app, `q${Number(i)}`, r.item ? `+${r.coins} coins · Seven-day streak! Hot Streak cue unlocked` : `+${r.coins} coins · +${r.xp} XP`, !!r.item);
+  // META-10: the 7-day streak cue gets its own reveal (Equip inside), not a long toast
+  const it = r.item ? item(r.item) : undefined;
+  paid(app, `q${Number(i)}`, r, `+${r.coins} coins · +${r.xp} XP`, !!it, it ? () => (showSheet(app, rewardSheet(it, 'rare', '7-day streak!', 0, 0, app.data.equipped[it.slot] === it.id)), sfx(() => audio.chestOpen())) : undefined);
 });
 registerAction('qs-week', (app, [i]) => {
   const r = claimWeekly(app.data, Number(i), Date.now());
-  if (ok(app, r) && r.ok) paid(app, `w${Number(i)}`, `Weekly goal done · +${r.coins} coins · +${r.xp} XP`);
+  if (ok(app, r) && r.ok) paid(app, `w${Number(i)}`, r, `Weekly goal done · +${r.coins} coins · +${r.xp} XP`);
 });
 registerAction('qs-bonus', (app) => {
   const r = claimWeeklyBonus(app.data, Date.now());
-  if (ok(app, r) && r.ok) paid(app, 'wb', `Weekly bonus · +${r.coins} coins · +${r.xp} XP`, true);
+  if (ok(app, r) && r.ok) paid(app, 'wb', r, `Weekly bonus · +${r.coins} coins · +${r.xp} XP`, true);
 });
 registerAction('qs-ms', (app, [days]) => {
   const r = claimMilestone(app.data, Number(days), Date.now());
   if (!ok(app, r) || !r.ok) return;
   const it = r.item ? item(r.item) : undefined;
-  paid(app, `m${Number(days)}`, `${days}-day streak reward · +${r.coins} coins · +${r.xp} XP${it ? ` · ${it.name}` : ''}`, true);
-  if (it) showSheet(app, rewardSheet(it, RUNG_TIER[Number(days)] ?? tierOfItem(it.id), `${days}-day streak!`, r.coins, r.xp));
+  paid(app, `m${Number(days)}`, r, `${days}-day streak reward · +${r.coins} coins · +${r.xp} XP${it ? ` · ${it.name}` : ''}`, true, it ? () => (showSheet(app, rewardSheet(it, RUNG_TIER[Number(days)] ?? tierOfItem(it.id), `${days}-day streak!`, r.coins, r.xp)), sfx(() => audio.chestOpen())) : undefined);
 });
 registerAction('qs-equip', (app, [id]) => {
   const it = item(id);
   if (!it || !app.data.owned.includes(id)) return;
   app.data.equipped[it.slot] = id;
   app.persist();
-  app.toast(`${it.name} equipped.`);
-  app.root.querySelectorAll(`[data-act="qs-equip:${id}"]`).forEach((b) => (b.outerHTML = `<span class="chip open sm">${icon('check')}Equipped</span>`));
+  sfx(() => audio.equip());
+  app.root.querySelectorAll(`[data-act="qs-equip:${id}"]`).forEach((b) => (b.outerHTML = `<span class="chip open sm qs-equipped">${icon('check')}Equipped</span>`));
 });
+
+/** the chest's open beat: three rising shakes, the lid, the coin fountain into the sheet wallet, then the prizes */
+const chestRun: { t0: number; started: boolean; coins: number; from: number } = { t0: 0, started: false, coins: 0, from: 0 };
+function openBeat(app: PluginHost): void {
+  const sh = app.root.querySelector<HTMLElement>('[data-sheet="qs-chest"]:not(.closing) .qs-reveal.closed');
+  if (!sh || chestRun.started) return;
+  chestRun.started = true;
+  // the closed chest is always on screen for at least 700 ms, then 600 ms of shaking
+  const wait = Math.max(0, chestRun.t0 + 700 - performance.now());
+  const at = (ms: number, fn: () => void) => window.setTimeout(() => sh.isConnected && fn(), wait + ms);
+  at(0, () => sh.classList.add('shaking'));
+  [0, 200, 400].forEach((t, i) => at(t, () => (sfx(() => audio.coin(i * 3)), haptic(HAPTIC.tick))));
+  at(600, () => {
+    sh.classList.remove('shaking', 'closed');
+    sh.classList.add('open');
+    sfx(() => audio.chestOpen());
+    haptic(HAPTIC.reveal);
+  });
+  at(760, () => {
+    const to = sh.querySelector<HTMLElement>('.qr-wallet');
+    const num = to?.querySelector<HTMLElement>('[data-qrw]') ?? null;
+    const flew = coinFlight(app.root, sh.querySelector('.qr-chest'), to, 8, (i, n) => {
+      sfx(() => audio.coin(i));
+      if (i % 2 === 0) haptic(HAPTIC.coin);
+      if (i === 0) countTo(num, chestRun.from, chestRun.from + chestRun.coins, 560);
+      if (i === n - 1) bump(to);
+    }, 20);
+    if (!flew && num) num.textContent = (chestRun.from + chestRun.coins).toLocaleString();
+  });
+  // the prizes land once the first coins are in the wallet
+  at(1400, () => {
+    sh.classList.add('revealed');
+    countUp(app);
+    (sh.querySelector('[data-act="qs-collect"]') as HTMLElement | null)?.focus({ preventScroll: true });
+  });
+}
 registerAction('qs-chest', (app) => {
+  const before = app.data.coins;
   const r = openChest(app.data, Date.now());
   if (!ok(app, r) || !r.ok) return;
   app.persist();
-  sound('cup-title');
   ui.just = 'chest';
+  ui.lvl = r.levelUp ?? null;
   const s = app.data;
   const w = weeklyView(s, Date.now());
   const next = nextRungLine(s, s.daily.streak, w.st);
+  const still = app.reducedMotion();
   app.render();
-  showSheet(app, chestReveal(r.coins, r.xp, s.daily.streak, next, r.item));
-  countUp(app);
+  // the chest's own coins count in the sheet's wallet chip; a level's coins are shown by its own sheet
+  Object.assign(chestRun, { t0: performance.now(), started: false, coins: r.coins, from: before });
+  showSheet(app, chestReveal(r.coins, r.xp, s.daily.streak, next, r.item, false, before, still));
+  if (!still) {
+    haptic(HAPTIC.tick);
+    later(app, 700, () => openBeat(app));
+  }
   setTimeout(() => {
     if (ui.just === 'chest') ui.just = '';
   }, 1200);
 });
+registerAction('qs-chest-open', (app) => openBeat(app));
+/** Collect on a reveal: finish any coins in the air, sink the sheet, then the level-up if the claim crossed one */
+registerAction('qs-collect', (app) => {
+  finishFlights(app.root);
+  const w = app.root.querySelector('[data-sheet="qs-chest"]:not(.closing), [data-sheet="qs-reward"]:not(.closing)');
+  const pending = !!w?.querySelector('.qs-reveal.closed, .qs-reveal.shaking');
+  if (pending) {
+    // a Collect before the lid opened: show the end state at once
+    w!.querySelector('.qs-reveal')!.className = w!.querySelector('.qs-reveal')!.className.replace(/\b(closed|shaking)\b/g, '') + ' open revealed';
+    const num = w!.querySelector<HTMLElement>('[data-qrw]');
+    if (num) num.textContent = (chestRun.from + chestRun.coins).toLocaleString();
+    chestRun.started = true;
+    return;
+  }
+  dismissSheet(w, () => window.setTimeout(() => showLevel(app), 240));
+});
 // V12: the Today strip and its old sheet now lead here
 registerAction('daily-sheet', (app) => {
-  app.root.querySelector('.sheet-wrap')?.remove();
+  dismissSheet(app.root.querySelector('.sheet-wrap'));
   app.go('quests');
 });
 registerAction('daily-chest', (app) => ACTIONS['qs-chest'](app, []));

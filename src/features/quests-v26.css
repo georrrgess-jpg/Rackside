@@ -1,0 +1,86 @@
+/* V26 Quests: the two-step chest (META-08), the sheet wallet chip, claim flights (META-11) and the dock (M19).
+ * Transform and opacity only; Reduced Motion renders the end state (the sheet arrives with .open.revealed). */
+
+/* the dock: Quests keeps the nav like every other sub-screen */
+.quests-screen.has-nav { padding-bottom: calc(var(--sab) + var(--nav-h) + 24px); }
+.qs-cta-btn.claim { box-shadow: 0 0 0 2px rgba(255, 213, 120, 0.35), 0 0 22px rgba(255, 196, 95, 0.45); }
+.qs-wallet b { font: inherit; }
+
+/* ---------------- the two-step chest */
+.qs-reveal.v26 { padding-top: 12px; }
+.qr-wallet {
+  position: absolute; top: 12px; left: 14px; z-index: 3;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px 0 8px;
+  border-radius: 999px; font: 800 15px/1 var(--ui); color: #ffe08a;
+  background: rgba(8, 16, 15, 0.7); box-shadow: inset 0 0 0 1px rgba(255, 196, 95, 0.4), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.qr-wallet b { font: inherit; }
+.qs-reveal.v26 .qr-stage { height: 170px; }
+.qs-reveal.v26.has-find .qr-stage { height: 150px; }
+.qr-chest-btn { position: relative; z-index: 1; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.qs-reveal.v26 .qr-chest { width: 150px; height: 131px; animation: none; transform-origin: 50% 92%; }
+.qs-reveal.v26 .qr-chest .cs-lid { animation: none; transition: transform 0.38s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+.qs-reveal.v26 .qr-chest .cs-glow, .qs-reveal.v26 .qr-chest .cs-lock { animation: none; transition: opacity 0.25s ease-out; }
+.qs-reveal.v26 .qr-chest .cs-glow { opacity: 0; }
+
+/* the hint glow behind the closed chest, in the rarity colour of the best thing inside */
+.qr-glow { position: absolute; left: 50%; bottom: 10px; width: 190px; height: 150px; margin-left: -95px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--rc) 70%, transparent), transparent); opacity: 0.55; pointer-events: none; }
+.qs-reveal.v26.closed .qr-glow { animation: qr26-pulse 1.1s ease-in-out infinite; }
+.qs-reveal.v26.closed .qr-chest { animation: qr26-wobble 1.1s ease-in-out infinite; }
+.qs-reveal.v26.shaking .qr-chest { animation: qr26-shake 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+.qs-reveal.v26.shaking .qr-glow { opacity: 0.9; transform: scale(1.15); transition: transform 0.6s ease-in, opacity 0.6s ease-in; }
+
+/* the lid blasts open, the lock drops, the glow and rays bloom, coins fountain */
+.qs-reveal.v26.open .qr-chest .cs-lid { transform: translate(-3px, -24px) rotate(-26deg); }
+.qs-reveal.v26.open .qr-chest .cs-lock { opacity: 0; }
+.qs-reveal.v26.open .qr-chest .cs-glow { opacity: 1; }
+.qs-reveal.v26.open .qr-chest { animation: qr26-pop 0.42s var(--ease-spring, ease-out) both; }
+.qs-reveal.v26 .qr-rays { opacity: 0; animation: none; transition: opacity 0.4s ease-out; }
+.qs-reveal.v26.open .qr-rays { opacity: 0.55; animation: qr-spin 18s linear infinite; }
+.qs-reveal.v26.open .qr-rays.r2 { opacity: 0.4; animation: qr-spin-r 26s linear infinite; }
+.qs-reveal.v26 .qr-coin { animation: none; opacity: 0; }
+.qs-reveal.v26.open:not(.still) .qr-coin { animation: qr-coin 1.05s cubic-bezier(0.3, 0.7, 0.4, 1) var(--d) both; }
+.qs-reveal.v26 .qr-spark { animation: none; }
+.qs-reveal.v26.revealed .qr-spark { animation: qs-twinkle 1.6s ease-in-out 0.2s infinite; }
+
+/* before the lid: only the chest and the hint; the prizes wait (their space is kept, so nothing jumps) */
+.qr-hint { margin: -4px 0 0; text-align: center; font: 700 13px/1.3 var(--ui); color: var(--lav); transition: opacity 0.2s ease-out; }
+.qs-reveal.v26:not(.closed) .qr-hint { opacity: 0; }
+.qs-reveal.v26 .qr-title, .qs-reveal.v26 .qr-prize, .qs-reveal.v26 .qr-find, .qs-reveal.v26 .qr-note, .qs-reveal.v26 .qr-next, .qs-reveal.v26 > [data-act='qs-collect'] { animation: none; }
+.qs-reveal.v26:not(.revealed) .qr-title,
+.qs-reveal.v26:not(.revealed) .qr-prizes,
+.qs-reveal.v26:not(.revealed) .qr-find,
+.qs-reveal.v26:not(.revealed) .qr-note,
+.qs-reveal.v26:not(.revealed) .qr-next,
+.qs-reveal.v26:not(.revealed) > [data-act='qs-collect'] { opacity: 0; pointer-events: none; }
+.qs-reveal.v26.revealed .qr-title { animation: qr-in 0.36s var(--ease-out) both; }
+.qs-reveal.v26.revealed .qr-prize { animation: qr-in 0.45s var(--ease-spring) 0.08s both; }
+.qs-reveal.v26.revealed .qr-prize.p2 { animation-delay: 0.18s; }
+.qs-reveal.v26.revealed .qr-find { animation: qr-in 0.5s var(--ease-spring) 0.32s both; }
+.qs-reveal.v26.revealed .qr-note, .qs-reveal.v26.revealed .qr-next { animation: qr-in 0.36s var(--ease-out) 0.45s both; }
+.qs-reveal.v26.revealed > [data-act='qs-collect'] { animation: qr-in 0.36s var(--ease-out) 0.5s both; }
+
+@keyframes qr26-wobble { 0%, 100% { transform: rotate(0) translateY(0); } 20% { transform: rotate(-3deg) translateY(-2px); } 40% { transform: rotate(2.5deg); } 60% { transform: rotate(-1.5deg) translateY(-1px); } 80% { transform: rotate(0.8deg); } }
+@keyframes qr26-pulse { 50% { opacity: 0.85; transform: scale(1.08); } }
+@keyframes qr26-shake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  10% { transform: translateX(-3px) rotate(-3deg); } 20% { transform: translateX(3px) rotate(3deg); }
+  38% { transform: translateX(-5px) rotate(-5deg) scale(1.02); } 52% { transform: translateX(5px) rotate(5deg) scale(1.02); }
+  70% { transform: translateX(-7px) rotate(-7deg) scale(1.05); } 86% { transform: translateX(7px) rotate(7deg) scale(1.06); }
+}
+@keyframes qr26-pop { 0% { transform: scale(1.06); } 45% { transform: scale(0.94, 1.08) translateY(-6px); } 100% { transform: scale(1); } }
+
+/* the 7-day streak sheet: an Equip moment */
+.qs-equipped { animation: qr-in 0.3s var(--ease-spring) both; }
+
+/* Reduced Motion: end states, nothing moves */
+@media (prefers-reduced-motion: reduce) {
+  .qs-reveal.v26 *, .qs-reveal.v26 { animation: none !important; transition: none !important; }
+}
+.reduced .qs-reveal.v26 *, .reduced .qs-reveal.v26 { animation: none !important; transition: none !important; }
+
+@media (max-height: 640px) {
+  .qs-reveal.v26 .qr-stage { height: 128px; }
+  .qs-reveal.v26.has-find .qr-stage { height: 118px; }
+  .qs-reveal.v26 .qr-chest { width: 120px; height: 105px; }
+}

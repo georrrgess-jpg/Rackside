@@ -780,3 +780,12 @@ details.st-more > .st-list {
     animation: none !important;
   }
 }
+
+/* V26 (M1): an inline icon inside sheet copy is text-sized, never a full-width glyph */
+.sheet p > svg,
+.sheet li > svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  vertical-align: -2px;
+}

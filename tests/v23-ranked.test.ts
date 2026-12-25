@@ -178,7 +178,7 @@ describe('V23 Ranked arena and crests', () => {
     const ps = placed();
     __ranked.ensurePending(ps, 5);
     const html = __ranked.rankedScreen({ data: ps } as never);
-    expect(html).toContain('rk-h23');
+    expect(html).toContain('rk26-hero');
     expect(html).toContain('rk-vc');
     const rules = __ranked.rulesSheet();
     expect(rules).toContain('Shot clock');

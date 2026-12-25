@@ -7,6 +7,8 @@ import { toBlobUrl } from '../art';
 import './workshop/workshop.css';
 import { registerScreen, registerAction, registerSlot, registerHook, type PluginHost } from '../ui/plugins';
 import { idleSlice } from '../ui/cue';
+import { dismissSheet, swapSheet } from '../ui/fx';
+import { whenIdle } from '../ui/idle-gate';
 import { icon } from '../ui/icons';
 import { esc, bottomNav, screenHeader, modeTile } from '../ui/screens';
 import { PHY, POCKETS } from '../core/table';
@@ -213,7 +215,11 @@ async function prewarmThumbs(app: PluginHost): Promise<void> {
     warming = false;
   }
 }
-registerHook('menu-idle', (p) => void prewarmThumbs((p as { app: PluginHost }).app));
+// V26 (PERF-2): only from the menus, and each step waits for the idle gate (idleSlice -> whenIdle)
+registerHook('menu-idle', (p) => {
+  if (typeof document !== 'undefined' && document.querySelector('.match')) return;
+  whenIdle(() => void prewarmThumbs((p as { app: PluginHost }).app), 4);
+});
 
 // ---------------------------------------------------------------- pocket names as seen on screen
 function pocketLabel(p: number, portrait: boolean): string {
@@ -599,11 +605,10 @@ function cleared(app: PluginHost, opts: { entryId?: string; starterId?: string }
 function showMatchSheet(app: PluginHost, title: string, text: string, acts: [string, string][]): void {
   const root = (app.ctl as { root?: HTMLElement } | null)?.root;
   if (!root) return;
-  root.querySelector('[data-sheet="ws-done"]')?.remove();
-  root.insertAdjacentHTML(
-    'beforeend',
-    `<div class="sheet-wrap hud" data-sheet="ws-done"><div class="card sheet ws-done" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="center" style="margin:0">${esc(text)}</p>${acts.map(([a, l], i) => `<button class="btn ${i === 0 ? 'btn-primary' : 'btn-ghost'}" data-act="${a}">${esc(l)}</button>`).join('')}</div></div>`,
-  );
+  const html = `<div class="sheet-wrap hud" data-sheet="ws-done"><div class="card sheet ws-done" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="center" style="margin:0">${esc(text)}</p>${acts.map(([a, l], i) => `<button class="btn ${i === 0 ? 'btn-primary' : 'btn-ghost'}" data-act="${a}">${esc(l)}</button>`).join('')}</div></div>`;
+  const open = root.querySelector(':scope > .sheet-wrap:not(.closing)');
+  if (open) swapSheet(open, html);
+  else root.insertAdjacentHTML('beforeend', html);
 }
 
 // ---------------------------------------------------------------- actions
@@ -738,7 +743,7 @@ registerAction('ws-play', (app, args) => {
 });
 registerAction('ws-again', (app) => {
   const root = (app.ctl as { root?: HTMLElement } | null)?.root;
-  root?.querySelector('[data-sheet="ws-done"]')?.remove();
+  dismissSheet(root?.querySelector('[data-sheet="ws-done"]:not(.closing)') ?? null);
   (app.ctl as { resetLesson?: () => void } | null)?.resetLesson?.();
 });
 registerAction('ws-exit', (app) => {

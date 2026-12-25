@@ -6,6 +6,7 @@
  */
 import type { SaveData } from './save';
 import { trackWeekly, noteDayClaim, noteChest, questPaid, chestPaid, markQuestPaid, markChestPaid, paidOn, settleChest } from './v12-quests';
+import { settleClaimLevels, type LevelUp } from './economy';
 
 export type QuestKind = 'pots' | 'wins' | 'racks' | 'drills' | 'banks' | 'stars' | 'run' | 'combos' | 'eight';
 export interface QuestDef {
@@ -142,7 +143,8 @@ export function trackDaily(s: SaveData, ev: DailyEvent, now: number): QuestKind[
   return done;
 }
 
-export type ClaimResult = { ok: true; coins: number; xp: number; item: string | null } | { ok: false; reason: string };
+/** V26: `levelUp` is set when the claim's XP crossed a level (settled inside the claim; its coins are already paid) */
+export type ClaimResult = { ok: true; coins: number; xp: number; item: string | null; levelUp?: LevelUp } | { ok: false; reason: string };
 
 export function claimQuest(s: SaveData, index: number, now: number): ClaimResult {
   const d = ensureDaily(s, now);
@@ -153,6 +155,7 @@ export function claimQuest(s: SaveData, index: number, now: number): ClaimResult
   if (questPaid(s, d.day, index)) return { ok: false, reason: 'Already claimed.' };
   q.claimed = true;
   markQuestPaid(s, d.day, index, now);
+  const xb = s.xp;
   s.coins += DAILY.quest.coins;
   s.xp += DAILY.quest.xp;
   let item: string | null = null;
@@ -167,7 +170,8 @@ export function claimQuest(s: SaveData, index: number, now: number): ClaimResult
     }
     noteDayClaim(s, now);
   }
-  return { ok: true, coins: DAILY.quest.coins, xp: DAILY.quest.xp, item };
+  const levelUp = settleClaimLevels(s, xb);
+  return { ok: true, coins: DAILY.quest.coins, xp: DAILY.quest.xp, item, ...(levelUp ? { levelUp } : {}) };
 }
 
 export function chestReady(d: DailyState): boolean {
@@ -183,11 +187,14 @@ export function openChest(s: SaveData, now: number): ClaimResult {
   d.chest = true;
   markChestPaid(s, d.day, now);
   const coins = chestCoins(d);
+  const xb = s.xp;
   s.coins += coins;
   s.xp += DAILY.chest.xp;
   noteChest(s, now);
   // V13: the chest can also hold a cosmetic (one roll per day, never a duplicate)
-  return { ok: true, coins, xp: DAILY.chest.xp, item: settleChest(s, d.day, now) };
+  const item = settleChest(s, d.day, now);
+  const levelUp = settleClaimLevels(s, xb);
+  return { ok: true, coins, xp: DAILY.chest.xp, item, ...(levelUp ? { levelUp } : {}) };
 }
 
 export function questText(q: Quest): string {

@@ -100,29 +100,67 @@ function showIntro(app: PluginHost, live: LiveMatch): void {
   });
 }
 
-function react(kind: 'good' | 'bad', line: string): void {
+/**
+ * Where a reaction bubble goes (V26: never over the felt). It is a speech bubble out of the rival's nameplate and it
+ * covers that nameplate (plus the middle of the top bar if the line needs the room), so it sits on the HUD, not the
+ * table, in portrait and landscape alike. Pure: rects in root coordinates; returns the bubble's left, top, width, height.
+ */
+export function reactBox(root: { w: number }, plate: { left: number; top: number; width: number; height: number }, want: number): { left: number; top: number; width: number; height: number } {
+  const right = plate.left + plate.width;
+  const width = Math.round(Math.max(plate.width, Math.min(want, right - 8, root.w * 0.66)));
+  return { left: Math.round(right - width), top: Math.round(plate.top), width, height: Math.round(plate.height) };
+}
+
+/** at rack end the line goes inside the rack banner plate (features/hud-polish rackBanner) */
+function intoBanner(m: HTMLElement, pic: string, name: string, line: string, kind: string): boolean {
+  const slotEl = m.querySelector<HTMLElement>('.v26-banner .rb-react');
+  if (!slotEl) return false;
+  slotEl.classList.add(kind, 'on');
+  slotEl.innerHTML = `<span class="cr-pic" style="background-image:url('${pic}')"></span><span class="cr-line"><b>${esc(name)}</b> ${esc(line)}</span>`;
+  return true;
+}
+
+function react(kind: 'good' | 'bad', line: string, rackEnd = false): void {
   if (!cur || !host) return;
   const id = cur.rivalId;
   const pic = art(`rival_${id}_${kind}`);
   if (!pic) return;
   const m = matchEl();
   if (!m) return;
-  m.querySelector('.cast-react')?.remove();
+  cur.count++;
+  cur.lastAt = cur.shots;
   const rv = rival(id);
+  const still = host.reducedMotion();
+  // the rack-end line waits a tick: the controller puts the banner up right after this hook
+  if (rackEnd) {
+    window.setTimeout(() => {
+      if (!m.isConnected || intoBanner(m, pic, rv.name, line, kind)) return;
+      bubble(m, pic, rv, line, kind, still);
+    }, 0);
+    return;
+  }
+  bubble(m, pic, rv, line, kind, still);
+}
+
+function bubble(m: HTMLElement, pic: string, rv: { name: string; color: string }, line: string, kind: string, still: boolean): void {
+  m.querySelector('.cast-react')?.remove();
+  const plate = m.querySelector<HTMLElement>('.sb-side.them');
+  if (!plate) return;
   const el = document.createElement('div');
-  el.className = `cast-react ${kind}${host.reducedMotion() ? ' still' : ''}`;
+  el.className = `cast-react v26 ${kind}${still ? ' still' : ''}`;
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
   el.style.setProperty('--rc', rv.color);
-  el.innerHTML = `<span class="cr-pic" style="background-image:url('${pic}')"></span><span class="cr-line"><b>${esc(rv.name)}</b>${esc(line)}</span>`;
+  el.innerHTML = `<span class="cr-line"><b>${esc(rv.name)}</b> ${esc(line)}</span><span class="cr-pic" style="background-image:url('${pic}')"></span>`;
+  const mr = m.getBoundingClientRect();
+  const pr = plate.getBoundingClientRect();
+  // about 6.2 px a character at 12 px, two lines, plus the portrait and padding
+  const want = Math.ceil(((rv.name.length + line.length + 1) * 6.2) / 2) + 58;
+  const b = reactBox({ w: mr.width }, { left: pr.left - mr.left, top: pr.top - mr.top, width: pr.width, height: pr.height }, want);
+  el.style.cssText += `;left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;
   m.appendChild(el);
-  // below the status line and the streak badge: both live at the top of the felt slot
-  const slot = m.querySelector('.table-slot') as HTMLElement | null;
-  if (slot) el.style.top = `${Math.round(slot.getBoundingClientRect().top - m.getBoundingClientRect().top + 48)}px`;
-  window.setTimeout(() => el.classList.add('out'), 1900);
-  window.setTimeout(() => el.remove(), 2400);
-  cur.count++;
-  cur.lastAt = cur.shots;
+  window.setTimeout(() => el.classList.add('out'), 2100);
+  window.setTimeout(() => el.remove(), 2450);
 }
 
 registerHook('match-start', (p: { mode: string; live: LiveMatch | null; app: PluginHost }) => {
@@ -146,9 +184,10 @@ registerHook('turn-shot', (s: TurnShot) => {
   const j = s.judgement;
   cur.run = !j.foul && j.pottedOwn.length ? cur.run + 1 : 0;
   // restrained, rare: at most four per rack, never two within three of the player's shots
+  // V26: the rack-end line always plays (it lives in the banner plate, not over the table)
+  if (j.shooterWins) return react('bad', 'tips their cap. Well played.', true);
+  if (j.shooterLoses) return react('good', 'saw that one coming.', true);
   if (cur.count >= 4 || cur.shots - cur.lastAt < 3) return;
-  if (j.shooterWins) return react('bad', 'tips their cap. Well played.');
-  if (j.shooterLoses) return react('good', 'saw that one coming.');
   if (cur.run === 3) return react('bad', "isn't enjoying this run.");
   if (j.scratched) return react('good', 'will take ball in hand, thanks.');
   if (s.rules.onEight && !j.potted.includes(8) && !j.foul) return react('good', 'breathes again.');

@@ -24,7 +24,7 @@ export const COUNTS_TEXT = 'Tour racks pay coins and XP like any rack and count 
 let cur: string | null = null;
 
 export function guideLabel(t: Tour): string {
-  return t.guideMax === 'full' ? 'Full guide allowed' : 'Short guide at most';
+  return t.guideMax === 'full' ? 'Full guide' : 'Short guide';
 }
 
 /** the stop's Tour cue (new-venue stops only) */
@@ -84,9 +84,9 @@ function lockShort(s: SaveData, t: Tour): string {
 
 const LIST_CHIPS = [
   { ic: 'sign', t: '3 stops' },
-  { ic: 'play', t: 'Free rack, no clock' },
-  { ic: 'star', t: 'Up to 3 points a stop' },
-  { ic: 'replay', t: 'Best score counts' },
+  { ic: 'play', t: 'No clock' },
+  { ic: 'star', t: '3 pts a stop' },
+  { ic: 'replay', t: 'Best counts' },
 ];
 
 // ---------------------------------------------------------------- Tours list

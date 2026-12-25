@@ -1,5 +1,6 @@
 // V20 ranked rewards: rank sets on every step, the Season Cache (once, closed seasons only, clock-safe), no double pay,
 // nothing taken back on a derank, and the V20 screens and sheets.
+import { ladderSheet } from '../src/features/ranked-v12';
 import { describe, it, expect } from 'vitest';
 import { newSave, repair, type SaveData, type LiveMatch, type ResultSummary } from '../src/game/save';
 import { settleRack } from '../src/game/economy';
@@ -35,6 +36,8 @@ function play(s: SaveData, won: boolean, now = NOW) {
 function placed(rating: number, seeded = true): SaveData {
   const s = newSave(NOW);
   s.stats.racks = 3;
+  // V26: level baseline already marked, so cache totals measure the cache only (level pay: v26-progress)
+  s.ext['v26lv'] = 17;
   Object.assign(s.ranked, { rating, peak: rating, placement: 5, games: 20, placedId: 'x', tiers: RANKS.filter((r) => r.min <= rating).map((r) => r.id) });
   s.ext['rk-reveal'] = 'x';
   if (seeded) seedFromPeak(s.v12, s.ranked, s.owned);
@@ -208,12 +211,15 @@ describe('V20 screens and sheets', () => {
     s.v12.archive = [closed()];
     ensurePending(s, 3);
     const html = __ranked.rankedScreen(host(s));
-    expect(html).toContain('rk-hero');
-    expect(html).toContain('Next reward · Shark I');
+    // V26: a compact hero; the next ladder reward and the folded ranks live in the View ladder sheet
+    expect(html).toContain('rk26-hero');
     expect(html).toContain('Season Cache');
     expect(html).toContain('Season Cache ready');
-    expect((html.match(/<details/g) ?? []).length).toBe(RANKS.length);
-    expect(html).toContain('data-act="rk-track"');
+    expect(html).toContain('data-act="rk-ladder"');
+    const sheet = ladderSheet(s, false);
+    expect((sheet.match(/<details/g) ?? []).length).toBe(RANKS.length);
+    expect((sheet.match(/<details open/g) ?? []).length).toBe(1);
+    expect(sheet).toContain('data-act="rk-track-from-ladder"');
   });
   it('hides every rank number of the cache and track while the rank is hidden', () => {
     const s = newSave(NOW);

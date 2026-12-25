@@ -133,3 +133,12 @@
 .trait.tg-atk { --tg: #ffc45f; }
 .trait.tg-def { --tg: #49e4d2; }
 .trait.tg-pos { --tg: #b8a8ff; }
+
+/* V26 (M10): the selected venue is one 2-line caption under the rail, not a second card */
+.vp-cap { display: grid; gap: 2px; margin: -4px 2px 2px; min-width: 0; }
+.vc-l1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.vp-cap .vb-kick { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-cap .vp-blurb { margin: 0; font-size: 13px; line-height: 1.35; color: var(--lav); text-shadow: none; }
+.vp-cap + .section-h, .vp ~ .section-h { margin-top: 0; }
+.vp-cap .vc-led { position: static; flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 6px 2px 10px; font-size: 12.5px; border-radius: 999px; }
+.vp-cap .vc-led svg { width: 14px; height: 14px; }

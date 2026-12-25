@@ -1,0 +1,92 @@
+/* V26 (MOT-12): the app toast in brass and walnut, one line under the header, with good / coin / unlock / error
+ * variants and a re-pop when a new message replaces one still showing. Selectors carry #app + both classes + a
+ * :where-free extra class so they beat celebrate.css without !important. */
+#app > .toast.app-toast.app-toast {
+  top: calc(var(--sat, 0px) + 64px);
+  max-width: min(calc(100% - 28px), 420px);
+  min-height: 44px;
+  padding: 7px 16px 7px 7px;
+  gap: 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(217, 178, 106, 0.62);
+  background:
+    linear-gradient(180deg, rgba(255, 236, 200, 0.1), rgba(255, 236, 200, 0) 48%),
+    linear-gradient(180deg, rgba(58, 40, 26, 0.97), rgba(28, 19, 12, 0.97));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 200, 0.2),
+    0 14px 28px -12px rgba(0, 0, 0, 0.85),
+    0 0 22px -10px rgba(255, 206, 120, 0.55);
+  color: var(--cream, #fff4dc);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  padding-left: 46px;
+  position: absolute;
+}
+#app > .toast.app-toast.app-toast::before {
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  margin-top: -15px;
+  width: 30px;
+  height: 30px;
+}
+#app > .toast.app-toast.app-toast.over-sheet {
+  z-index: 95;
+}
+/* good: the felt-green tick (celebrate.css's icon, recoloured) */
+#app > .toast.app-toast.good::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5l3.6 3.6 7.4-8' fill='none' stroke='%2306201b' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat,
+    radial-gradient(90% 90% at 35% 25%, #c9fff0, #3fc9a8 55%, #1a8a72);
+  box-shadow: 0 0 10px rgba(63, 201, 168, 0.5), inset 0 -2px 0 rgba(10, 70, 60, 0.4);
+}
+/* coin: a struck brass coin */
+#app > .toast.app-toast.coin::before {
+  background:
+    radial-gradient(circle at 50% 50%, transparent 7px, rgba(120, 76, 20, 0.55) 7.5px, transparent 9px),
+    radial-gradient(90% 90% at 35% 25%, #fff1c2, #f0bf5a 50%, #a8701e);
+  box-shadow: 0 0 12px rgba(255, 196, 95, 0.6), inset 0 -2px 0 rgba(110, 70, 15, 0.5);
+}
+#app > .toast.app-toast.coin {
+  border-color: rgba(255, 206, 120, 0.8);
+}
+/* unlock: a gold star burst */
+#app > .toast.app-toast.unlock::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.8l5-.7z' fill='%233a2208'/%3E%3C/svg%3E") center / 18px no-repeat,
+    radial-gradient(90% 90% at 35% 25%, #fff6d6, #ffd36b 50%, #c98a1c);
+  box-shadow: 0 0 14px rgba(255, 211, 107, 0.75), inset 0 -2px 0 rgba(120, 80, 10, 0.45);
+}
+#app > .toast.app-toast.unlock {
+  border-color: rgba(255, 226, 163, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 200, 0.24),
+    0 14px 28px -12px rgba(0, 0, 0, 0.85),
+    0 0 26px -6px rgba(255, 206, 120, 0.7);
+}
+/* error: a muted oxblood edge and a bang */
+#app > .toast.app-toast.error {
+  border-color: rgba(226, 104, 84, 0.75);
+}
+#app > .toast.app-toast.error::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 6.5v7' stroke='%23fff4dc' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='17.6' r='1.7' fill='%23fff4dc'/%3E%3C/svg%3E") center / 18px no-repeat,
+    radial-gradient(90% 90% at 35% 25%, #f3a08c, #c8503c 55%, #7c2618);
+  box-shadow: 0 0 10px rgba(200, 80, 60, 0.5), inset 0 -2px 0 rgba(80, 20, 10, 0.4);
+}
+/* a new message over one still showing pops again (0.92 -> 1 over 180 ms) */
+#app > .toast.app-toast.show.repop {
+  animation: tst-repop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes tst-repop {
+  0% { transform: translate3d(-50%, 0, 0) scale(0.92); }
+  100% { transform: translate3d(-50%, 0, 0) scale(1); }
+}
+.reduced #app > .toast.app-toast.show.repop {
+  animation: none;
+}

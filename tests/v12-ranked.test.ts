@@ -1,4 +1,5 @@
 /** V12 Ranked: ladder steps, Season Track, streak and Clutch bonuses, shield, migration, clock safety, fairness. */
+import { ladderSheet } from '../src/features/ranked-v12';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { newSave, repair, SAVE_VERSION, type SaveData, type LiveMatch } from '../src/game/save';
 import { settleRack, buy } from '../src/game/economy';
@@ -38,6 +39,8 @@ function play(s: SaveData, won: boolean, o: { stats?: Record<string, number>; re
 const veteran = (): SaveData => {
   const s = newSave(NOW);
   s.stats.racks = 3;
+  // V26: a save whose level baseline is already marked, so these totals measure Ranked pay only (level pay: v26-progress)
+  s.ext['v26lv'] = 17;
   return s;
 };
 /** a placed ladder with the reveal seen; `seeded` marks every step inside the peak as already claimed (a migrated or long-running save) */
@@ -850,13 +853,13 @@ describe('Ranked screens', () => {
     ensurePending(played, 7);
     const html = __ranked.rankedScreen(host(played));
     expect(html).toContain('Ranked season');
-    // V13: the next reward lives in the Season Track focus card; the sticky stack is only the Play button
-    expect(html).toContain('rk-focus');
+    // V26: one season card with one tier strip (the next tier lit); Play sits with the opponent, above the season
+    expect(html).toContain('rk26-season');
+    expect(html).toContain('rk-n next');
     expect(html).not.toContain('rk-strip');
-    expect(html.indexOf('rk-focus')).toBeLessThan(html.indexOf('rk-ladder'));
-    expect(html.indexOf('rk-ladder')).toBeLessThan(html.indexOf('rk-play'));
+    expect(html.indexOf('rk-play')).toBeLessThan(html.indexOf('rk26-season'));
     expect(html.match(/class="sticky-cta rk-cta"/g)).toHaveLength(1);
-    expect(html).toContain('Division II');
+    expect(ladderSheet(played, false)).toContain('Division II');
     expect(html).toContain('Recent racks');
     const lad = ladderV12(s, false);
     expect((lad.match(/class="rk-st got/g) ?? []).length).toBeGreaterThanOrEqual(5);

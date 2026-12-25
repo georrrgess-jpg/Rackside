@@ -1,0 +1,77 @@
+/* V26 (M11): the one close control every sheet shares: a 44 px hit area, a 34 px brass-rimmed walnut disc */
+.sheet.has-x {
+  position: relative;
+}
+.sheet > .sheet-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--brass-hi, #ffe2a3);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.sheet > .sheet-x::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background:
+    radial-gradient(90% 80% at 35% 25%, rgba(255, 236, 200, 0.16), rgba(255, 236, 200, 0) 60%),
+    linear-gradient(180deg, #3a2a1c, #1d140d);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(217, 178, 106, 0.6),
+    inset 0 1px 0 rgba(255, 236, 200, 0.22),
+    0 4px 10px -4px rgba(0, 0, 0, 0.7);
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+.sheet > .sheet-x svg {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.sheet > .sheet-x:is(:active, .is-pressed)::before {
+  transform: scale(0.9);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 226, 163, 0.85), 0 2px 6px -3px rgba(0, 0, 0, 0.7);
+}
+.sheet > .sheet-x:focus-visible {
+  outline: none;
+}
+.sheet > .sheet-x:focus-visible::before {
+  box-shadow: 0 0 0 3px rgba(255, 226, 163, 0.7), inset 0 0 0 1.5px rgba(217, 178, 106, 0.6);
+}
+/* the title keeps clear of the X on both sides, so it stays centred */
+.sheet.has-x > h2:first-of-type,
+.sheet.has-x > .sheet-x + h2,
+.sheet.has-x > .sheet-x + * > h2:first-child {
+  padding-inline: 38px;
+}
+@media (hover: hover) {
+  .sheet > .sheet-x:hover::before {
+    box-shadow: inset 0 0 0 1.5px rgba(255, 226, 163, 0.85), inset 0 1px 0 rgba(255, 236, 200, 0.22), 0 4px 12px -4px rgba(0, 0, 0, 0.7);
+  }
+}
+/* a closing sheet is inert from its first frame */
+.sheet-wrap.closing {
+  pointer-events: none;
+}
+/* on a narrow phone the title steps down a size rather than breaking a word beside the X */
+@media (max-width: 380px) {
+  .sheet.has-x > h2:first-of-type,
+  .sheet.has-x > .sheet-x + h2 {
+    font-size: min(30px, 7.4vw);
+    padding-inline: 34px;
+  }
+}

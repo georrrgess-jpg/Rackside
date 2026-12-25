@@ -47,6 +47,8 @@ export interface TitleOpts {
   isNew: boolean;
   /** called inside the Play gesture, before the fade-out starts */
   onPlay: () => void;
+  /** V26 (MOT-07): called once the title is ~40% faded, so the menu below can play its entrance */
+  onReveal?: () => void;
 }
 
 type Pt = [number, number];
@@ -1207,10 +1209,25 @@ export class Title {
     if (this.leaving) return;
     if (!this.done) this.finish(true);
     this.leaving = true;
-    this.opts.onPlay();
+    // V26 (MOT-07): the exit paints first (wordmark lifts, the room pushes back, the layer fades over 280 ms);
+    // the audio start and focus work wait past that first frame (the pointerdown already unlocked audio)
     this.el.classList.add('out');
-    if (this.reduced) this.destroy();
-    else this.timers.push(window.setTimeout(() => this.destroy(), 560));
+    if (this.reduced) {
+      this.opts.onPlay();
+      this.destroy();
+      return;
+    }
+    requestAnimationFrame(() => window.setTimeout(() => this.opts.onPlay(), 0));
+    // one Web Animation, so its clock starts on the first frame it is actually drawn (the tap's frame can be
+    // long): the menu below starts its entrance at ~40% faded and the layer goes the moment it is clear
+    const out = this.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' });
+    const gone = () => {
+      if (this.el.isConnected) this.destroy();
+    };
+    void out.ready.then(() => this.timers.push(window.setTimeout(() => this.opts.onReveal?.(), 140)));
+    out.finished.then(gone, gone);
+    // a hidden tab may never run the animation: the layer must still go
+    window.setTimeout(gone, 1200);
   }
 
   destroy(): void {

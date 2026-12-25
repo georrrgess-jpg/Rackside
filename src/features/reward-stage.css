@@ -1,0 +1,408 @@
+/* =====================================================================
+ * V26 shared reward stage kit (reward-stage.ts): rays, reward cards, the wallet chip, tap-to-continue,
+ * the warm sheet backdrop, the Results queue pager, and the rank-up takeover (META-07).
+ * ===================================================================== */
+
+/* ---------------------------------------------------------------- rays behind an anchor (one slow turn that settles) */
+.rs-rays {
+  --rs-hue: #ffd27a;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rs-hue) 46%, transparent) 0deg 7deg, transparent 7deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%);
+  mask: radial-gradient(circle, #000 18%, transparent 68%);
+  opacity: 0;
+  animation: rs-rays 1.8s cubic-bezier(0.2, 0.7, 0.3, 1) 0.1s forwards;
+}
+.rs-rays > i {
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--rs-hue) 55%, transparent), transparent 70%);
+}
+.rs-rays > i.b {
+  inset: 34%;
+  background: radial-gradient(circle, rgba(255, 250, 230, 0.7), transparent 70%);
+}
+.rs-rays.still {
+  animation: none;
+  opacity: 0.8;
+}
+@keyframes rs-rays {
+  0% { opacity: 0; transform: scale(0.4) rotate(-40deg); }
+  40% { opacity: 1; }
+  100% { opacity: 0.8; transform: none; }
+}
+
+/* ---------------------------------------------------------------- the reward card */
+.rs-card {
+  --rs-t: #c9c2b2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 10px;
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--rs-t) 18%, transparent), transparent 55%),
+    rgba(16, 26, 24, 0.82);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rs-t) 60%, transparent), 0 8px 18px rgba(0, 0, 0, 0.3);
+  text-align: left;
+}
+.rs-card.t-rare { --rs-t: #6fc8ff; }
+.rs-card.t-epic { --rs-t: #c58cff; }
+.rs-card.t-legend { --rs-t: #ffc45f; }
+.rs-card.t-earned { --rs-t: #49e4d2; }
+.rs-sw {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--rs-t) 30%, #1d2b29), #101a18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.rs-sw > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+.rs-card.s-cue .rs-sw > *,
+.rs-card.s-trim .rs-sw > *,
+.rs-card.s-felt .rs-sw > * {
+  width: 100%;
+  height: 100%;
+}
+.rs-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rs-tier {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rs-t);
+}
+.rs-txt b {
+  font-size: 16px;
+  line-height: 1.15;
+  color: var(--cream);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.rs-eq {
+  min-height: 40px;
+  min-width: 74px;
+  padding: 0 12px;
+}
+.rs-eq.on {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--turq);
+}
+.rs-eq.on svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------------------------------------------------------------- the wallet chip and tap-to-continue */
+.rs-wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  background: rgba(8, 14, 12, 0.66);
+  box-shadow: inset 0 0 0 1px rgba(255, 196, 95, 0.45);
+  font-weight: 800;
+  color: var(--cream);
+}
+.rs-wallet .coin {
+  width: 22px;
+  height: 22px;
+}
+.rs-wallet.full {
+  box-shadow: inset 0 0 0 1.5px var(--amber), 0 0 14px rgba(255, 196, 95, 0.45);
+}
+.rs-tap {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lav-2);
+  text-align: center;
+  opacity: 0;
+  animation: rv-fade 0.4s ease-out 1.6s forwards;
+}
+.reduced .rs-tap {
+  animation: none;
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------- the Results queue pager ("2 of 3", Skip all) */
+.rq-pager {
+  position: absolute;
+  z-index: 60;
+  left: 50%;
+  top: calc(var(--sat) + 10px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px 5px 12px;
+  border-radius: 999px;
+  background: rgba(8, 14, 12, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(255, 196, 95, 0.35), 0 6px 16px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+  animation: rv-fade 0.3s ease-out 0.25s both;
+}
+.rq-dots {
+  display: flex;
+  gap: 4px;
+}
+.rq-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+}
+.rq-dots i.on {
+  background: var(--amber);
+}
+.rq-dots i.now {
+  transform: scale(1.35);
+  box-shadow: 0 0 8px rgba(255, 196, 95, 0.7);
+}
+.rq-n {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cream);
+}
+.rq-skip {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--cream);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rq-pager:not(:has(.rq-skip)) {
+  padding-right: 12px;
+}
+.vu-wrap .rq-pager {
+  top: auto;
+  bottom: calc(var(--sab) + 6px);
+}
+
+/* ---------------------------------------------------------------- the V26 level-up and Champion sheets on the kit */
+.sheet.lvl-sheet.lvl26 {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  padding-top: 18px;
+  background:
+    radial-gradient(90% 55% at 50% 0%, rgba(255, 196, 95, 0.2), transparent 70%),
+    linear-gradient(180deg, #24332f, #17221f 70%);
+  box-shadow: inset 0 0 0 1px rgba(255, 196, 95, 0.35), 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.sheet.lvl-sheet.lvl26::before {
+  animation: none;
+  opacity: 0;
+}
+.lvl26 > .rs-wallet {
+  position: relative;
+  display: flex;
+  width: max-content;
+  margin: 0 auto 8px;
+  z-index: 3;
+}
+.lvl26 .lvl-stage,
+.ch-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  height: 132px;
+  margin: 4px 0 0;
+}
+.lvl-big {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 30%, #fff3c4 0, #ffd27a 22%, #e2952e 58%, #8a4f17 100%);
+  box-shadow:
+    inset 0 0 0 5px rgba(122, 74, 28, 0.55),
+    inset 0 0 0 9px rgba(255, 236, 180, 0.4),
+    0 10px 26px rgba(0, 0, 0, 0.45),
+    0 0 30px rgba(255, 196, 95, 0.45);
+  animation: lvl-big-in 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) 0.05s both;
+}
+.lvl-big .lvl-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  z-index: -1;
+}
+.lvl-big-n {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 54px;
+  line-height: 1;
+  color: #3a210a;
+  text-shadow: 0 1px 0 rgba(255, 246, 220, 0.7);
+}
+.lvl-big-n .lvl-strip {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: inherit;
+  animation-delay: 0.45s;
+}
+@keyframes lvl-big-in {
+  0% { opacity: 0; transform: scale(0.3) rotate(-30deg); }
+  100% { opacity: 1; transform: none; }
+}
+.lvl26 .lvl-title {
+  margin: 6px 0 2px;
+  font-size: clamp(30px, 9vw, 40px);
+}
+.lvl-pay {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px auto 10px;
+  font-size: 15px;
+  color: var(--lav);
+}
+.lvl-pay b {
+  font-family: var(--display);
+  font-size: 26px;
+  color: #fff3c4;
+}
+.lvl-pay .coin {
+  width: 24px;
+  height: 24px;
+}
+.lvl-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.lvl-cards > * {
+  animation: lvl-deal 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) calc(1.1s + var(--i, 0) * 0.12s) both;
+}
+.lvl26 .lvl-note {
+  margin: 4px 0 12px;
+}
+.reduced .lvl26 :is(.lvl-big, .lvl-cards > *, .lvl-strip),
+.reduced .ch-sheet :is(.ch-lift, .ch-spot, .ch-title) {
+  animation: none !important;
+  opacity: 1;
+}
+
+/* Champion: the trophy rises into a spotlight */
+.ch-stage {
+  height: 150px;
+}
+.ch-spot {
+  position: absolute;
+  inset: -30px 14% 0;
+  z-index: -1;
+  background: conic-gradient(from 180deg at 50% 0%, transparent 160deg, rgba(255, 240, 200, 0.32) 172deg 188deg, transparent 200deg);
+  -webkit-mask: linear-gradient(180deg, #000 40%, transparent);
+  mask: linear-gradient(180deg, #000 40%, transparent);
+  animation: ch-spot 0.6s ease-out both;
+}
+.ch-lift .rv-trophy {
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(0 8px 18px rgba(255, 170, 60, 0.5));
+}
+.ch-lift {
+  display: block;
+  animation: ch-lift 0.9s cubic-bezier(0.2, 1.2, 0.35, 1) 0.15s both;
+}
+.ch-stage > .res-confetti {
+  position: absolute;
+  inset: -20px -20px auto;
+  height: 240px;
+}
+.ch-title {
+  margin: 0;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: clamp(40px, 12vw, 54px);
+  line-height: 1;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fffbea 8%, #ffe39a 48%, #ffb440 88%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rv-slam 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.55s both;
+}
+.ch-cup {
+  margin: 4px 0 2px;
+  font-size: 16px;
+  color: var(--cream);
+}
+@keyframes ch-spot {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ch-lift {
+  0% { opacity: 0; transform: translate3d(0, 46px, 0) scale(0.8); }
+  60% { opacity: 1; transform: translate3d(0, -8px, 0) scale(1.06); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .lvl26 .lvl-stage,
+  .ch-stage {
+    height: 88px;
+  }
+  .lvl-big {
+    width: 72px;
+    height: 72px;
+  }
+  .lvl-big-n {
+    font-size: 36px;
+  }
+  .ch-lift .rv-trophy {
+    width: 76px;
+    height: 76px;
+  }
+  .lvl26 .lvl-title {
+    font-size: 28px;
+  }
+}

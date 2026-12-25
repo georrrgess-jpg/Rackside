@@ -189,6 +189,6 @@ describe('V16 Locker screen', async () => {
     expect(g).not.toContain('lk-on');
     expect(g).toContain('goal-row');
     const t = clubScreen(third(), { tab: 'trophies', sel: null, filter: 'all' });
-    expect(t).toContain('trophy-row');
+    expect(t).toContain('tc-cell');
   });
 });

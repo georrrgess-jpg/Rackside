@@ -810,6 +810,43 @@ function railProfile(g: CanvasRenderingContext2D, OX: number, OY: number, OW: nu
  * V24 cloth light: faint brushed-nap streaks running head to foot, a warm pool under the overhead lamp and a
  * vignette into the corners. Halved under a room's own light (it adds its pools) and under Table Clarity.
  */
+/** V26: where the overhead lamps hang, as fractions of the table length (by the room's light style) */
+export function lampXs(look: Pick<TableLook, 'venue'>): number[] {
+  const th = look.venue ? venueTheme(look.venue) : null;
+  switch (th?.style) {
+    case 'pendants':
+      return [0.2, 0.5, 0.8];
+    case 'spot':
+      return [0.5];
+    default:
+      return [0.3, 0.7];
+  }
+}
+
+/** V26 (MV13): a soft specular streak on the long rails' crowns under each lamp (call inside the pocket-free clip) */
+function railSpecular(g: CanvasRenderingContext2D, look: TableLook): void {
+  const { W, H } = PHY;
+  const k = look.clarity ? 0.5 : 1;
+  g.save();
+  g.globalCompositeOperation = 'screen';
+  for (const f of lampXs(look)) {
+    for (const y of [-RAIL * 0.42 - CUSH * 0.5, H + RAIL * 0.42 + CUSH * 0.5]) {
+      g.save();
+      g.translate(W * f, y);
+      g.scale(1, 0.09);
+      const rr = W * 0.13;
+      const sp = g.createRadialGradient(0, 0, 0, 0, 0, rr);
+      sp.addColorStop(0, `rgba(255,236,206,${(0.5 * k).toFixed(3)})`);
+      sp.addColorStop(0.45, `rgba(255,226,190,${(0.18 * k).toFixed(3)})`);
+      sp.addColorStop(1, 'rgba(255,226,190,0)');
+      g.fillStyle = sp;
+      g.fillRect(-rr, -rr, rr * 2, rr * 2);
+      g.restore();
+    }
+  }
+  g.restore();
+}
+
 function clothLight(g: CanvasRenderingContext2D, look: TableLook, roomLit: boolean): void {
   const { W, H } = PHY;
   const k = (roomLit ? 0.5 : 1) * (look.clarity ? 0.5 : 1);
@@ -844,6 +881,22 @@ function clothLight(g: CanvasRenderingContext2D, look: TableLook, roomLit: boole
   g.fillStyle = lp;
   g.fillRect(-W, -W, 2 * W, 2 * W);
   g.restore();
+  // V26 (MV13): the overhead lamps, 1-3 hotspots along the long axis (venue-driven), about a 12% luminance range
+  for (const f of lampXs(look)) {
+    g.save();
+    g.translate(W * f, H / 2);
+    g.scale(1, 2.1);
+    g.globalCompositeOperation = 'soft-light';
+    const rr = W * (lampXs(look).length === 1 ? 0.34 : 0.21);
+    const hp = g.createRadialGradient(0, 0, 0, 0, 0, rr);
+    const a = (roomLit ? 0.42 : 0.55) * (look.clarity ? 0.5 : 1);
+    hp.addColorStop(0, `rgba(255,240,210,${a.toFixed(3)})`);
+    hp.addColorStop(0.5, `rgba(255,236,200,${(a * 0.45).toFixed(3)})`);
+    hp.addColorStop(1, 'rgba(255,236,200,0)');
+    g.fillStyle = hp;
+    g.fillRect(-rr, -rr, rr * 2, rr * 2);
+    g.restore();
+  }
   // vignette into the corners and along the cushions
   g.save();
   g.translate(W / 2, H / 2);
@@ -1087,6 +1140,34 @@ export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h:
   }
   g.restore();
 
+  // ---------------------------------------------------------------- pocket collars: a metal ring on the rail around each hole
+  // V26: one full ring, under the cushion jaws (it was clipped off at the cloth line, which read as a seam)
+  g.save();
+  roundRect(g, OX + 1.5, OY + 1.5, OW - 3, OH - 3, fr - 1);
+  g.clip();
+  for (const P of POCKETS) {
+    const rad = P.corner ? 22 : 20;
+    const ro = rad + 7.5;
+    const mg = g.createLinearGradient(P.x - ro, P.y - ro, P.x + ro, P.y + ro);
+    mg.addColorStop(0, shade(metal, 1.4));
+    mg.addColorStop(0.4, shade(metal, 1.05));
+    mg.addColorStop(0.62, shade(metal, 0.7));
+    mg.addColorStop(1, shade(metal, 0.48));
+    g.beginPath();
+    g.arc(P.x, P.y, ro, 0, Math.PI * 2);
+    g.fillStyle = mg;
+    g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.5)';
+    g.lineWidth = 0.9;
+    g.stroke();
+    g.beginPath();
+    g.arc(P.x, P.y, ro - 1.3, Math.PI * 1.05, Math.PI * 1.6);
+    g.strokeStyle = 'rgba(255,255,255,0.55)';
+    g.lineWidth = 0.9;
+    g.stroke();
+  }
+  g.restore();
+
   // ---------------------------------------------------------------- cushions: shaped rubber under cloth
   // V10: darker than the bed along the back, a lit crest just behind the nose, a bright nose line, angled
   // jaw facings with a lit strip, and a crisp undercut shadow on the bed
@@ -1186,34 +1267,6 @@ export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h:
   edge(hx + SM, H - sh, W - CM - hx - SM, sh, 0, H, 0, H - sh);
   edge(0, CM, sh, H - 2 * CM, 0, 0, sh, 0);
   edge(W - sh, CM, sh, H - 2 * CM, W, 0, W - sh, 0);
-
-  // ---------------------------------------------------------------- pocket collars: a metal ring on the rail around each hole
-  g.save();
-  roundRect(g, OX + 1.5, OY + 1.5, OW - 3, OH - 3, fr - 1);
-  g.rect(-CUSH, -CUSH, W + 2 * CUSH, H + 2 * CUSH);
-  g.clip('evenodd');
-  for (const P of POCKETS) {
-    const rad = P.corner ? 22 : 20;
-    const ro = rad + 7.5;
-    const mg = g.createLinearGradient(P.x - ro, P.y - ro, P.x + ro, P.y + ro);
-    mg.addColorStop(0, shade(metal, 1.4));
-    mg.addColorStop(0.4, shade(metal, 1.05));
-    mg.addColorStop(0.62, shade(metal, 0.7));
-    mg.addColorStop(1, shade(metal, 0.48));
-    g.beginPath();
-    g.arc(P.x, P.y, ro, 0, Math.PI * 2);
-    g.fillStyle = mg;
-    g.fill();
-    g.strokeStyle = 'rgba(0,0,0,0.5)';
-    g.lineWidth = 0.9;
-    g.stroke();
-    g.beginPath();
-    g.arc(P.x, P.y, ro - 1.3, Math.PI * 1.05, Math.PI * 1.6);
-    g.strokeStyle = 'rgba(255,255,255,0.55)';
-    g.lineWidth = 0.9;
-    g.stroke();
-  }
-  g.restore();
 
   // ---------------------------------------------------------------- pockets: leather liner, deep throat
   // V10 stack: a throat that is darkest on the far side (away from the table), a rolled leather liner lit
@@ -1379,10 +1432,22 @@ export function bakeTable(scale: number, look: TableLook, crop?: { w: number; h:
   }
 
   // ---------------------------------------------------------------- V13 venue inlays on the rail (none for other rooms)
+  // V26: the room's inlays and light never paint over a pocket (they left an L-shaped quadrant and a seam in the hole)
+  g.save();
+  g.beginPath();
+  g.rect(-RAIL - 4, -RAIL - 4, W + 2 * RAIL + 8, H + 2 * RAIL + 8);
+  for (const P of POCKETS) {
+    const lr = (P.corner ? 22 : 20) + 8.6;
+    g.moveTo(P.x + lr, P.y);
+    g.arc(P.x, P.y, lr, 0, Math.PI * 2);
+  }
+  g.clip('evenodd');
   if (look.venue) drawVenueTrim(g, look.venue);
   // V15: the room's light on rail and cloth (soft overlays on the equipped felt and trim)
   const vth = look.venue ? venueTheme(look.venue) : null;
   if (vth) drawVenueLight(g, vth, W, H, RAIL, CUSH, !!look.clarity);
+  railSpecular(g, look);
+  g.restore();
 
   // ---------------------------------------------------------------- markings: faint head string, spots
   g.strokeStyle = 'rgba(255,255,255,0.075)';

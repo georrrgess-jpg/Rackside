@@ -317,3 +317,28 @@ describe('ext.story state', () => {
     expect(nextScene(n)!.beats[0].id).toBe('prologue');
   });
 });
+
+// ---------------------------------------------------------------- V26 (ONB-3): scenes never cover Results
+import { autoPlayDelay } from '../src/features/story';
+describe('V26 story timing', () => {
+  it('no scene auto-plays on the Results screen; it waits for the next Home visit', () => {
+    expect(autoPlayDelay('results', false)).toBeNull();
+    expect(autoPlayDelay('results', true)).toBeNull();
+    expect(autoPlayDelay('match', false)).toBeNull();
+    expect(autoPlayDelay('home', false)).toBeGreaterThan(0);
+    expect(autoPlayDelay('home', true)).toBeLessThan(autoPlayDelay('home', false)!);
+  });
+  it('after the tutorial folds the prologue into its done sheet, the first win vs Mia is one short scene', () => {
+    const s = newSave(1);
+    s.onboarding.tutorial = 'done';
+    ensureStory(s);
+    markSeen(s, ['prologue']);
+    s.stats.wins = 1;
+    s.stats.racks = 1;
+    s.rivalWins = { ...s.rivalWins, mia: 1 };
+    const sc = nextScene(s)!;
+    expect(sc).toBeTruthy();
+    expect(sc.beats.map((b) => b.id)).toEqual(['first-win', 'beat-mia']);
+    expect(sc.lines.length).toBe(2);
+  });
+});

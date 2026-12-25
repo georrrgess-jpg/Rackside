@@ -50,7 +50,9 @@ describe('screen swap motion', () => {
       const m = screenMotion(d);
       expect(m.enterMs).toBeGreaterThanOrEqual(180);
       expect(m.enterMs).toBeLessThanOrEqual(320);
-      expect(m.fadeDelayMs + m.fadeMs).toBeLessThanOrEqual(m.enterMs);
+      // V26: a tab's glide starts with its fade (both delayed): the fade ends no later than the glide does
+      const tab = d === 'left' || d === 'right';
+      expect(m.fadeDelayMs + m.fadeMs).toBeLessThanOrEqual(m.enterMs + (tab ? m.fadeDelayMs : 0));
       expect(m.leaveMs).toBeLessThanOrEqual(m.fadeDelayMs + m.fadeMs);
       expect(m.fadeDelayMs).toBeGreaterThan(0);
     }
@@ -60,6 +62,8 @@ describe('screen swap motion', () => {
     expect(screenMotion('left').cascade).toBe(false);
     expect(screenMotion('right').cascade).toBe(false);
     expect(screenMotion('fwd').cascade).toBe(true);
-    expect(screenMotion('left').enterMs).toBeLessThanOrEqual(240);
+    // V26 (MOT-03): the tab glide is visible for 260-300 ms
+    expect(screenMotion('left').enterMs).toBeGreaterThanOrEqual(260);
+    expect(screenMotion('left').enterMs).toBeLessThanOrEqual(300);
   });
 });

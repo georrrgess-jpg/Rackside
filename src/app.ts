@@ -2,9 +2,14 @@ import { makeStore, load, persist, Store, SaveData, LiveMatch, newSave, exportSa
 import { settleRack, settleLesson, settleNight, buy, equip, unequip, pin, isVenueOpen, clone } from './game/economy';
 import { rival, venue, VENUES, CUPS, LESSONS, ITEMS, item, cup as getCup, cupRival, night, encounterById } from './game/data';
 import { MatchController, Host, StartOpts } from './game/controller';
-import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, resultsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, dailySheet, CareerUi, ClubUi, prewarmTrimArt, prewarmWeaves } from './ui/screens';
+import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, dailySheet, CareerUi, ClubUi, prewarmTrimArt, prewarmWeaves } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
-import { enterScreen, leaveScreen, carryEnter, animateResults, screenDir, closeSheetAnimated, tabFade, softFocus, watchKeyboardFocus, revealSelectedChip, navOnPress, navPressSwallows } from './ui/fx';
+import { enterScreen, leaveScreen, carryEnter, animateResults, screenDir, closeSheetAnimated, tabFade, softFocus, watchKeyboardFocus, revealSelectedChip, navOnPress, navPressSwallows, dismissSheet, swapSheet, pressOut, pressBack, replayEntrance } from './ui/fx';
+import { whenIdle, idleOk, holdIdle } from './ui/idle-gate';
+import { setHapticsSource } from './ui/haptics';
+import { resultsScreenV26 } from './features/results-v26';
+import { isStorageFull } from './game/save';
+import { watchSheetChrome } from './ui/sheet-x';
 import { Title } from './ui/title';
 import { adoptNav } from './ui/glass';
 import { levelOf } from './game/economy';
@@ -98,8 +103,11 @@ export class App implements Host {
       if (st) st.textContent = this.audioStatus();
       if (this.root.querySelector('[data-sheet="now-playing"]')) this.openNowPlaying();
     };
+    // V26 (HAP-1): every haptic in the game reads the one setting
+    setHapticsSource(() => !!this.data.settings.haptics);
     this.bindGlobal();
     this.applyMotion();
+    watchSheetChrome(root);
     this.render();
     this.title = new Title(document.body, {
       reduced: this.reducedMotion(),
@@ -114,14 +122,12 @@ export class App implements Host {
           if (this.data.settings.voice) setTimeout(() => audio.voice('daily'), 600);
         }
         this.title = null;
-        // build the Club's cue artwork in idle time once the menu is up (never during the intro)
-        setTimeout(() => {
-          prewarmCueArt(ITEMS);
-          prewarmTrimArt(ITEMS);
-          prewarmWeaves(ITEMS);
-          // V22 (item 7): screens with costly first-visit art (Workshop thumbnails, the Studio table) warm it too
-          emit('menu-idle', { app: this });
-        }, 1500);
+        this.kickoffPrewarm();
+      },
+      // V26 (MOT-07): once the title is ~40% gone the menu below plays its entrance (header, hero, deal, dock)
+      onReveal: () => {
+        const sc = this.root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
+        if (sc && !this.reducedMotion()) holdIdle(replayEntrance(sc));
       },
     });
     // runs during the intro, so a save from another device is in place before the menu is seen
@@ -138,6 +144,29 @@ export class App implements Host {
     this.careerSel = { venue: v.id, rival: rivalId && v.rivals.includes(rivalId) ? rivalId : fresh, allOpen: false };
   }
 
+  /**
+   * V26 (PERF-2): build menu art in idle slices once the menu is up: only what the player is about to see
+   * (owned, equipped and featured items first), never while a match runs or under a finger (idle-gate.ts).
+   */
+  private kickoffPrewarm(): void {
+    const s = this.data;
+    const eq = new Set(Object.values(s.equipped as Record<string, unknown>));
+    // owned, equipped and featured first (the Locker's first row and the Shop's shelf); the rest follows in the
+    // same queue, one item per idle slice (cue.ts), so nothing lands under a finger or in a match
+    const first = (i: (typeof ITEMS)[number]) => (s.owned.includes(i.id) || eq.has(i.id) || (i as { featured?: boolean }).featured ? 0 : 1);
+    const ordered = [...ITEMS].sort((a, b) => first(a) - first(b));
+    window.setTimeout(() => {
+      whenIdle(() => prewarmCueArt(ordered), 4);
+      whenIdle(() => prewarmTrimArt(ordered), 8);
+      whenIdle(() => prewarmWeaves(ordered), 8);
+      // V22 (item 7): screens with costly first-visit art (Workshop thumbnails, the Studio table) warm it too,
+      // only while the player is in the menus
+      whenIdle(() => {
+        if (this.screen !== 'match' && !this.ctl && idleOk()) emit('menu-idle', { app: this });
+      }, 8);
+    }, 1500);
+  }
+
   // ---------------------------------------------------------------- host
   save(): SaveData {
     return this.data;
@@ -145,7 +174,12 @@ export class App implements Host {
   persist(): void {
     // one serialisation serves both the store and the change check (this runs on the strike frame)
     const json = JSON.stringify(this.data);
-    persist(this.store, this.data, json);
+    const ok = persist(this.store, this.data, json);
+    // V26 (BUG-3): a full device says so once instead of silently losing progress
+    if (!ok && isStorageFull() && !this.fullWarned) {
+      this.fullWarned = true;
+      window.setTimeout(() => this.toast("This device's storage is full, progress can't be saved", 'error'), 0);
+    }
     // only a real change counts as newer than the cloud copy (pagehide and visibility re-save unchanged data)
     if (json === this.lastJson) return;
     this.lastJson = json;
@@ -153,6 +187,11 @@ export class App implements Host {
     this.cloud?.mark();
   }
   private lastJson = '';
+  private fullWarned = false;
+  /** progress is actually being kept on this device (storage exists and the last write fitted) */
+  private storageOk(): boolean {
+    return this.store.available && !isStorageFull();
+  }
 
   /** a newer save arrived from the cloud (another device, or browser storage was cleared) */
   private adoptCloud(json: string, at: number): boolean {
@@ -193,7 +232,9 @@ export class App implements Host {
     if (!r.duplicate) emit('rack-settled', { summary: r.summary, live: l, app: this });
     this.endMatch();
     audio.setContext('results');
-    audio.outcome(r.summary.trophy ? 'cup-title' : r.summary.earned.length ? 'unlock' : r.summary.outcome === 'win' ? 'win' : 'loss');
+    // V26 (AUD-6): the win/loss stinger already played at the rack banner; Results only adds a cup or unlock fanfare
+    if (r.summary.trophy) audio.outcome('cup-title');
+    else if (r.summary.earned.length) audio.outcome('unlock');
     this.showResults();
   }
   finishLesson(lessonId: string, success: boolean, message: string): void {
@@ -234,8 +275,7 @@ export class App implements Host {
       }
     }
     audio.outcome(success ? 'unlock' : 'loss');
-    ctl.root.querySelector('.sheet-wrap')?.remove();
-    ctl.root.insertAdjacentHTML('beforeend', encounterSheet(this.data, { nightId: n.id, index, success, message, preview, review: !!this.lastShot }));
+    this.openSheet(encounterSheet(this.data, { nightId: n.id, index, success, message, preview, review: !!this.lastShot }), ctl.root);
     softFocus(ctl.root.querySelector('[data-sheet="encounter"] .btn-primary') as HTMLElement | null);
   }
   recordShot(shot: ReviewShot): void {
@@ -424,7 +464,7 @@ export class App implements Host {
             if (returning) this.pendingGreet = true;
           }
         }
-        html = homeScreen(s, this.store.available || this.cloudState === 'synced' || this.cloudState === 'saving');
+        html = homeScreen(s, this.storageOk() || this.cloudState === 'synced' || this.cloudState === 'saving');
         break;
       case 'career':
         html = careerScreen(s, this.careerSel);
@@ -436,10 +476,10 @@ export class App implements Host {
         html = clubScreen(s, this.clubUi);
         break;
       case 'settings':
-        html = settingsScreen(s, { storageOk: this.store.available, cloud: this.cloudState, commit: __BUILD_COMMIT__, target: __BUILD_TARGET__, exportText: this.settingsUi.exportText, msg: this.settingsUi.msg, audio: this.audioStatus() });
+        html = settingsScreen(s, { storageOk: this.storageOk(), cloud: this.cloudState, commit: __BUILD_COMMIT__, target: __BUILD_TARGET__, exportText: this.settingsUi.exportText, msg: this.settingsUi.msg, audio: this.audioStatus() });
         break;
       case 'results':
-        html = s.lastResult ? resultsScreen(s, s.lastResult, !!this.lastShot) : homeScreen(s, this.store.available || this.cloudState === 'synced' || this.cloudState === 'saving');
+        html = s.lastResult ? resultsScreenV26(s, s.lastResult, !!this.lastShot) : homeScreen(s, this.storageOk() || this.cloudState === 'synced' || this.cloudState === 'saving');
         break;
       case 'nights':
         html = nightsScreen(s);
@@ -449,7 +489,7 @@ export class App implements Host {
         break;
       default: {
         const plug = SCREENS[this.screen];
-        html = plug ? plug.render(this as unknown as PluginHost) : homeScreen(s, this.store.available || this.cloudState === 'synced' || this.cloudState === 'saving');
+        html = plug ? plug.render(this as unknown as PluginHost) : homeScreen(s, this.storageOk() || this.cloudState === 'synced' || this.cloudState === 'saving');
       }
     }
     const cur = this.root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
@@ -468,16 +508,18 @@ export class App implements Host {
     // ONE bottom nav lives across renders: it is carried from screen to screen, so the lens glides, the icons
     // never re-mount, and its glass is not rebuilt (see adoptNav)
     const liveNav = (cur?.querySelector(':scope > .bottom-nav[data-lg]') as HTMLElement | null) ?? (this.navEl?.dataset.lg ? this.navEl : null);
-    for (const ch of [...this.root.children]) if (ch !== old && !(keepScroll && ch.classList.contains('leaving'))) ch.remove();
+    // V26: the toast host (MOT-09) and a sheet that is still closing (dismissSheet) outlive the render
+    const host = this.toastHost();
+    for (const ch of [...this.root.children]) if (ch !== old && ch !== host && !ch.classList.contains('closing') && !(keepScroll && ch.classList.contains('leaving'))) ch.remove();
     const tpl = document.createElement('template');
-    tpl.innerHTML = html + '<div class="toast app-toast" role="status" aria-live="polite"></div>';
+    tpl.innerHTML = html;
     const next = tpl.content.querySelector('.screen') as HTMLElement | null;
     const fresh = next?.querySelector(':scope > .bottom-nav') as HTMLElement | null;
     // moving the nav would drop keyboard focus from a tab: hand it back once the nav is in place
     const navFocus = liveNav?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
     if (fresh && liveNav && adoptNav(liveNav, fresh)) fresh.replaceWith(liveNav);
     this.navEl = (next?.querySelector(':scope > .bottom-nav') as HTMLElement | null) ?? this.navEl;
-    this.root.appendChild(tpl.content);
+    this.root.insertBefore(tpl.content, host.parentElement === this.root ? host : null);
     this.root.dataset.screen = this.screen;
     if (navFocus?.isConnected && document.activeElement !== navFocus) navFocus.focus({ preventScroll: true });
     if (keepScroll) {
@@ -504,7 +546,10 @@ export class App implements Host {
       enterScreen(this.root, reduced, dir);
     }
     this.updateRotateCard();
-    revealSelectedChip(this.root);
+    // V26 (MOT-02): the chip-row scroll read waits for the first paint of the new screen (no forced layout in the tap)
+    const rs = this.root;
+    if (keepScroll) revealSelectedChip(rs);
+    else requestAnimationFrame(() => window.setTimeout(() => revealSelectedChip(rs), 0));
     SCREENS[this.screen]?.after?.(this as unknown as PluginHost);
     emit('screen-render', { screen: this.screen, app: this });
   }
@@ -525,23 +570,66 @@ export class App implements Host {
 
   showResults(): void {
     this.resultsAt = performance.now();
+    // V26 (MOT-01): out of a rack, the settle and the table teardown run in this task and Results is built in the
+    // next frame's task, so neither frame is one long task (the frozen table holds the frame in between)
+    if (this.screen === 'match' && !this.reducedMotion() && typeof requestAnimationFrame === 'function') {
+      this.screen = 'results';
+      const id = ++this.resultsJob;
+      this.resultsPending = true;
+      requestAnimationFrame(() =>
+        window.setTimeout(() => {
+          if (id !== this.resultsJob) return;
+          this.resultsPending = false;
+          if (this.screen !== 'results') return;
+          this.render();
+          animateResults(this.root, this.reducedMotion());
+        }, 0),
+      );
+      return;
+    }
+    this.resultsPending = false;
     this.go('results');
     animateResults(this.root, this.reducedMotion());
   }
+  private resultsJob = 0;
+  /** Results is being built (the old table is still on screen): taps on it go nowhere */
+  private resultsPending = false;
 
   /** Menus work in landscape too (a centred column), so the old rotate card is never shown. */
   private updateRotateCard(): void {
     this.root.classList.remove('show-rotate');
   }
 
-  toast(msg: string): void {
-    const t = this.root.querySelector('.app-toast') as HTMLElement | null;
-    if (!t) return;
+  /** V26 (MOT-09): ONE toast host, mounted once in #app and kept by render(), so a toast survives a re-render */
+  private toastEl: HTMLElement | null = null;
+  private toastHost(): HTMLElement {
+    let t = this.toastEl;
+    if (!t) {
+      t = document.createElement('div');
+      t.className = 'toast app-toast';
+      t.setAttribute('role', 'status');
+      t.setAttribute('aria-live', 'polite');
+      this.toastEl = t;
+    }
+    if (t.parentElement !== this.root && this.screen !== 'match') this.root.appendChild(t);
+    return t;
+  }
+  toast(msg: string, kind: 'good' | 'coin' | 'unlock' | 'error' = 'good'): void {
+    if (this.screen === 'match') return;
+    const t = this.toastHost();
+    const was = t.classList.contains('show');
     t.textContent = msg;
+    t.title = msg;
+    t.classList.remove('good', 'coin', 'unlock', 'error', 'repop');
+    t.classList.add('show', kind);
     placeToast(this.root, t);
-    t.classList.add('show', 'good');
+    // a toast that replaces one still showing pops again (toast.css) and gets its full time
+    if (was && !this.reducedMotion()) {
+      void t.offsetWidth;
+      t.classList.add('repop');
+    }
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => t.classList.remove('show'), 2600);
+    this.toastTimer = window.setTimeout(() => t.classList.remove('show', 'repop'), kind === 'error' ? 4200 : 2600);
   }
 
   // ---------------------------------------------------------------- matches
@@ -669,6 +757,17 @@ export class App implements Host {
     return isVenueOpen(this.data, r.venue) ? r.id : 'mia';
   }
 
+  /**
+   * V26 (MOT-06): open a sheet; one already open is swapped (the backdrop stays, the old panel drops away and the
+   * new one springs up) instead of stacking a second backdrop or flashing.
+   */
+  openSheet(html: string, host: HTMLElement = this.root): HTMLElement | null {
+    const open = [...host.querySelectorAll<HTMLElement>(':scope > .sheet-wrap:not(.closing)')].pop();
+    if (open) return swapSheet(open, html);
+    host.insertAdjacentHTML('beforeend', html);
+    return host.lastElementChild as HTMLElement | null;
+  }
+
   /** Starting something new while a rack is saved concedes it (no award) after confirmation. */
   withLiveCheck(then: () => void): void {
     const live = this.data.live;
@@ -679,13 +778,15 @@ export class App implements Host {
       this.persist();
       return then();
     }
+    // V26 (BUG-6): a double tap must not stack a second confirm on the first
+    if (this.root.querySelector(':scope > [data-sheet="confirm"]:not(.closing)')) return;
     this.pendingConfirm = () => {
       live.core.result = { winner: 1, reason: 'conceded', selfInflicted: true, breakAndRun: false };
       const r = settleRack(this.data, live);
       this.commit(r.save);
       then();
     };
-    this.root.insertAdjacentHTML('beforeend', confirmSheet(live.mode === 'ranked' ? `You have a Ranked rack in progress against ${rival(live.rivalId).name}. Starting something else concedes it as a rated loss.` : `You have a rack in progress against ${rival(live.rivalId).name}. Starting a new one concedes it with no award.`, 'Concede and start', 'confirm-yes'));
+    this.openSheet(confirmSheet(live.mode === 'ranked' ? `You have a Ranked rack in progress against ${rival(live.rivalId).name}. Starting something else concedes it as a rated loss.` : `You have a rack in progress against ${rival(live.rivalId).name}. Starting a new one concedes it with no award.`, 'Concede and start', 'confirm-yes'));
   }
 
   // ---------------------------------------------------------------- actions
@@ -728,7 +829,7 @@ export class App implements Host {
       }
       case 'tutorial-skip':
         audio.stopVoice();
-        this.root.querySelector('.sheet-wrap')?.remove();
+        dismissSheet(this.root.querySelector('.sheet-wrap:not(.closing)'));
         this.coachMgr.skip();
         return;
       case 'tutorial-replay':
@@ -763,15 +864,13 @@ export class App implements Host {
         this.persist();
         audio.outcome('cup-title');
         this.render();
-        this.root.querySelector('[data-sheet="daily"]')?.remove();
-        this.root.insertAdjacentHTML('beforeend', chestSheet(r.coins, r.xp, this.data.daily.streak));
+        this.openSheet(chestSheet(r.coins, r.xp, this.data.daily.streak));
         softFocus(this.root.querySelector('[data-sheet="chest"] .btn-primary') as HTMLElement | null);
         return;
       }
       case 'daily-sheet':
         // V10 Home: the Today strip opens the full quest list as a sheet
-        this.root.querySelector('.sheet-wrap')?.remove();
-        this.root.insertAdjacentHTML('beforeend', dailySheet(s));
+        this.openSheet(dailySheet(s));
         return;
       case 'sound-toggle': {
         audio.unlock();
@@ -798,15 +897,15 @@ export class App implements Host {
         return;
       case 'now-playing-close':
         audio.stopPreview();
-        this.root.querySelector('[data-sheet="now-playing"]')?.remove();
+        dismissSheet(this.root.querySelector('[data-sheet="now-playing"]:not(.closing)'));
         return;
       case 'night':
       case 'night-go':
-        this.root.querySelector('.sheet-wrap')?.remove();
+        dismissSheet(this.root.querySelector('.sheet-wrap:not(.closing)'));
         this.withLiveCheck(() => this.startNight(b));
         return;
       case 'night-restart':
-        this.root.querySelector('.sheet-wrap')?.remove();
+        dismissSheet(this.root.querySelector('.sheet-wrap:not(.closing)'));
         this.withLiveCheck(() => this.startNight(b, true));
         return;
       case 'night-sheet':
@@ -815,14 +914,13 @@ export class App implements Host {
           this.nightPreview = null;
           this.go('nights');
         }
-        this.root.querySelector('.sheet-wrap')?.remove();
-        this.root.insertAdjacentHTML('beforeend', nightSheet(s, b));
+        this.openSheet(nightSheet(s, b));
         softFocus(this.root.querySelector('[data-sheet="night"] .btn-primary') as HTMLElement | null);
         return;
       case 'night-preview': {
         const enc = encounterById(b);
         if (!enc || s.xp < enc.night.xp) return;
-        this.root.querySelector('.sheet-wrap')?.remove();
+        dismissSheet(this.root.querySelector('.sheet-wrap:not(.closing)'));
         this.withLiveCheck(() => {
           this.nightPreview = { nightId: enc.night.id, index: enc.index };
           this.lastShot = null;
@@ -870,18 +968,18 @@ export class App implements Host {
           this.toast(`${r.name} plays at ${venue(r.venue).name}, which opens at ${venue(r.venue).xp.toLocaleString()} XP.`);
           return;
         }
-        this.root.querySelector('.sheet-wrap')?.remove();
+        dismissSheet(this.root.querySelector('.sheet-wrap:not(.closing)'));
         this.resetCareerSel(r.venue, r.id);
         this.go('career');
         return;
       }
       case 'ledger':
-        this.root.querySelector('.sheet-wrap')?.remove();
         if (!isVenueOpen(s, b)) {
+          dismissSheet(this.root.querySelector('.sheet-wrap:not(.closing)'));
           this.toast(`${venue(b).name} opens at ${venue(b).xp.toLocaleString()} XP.`);
           return;
         }
-        this.root.insertAdjacentHTML('beforeend', ledgerSheet(s, b));
+        this.openSheet(ledgerSheet(s, b));
         return;
       case 'filter':
         this.clubUi.filter = b;
@@ -896,7 +994,7 @@ export class App implements Host {
         return;
       }
       case 'confirm-yes': {
-        el?.closest('.sheet-wrap')?.remove();
+        dismissSheet(el?.closest('.sheet-wrap') ?? null);
         const f = this.pendingConfirm;
         this.pendingConfirm = null;
         f?.();
@@ -944,12 +1042,12 @@ export class App implements Host {
         this.go('career');
         return;
       case 'cup':
-        this.root.insertAdjacentHTML('beforeend', cupSheet(s, b));
+        this.openSheet(cupSheet(s, b));
         return;
       case 'cup-start': {
         const cupDef = getCup(b);
         if (!cupDef || !isVenueOpen(s, cupDef.venue)) return;
-        el?.closest('.sheet-wrap')?.remove();
+        dismissSheet(el?.closest('.sheet-wrap') ?? null);
         const go = () => {
           if (!this.data.cupRun || this.data.cupRun.cupId !== b) {
             const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
@@ -966,7 +1064,7 @@ export class App implements Host {
         this.withLiveCheck(() => this.startMatch({ mode: 'academy', lessonId: b }));
         return;
       case 'lesson-retry':
-        el?.closest('.sheet-wrap')?.remove();
+        dismissSheet(el?.closest('.sheet-wrap') ?? null);
         this.ctl?.resetLesson();
         return;
       case 'practice':
@@ -1092,7 +1190,7 @@ export class App implements Host {
             this.settingsUi = { exportText: null, msg: 'Save imported.' };
             this.render();
           };
-          this.root.insertAdjacentHTML('beforeend', confirmSheet(`Replace this device's progress with the imported save (${imp.coins} coins, ${imp.xp} XP)?`, 'Import', 'confirm-yes'));
+          this.openSheet(confirmSheet(`Replace this device's progress with the imported save (${imp.coins} coins, ${imp.xp} XP)?`, 'Import', 'confirm-yes'));
           return;
         } else this.settingsUi = { exportText: box.value, msg: 'That code could not be read.' };
         this.render();
@@ -1104,10 +1202,11 @@ export class App implements Host {
           this.resetCareerSel();
           this.go('home');
         };
-        this.root.insertAdjacentHTML('beforeend', confirmSheet('Reset all progress? Coins, XP, items and records will be erased.', 'Reset', 'confirm-yes', `<button class="btn btn-ghost" data-act="export-close">Export a backup first</button>`));
+        if (this.root.querySelector(':scope > [data-sheet="confirm"]:not(.closing)')) return;
+        this.openSheet(confirmSheet('Reset all progress? Coins, XP, items and records will be erased.', 'Reset', 'confirm-yes', `<button class="btn btn-ghost" data-act="export-close">Export a backup first</button>`));
         return;
       case 'export-close':
-        el?.closest('.sheet-wrap')?.remove();
+        dismissSheet(el?.closest('.sheet-wrap') ?? null);
         this.pendingConfirm = null;
         this.settingsUi = { exportText: exportSave(s), msg: 'Backup code below. Copy it before resetting.' };
         this.render();
@@ -1118,6 +1217,31 @@ export class App implements Host {
     }
   }
 
+  /**
+   * V26 (MOT-02): a navigation in two frames. This frame: the pressed state and the outgoing screen sinking
+   * (pressOut) paint at once, and the nav lens is already moving (glass.ts, on pointerdown). Next frame: the new
+   * screen is built and swapped in. A second navigation before then replaces the first.
+   */
+  private navTask: { act: string; el?: HTMLElement } | null = null;
+  private navigateSoon(act: string, el?: HTMLElement): void {
+    if (this.reducedMotion() || typeof requestAnimationFrame !== 'function') return this.action(act, el);
+    const queued = !!this.navTask;
+    this.navTask = { act, el };
+    if (queued) return;
+    pressOut(this.root);
+    requestAnimationFrame(() =>
+      window.setTimeout(() => {
+        const job = this.navTask;
+        this.navTask = null;
+        if (!job) return;
+        const before = this.screen;
+        this.action(job.act, job.el);
+        // nothing changed (a Back with nowhere to go): the screen springs back up
+        if (this.screen === before && this.root.dataset.screen === before) pressBack(this.root);
+      }, 0),
+    );
+  }
+
   // ---------------------------------------------------------------- global events
   private bindGlobal(): void {
     watchKeyboardFocus();
@@ -1125,21 +1249,30 @@ export class App implements Host {
     // same frame, instead of waiting for the finger to lift; the click that ends the press is then swallowed
     this.root.addEventListener('pointerdown', (e) => {
       this.navPress = null;
-      if (!e.isPrimary) return;
+      if (!e.isPrimary || e.button > 0) return;
+      // V26 (MOT-05): a sheet's close starts on touch-down (the click that ends the press is swallowed)
+      const x = (e.target as HTMLElement).closest('.sheet-wrap:not(.closing) [data-act]') as HTMLElement | null;
+      if (x && /^(close-sheet|now-playing-close)$/.test(x.dataset.act!) && x.getAttribute('aria-disabled') !== 'true') {
+        this.navPress = { act: x.dataset.act!, t: performance.now() };
+        sfx.unlock();
+        audio.ui('back');
+        this.action(x.dataset.act!, x);
+        return;
+      }
       const t = (e.target as HTMLElement).closest('.bottom-nav .nav-btn[data-act]') as HTMLElement | null;
       if (!t || !navOnPress(t.dataset.act!, t.classList.contains('on'), this.screen, e.button) || t.getAttribute('aria-disabled') === 'true') return;
       const act = t.dataset.act!;
       this.navPress = { act, t: performance.now() };
       sfx.unlock();
       audio.ui('select');
-      this.action(act, t);
+      this.navigateSoon(act, t);
     });
     this.root.addEventListener('click', (e) => {
       sfx.unlock();
       const t = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
-      if (!t) return;
+      if (!t || this.resultsPending) return;
       const act = t.dataset.act!;
-      if (t.closest('.bottom-nav') && navPressSwallows(this.navPress, act, performance.now())) {
+      if ((t.closest('.bottom-nav') || t.closest('.sheet-wrap')) && navPressSwallows(this.navPress, act, performance.now())) {
         this.navPress = null;
         return;
       }
@@ -1147,6 +1280,8 @@ export class App implements Host {
       if (this.screen === 'match' && this.ctl && t.closest('.match') && !/^(nav|close-sheet|lesson-retry|practice-lesson|confirm-yes|night-|review|tutorial-|coach-|rk-|tp-|ws-|bl-|vs-)/.test(act)) return;
       if (t.getAttribute('aria-disabled') === 'true') return;
       audio.ui(/^(close-sheet|now-playing-close|night-leave)/.test(act) || t.getAttribute('aria-label') === 'Back' ? 'back' : act.startsWith('set:') ? 'toggle' : t.classList.contains('btn-primary') ? 'confirm' : 'select');
+      // V26 (MOT-02): a Back or a nav link answers on this frame (the screen sinks), the new one is built next frame
+      if (this.screen !== 'match' && (act === 'back' || act.startsWith('nav:')) && !t.closest('.sheet-wrap')) return this.navigateSoon(act, t);
       this.action(act, t);
     });
     this.root.addEventListener('keydown', (e) => {

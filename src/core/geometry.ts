@@ -287,3 +287,19 @@ export function predictPocket(obx: number, oby: number, ox: number, oy: number, 
   }
   return best;
 }
+
+/**
+ * V26 (PC-14): how long the object-ball line is drawn. The base length follows where the ball really travels (at least
+ * 3.2 R, never past the guide's reach `base`); in the Full guide only, a straight path into a pocket mouth extends the
+ * line to that mouth (`pocket` is then the pocket index, else -1). Never affects the simulation.
+ */
+export function objLineLen(mode: 'full' | 'short' | 'pro', obx: number, oby: number, ox: number, oy: number, oLen: number, base: number): { len: number; pocket: number } {
+  const R = PHY.R;
+  const L = Math.max(R * 3.2, Math.min(base, oLen + R));
+  if (mode !== 'full' || !(oLen > 0)) return { len: L, pocket: -1 };
+  const p = predictPocket(obx, oby, ox, oy, oLen);
+  if (p < 0) return { len: L, pocket: -1 };
+  const P = POCKETS[p];
+  const t = (P.mx - obx) * ox + (P.my - oby) * oy;
+  return { len: Math.max(L, t), pocket: p };
+}

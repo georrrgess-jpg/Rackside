@@ -84,15 +84,18 @@ export function lockPill(text: string): string {
 // ---------------------------------------------------------------- Career: the intro line as chips
 // Registered here (this module loads with Ranked, ahead of the venue picker) so the chips sit at the top of Career;
 // v22-kit.css hides the old hint paragraph on that screen. The full text stays one tap away.
-registerSlot('career-picker', () =>
-  `<div class="rx-career">${ruleChips(
-    [
-      { ic: 'target', t: 'Beat rivals' },
-      { ic: 'coins', t: 'Coins + XP' },
-      { ic: 'lock', t: 'XP opens venues' },
-      { ic: 'trophy', t: 'Cups are the final test' },
-    ],
+registerSlot('career-picker', (s) => {
+  // V26 (M9): short chips that wrap; a returning player (3+ racks) keeps only the (i)
+  const min = (s?.stats?.racks ?? 0) >= 3;
+  return `<div class="rx-career${min ? ' rx-min' : ''}">${ruleChips(
+    min
+      ? []
+      : [
+          { ic: 'target', t: 'Beat rivals' },
+          { ic: 'lock', t: 'XP unlocks' },
+          { ic: 'trophy', t: 'Win the cup' },
+        ],
     '<p>Beat rivals for coins and XP. XP opens new venues; each cup is the final test.</p><p>Each venue has its own rivals and a cup. First wins against a rival can pay a cue.</p>',
     'How Career works',
-  )}</div>`,
-);
+  )}</div>`;
+});

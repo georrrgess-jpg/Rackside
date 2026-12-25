@@ -360,10 +360,10 @@ function versusScreen(app: PluginHost): string {
     <form class="card vs-setup" onsubmit="return false" aria-label="New local match">
       ${ruleChips(
         [
-          { ic: 'club', t: '2 players, 1 device' },
-          { ic: 'rotate', t: 'Pass on each turn' },
+          { ic: 'club', t: '2 players' },
+          { ic: 'rotate', t: 'Pass & play' },
           { ic: 'eight', t: 'Call the 8' },
-          { ic: 'shield', t: 'Nothing earned' },
+          { ic: 'shield', t: 'No rewards' },
         ],
         '<p>Two players, one device. Untimed. Pass the device when the turn changes.</p><p>Player 1 breaks the first rack; the break alternates every rack. Fouls give ball in hand, the 8 must be called. Local play earns nothing and never touches your saved rack.</p>',
         'Local Versus rules',

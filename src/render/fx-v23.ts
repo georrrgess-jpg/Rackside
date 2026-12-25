@@ -9,7 +9,7 @@ import { PHY } from '../core/table';
 const { R } = PHY;
 
 /** palette (index -> colour); constant strings, so drawing never builds a colour string */
-export const FX_COL = ['#fff4dc', '#ffd56a', '#6ef0e2', '#ff7aa8', '#c8a2ff', '#ffb45c', '#ffffff'] as const;
+export const FX_COL = ['#fff4dc', '#ffd56a', '#6ef0e2', '#ff7aa8', '#c8a2ff', '#ffb45c', '#ffffff', '#ff4a4a'] as const;
 export const C_WARM = 0;
 export const C_GOLD = 1;
 export const C_TEAL = 2;
@@ -17,6 +17,8 @@ export const C_PINK = 3;
 export const C_VIOLET = 4;
 export const C_EMBER = 5;
 export const C_WHITE = 6;
+/** V26: the foul flash on a pocket rim */
+export const C_RED = 7;
 
 /** pool sizes: the hard caps on what can be live at once */
 const SP_N = 48;

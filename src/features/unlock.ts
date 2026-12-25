@@ -25,6 +25,7 @@ import { crest, isNewVenue, venueKey, FLAVOR } from './venue-art';
 import { ambientPieces } from './venue-fx';
 import { heroBg, preloadHero } from './venue-hero';
 import { paintBallSwatches } from './studio';
+import { dismissSheet } from '../ui/fx';
 import './unlock.css';
 
 /** timeline (seconds at full speed): lock breaks, the card is live (about 3.4 s with the staggered rivals and shelf) */
@@ -248,7 +249,7 @@ function begin(app: PluginHost, wrap: HTMLElement, still: boolean): void {
 /** show the unlock sheet over the current screen; false when nothing is queued or another sheet is open */
 export function showUnlocks(app: PluginHost, list: Venue[]): boolean {
   list = list.filter((v) => !shownThisSession.has(v.id));
-  if (!list.length || app.root.querySelector('.sheet-wrap')) return false;
+  if (!list.length || app.root.querySelector(':scope > .sheet-wrap:not(.closing)')) return false;
   for (const v of list) shownThisSession.add(v.id);
   const still = app.reducedMotion();
   app.root.insertAdjacentHTML('beforeend', unlockSheet(app.data, list, still));
@@ -280,7 +281,7 @@ export function showUnlocks(app: PluginHost, list: Venue[]): boolean {
 function close(app: PluginHost, wrap: HTMLElement, thenLevelUp = true): void {
   clearTimers();
   if (markSeen(app.data, idsOf(wrap))) app.persist();
-  wrap.remove();
+  dismissSheet(wrap);
   // anything that was waiting behind this sheet (the level-up sheet on Results) plays now
   if (thenLevelUp && app.screen === 'results') emit('unlock-closed', { screen: app.screen, app });
 }
@@ -289,13 +290,8 @@ registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
   const { app, screen } = p;
   if (screen !== 'career' && screen !== 'results') return;
   if (app.data.onboarding.tutorial === 'pending') return;
-  if (screen === 'results') {
-    const list = resultUnlocks(app.data, app.data.lastResult);
-    if (!list.length) return;
-    // the level-up sheet waits behind this one (it is skipped while a sheet is open) and plays on 'unlock-closed'
-    showUnlocks(app, list);
-    return;
-  }
+  // V26: on Results the director (sheet-queue.ts) opens the unlock once the Results reveal has settled
+  if (screen === 'results') return;
   // Career: World Tour venues that opened without being seen (newest first)
   showUnlocks(app, pendingArrivals(app.data));
 });

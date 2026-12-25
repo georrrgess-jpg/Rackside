@@ -128,7 +128,7 @@ export function bump(el: Element | null | undefined): void {
 }
 
 /** confetti pieces for a won result (falls once through the hero) */
-function confetti(n: number): string {
+export function confetti(n: number): string {
   let out = '';
   for (let i = 0; i < n; i++) {
     const x = (i * 61) % 100;
@@ -196,6 +196,10 @@ let settle = { id: '', at: 0 };
 export function revealSettlesIn(id: string): number {
   return settle.id === id ? Math.max(0, settle.at - performance.now()) : 0;
 }
+/** V26: the Results timeline (results-v26.ts) reports when its reveal, level pop and coin flight have played out */
+export function markSettle(id: string, ms: number): void {
+  settle = { id, at: performance.now() + Math.max(0, ms) };
+}
 /** cancel the opacity fade-ins running on the Results hero itself (transform slides keep playing) */
 export function holdHero(hero: Element | null): void {
   if (!hero || typeof (hero as HTMLElement).getAnimations !== 'function') return;
@@ -211,6 +215,11 @@ registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
   const r = app.data.lastResult;
   const sc = app.root.querySelector('.screen.results:not(.leaving)') as HTMLElement | null;
   if (!r || !sc) return;
+  // V26 Results runs its own timeline (results-v26.ts) and reports its settle point through markSettle
+  if (sc.classList.contains('rv26')) {
+    shownResult = r.id;
+    return;
+  }
   const fresh = shownResult !== r.id;
   shownResult = r.id;
   const walletN = sc.querySelector('.res-wallet-n');

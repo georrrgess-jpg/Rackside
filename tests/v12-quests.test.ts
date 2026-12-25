@@ -108,15 +108,18 @@ describe('claims', () => {
     fill(s);
     const c0 = s.coins;
     const x0 = s.xp;
+    // V26: a claim that crosses a level settles it at once; its level coins come back in levelUp
+    let lv = 0;
+    const lvl = (r: ReturnType<typeof claimWeekly>) => (r.ok ? (lv += r.levelUp?.coins ?? 0, true) : false);
     expect(claimWeeklyBonus(s, MON).ok).toBe(false);
     for (let i = 0; i < 3; i++) {
-      expect(claimWeekly(s, i, MON).ok).toBe(true);
+      expect(lvl(claimWeekly(s, i, MON))).toBe(true);
       expect(claimWeekly(s, i, MON).ok).toBe(false);
     }
-    expect(s.coins - c0).toBe(3 * QREWARD.goal.coins);
-    expect(claimWeeklyBonus(s, MON).ok).toBe(true);
+    expect(s.coins - c0).toBe(3 * QREWARD.goal.coins + lv);
+    expect(lvl(claimWeeklyBonus(s, MON))).toBe(true);
     expect(claimWeeklyBonus(s, MON).ok).toBe(false);
-    expect(s.coins - c0).toBe(3 * QREWARD.goal.coins + QREWARD.bonus.coins);
+    expect(s.coins - c0).toBe(3 * QREWARD.goal.coins + QREWARD.bonus.coins + lv);
     expect(s.xp - x0).toBe(3 * QREWARD.goal.xp + QREWARD.bonus.xp);
   });
   it('refuses an unfinished goal and an unknown slot', () => {
@@ -289,7 +292,7 @@ describe('Quests screen', () => {
     ACTIONS['qs-chest'](host(s, log), []);
     const reveals = log.filter((l) => l.includes('data-sheet="qs-chest"'));
     expect(reveals).toHaveLength(1);
-    expect(reveals[0]).toContain('data-act="close-sheet"');
+    expect(reveals[0]).toContain('data-act="qs-collect"');
     expect(reveals[0]).toContain(`+${s.coins}`);
     expect(s.daily.chest).toBe(true);
     const html = chestReveal(225, 30, 7, 'x');

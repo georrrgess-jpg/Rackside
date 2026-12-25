@@ -1,3 +1,4 @@
+import { ladderSheet } from '../src/features/ranked-v12';
 import { describe, it, expect } from 'vitest';
 import { newSave, SaveData, LiveMatch, repair, SAVE_VERSION } from '../src/game/save';
 import { settleRack } from '../src/game/economy';
@@ -511,7 +512,9 @@ describe('placement stays hidden, then the rank is revealed once', () => {
     expect(ranksHidden(back)).toBe(false);
     const html = __ranked.rankedScreen(host(back));
     expect(html).toContain(`>${back.ranked.rating}<`);
-    expect(html).toContain('aria-current="step"');
+    // V26: the ladder (with your rung marked) lives in the View ladder sheet
+    expect(html).toContain('data-act="rk-ladder"');
+    expect(ladderSheet(back, false)).toContain('aria-current="step"');
     expect(html).toMatch(/to (Hustler|Shark|Phantom|Legend)/);
     const card = __ranked.rankedResult(back, back.lastResult!);
     expect(card).toContain('Placed');
@@ -535,8 +538,8 @@ describe('placement stays hidden, then the rank is revealed once', () => {
     expect(html).toContain(`Rated ${p.oppRating}`);
     expect(html).toMatch(/\d+% win chance/);
     expect(html).toContain('role="progressbar"');
-    expect(html).toContain('Rank ladder');
-    expect((html.match(/<li class="rk-rung/g) ?? []).length).toBe(RANKS.length);
+    expect(html).toContain('View ladder');
+    expect((ladderSheet(s, false).match(/<li class="rk-rung/g) ?? []).length).toBe(RANKS.length);
     expect(html).toContain('sticky-cta');
     expect(html).toContain('Play ranked rack');
   });

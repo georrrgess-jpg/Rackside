@@ -5,7 +5,7 @@
  * lives in its own row, so it can never cover the reward text.
  * Placement stays hidden everywhere else; the numbers appear first on the placement sheet.
  */
-import { registerAction, registerHook, type PluginHost } from '../ui/plugins';
+import { registerAction, type PluginHost } from '../ui/plugins';
 import type { SaveData, ResultSummary } from '../game/save';
 import { RANKS, rankInfo, rankOrder, rankById, cushionOf, type Rank } from '../game/rating';
 import { RANK_SETS } from '../game/chapters-v20-ranked';
@@ -16,7 +16,9 @@ import { esc } from '../ui/screens';
 import { icon } from '../ui/icons';
 import { rankEmblem } from './rank-emblem';
 import { rewardThumb, paintRankBalls } from './ranked-art';
-import { levelUpSheet, showLevelUp, levelUpPending } from './levelup';
+import { levelUpSheet, levelUpPending } from './levelup';
+import { dismissSheet } from '../ui/fx';
+import { revealSettlesIn } from './celebrate';
 import { REVEAL_KEY, TOAST_KEY, revealPending, rankedUnlocked } from './ranked-state';
 
 /** set by ranked.ts: the results card markup (so closing the reveal can refresh it without a circular import) */
@@ -93,10 +95,12 @@ export function revealSheet(s: SaveData, still: boolean): string {
 }
 
 /** show the reveal once (until it is dismissed); other sheets wait their turn */
-export function showReveal(app: PluginHost): boolean {
+export function showReveal(app: PluginHost, force = false): boolean {
   const s = app.data;
   if (!revealPending(s) || !rankedUnlocked(s)) return false;
-  if (app.root.querySelector('.sheet-wrap')) return false;
+  if (app.root.querySelector(':scope > .sheet-wrap:not(.closing)')) return false;
+  // V26: on Results the director (sheet-queue.ts) opens it once the Results reveal has settled
+  if (!force && app.screen === 'results' && revealSettlesIn(s.lastResult?.id ?? '') > 0) return false;
   app.root.insertAdjacentHTML('beforeend', revealSheet(s, app.reducedMotion()));
   paintRankBalls(app.root);
   if (!app.reducedMotion()) animateSheet(app.root.querySelector('[data-sheet="rk-reveal"]'), null);
@@ -105,7 +109,7 @@ export function showReveal(app: PluginHost): boolean {
 }
 
 registerAction('rk-reveal', (app) => {
-  showReveal(app);
+  showReveal(app, true);
 });
 /** jump to the finished picture: the animation is skipped, nothing else changes */
 registerAction('rk-skip', (app) => {
@@ -118,7 +122,7 @@ registerAction('rk-reveal-close', (app) => {
   const paid: V12Claim | null = stepsDue(s).length ? collectSteps(s) : null;
   if (s.ranked.placedId) s.ext[REVEAL_KEY] = s.ranked.placedId;
   app.persist();
-  app.root.querySelector('[data-sheet="rk-reveal"]')?.remove();
+  dismissSheet(app.root.querySelector('[data-sheet="rk-reveal"]'));
   if (paid && paid.levelUp && (paid.levelUp.levels.length || paid.levelUp.stars) && app.screen !== 'results') {
     app.root.insertAdjacentHTML('beforeend', levelUpSheet({ levelUp: paid.levelUp } as ResultSummary, s.xp));
   }
@@ -130,8 +134,7 @@ registerAction('rk-reveal-close', (app) => {
     app.root.querySelector('.rk-hero-crest')?.remove();
     revealHooks.decorate(app, r);
   } else app.render();
-  // anything held back behind the reveal (a level-up) shows now
-  if (app.screen === 'results') showLevelUp(app);
+  // anything held back behind the reveal (a level-up) opens through the director when this sheet has gone
 });
 
 // ---------------------------------------------------------------- the rank-up / division-up reveal
@@ -247,7 +250,7 @@ export function showPromo(app: PluginHost): boolean {
   const m = moved(k);
   if (!m) return false;
   // a level-up held behind the Results reveal goes first; the sheet queue offers this again when it closes
-  if (revealPending(s) || app.root.querySelector('.sheet-wrap') || levelUpPending(r.id)) return false;
+  if (revealPending(s) || app.root.querySelector(':scope > .sheet-wrap:not(.closing)') || levelUpPending(r.id)) return false;
   s.ext[TOAST_KEY] = r.id;
   app.persist();
   const still = app.reducedMotion();
@@ -259,25 +262,14 @@ export function showPromo(app: PluginHost): boolean {
   return true;
 }
 registerAction('rk-promo-close', (app) => {
-  app.root.querySelector('[data-sheet="rk-promo"]')?.remove();
+  dismissSheet(app.root.querySelector('[data-sheet="rk-promo"]'));
 });
 registerAction('rk-demote-close', (app) => {
-  app.root.querySelector('[data-sheet="rk-demote"]')?.remove();
+  dismissSheet(app.root.querySelector('[data-sheet="rk-demote"]'));
 });
 
-/** other sheets (a level-up, a venue unlock) go first; the promotion plays as soon as the screen is clear */
-function whenClear(app: PluginHost, id: string, tries: number): void {
-  window.setTimeout(() => {
-    if (app.screen !== 'results' || app.data.lastResult?.id !== id) return;
-    if (!showPromo(app) && tries > 0 && app.data.ext[TOAST_KEY] !== id && app.root.querySelector('.sheet-wrap')) whenClear(app, id, tries - 1);
-  }, tries === 12 ? 420 : 700);
+/** a rated result that moved a division or rank and has not shown its sheet (the director opens it, last) */
+export function promoOwed(s: SaveData, r: ResultSummary): boolean {
+  const k = r.ranked;
+  return !!k && k.rated && !k.placement && s.ext[TOAST_KEY] !== r.id && !!moved(k);
 }
-registerHook('screen-render', (p: { screen: string; app: PluginHost }) => {
-  const { screen, app } = p;
-  const s = app.data;
-  if (screen !== 'results') return;
-  const r = s.lastResult;
-  const k = r?.ranked;
-  if (!r || !k || !k.rated || k.placement || s.ext[TOAST_KEY] === r.id) return;
-  if (moved(k)) whenClear(app, r.id, 12);
-});

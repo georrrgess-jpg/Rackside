@@ -14,7 +14,6 @@ import { icon } from '../ui/icons';
 import { esc, careerVenueId, careerAllOpen } from '../ui/screens';
 import { roomStyle, shelf, swatch } from './arrival';
 import { crest, isNewVenue, venueKey, FLAVOR } from './venue-art';
-import { heroBg } from './venue-hero';
 import './venues.css';
 
 export type CupState = 'none' | 'open' | 'run' | 'won';
@@ -180,16 +179,14 @@ export function pickerHtml(s: SaveData, selected: string): string {
  * crest, a one-line flavor, the blurb and the completion ring (which opens the ledger).
  */
 export function detailHtml(s: SaveData, id: string): string {
+  // V26 (M10): no second venue card. The selected card already shows the art, name and goals ring, so the
+  // header is one 2-line caption under the rail: the kicker with a compact ledger link, then the blurb.
   const v = venue(id);
   const led = venueLedger(s, id);
-  const r = led.complete ? icon('check') : `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rt"/><circle cx="18" cy="18" r="15" class="rf" style="stroke-dasharray:${((94.2 * led.done) / Math.max(1, led.total)).toFixed(1)} 94.2"/></svg>`;
-  const vk = venueKey(id);
-  // V22: the first venue has no gate; before any progress it reads as an invitation, not "0 XP" and "0 of 4"
   const fresh = led.done === 0;
-  const kick = FLAVOR[id] ?? (v.xp === 0 ? (s.xp === 0 ? 'First venue · play to earn XP' : 'First venue · open from the start') : `Level gate · ${v.xp.toLocaleString()} XP`);
-  return `<div class="vp-detail${vk ? ` v-${vk}` : ''}" style="${roomStyle(id)}"><span class="vb-art" style="background:${heroBg(v.id)}" aria-hidden="true"></span><span class="vb-wash" aria-hidden="true"></span>
-    <span class="vb-body">${isNewVenue(id) ? `<span class="vb-crest" aria-hidden="true">${crest(id, 'v-crest')}</span>` : ''}<span class="vb-txt"><small class="vb-kick">${esc(kick)}</small><b class="vb-name">${esc(v.name)}</b><p class="vp-blurb" title="${esc(v.blurb)}">${esc(v.blurb)}</p></span></span>
-    <button class="ledger-pill${led.complete ? ' complete' : ''}" data-act="ledger:${id}" aria-label="Venue completion ${led.done} of ${led.total}">${r}<span class="tnum">${fresh ? `${led.total} goals` : `${led.done} of ${led.total}`}</span></button></div>`;
+  // the card already carries the flavor line, so the kicker is the gate
+  const kick = v.xp === 0 ? (s.xp === 0 ? 'First venue · play to earn XP' : 'First venue') : `Level gate · ${v.xp.toLocaleString()} XP`;
+  return `<div class="vp-cap" style="${roomStyle(id)}" aria-label="${esc(v.name)}" role="group"><span class="vc-l1"><small class="vb-kick">${esc(kick)}</small><button class="ledger-pill vc-led${led.complete ? ' complete' : ''}" data-act="ledger:${id}" aria-label="${esc(v.name)} completion ${led.done} of ${led.total}">${led.complete ? icon('check') : ''}<span class="tnum">${fresh ? `${led.total} goals` : `${led.done} of ${led.total}`}</span>${icon('right')}</button></span><p class="vp-blurb">${esc(v.blurb)}</p></div>`;
 }
 
 registerSlot('career-picker', (s) => pickerHtml(s, careerVenueId) + detailHtml(s, careerVenueId));

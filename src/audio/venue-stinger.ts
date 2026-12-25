@@ -8,14 +8,14 @@
 export const STINGER_VENUES = ['monorail-lounge', 'sapphire-vault', 'caldera-lounge', 'pinnacle-hall'] as const;
 export const STINGER_SECONDS = 2.4;
 
-interface Voice {
+export interface Voice {
   c: AudioContext;
   out: AudioNode;
   t0: number;
   noise: AudioBuffer;
 }
 
-function noiseBuffer(c: AudioContext): AudioBuffer {
+export function noiseBuffer(c: AudioContext): AudioBuffer {
   const b = c.createBuffer(1, Math.floor(c.sampleRate * 1.4), c.sampleRate);
   const d = b.getChannelData(0);
   let s = 12345;
@@ -27,7 +27,7 @@ function noiseBuffer(c: AudioContext): AudioBuffer {
 }
 
 /** one pitched voice: attack, then an exponential decay; optional lowpass */
-function tone(v: Voice, freq: number, at: number, dur: number, type: OscillatorType, vol: number, o: { attack?: number; lp?: number; bend?: number; detune?: number } = {}): void {
+export function tone(v: Voice, freq: number, at: number, dur: number, type: OscillatorType, vol: number, o: { attack?: number; lp?: number; bend?: number; detune?: number } = {}): void {
   const { c, out, t0 } = v;
   const t = t0 + at;
   const osc = c.createOscillator();
@@ -56,7 +56,7 @@ function tone(v: Voice, freq: number, at: number, dur: number, type: OscillatorT
 }
 
 /** filtered noise: a sweep from f0 to f1 with a hump envelope (peak at `peak` of the way through) */
-function hiss(v: Voice, at: number, dur: number, vol: number, type: BiquadFilterType, f0: number, f1: number, peak = 0.5, q = 1): void {
+export function hiss(v: Voice, at: number, dur: number, vol: number, type: BiquadFilterType, f0: number, f1: number, peak = 0.5, q = 1): void {
   const { c, out, t0 } = v;
   const t = t0 + at;
   const src = c.createBufferSource();
@@ -77,7 +77,7 @@ function hiss(v: Voice, at: number, dur: number, vol: number, type: BiquadFilter
 }
 
 /** a struck bell: three inharmonic partials */
-function bell(v: Voice, freq: number, at: number, vol: number, len = 1.3): void {
+export function bell(v: Voice, freq: number, at: number, vol: number, len = 1.3): void {
   tone(v, freq, at, len, 'sine', vol, { attack: 0.004 });
   tone(v, freq * 2.76, at, len * 0.55, 'sine', vol * 0.4, { attack: 0.004 });
   tone(v, freq * 5.4, at, len * 0.3, 'sine', vol * 0.18, { attack: 0.004 });

@@ -342,28 +342,22 @@ nav.bottom-nav .nav-btn.on svg {
   border-color: rgba(217, 178, 106, 0.18);
 }
 
-/* ---------------------------------------------------------------- rule chips: one tidy scrolling line */
+/* ---------------------------------------------------------------- rule chips: wrap to at most two lines, never cut mid-word (V26 M9) */
 .screen .rx-chips {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
-  mask: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
-  padding-right: 18px;
-}
-.screen .rx-chips::-webkit-scrollbar {
-  display: none;
+  flex-wrap: wrap;
+  max-height: 62px;
+  overflow: hidden;
 }
 .screen .rx-chip {
   flex: none;
+  max-width: 100%;
   white-space: nowrap;
   background: rgba(0, 0, 0, 0.28);
   border-color: rgba(217, 178, 106, 0.2);
 }
+.screen .rx-chip > span { overflow: hidden; text-overflow: ellipsis; }
 .screen .rx-rules[open] .rx-chips {
-  flex-wrap: wrap;
-  -webkit-mask: none;
-  mask: none;
+  max-height: none;
 }
 
 /* ================================================================ Home */
@@ -571,5 +565,116 @@ nav.bottom-nav .nav-btn.on svg {
 @media (prefers-reduced-motion: reduce) {
   .v24-spring {
     animation: none !important;
+  }
+}
+
+/* ================================================================ V26 (M6): the sticky CTA docks on the nav as one unit
+ * The CTA sits straight on top of the dock with a solid felt backing that runs down behind the dock, so nothing
+ * from the page shows between them. 52px tall at 320. */
+.screen.has-cta {
+  padding-bottom: calc(var(--sab) + var(--nav-h) + 104px);
+}
+.screen.has-cta .sticky-cta {
+  bottom: calc(var(--sab) + 8px + var(--nav-h) + 6px);
+  width: min(calc(100% - 40px - var(--sal) - var(--sar)), 476px);
+}
+.screen.has-cta .sticky-cta::before {
+  left: -8px;
+  right: -8px;
+  top: -8px;
+  bottom: calc(-6px - var(--nav-h) / 2);
+  border-radius: 22px 22px 0 0;
+  background: linear-gradient(180deg, #1c302d, #13221f 60%);
+  box-shadow: 0 -10px 22px -8px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(217, 178, 106, 0.28);
+}
+@media (max-width: 359px) {
+  .screen.has-cta .sticky-cta > .btn-primary {
+    min-height: 52px;
+    font-size: 22px;
+  }
+  .screen.has-cta {
+    padding-bottom: calc(var(--sab) + var(--nav-h) + 96px);
+  }
+}
+
+/* ================================================================ V26 (M5): landscape phones
+ * A 48px header with the title on the left and no diamond rule; Settings and Goals as two-column card grids;
+ * Career's list keeps to the left and the Play CTA docks on the right, clear of every card. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen .top-bar {
+    min-height: 48px;
+    height: 48px;
+    margin-bottom: 4px;
+    padding-bottom: 2px;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+  .screen .top-bar::before,
+  .top-bar:has(> .screen-title)::after {
+    display: none;
+  }
+  .screen .top-bar .screen-title {
+    font-size: 20px;
+    text-align: left;
+    flex: 1 1 auto;
+    margin: 0;
+  }
+  /* Settings: the cards in two columns, each group's head above its card */
+  .screen.settings > .column {
+    max-width: 820px;
+    display: block;
+    column-count: 2;
+    column-gap: 16px;
+  }
+  .screen.settings > .column > * {
+    break-inside: avoid;
+    margin-bottom: 8px;
+  }
+  .screen.settings > .column > .set-h {
+    break-after: avoid;
+  }
+  .screen.settings > .column > :is(.top-bar, .foot-note) {
+    column-span: all;
+  }
+  .screen.settings .set-row {
+    min-height: 44px;
+  }
+  /* Goals: the list as a two-column grid of venue groups */
+  .screen.club .gl26 .gl-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 12px;
+    align-items: start;
+  }
+  .screen.club:not(.lk-on) > .column {
+    max-width: 820px;
+  }
+  /* Career: rivals on the left, the selected rival's Play CTA on the right */
+  .screen.has-cta > .column,
+  .screen.has-cta.has-nav > .column {
+    width: auto;
+    max-width: none;
+    margin-left: 16px;
+    margin-right: calc(var(--sar) + 268px);
+  }
+  .screen.has-cta .vp-track {
+    margin-right: 0;
+  }
+  .screen.has-cta {
+    padding-bottom: calc(var(--sab) + var(--nav-h) + 24px);
+  }
+  .screen.has-cta .sticky-cta {
+    left: auto;
+    right: calc(var(--sar) + 16px);
+    transform: none;
+    width: 236px;
+  }
+  .screen.has-cta .sticky-cta > .btn-primary {
+    min-height: 52px;
+    font-size: 22px;
+  }
+  .screen.has-cta .sticky-cta::before {
+    bottom: -8px;
+    border-radius: 20px;
   }
 }

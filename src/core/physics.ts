@@ -21,7 +21,7 @@ export interface Ball {
 export type SimEvent =
   | { t: 'bb'; a: number; b: number; s: number; time: number; k: number }
   | { t: 'cu'; a: number; s: number; j: boolean; time: number; k: number; w: number }
-  | { t: 'pk'; a: number; p: number; rec: boolean; time: number; k: number };
+  | { t: 'pk'; a: number; p: number; rec: boolean; time: number; k: number; /** V26: the ball's speed as it dropped (presentation only) */ s?: number };
 
 export interface Sim {
   balls: Ball[];
@@ -500,10 +500,11 @@ function pockets(sim: Sim): void {
       }
     }
     if (hit >= 0) {
+      const s = Math.hypot(b.vx, b.vy);
       b.on = false;
       b.pk = hit;
       b.vx = b.vy = b.ux = b.uy = b.es = 0;
-      sim.events.push({ t: 'pk', a: b.n, p: hit, rec, time: sim.time, k: sim.seq++ });
+      sim.events.push({ t: 'pk', a: b.n, p: hit, rec, time: sim.time, k: sim.seq++, s });
     }
   }
 }

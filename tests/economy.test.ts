@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { newSave, SaveData, LiveMatch, repair, load, persist, memoryStore, SAVE_KEY, BACKUP_KEY, liveOk } from '../src/game/save';
-import { settleRack, settleLesson, buy, equip, pin, goalView, isVenueOpen } from '../src/game/economy';
+import { settleRack, settleLesson, buy, equip, pin, goalView, isVenueOpen, LOW_LEVEL_COINS } from '../src/game/economy';
+
+/** V26: levels 2-17 pay once each on a new save */
+const LV = (...ls: number[]) => ls.reduce((a, l) => a + LOW_LEVEL_COINS[l], 0);
 import { newRack, RackResult, playHeadless, finishPending, beginShot } from '../src/core/match';
 import { run } from '../src/core/physics';
 
@@ -15,11 +18,11 @@ const win = (s: SaveData, extra: Partial<LiveMatch> = {}) => settleRack(s, live(
 const loss = (s: SaveData, extra: Partial<LiveMatch> = {}) => settleRack(s, live({ winner: 1 }, {}, { pinAtStart: s.pin, ...extra })).save;
 
 describe('economy', () => {
-  it('two wins reach 250 coins; three losses 225 coins and 120 XP', () => {
+  it('two wins reach 250 coins (+ level 2); three losses 225 coins (+ level 2) and 120 XP', () => {
     let s = win(win(newSave()));
-    expect(s.coins).toBe(250);
+    expect(s.coins).toBe(250 + LV(2));
     s = loss(loss(loss(newSave())));
-    expect([s.coins, s.xp]).toEqual([225, 120]);
+    expect([s.coins, s.xp]).toEqual([225 + LV(2), 120]);
   });
   it('starts at zero with a default cue', () => {
     const s = newSave();
@@ -61,29 +64,28 @@ describe('economy', () => {
     expect(r.save.coins).toBe(0);
     expect(r.save.xp).toBe(0);
   });
-  it('four ordinary losses open Rooftop at 160 XP with 300 coins; a fifth affords the 350-coin cue (200 before V17)', () => {
+  it('four ordinary losses open Rooftop at 160 XP with 300 coins (+ levels 2-3) and afford the 350-coin cue (V26 level pay)', () => {
     let s = newSave();
     for (let i = 0; i < 4; i++) s = loss(s);
     expect(s.xp).toBe(160);
-    expect(s.coins).toBe(300);
+    expect(s.coins).toBe(300 + LV(2, 3));
     expect(isVenueOpen(s, 'rooftop')).toBe(true);
-    expect(buy(s, 'cue-club-colors').ok).toBe(false);
     s = loss(s);
-    expect(s.coins).toBe(375);
+    expect(s.coins).toBe(375 + LV(2, 3));
     const b = buy(s, 'cue-club-colors');
     expect(b.ok).toBe(true);
     if (b.ok) {
       const e = equip(b.save, 'cue-club-colors');
       expect(e.equipped.cue).toBe('cue-club-colors');
-      expect(e.coins).toBe(25);
+      expect(e.coins).toBe(25 + LV(2, 3));
     }
   });
-  it('one lesson, one win and two losses total 325 coins and 165 XP', () => {
+  it('one lesson, one win and two losses total 325 coins (+ levels 2-3) and 165 XP', () => {
     let s = settleLesson(newSave(), 'straight-in', true, 'x').save;
     s = win(s);
     s = loss(s);
     s = loss(s);
-    expect([s.coins, s.xp]).toEqual([325, 165]);
+    expect([s.coins, s.xp]).toEqual([325 + LV(2, 3), 165]);
     expect(isVenueOpen(s, 'rooftop')).toBe(true);
   });
   it('pinned Wall Sign completes after two eligible racks even with two defeats', () => {

@@ -1,0 +1,564 @@
+/* =====================================================================
+ * V26 coach, welcome and tutorial polish (workstream H; imported by onboarding.ts)
+ * - The welcome offers the soundtrack in one tap.
+ * - First-rack tips live inside the status band (the band grows, the table refits).
+ * - Tutorial: progress pips, a pocket sparkle per step, a capped coach slot.
+ * - The done sheet fits 320 px and landscape; the gift flies into a wallet chip.
+ * ===================================================================== */
+
+/* ---------------------------------------------------------------- welcome: pick your sound */
+.wl-sound {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(31, 49, 45, 0.94), rgba(16, 27, 25, 0.96));
+  border: 1px solid rgba(255, 196, 95, 0.3);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 247, 232, 0.08);
+  animation: wl-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) 0.14s both;
+}
+.wl-sound-k {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+.wl-sound-k svg {
+  width: 14px;
+  height: 14px;
+}
+.wl-sound .wl-music {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 14px;
+  font-size: 19px;
+  line-height: 1.12;
+  white-space: normal;
+  text-align: left;
+}
+.wl-music .wl-music-t {
+  min-width: 0;
+}
+.wl-music svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.wl-eq {
+  flex: none;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+}
+.wl-eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: 50% 100%;
+  transform: scaleY(0.6);
+  /* a few bars of movement, then still: nothing animates forever on a menu */
+  animation: wl-eq 0.9s ease-in-out 8;
+}
+.wl-eq i:nth-child(2) {
+  transform: scaleY(1);
+  animation-delay: -0.3s;
+}
+.wl-eq i:nth-child(3) {
+  transform: scaleY(0.75);
+  animation-delay: -0.55s;
+}
+.wl-eq i:nth-child(4) {
+  transform: scaleY(0.45);
+  animation-delay: -0.15s;
+}
+@keyframes wl-eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.wl-sound .wl-own {
+  min-height: 46px;
+  font-size: 16px;
+  white-space: normal;
+}
+.reduced .wl-sound,
+.reduced .wl-eq i {
+  animation: none;
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .wl-first .wl-bubble .wl-line {
+    font-size: 17px;
+  }
+  .wl-sound {
+    gap: 6px;
+    padding: 8px 10px 10px;
+  }
+  .wl-sound .wl-music {
+    min-height: 52px;
+    font-size: 17px;
+  }
+  .wl-sound .wl-own {
+    min-height: 44px;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  /* the choice sits beside Velvet instead of under her */
+  .screen.welcome.wl-first {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .wl-first .wl-top {
+    grid-column: 1 / -1;
+  }
+  .wl-first .wl-stage {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+  }
+  .wl-first .wl-actions {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+    padding-left: 0;
+    width: 100%;
+  }
+  .wl-first .wl-bubble .wl-line {
+    font-size: 17px;
+  }
+}
+
+/* ---------------------------------------------------------------- first-rack tips, inside the status band */
+.match.v5 > .mt-status:has(> .coach-tip),
+.match.v5 .ctrl > .mt-status:has(> .coach-tip) {
+  height: auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.match.v5 .mt-status > .coach-bubble.coach-tip {
+  position: relative;
+  inset: auto;
+  transform: none;
+  z-index: auto;
+  width: min(100%, 460px);
+  margin: 0 auto 2px;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 40px;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 4px 4px 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff9ec, #f6ead2);
+  color: #1f2e2c;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 196, 95, 0.55);
+  pointer-events: auto;
+  animation: ct-in 0.3s cubic-bezier(0.2, 1.25, 0.4, 1) both;
+  transition: opacity 0.08s linear;
+}
+.match.v5 .mt-status > .coach-tip .cb-face {
+  width: 28px;
+  height: 28px;
+  box-shadow: 0 0 0 2px var(--turq);
+}
+.match.v5 .mt-status > .coach-tip .cb-text > b {
+  display: none;
+}
+.match.v5 .mt-status > .coach-tip .cb-text p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.28;
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  text-overflow: clip;
+  white-space: normal;
+}
+.match.v5 .mt-status > .coach-tip .cb-x {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(73, 228, 210, 0.16);
+  color: #2f6c66;
+}
+/* touched: gone this frame; the band folds once the finger lifts */
+.match.v5 .mt-status > .coach-tip.gone {
+  opacity: 0;
+  visibility: hidden;
+  animation: none;
+}
+/* a tip that was in the band when the phone turned sideways steps out (the controls column is too narrow) */
+.match.v5.landscape .ctrl .mt-status > .coach-tip {
+  display: none;
+}
+/* landscape: a slim one-line chip over the scoreboard strip (the felt starts below it) */
+.match.v5 > .coach-bubble.coach-tip.coach-float {
+  top: calc(var(--sat) + 3px);
+  width: min(calc(100% - 300px), 560px);
+  min-height: 0;
+  grid-template-columns: 28px minmax(0, 1fr) 36px;
+  padding: 2px 2px 2px 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff9ec, #f6ead2);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 196, 95, 0.55);
+}
+.match.v5 > .coach-tip.coach-float .cb-face {
+  width: 28px;
+  height: 28px;
+}
+.match.v5 > .coach-tip.coach-float .cb-x {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+.match.v5 > .coach-tip.coach-float .cb-text p {
+  font-size: 13.5px;
+  -webkit-line-clamp: unset;
+  display: block;
+}
+.match.v5 .coach-tip.gone {
+  opacity: 0;
+  visibility: hidden;
+  animation: none;
+}
+@keyframes ct-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.reduced .match.v5 .mt-status > .coach-bubble.coach-tip {
+  animation: none;
+}
+
+/* ---------------------------------------------------------------- tutorial coach slot */
+.match .lesson-card.coach-slot {
+  max-height: 320px;
+}
+.coach-inline .cb-pips {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: 2px;
+}
+.coach-inline .cb-pips i {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(31, 46, 44, 0.18);
+  transition: width 0.25s cubic-bezier(0.2, 1.2, 0.4, 1), background-color 0.2s;
+}
+.coach-inline .cb-pips i.on {
+  width: 16px;
+  background: #c98a1d;
+}
+.coach-inline .cb-pips i.done {
+  background: #2aa597;
+}
+.coach-inline .cb-pips i.pop {
+  animation: pip-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes pip-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* the sparkle over the pocket a tutorial ball just dropped into */
+.tut-spark {
+  position: absolute;
+  z-index: 40;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.tut-spark b {
+  position: absolute;
+  left: -26px;
+  top: -26px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 214, 140, 0.95);
+  box-shadow: 0 0 18px 4px rgba(255, 196, 95, 0.55);
+  animation: ts-ring 0.8s cubic-bezier(0.1, 0.8, 0.3, 1) both;
+}
+.tut-spark i {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff2c9;
+  box-shadow: 0 0 8px 2px rgba(255, 196, 95, 0.8);
+  animation: ts-fly 0.85s cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+.tut-spark i:nth-child(1) { --a: 0deg; }
+.tut-spark i:nth-child(2) { --a: 45deg; animation-delay: 0.03s; }
+.tut-spark i:nth-child(3) { --a: 90deg; }
+.tut-spark i:nth-child(4) { --a: 135deg; animation-delay: 0.05s; }
+.tut-spark i:nth-child(5) { --a: 180deg; }
+.tut-spark i:nth-child(6) { --a: 225deg; animation-delay: 0.02s; }
+.tut-spark i:nth-child(7) { --a: 270deg; }
+.tut-spark i:nth-child(8) { --a: 315deg; animation-delay: 0.04s; }
+@keyframes ts-fly {
+  0% {
+    transform: rotate(var(--a)) translateX(4px) scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--a)) translateX(44px) scale(0.2);
+    opacity: 0;
+  }
+}
+@keyframes ts-ring {
+  0% {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- tutorial-done sheet */
+.sheet-wrap .card.sheet.tut-done {
+  position: relative;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-items: stretch;
+  text-align: center;
+  gap: 10px;
+}
+.tut-done .td-a,
+.tut-done .td-b {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tut-done .td-b {
+  align-items: stretch;
+}
+.tut-done h2 {
+  margin: 0;
+}
+.tut-done .td-rule {
+  margin: 0;
+}
+.tut-done > .btn,
+.tut-done .td-b > .btn {
+  align-self: stretch;
+  white-space: normal;
+  max-width: 100%;
+  min-width: 0;
+}
+.tut-done .td-go {
+  min-height: 54px;
+  font-size: 22px;
+}
+.tut-done .td-later {
+  min-height: 44px;
+}
+.tut-done .td-wallet {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 999px;
+  background: rgba(10, 18, 17, 0.6);
+  border: 1px solid rgba(255, 196, 95, 0.4);
+  color: var(--cream);
+  font-size: 15px;
+}
+.tut-done .td-wallet b {
+  font-weight: 800;
+  min-width: 3ch;
+  text-align: right;
+}
+.tut-done .td-say {
+  position: relative;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 247, 232, 0.06);
+  border-left: 3px solid var(--turq);
+  text-align: left;
+}
+.tut-done .td-say p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--lav);
+}
+.tut-done .td-say p + p {
+  margin-top: 4px;
+  color: var(--cream);
+}
+.tut-done .gift {
+  justify-content: center;
+  text-align: left;
+}
+.tut-done .td-clarity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 12px;
+  background: rgba(255, 247, 232, 0.05);
+  border: 1px solid rgba(211, 206, 196, 0.22);
+  color: var(--lav);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+.tut-done .td-clarity b {
+  color: var(--cream);
+}
+.tut-done .td-cl-state {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(73, 228, 210, 0.14);
+  color: var(--turq);
+  font-weight: 700;
+  font-size: 13px;
+}
+.tut-done .td-clarity.on .td-cl-state {
+  background: var(--turq);
+  color: #10201e;
+}
+@media (max-width: 360px) {
+  .tut-done .td-face {
+    width: 76px;
+    height: 76px;
+  }
+  .sheet-wrap .card.sheet.tut-done h2 {
+    font-size: 26px;
+  }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  .sheet-wrap .card.sheet.tut-done {
+    gap: 8px;
+    padding: 12px;
+  }
+  .tut-done .td-a,
+  .tut-done .td-b {
+    gap: 8px;
+  }
+  .tut-done .td-face {
+    width: 60px;
+    height: 60px;
+  }
+  .sheet-wrap .card.sheet.tut-done h2 {
+    font-size: 24px;
+  }
+  .tut-done .td-rule {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .tut-done .td-say {
+    padding: 7px 10px;
+  }
+  .tut-done .td-say p {
+    font-size: 13px;
+  }
+  .tut-done .gift {
+    padding: 6px 10px;
+  }
+  .tut-done .gift .coin.lg {
+    width: 28px;
+    height: 28px;
+  }
+  .tut-done .td-go {
+    min-height: 50px;
+  }
+  .tut-done .td-wallet {
+    top: 10px;
+    right: 10px;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .tut-done .td-b {
+    padding-top: 30px;
+  }
+  .tut-done .td-wallet {
+    top: 10px;
+    right: 14px;
+  }
+  .sheet-wrap .card.sheet.tut-done {
+    width: min(100%, 760px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 18px;
+  }
+  .tut-done .td-face {
+    width: 64px;
+    height: 64px;
+  }
+  .sheet-wrap .card.sheet.tut-done h2 {
+    font-size: 26px;
+  }
+}
+
+/* ONB-6: on small phones the tutorial slot goes compact, so every line fits its steady 104 px
+ * (a slot that changed height mid-drag would refit the table and cancel the aim) */
+@media (max-width: 360px), (orientation: portrait) and (max-height: 640px) {
+  .coach-slot .coach-inline {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .coach-slot .coach-inline .cb-face {
+    width: 34px;
+    height: 34px;
+    box-shadow: 0 0 0 2px var(--turq);
+  }
+  .coach-slot .coach-inline .cb-x {
+    display: none;
+  }
+  .coach-slot .coach-inline .cb-text > b {
+    font-size: 12px;
+  }
+  .coach-slot .coach-inline .cb-text p {
+    font-size: 13.5px;
+    line-height: 1.28;
+  }
+}
+/* the tutorial's own coach says it all: the prompt pill steps aside unless it carries a rule or foul */
+.match.v5:has(.lesson-card.coach-slot) .mt-status .status-chip:not(.announce) {
+  visibility: hidden;
+}

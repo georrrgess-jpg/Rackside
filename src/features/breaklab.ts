@@ -424,10 +424,10 @@ export function presetDiagram(p: Preset): string {
 }
 
 const LAB_CHIPS = [
-  { ic: 'cue', t: 'Full seeded rack' },
-  { ic: 'target', t: 'Place, aim, shoot' },
-  { ic: 'shield', t: 'Practice only' },
-  { ic: 'star', t: 'Best legal break kept' },
+  { ic: 'cue', t: 'Full rack' },
+  { ic: 'target', t: 'Place & shoot' },
+  { ic: 'shield', t: 'Practice' },
+  { ic: 'star', t: 'Best kept' },
 ];
 
 function labScreen(app: PluginHost): string {

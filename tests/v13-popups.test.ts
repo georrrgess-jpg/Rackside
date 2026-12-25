@@ -23,11 +23,12 @@ describe('toast placement beside an open sheet', () => {
 });
 
 describe('results sheet queue', () => {
-  it('plays reveal, unlock, level-up, promotion in that order', () => {
-    expect(ORDER).toEqual(['reveal', 'unlock', 'levelup', 'promo']);
-    expect(pickNext({ promo: true, levelup: true, unlock: true, reveal: true }, false)).toBe('reveal');
-    expect(pickNext({ promo: true, levelup: true, unlock: true }, false)).toBe('unlock');
-    expect(pickNext({ promo: true, levelup: true }, false)).toBe('levelup');
+  it('plays reveal, Champion, level-up, unlock, promotion in that order', () => {
+    expect(ORDER).toEqual(['reveal', 'champion', 'levelup', 'unlock', 'promo']);
+    expect(pickNext({ promo: true, levelup: true, unlock: true, reveal: true, champion: true }, false)).toBe('reveal');
+    expect(pickNext({ promo: true, levelup: true, unlock: true, champion: true }, false)).toBe('champion');
+    expect(pickNext({ promo: true, levelup: true, unlock: true }, false)).toBe('levelup');
+    expect(pickNext({ promo: true, unlock: true }, false)).toBe('unlock');
     expect(pickNext({ promo: true }, false)).toBe('promo');
   });
   it('never opens over an open sheet and is idle when nothing is owed', () => {

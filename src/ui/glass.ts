@@ -167,7 +167,111 @@ function tick(t: number): void {
   if (!still) raf = requestAnimationFrame(tick);
 }
 
+/**
+ * V26 (MOT-04): a tap glides the lens with ONE Web Animation on the compositor (a linear() spring curve sampled
+ * from the same spring the drag uses), started on pointerdown; no per-frame JS and no inline style writes per
+ * navigation. Only a finger dragging along the bar runs the JS spring (it follows the finger).
+ */
+function springCurve(n = 28): string {
+  const w = Math.sqrt(K);
+  const wd = w * Math.sqrt(1 - ZETA * ZETA);
+  const T = GLIDE_MS / 1000;
+  const pts: string[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * T;
+    const x = i === n ? 1 : 1 - Math.exp(-ZETA * w * t) * (Math.cos(wd * t) + ((ZETA * w) / wd) * Math.sin(wd * t));
+    pts.push(x.toFixed(4));
+  }
+  return `linear(${pts.join(', ')})`;
+}
+const GLIDE_MS = 460;
+let glideEase = '';
+const easeFor = (): string => {
+  if (!glideEase) glideEase = typeof CSS !== 'undefined' && CSS.supports?.('animation-timing-function', 'linear(0, 1)') ? springCurve() : 'cubic-bezier(0.3, 1.35, 0.5, 1)';
+  return glideEase;
+};
+let lensAnim: Animation | null = null;
+let swellAnim: Animation | null = null;
+let glideTo = '';
+let swellTo = 0;
+
+/** where the lens is drawn right now (mid-glide included): nav-local px */
+function visualPos(): { x: number; y: number } {
+  if (!lens || !lensAnim || typeof DOMMatrixReadOnly === 'undefined') return { x: st.x, y: st.y };
+  const m = new DOMMatrixReadOnly(getComputedStyle(lens).transform);
+  return { x: m.m41, y: m.m42 };
+}
+
+/** a drag takes over from a glide: the lens stays where it is drawn, as an inline transform the spring drives */
+function holdVisual(): void {
+  if (!lensAnim) return;
+  const v = visualPos();
+  st.x = v.x;
+  st.y = v.y;
+  lensAnim.cancel();
+  lensAnim = null;
+  glideTo = '';
+  paint();
+}
+
+function glide(): void {
+  if (!lens) return;
+  const to = `translate3d(${st.tx.toFixed(2)}px,${st.ty.toFixed(2)}px,0)`;
+  if (to !== glideTo) {
+    const from = lensAnim ? `translate3d(${visualPos().x.toFixed(2)}px,${visualPos().y.toFixed(2)}px,0)` : lens.style.transform || `translate3d(${st.x.toFixed(2)}px,${st.y.toFixed(2)}px,0)`;
+    const a = lens.animate([{ transform: from }, { transform: to }], { duration: GLIDE_MS, easing: easeFor(), fill: 'forwards' });
+    lensAnim?.cancel();
+    lensAnim = a;
+    glideTo = to;
+    st.x = st.tx;
+    st.y = st.ty;
+    st.vx = st.vy = 0;
+    // the tab the lens is heading for takes the accent at once
+    const h = btns.findIndex((_, i) => boxes[i] && boxes[i].x === st.tx && boxes[i].y === st.ty);
+    if (h !== hot) {
+      btns.forEach((b, i) => b.classList.toggle('lg-hot', i === h));
+      hot = h;
+    }
+    if (!moving) {
+      moving = true;
+      nav?.classList.add('lg-moving');
+    }
+    const n = nav;
+    a.finished.then(
+      () => {
+        if (lensAnim !== a) return;
+        moving = false;
+        n?.classList.remove('lg-moving');
+      },
+      () => undefined,
+    );
+  }
+  if (st.tp !== swellTo) {
+    swellTo = st.tp;
+    const s1 = 1 + 0.1 * st.tp;
+    const s0 = swellAnim ? getComputedStyle(lens).scale : '1';
+    const a = lens.animate([{ scale: s0 === 'none' ? '1' : s0 }, { scale: `${s1}` }], { duration: st.tp ? 160 : 320, easing: st.tp ? 'cubic-bezier(0.2, 0.8, 0.2, 1)' : easeFor(), fill: 'forwards' });
+    swellAnim?.cancel();
+    swellAnim = a;
+  }
+}
+
 function kick(): void {
+  // a finger dragging along the bar: the JS spring follows it
+  if (press?.drag && !reduced()) {
+    if (!raf) {
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    }
+    return;
+  }
+  if (!reduced() && lens && typeof lens.animate === 'function') {
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    return glide();
+  }
   if (reduced()) {
     st.x = st.tx;
     st.y = st.ty;
@@ -208,6 +312,7 @@ function onMove(e: PointerEvent): void {
       /* capture is a nicety */
     }
   }
+  holdVisual();
   follow(e.clientX, e.clientY);
   kick();
 }
@@ -221,6 +326,11 @@ function onUp(e: PointerEvent): void {
   if (wasDrag && e.type === 'pointerup') {
     const i = nearest();
     setTarget(i);
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    glideTo = '';
     kick();
     // a drag ends on a different element than it started, so no native click: select here
     if (!btns[i]?.classList.contains('on')) btns[i]?.click();
@@ -338,7 +448,7 @@ function ensureSvg(): void {
   svgRoot.setAttribute('width', '0');
   svgRoot.setAttribute('height', '0');
   svgRoot.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
-  svgRoot.append(filterDef('lg-f-bar', 22), filterDef('lg-f-lens', 14), filterDef('lg-f-lens-move', 34));
+  svgRoot.append(filterDef('lg-f-bar', 22));
   document.body.appendChild(svgRoot);
   document.documentElement.classList.add('lg-refract');
 }
@@ -363,11 +473,6 @@ function syncMaps(): void {
   const h = Math.round(nav.offsetHeight);
   const nr = parseFloat(getComputedStyle(nav).borderTopLeftRadius) || h / 2;
   sizeFilter('lg-f-bar', w, h, nr, Math.min(16, h / 3));
-  const lw = Math.round(boxes[0].w);
-  const lh = Math.round(boxes[0].h);
-  const lr = lens ? parseFloat(getComputedStyle(lens).borderTopLeftRadius) || lh / 2 : lh / 2;
-  sizeFilter('lg-f-lens', lw, lh, lr, Math.min(12, lh / 3));
-  sizeFilter('lg-f-lens-move', lw, lh, lr, Math.min(20, lh / 2));
 }
 
 // ---------------------------------------------------------------- binding the nav
@@ -422,7 +527,8 @@ function attach(n: HTMLElement): void {
   }
   // a release mid-press (the click that rendered this screen) lets the swell settle
   if (!press) st.tp = 0;
-  paint();
+  // V26: a carried-over lens already gliding (or resting) at this target is left alone: no style writes
+  if (!lens?.style.transform) paint();
   kick();
   const sc = n.closest('.screen') as HTMLElement | null;
   if (sc !== screenEl) {

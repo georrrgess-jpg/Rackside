@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { guideGeometry, suggestPocket } from '../src/core/geometry';
+import { guideGeometry, suggestPocket, objLineLen } from '../src/core/geometry';
+import { POCKETS } from '../src/core/table';
 import { rack, applyStrike, strikeVec, run, cloneBalls, makeBall } from '../src/core/physics';
 import { mulberry32 } from '../src/core/rng';
 
@@ -46,5 +47,25 @@ describe('aim guide geometry matches the simulator', () => {
     B[9] = makeBall(9, 300, 220);
     const g = guideGeometry(B, 0, 0);
     expect(g.hit.ball).toBe(9);
+  });
+  it('V26: a long pot extends the object line to the pocket mouth in Full, not in Short or Pro', () => {
+    // object ball at the table centre heading straight for the top-right corner mouth
+    const P = POCKETS[2];
+    const obx = 300;
+    const oby = 300;
+    const d = Math.hypot(P.mx - obx, P.my - oby);
+    const ox = (P.mx - obx) / d;
+    const oy = (P.my - oby) / d;
+    const full = objLineLen('full', obx, oby, ox, oy, d - 4, 170);
+    expect(full.pocket).toBe(2);
+    expect(full.len).toBeCloseTo(d, 5);
+    const short = objLineLen('short', obx, oby, ox, oy, d - 4, 100);
+    expect(short.pocket).toBe(-1);
+    expect(short.len).toBe(100);
+    expect(objLineLen('pro', obx, oby, ox, oy, d - 4, 170).pocket).toBe(-1);
+    // not heading for a pocket: the usual length
+    const miss = objLineLen('full', obx, oby, 0, 1, 120, 170);
+    expect(miss.pocket).toBe(-1);
+    expect(miss.len).toBeLessThanOrEqual(170);
   });
 });

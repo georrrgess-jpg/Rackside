@@ -1,7 +1,7 @@
 /** World Tour progression with real settlement on fresh and migrated saves. */
 import { describe, it, expect } from 'vitest';
 import { newSave, repair, liveOk, type LiveMatch, type SaveData, type Mode } from '../src/game/save';
-import { settleRack, settleLesson, buy, isVenueOpen, openVenues, equip } from '../src/game/economy';
+import { settleRack, settleLesson, buy, isVenueOpen, openVenues, equip, LOW_LEVEL_COINS } from '../src/game/economy';
 import { rival, VENUES, CUP_BALLS, cup, ITEMS } from '../src/game/data';
 import { V8_VENUE_IDS } from '../src/game/chapters8';
 import { newRack } from '../src/core/match';
@@ -46,14 +46,15 @@ describe('World Tour gates on a fresh save', () => {
     let s = newSave(0);
     s = settle(s, finished('career', 'mia', true)).save;
     s = settle(s, finished('career', 'mia', true)).save;
-    expect(s.coins).toBe(250);
+    // V26: levels 2 and 3 pay LOW_LEVEL_COINS on the way
+    expect(s.coins).toBe(250 + LOW_LEVEL_COINS[2]);
     expect(isVenueOpen(s, 'maple-rec')).toBe(true);
     expect(buy(s, 'cue-gym-maple').ok).toBe(false);
     s = settle(s, finished('career', 'mia', true)).save;
-    expect(s.coins).toBe(375);
+    expect(s.coins).toBe(375 + LOW_LEVEL_COINS[2] + LOW_LEVEL_COINS[3]);
     const r = buy(s, 'cue-gym-maple');
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.save.coins).toBe(25);
+    if (r.ok) expect(r.save.coins).toBe(25 + LOW_LEVEL_COINS[2] + LOW_LEVEL_COINS[3]);
   });
 
   it('the late gates open Seabreak Ferry at 4550 and The Gilded Hotel at 5050', () => {

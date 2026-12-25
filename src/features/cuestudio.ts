@@ -15,6 +15,7 @@ import { cueSvg } from '../ui/cue';
 import { item, DEFAULT_EQUIPPED } from '../game/data';
 import { cueMarkup, cueTier, cueBuildOf, CUE_SECTIONS } from '../render/cuemodel';
 import { sfx } from '../audio/engine';
+import { haptic } from '../ui/haptics';
 import {
   COLOR_ROLES,
   GRIPS,
@@ -1039,13 +1040,8 @@ function stopFx(): void {
   parts = [];
   fxCv = null;
 }
-const buzz = (p: number | number[]): void => {
-  try {
-    navigator.vibrate?.(p);
-  } catch {
-    /* no haptics */
-  }
-};
+/** V26: through the shared haptics gate, so the Haptics setting is respected */
+const buzz = (p: number | number[]): void => haptic(p);
 
 // ---------------------------------------------------------------- intro and forge sequences
 const timers: number[] = [];

@@ -18,6 +18,7 @@
 import type { SaveData } from './save';
 import type { DailyEvent } from './daily';
 import { CHEST_POOL, CHEST_WEIGHT, CHEST_TIER } from './chapters-v13';
+import { settleClaimLevels, type LevelUp } from './economy';
 
 export const QKEY = 'v12-quests';
 const DAY = 86_400_000;
@@ -189,7 +190,12 @@ export function noteChest(s: SaveData, now: number): void {
 }
 
 // ---------------------------------------------------------------- claims
-export type QClaim = { ok: true; coins: number; xp: number; item: string | null } | { ok: false; reason: string };
+/** V26: `levelUp` is set when the claim's XP crossed a level (settled inside the claim) */
+export type QClaim = { ok: true; coins: number; xp: number; item: string | null; levelUp?: LevelUp } | { ok: false; reason: string };
+const withLevels = (s: SaveData, xb: number, r: { ok: true; coins: number; xp: number; item: string | null }): QClaim => {
+  const levelUp = settleClaimLevels(s, xb);
+  return levelUp ? { ...r, levelUp } : r;
+};
 const goalKey = (st: QState, i: number) => `w${st.week}:${i}`;
 const bonusKey = (st: QState) => `w${st.week}:all`;
 const BEHIND = 'Your clock is behind the last weekly reset. Weekly goals resume when it catches up.';
@@ -209,9 +215,10 @@ export function claimWeekly(s: SaveData, i: number, now: number): QClaim {
   if (weeklyClaimed(st, i)) return { ok: false, reason: 'Already claimed this week.' };
   if (!weeklyDone(g)) return { ok: false, reason: 'Not finished yet.' };
   st.paid.push(goalKey(st, i));
+  const xb = s.xp;
   s.coins += QREWARD.goal.coins;
   s.xp += QREWARD.goal.xp;
-  return { ok: true, coins: QREWARD.goal.coins, xp: QREWARD.goal.xp, item: null };
+  return withLevels(s, xb, { ok: true, coins: QREWARD.goal.coins, xp: QREWARD.goal.xp, item: null });
 }
 export function bonusReady(st: QState): boolean {
   return !st.paid.includes(bonusKey(st)) && st.goals.every((_, i) => weeklyClaimed(st, i));
@@ -222,9 +229,10 @@ export function claimWeeklyBonus(s: SaveData, now: number): QClaim {
   if (st.paid.includes(bonusKey(st))) return { ok: false, reason: 'Already claimed this week.' };
   if (!bonusReady(st)) return { ok: false, reason: 'Claim all three weekly goals first.' };
   st.paid.push(bonusKey(st));
+  const xb = s.xp;
   s.coins += QREWARD.bonus.coins;
   s.xp += QREWARD.bonus.xp;
-  return { ok: true, coins: QREWARD.bonus.coins, xp: QREWARD.bonus.xp, item: null };
+  return withLevels(s, xb, { ok: true, coins: QREWARD.bonus.coins, xp: QREWARD.bonus.xp, item: null });
 }
 
 export type RungState = 'done' | 'ready' | 'locked';
@@ -244,6 +252,7 @@ export function claimMilestone(s: SaveData, days: number, now: number): QClaim {
   if (state === 'done') return { ok: false, reason: 'Already claimed.' };
   if (state !== 'ready') return { ok: false, reason: `Reach a ${days}-day streak first.` };
   st.paid.push(`m${days}`);
+  const xb = s.xp;
   s.coins += m.coins;
   s.xp += m.xp;
   let item: string | null = null;
@@ -251,7 +260,7 @@ export function claimMilestone(s: SaveData, days: number, now: number): QClaim {
     s.owned.push(m.item);
     item = m.item;
   }
-  return { ok: true, coins: m.coins, xp: m.xp, item };
+  return withLevels(s, xb, { ok: true, coins: m.coins, xp: m.xp, item });
 }
 
 // ---------------------------------------------------------------- daily claim keys (clock-reversal safety)

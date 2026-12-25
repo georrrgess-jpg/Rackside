@@ -8,6 +8,7 @@ import { Ball, Strike, cloneBalls, applyStrike, strikeVecFor, newSim, step, run,
 import { bakeTable, TableLook } from '../render/table';
 import { RAIL } from '../render/view';
 import { drawBallPreview } from '../render/balls';
+import { dismissSheet } from './fx';
 
 export interface ReviewShot {
   pre: Ball[];
@@ -159,7 +160,7 @@ export function openReview(host: HTMLElement, shot: ReviewShot, look: TableLook,
   setPlayLabel();
   const close = () => {
     cancelAnimationFrame(raf);
-    wrap.remove();
+    dismissSheet(wrap);
     hidden.forEach((h) => (h.style.display = ''));
     (hidden[hidden.length - 1]?.querySelector('[data-act="review"]') as HTMLElement | null)?.focus({ preventScroll: true });
     onClose();

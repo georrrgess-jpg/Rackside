@@ -68,10 +68,12 @@ export function screenMotion(dir: Dir): ScreenMotion {
   // drill-ins: a pushed screen slides in over one that recedes, a popped one falls away while the parent comes forward
   const base = { y: 0, s: 1, enterMs: 240, fadeDelayMs: 50, fadeMs: 160, leaveMs: 130, cascade: false };
   switch (dir) {
+    // V26 (MOT-03): tabs hand over in sequence: the old tab is gone in 120 ms, the new one starts at 80 ms and
+    // glides 40 px over 280 ms; the two are never both above 0.4 opacity (see tabExposure)
     case 'left':
-      return { ...base, x: 44 };
+      return { ...base, x: 40, enterMs: 280, fadeDelayMs: 80, fadeMs: 280, leaveMs: 120 };
     case 'right':
-      return { ...base, x: -44 };
+      return { ...base, x: -40, enterMs: 280, fadeDelayMs: 80, fadeMs: 280, leaveMs: 120 };
     case 'fwd':
       return { ...base, x: 56, enterMs: 300, fadeDelayMs: 40, fadeMs: 170, leaveMs: 170, cascade: true };
     case 'back':
@@ -84,6 +86,108 @@ export function screenMotion(dir: Dir): ScreenMotion {
 }
 
 const EASE_SLIDE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+/** V26: the tab glide and the old tab's quick ease-in exit */
+const EASE_TAB = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+const EASE_TAB_OUT = 'cubic-bezier(0.4, 0, 1, 1)';
+const isTab = (d: Dir): boolean => d === 'left' || d === 'right';
+/** the sticky CTA waits for the content it belongs to (V26: ~200 ms) */
+const CTA_HOLD_MS = 200;
+
+/** pure: a cubic-bezier easing as a function of time progress (Newton on x, a few steps are plenty) */
+export function bezier(x1: number, y1: number, x2: number, y2: number): (t: number) => number {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = (u: number) => ((ax * u + bx) * u + cx) * u;
+  const sy = (u: number) => ((ay * u + by) * u + cy) * u;
+  return (t: number) => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    let u = t;
+    for (let i = 0; i < 8; i++) {
+      const d = (3 * ax * u + 2 * bx) * u + cx;
+      if (Math.abs(d) < 1e-6) break;
+      u -= (sx(u) - t) / d;
+      u = Math.min(1, Math.max(0, u));
+    }
+    return sy(u);
+  };
+}
+
+/** pure: the outgoing and incoming opacity of a tab switch `t` ms after the tap (tests: never both above 0.4) */
+export function tabExposure(t: number, dir: Dir = 'left'): { out: number; in: number } {
+  const m = screenMotion(dir);
+  const outE = bezier(0.4, 0, 1, 1);
+  const inE = bezier(0.2, 0.8, 0.2, 1);
+  return { out: 1 - outE(t / m.leaveMs), in: inE((t - m.fadeDelayMs) / m.fadeMs) };
+}
+
+/** a top bar inside a column stays put on a tab switch (the wallet does not slide): it only crossfades */
+function movers(part: HTMLElement, dir: Dir): { move: HTMLElement[]; still: HTMLElement[] } {
+  if (isTab(dir) && part.classList.contains('column') && part.querySelector(':scope > .top-bar')) {
+    const move: HTMLElement[] = [];
+    const still: HTMLElement[] = [];
+    for (const k of [...part.children] as HTMLElement[]) (k.classList.contains('top-bar') ? still : move).push(k);
+    return { move, still };
+  }
+  return { move: [part], still: [] };
+}
+
+/** screens whose outgoing layer was pressed down on touch-down (pressOut): their exit starts from the pressed pose */
+const pressedOut = new WeakMap<HTMLElement, Animation[]>();
+const PRESS_POSE = 'scale(0.97)';
+const PRESS_DIM = 0.78;
+
+/**
+ * V26 (MOT-02): the first frame of a navigation tap. The outgoing screen's content sinks to 0.97 and dims at
+ * once (transform and opacity only, no layout), so the tap answers on the frame it lands; the new screen is built
+ * on the next frame. Fixed bars (the dock, the CTA) are not touched.
+ */
+export function pressOut(root: HTMLElement): void {
+  if (isReduced()) return;
+  const sc = root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
+  if (!sc || typeof sc.animate !== 'function' || pressedOut.has(sc)) return;
+  const anims: Animation[] = [];
+  for (const el of slidingParts(sc).parts) anims.push(el.animate({ transform: ['none', PRESS_POSE], opacity: [1, PRESS_DIM] }, { duration: 110, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' }));
+  pressedOut.set(sc, anims);
+}
+
+/** a press that did not navigate after all (the action changed nothing): the screen springs back */
+export function pressBack(root: HTMLElement): void {
+  const sc = root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
+  const a = sc ? pressedOut.get(sc) : undefined;
+  if (!sc || !a) return;
+  pressedOut.delete(sc);
+  a.forEach((x) => x.reverse());
+}
+
+/**
+ * V26 (MOT-07): play the entrance of a screen that is already on screen (the menu under the title sequence):
+ * the header drops in, the hero springs, cards deal in 38 ms steps and the dock rises. Returns its length (ms).
+ */
+export function replayEntrance(sc: HTMLElement): number {
+  if (isReduced() || typeof sc.animate !== 'function') return 0;
+  const { parts, fixed } = slidingParts(sc);
+  let n = 0;
+  const kids: HTMLElement[] = [];
+  for (const p of parts) {
+    if (p.classList.contains('column')) kids.push(...([...p.children] as HTMLElement[]));
+    else kids.push(p);
+  }
+  for (const k of kids) {
+    if (k.classList.contains('top-bar')) {
+      k.animate({ transform: ['translate3d(0, -18px, 0)', 'none'], opacity: [0, 1] }, { duration: 360, easing: EASE_DEAL, fill: 'backwards' });
+      continue;
+    }
+    const d = 60 + staggerDelay(n++);
+    const hero = n === 1;
+    k.animate({ transform: [hero ? 'translate3d(0, 26px, 0) scale(0.94)' : 'translate3d(0, 22px, 0) scale(0.985)', 'none'] }, { duration: hero ? 520 : 420, delay: d, easing: EASE_DEAL, fill: 'backwards' });
+    k.animate({ opacity: [0, 1] }, { duration: 260, delay: d, easing: 'ease-out', fill: 'backwards' });
+  }
+  const nav = sc.querySelector(':scope > .bottom-nav') as HTMLElement | null;
+  nav?.animate({ transform: ['translate3d(0, 110%, 0)', 'none'] }, { duration: 460, delay: 140, easing: EASE_DEAL, fill: 'backwards' });
+  for (const f of fixed) f.animate({ transform: ['translate3d(0, 24px, 0)', 'none'], opacity: [0, 1] }, { duration: 380, delay: 260, easing: EASE_DEAL, fill: 'backwards' });
+  return 60 + staggerDelay(Math.max(0, n - 1)) + 520;
+}
 /** a screen that is sliding in: its running animations, so a fast second tap or a re-render can take over mid-way */
 interface Entering {
   anims: Animation[];
@@ -132,8 +236,12 @@ export function enterScreen(root: HTMLElement, reduced: boolean, dir: Dir = 'fad
   const sc = root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
   if (!sc) return;
   const m = screenMotion(dir);
+  const key = root.dataset.screen ?? '';
+  // V26 (MOT-01): Results stages its own reveal (results-v26): no cascade class and no dealt cards here, or the
+  // two would fight and its cards would show, vanish and show again
+  const results = key === 'results' || sc.classList.contains('results');
   // drill-ins keep the list cascade and the hero sheen (.enter); a freshly rendered screen has no class to restart
-  if (m.cascade) {
+  if (m.cascade && !results) {
     if (sc.classList.contains('enter')) {
       sc.classList.remove('enter', 'enter-fwd', 'enter-back', 'enter-left', 'enter-right', 'enter-rise', 'enter-fade');
       void sc.offsetWidth;
@@ -144,8 +252,7 @@ export function enterScreen(root: HTMLElement, reduced: boolean, dir: Dir = 'fad
   if (typeof sc.animate !== 'function') return;
   swapAt = performance.now();
   // V23: a screen's first showing (and every drill-in) deals its cards in one after another
-  const key = root.dataset.screen ?? '';
-  const stagger = !shownOnce.has(key) || dir === 'fwd' || dir === 'rise';
+  const stagger = !results && (!shownOnce.has(key) || dir === 'fwd' || dir === 'rise');
   shownOnce.add(key);
   animateIn(sc, dir, 0, stagger);
 }
@@ -170,6 +277,7 @@ function animateIn(sc: HTMLElement, dir: Dir, elapsed: number, stagger = false):
   // (a column that holds the floating CTA already hands its children over as parts)
   let dealt = 0;
   const deal = `translate3d(${m.x}px, ${m.y + 16}px, 0) scale(${Math.min(m.s, 0.985)})`;
+  const tab = isTab(dir);
   for (const el of parts) {
     const kids = !stagger ? null : el.classList.contains('column') ? ([...el.children] as HTMLElement[]) : el.parentElement !== sc ? [el] : null;
     if (kids?.length) {
@@ -180,10 +288,16 @@ function animateIn(sc: HTMLElement, dir: Dir, elapsed: number, stagger = false):
       }
       continue;
     }
-    anims.push(el.animate({ transform: [from, 'none'] }, { duration: m.enterMs, easing: EASE_SLIDE }));
-    anims.push(el.animate({ opacity: [0, 1] }, { duration: m.fadeMs, delay: m.fadeDelayMs, easing: 'ease-out', fill: 'backwards' }));
+    const { move, still } = movers(el, dir);
+    for (const k of move) {
+      // tabs: the glide starts with the fade (80 ms in), held at its start pose until then
+      anims.push(k.animate({ transform: [from, 'none'] }, tab ? { duration: m.enterMs, delay: m.fadeDelayMs, easing: EASE_TAB, fill: 'backwards' } : { duration: m.enterMs, easing: EASE_SLIDE }));
+      anims.push(k.animate({ opacity: [0, 1] }, { duration: m.fadeMs, delay: m.fadeDelayMs, easing: tab ? EASE_TAB : 'ease-out', fill: 'backwards' }));
+    }
+    for (const k of still) anims.push(k.animate({ opacity: [0, 1] }, { duration: Math.round(m.fadeMs * 0.7), delay: m.fadeDelayMs, easing: 'ease-out', fill: 'backwards' }));
   }
-  for (const el of fixed) anims.push(el.animate({ opacity: [0, 1] }, { duration: m.fadeMs, delay: m.fadeDelayMs + 30, easing: 'ease-out', fill: 'backwards' }));
+  const ctaHold = dir === 'rise' ? 0 : CTA_HOLD_MS;
+  for (const el of fixed) anims.push(el.animate({ opacity: [0, 1], transform: ['translate3d(0, 10px, 0)', 'none'] }, { duration: m.fadeMs + 40, delay: m.fadeDelayMs + ctaHold, easing: EASE_TAB, fill: 'backwards' }));
   if (elapsed > 0) anims.forEach((a) => (a.currentTime = elapsed));
   entering.set(sc, { anims, dir, stagger });
 }
@@ -228,15 +342,31 @@ export function leaveScreen(old: HTMLElement, dir: Dir): void {
   old.inert = true;
   const done = () => old.remove();
   if (typeof old.animate !== 'function' || from <= 0.02) return done();
+  const pressed = pressedOut.get(old);
+  pressedOut.delete(old);
+  // a pressed-down screen is already dimmed (pressOut): the layer fade takes that dim over, so nothing brightens
+  if (pressed) from *= PRESS_DIM;
   const ms = Math.max(60, Math.round(m.leaveMs * from));
   // opacity only, one layer: the incoming screen carries the direction; no transform on a layer that still
   // holds fixed bars (they would ride along)
-  const a = old.animate({ opacity: [from, 0] }, { duration: ms, easing: 'ease-out', fill: 'forwards' });
+  const a = old.animate({ opacity: [from, 0] }, { duration: ms, easing: isTab(dir) ? EASE_TAB_OUT : 'ease-out', fill: 'forwards' });
   a.finished.then(done, done);
   // V23: the outgoing content drifts back a touch the way it is leaving (its flow parts only, never the layer
-  // that holds the fixed bars), so the swap reads as one motion rather than a cut
+  // that holds the fixed bars), so the swap reads as one motion rather than a cut. V26: a screen pressed down on
+  // touch-down (pressOut) leaves from that pose, and a tab's top bar stays where it is
   const drift = leaveDrift(dir);
-  if (drift) for (const el of slidingParts(old).parts) el.animate({ transform: ['none', drift] }, { duration: ms, easing: dir === 'back' ? 'cubic-bezier(0.4, 0, 0.9, 0.6)' : 'cubic-bezier(0.3, 0, 0.8, 0.5)', fill: 'forwards' });
+  const start = pressed ? PRESS_POSE : 'none';
+  if (drift || pressed) {
+    for (const part of slidingParts(old).parts) {
+      const { move } = movers(part, dir);
+      for (const el of move) {
+        const pose = pressed && move.length > 1 ? 'none' : start;
+        el.animate({ transform: [pose, `${drift ?? ''}${pressed ? ` ${PRESS_POSE}` : ''}`.trim() || 'none'] }, { duration: ms, easing: dir === 'back' ? 'cubic-bezier(0.4, 0, 0.9, 0.6)' : isTab(dir) ? EASE_TAB_OUT : 'cubic-bezier(0.3, 0, 0.8, 0.5)', fill: 'forwards' });
+      }
+    }
+  }
+  // the press pose hands over to the exit in the same frame (the new animations start where it is)
+  pressed?.forEach((x) => x.cancel());
   // a hidden tab may never finish the animation: the layer must still go (a new swap drops it sooner)
   window.setTimeout(done, ms + 1000);
 }
@@ -247,7 +377,8 @@ export function leaveDrift(dir: Dir): string | null {
   switch (dir) {
     case 'left':
     case 'right':
-      return `translate3d(${Math.round(-m.x * 0.75)}px, 0px, 0)`;
+      // V26: 28 px the way the tab is going
+      return `translate3d(${Math.round(-Math.sign(m.x) * 28)}px, 0px, 0)`;
     case 'fwd':
       return 'translate3d(-22px, 0px, 0) scale(0.94)';
     case 'back':
@@ -261,15 +392,105 @@ export function leaveDrift(dir: Dir): string | null {
   }
 }
 
+const isReduced = (): boolean => typeof document !== 'undefined' && document.documentElement.classList.contains('reduced');
+const EASE_SHEET_IN = 'cubic-bezier(0.2, 1, 0.3, 1.06)';
+
+/**
+ * V26 (MOT-05/06): THE way a sheet leaves. The panel sinks 24 px and fades over 220 ms (ease-in) while the
+ * backdrop fades over 200 ms; the wrap is inert from the first frame (a second tap cannot land on it) and is
+ * removed when the panel is gone. `then` runs at once (the follow-up UI may render under the closing sheet:
+ * App.render keeps a `.sheet-wrap.closing` until it removes itself). Under Reduced Motion it is removed at once.
+ */
+export function dismissSheet(wrap: Element | null, then?: () => void): void {
+  const w = wrap as HTMLElement | null;
+  if (!w || !w.isConnected || w.classList.contains('closing')) {
+    if (w && !w.classList.contains('closing')) w.remove();
+    then?.();
+    return;
+  }
+  const panel = w.querySelector<HTMLElement>(':scope > .sheet') ?? (w.firstElementChild as HTMLElement | null);
+  const done = () => w.remove();
+  if (isReduced() || typeof w.animate !== 'function') {
+    done();
+    then?.();
+    return;
+  }
+  w.classList.add('closing');
+  w.style.pointerEvents = 'none';
+  w.inert = true;
+  w.removeAttribute('aria-modal');
+  // hand the release over to Web Animations (the CSS entrance may still be running: start from where it is)
+  const from = Math.max(0, Math.min(1, Number(getComputedStyle(w).opacity) || 1));
+  w.getAnimations().forEach((a) => a.cancel());
+  panel?.getAnimations().forEach((a) => a.cancel());
+  w.style.animation = 'none';
+  if (panel) panel.style.animation = 'none';
+  const back = w.animate({ opacity: [from, 0] }, { duration: 200, easing: 'ease-in', fill: 'forwards' });
+  const sink = panel?.animate({ transform: ['none', 'translate3d(0, 24px, 0) scale(0.985)'], opacity: [1, 0] }, { duration: 220, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' });
+  (sink ?? back).finished.then(done, done);
+  // a hidden tab may never finish the animation: the wrap must still go
+  window.setTimeout(done, 700);
+  then?.();
+}
+
+/**
+ * V26: replace one open sheet with another without a backdrop flash: the backdrop stays, the old panel slides
+ * down 16 px and fades (140 ms), and the new panel springs up in its place. `html` is the new `.sheet-wrap`
+ * markup (or just its panel); returns the wrap that now holds the new panel.
+ */
+export function swapSheet(old: Element, html: string): HTMLElement | null {
+  const w = old as HTMLElement;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html.trim();
+  const first = tpl.content.firstElementChild as HTMLElement | null;
+  if (!first) return null;
+  const incomingWrap = first.classList.contains('sheet-wrap') ? first : null;
+  const panel = (incomingWrap ? (incomingWrap.querySelector(':scope > .sheet') ?? incomingWrap.firstElementChild) : first) as HTMLElement | null;
+  if (!panel) return null;
+  if (!w?.isConnected) {
+    if (!incomingWrap) return null;
+    document.getElementById('app')?.appendChild(incomingWrap);
+    return incomingWrap;
+  }
+  // the wrap keeps its place (and its backdrop); it takes the new wrap's identity
+  if (incomingWrap) {
+    for (const a of [...w.attributes]) if (a.name !== 'class' && a.name !== 'style') w.removeAttribute(a.name);
+    for (const a of [...incomingWrap.attributes]) if (a.name !== 'class' && a.name !== 'style') w.setAttribute(a.name, a.value);
+    w.className = incomingWrap.className;
+  }
+  w.style.animation = 'none';
+  const outgoing = [...w.children] as HTMLElement[];
+  const reduced = isReduced() || typeof w.animate !== 'function';
+  panel.style.animation = 'none';
+  if (reduced) {
+    outgoing.forEach((e) => e.remove());
+    w.appendChild(panel);
+    dressSheet(w, panel);
+    return w;
+  }
+  for (const o of outgoing) {
+    o.style.position = 'absolute';
+    o.style.pointerEvents = 'none';
+    o.setAttribute('aria-hidden', 'true');
+    o.animate({ transform: ['none', 'translate3d(0, 16px, 0)'], opacity: [1, 0] }, { duration: 140, easing: 'ease-in', fill: 'forwards' }).finished.then(
+      () => o.remove(),
+      () => o.remove(),
+    );
+    window.setTimeout(() => o.remove(), 600);
+  }
+  w.appendChild(panel);
+  dressSheet(w, panel);
+  panel.animate({ transform: ['translate3d(0, 28px, 0) scale(0.97)', 'none'], opacity: [0, 1] }, { duration: 320, delay: 70, easing: EASE_SHEET_IN, fill: 'backwards' });
+  return w;
+}
+
 /** sheets slide down and the backdrop fades before removal */
 export function closeSheetAnimated(sh: HTMLElement, reduced: boolean): void {
-  if (reduced || sh.classList.contains('closing')) {
+  if (reduced) {
     sh.remove();
     return;
   }
-  sh.classList.add('closing');
-  sh.style.pointerEvents = 'none';
-  window.setTimeout(() => sh.remove(), 170);
+  dismissSheet(sh);
 }
 
 /** tick every [data-count] number up from 0 and fill [data-fill] bars from their start width */

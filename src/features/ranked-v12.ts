@@ -16,9 +16,13 @@ import { burst, countUp, flyIn, calm } from './ranked-fx';
 import { ranksHidden } from './ranked-state';
 import { esc } from '../ui/screens';
 import { icon } from '../ui/icons';
+import { dismissSheet, swapSheet } from '../ui/fx';
+import { audio } from '../audio/engine';
+import { haptic, HAPTIC } from '../ui/haptics';
 import { levelUpSheet } from './levelup';
 import { rankEmblem } from './rank-emblem';
 import { seasonArt, seasonGlyph, rewardThumb, paintRankBalls } from './ranked-art';
+import { chestArtSvg } from '../ui/quest-icons';
 
 const rarityName = (t: TrackTier): string => (t.cosmetic === 'legend' ? 'Legendary' : t.cosmetic === 'epic' ? 'Epic' : 'Rare');
 const coin = '<i class="coin sm" aria-hidden="true"></i>';
@@ -143,6 +147,32 @@ export function trackCard(s: SaveData, v: SeasonView = seasonView(s)): string {
   </section>`;
 }
 
+// ---------------------------------------------------------------- V26: one season card (banner + track merged)
+/**
+ * V26 (M4): the season in one card: its name and a days-left chip, the points and tiers, the single horizontal tier
+ * strip (the next reward is lit) and the Season Cache line. No watermark art behind the text.
+ */
+export function seasonCard(s: SaveData, v: SeasonView = seasonView(s)): string {
+  const n = v.claimable.length + v.past.reduce((a, p) => a + p.claimable.length, 0);
+  const urgent = v.msLeft < 3 * DAY;
+  const claim = n ? `<button class="btn btn-primary btn-sm rk26-claim" data-act="rk-claim-all">${icon('star')}Claim ${n}</button>` : '';
+  const past = v.past
+    .map((p) => `<button class="btn btn-ghost btn-sm" data-act="rk-claim-past:${p.id}">${icon('star')}${p.claimable.length} waiting from ${esc(themeOf(p.id).name)}</button>`)
+    .join('');
+  const t = v.next;
+  const r = t ? trackReward(s, v.id, t.n) : null;
+  const what = t && r ? (r.item ? item(r.item)?.name ?? 'Reward' : `${r.coins} coins`) : '';
+  const next = t ? `<p class="rk26-snext tnum"><span><b>${v.toNext}</b> pts to tier ${t.n}${what ? `: <b class="rk26-sn-w">${esc(what)}</b>` : ''}</span><small>Win +${POINTS.win}</small></p>` : `<p class="rk26-snext done">${icon('check')}<span>Every tier of ${esc(v.theme.name)} earned</span></p>`;
+  return `<section class="card rk-track-card rk26-season${urgent ? ' urgent' : ''}" style="--sc:${v.theme.color}" aria-label="Season ${esc(v.theme.name)}, ${esc(countdown(v.msLeft))}">
+    <div class="rk26-sh"><span class="rk26-sname"><span class="kicker">Ranked season</span><b>${esc(v.theme.name)}</b></span><span class="rk26-days tnum">${esc(countdown(v.msLeft))}</span></div>
+    <div class="rk26-sstats"><span class="rk-pill"><b class="tnum">${v.rec.pts}</b> pts</span><span class="rk-pill"><b class="tnum">${v.tier}</b>/${TRACK.length} tiers</span>${v.streak >= 2 ? `<span class="rk-pill hot">${icon('flame')}<b class="tnum">${v.streak}</b></span>` : ''}${claim}</div>
+    ${rail(s, v)}
+    ${next}
+    ${past}
+    ${cacheLine(s)}
+  </section>`;
+}
+
 // ---------------------------------------------------------------- ladder with every reward
 const rc = (r: Rank): string => `--rc:${r.color};--ra:${r.accent}`;
 function divPips(n: number): string {
@@ -186,7 +216,8 @@ export function ladderV12(s: SaveData, hide: boolean): string {
       const within = isCur && r.max !== null && cur ? Math.max(0, Math.min(1, (rk.rating - r.min) / (r.max - r.min))) : isCur ? 1 : 0;
       // V20: the rank's set as four thumbnails in the summary; owned pieces are lit
       const set = RANK_SETS[r.id].items.map((id) => `<i class="${!hide && s.owned.includes(id) ? 'on' : ''}">${rewardThumb(id, 'mini')}</i>`).join('');
-      const open = isCur || (!!nextRow && nextRow.step.rank === r.id) || (hide && r.id === 'chalk');
+      // V26: only your tier opens (the next rank when you hold none yet)
+      const open = isCur || (!cur && !!nextRow && nextRow.step.rank === r.id) || (hide && r.id === 'chalk');
       return `<li class="rk-rung${isCur ? ' cur' : ''}${reached ? ' reached' : ''}" style="${rc(r)}"${isCur ? ' aria-current="step"' : ''}>
         <details${open ? ' open' : ''}><summary class="rk-rung-sum">
         <span class="rk-emb">${rankEmblem(r.id, 48, { locked: !reached, label: '', shine: isCur, pips: r.max === null ? undefined : reached ? lit : 0 })}</span>
@@ -199,21 +230,15 @@ export function ladderV12(s: SaveData, hide: boolean): string {
       </li>`;
     })
     .join('');
-  return `<section class="card rk-ladder" aria-label="Rank ladder"><div class="rk-h"><span class="kicker">Rank ladder</span>${shield || '<span class="small muted">Every step pays once</span>'}</div><ol>${rungs}</ol><button class="btn btn-secondary rk-track-btn" data-act="rk-track">${icon('star')}Rewards track</button><small class="muted">Divisions and rank-ups pay once, from your peak. Rewards and your peak stay yours if your rating drops.</small></section>`;
+  return `<section class="card rk-ladder" aria-label="Rank ladder"><div class="rk-h"><span class="kicker">Rank ladder</span>${shield || '<span class="small muted">Every step pays once</span>'}</div><ol>${rungs}</ol><small class="muted">Divisions and rank-ups pay once, from your peak. Rewards and your peak stay yours if your rating drops.</small></section>`;
 }
 
 // ---------------------------------------------------------------- V20 Season Cache: preview, waiting card, unboxing
 const MONTH = (id: string): number => (Number(id.slice(5, 7)) || 1) - 1;
 /** a closed-lid chest in the season colour (--sc); the lid is its own group so it can open */
 export function chestArt(size = 120): string {
-  return `<svg class="rk-chest" viewBox="0 0 120 104" width="${size}" height="${Math.round(size * 0.87)}" aria-hidden="true" focusable="false">
-<ellipse cx="60" cy="98" rx="44" ry="5" fill="#000" opacity=".35"/>
-<path d="M14 50h92v38a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8Z" fill="#3a2410"/><path d="M14 50h92v38a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8Z" fill="currentColor" opacity=".38"/>
-<path d="M14 58h92M14 82h92" stroke="#ffd36b" stroke-width="4"/><path d="M30 50v46M90 50v46" stroke="#ffd36b" stroke-width="5"/>
-<path d="M18 52h84" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>
-<rect x="50" y="56" width="20" height="22" rx="4" fill="#ffd36b" stroke="#7a4a10" stroke-width="2"/><circle cx="60" cy="65" r="3" fill="#5a3008"/><path d="M60 67v6" stroke="#5a3008" stroke-width="2.4" stroke-linecap="round"/>
-<g class="rk-chest-lid"><path d="M12 50V36c0-14 12-24 26-24h44c14 0 26 10 26 24v14Z" fill="#4a2e12"/><path d="M12 50V36c0-14 12-24 26-24h44c14 0 26 10 26 24v14Z" fill="currentColor" opacity=".45"/><path d="M30 14v36M90 14v36" stroke="#ffd36b" stroke-width="5"/><path d="M12 46h96" stroke="#ffd36b" stroke-width="4"/><path d="M22 30q38-16 76 0" stroke="#fff" stroke-opacity=".22" stroke-width="3" fill="none"/></g>
-</svg>`;
+  // V26 (META-08): the same shaded chest as the daily chest, washed in the season colour
+  return chestArtSvg({ cls: 'rk-chest', size, tint: true });
 }
 /** the cosmetics a cache tier holds this season (for previews) */
 const cacheItems = (id: string, rank: Rank['id']): string[] => [CACHE[rank].emblem ? seasonEmblemId(MONTH(id)) : '', CACHE[rank].frame ? seasonFrameId(MONTH(id)) : ''].filter(Boolean);
@@ -378,12 +403,11 @@ registerAction('rk-claim-past', (app, [id]) => {
 });
 registerAction('rk-claim-all', (app) => afterClaim(app, claimAll(app.data)));
 registerAction('rk-claim-close', (app) => {
-  app.root.querySelector('[data-sheet="rk-claim"]')?.remove();
   const lvl = pendingLevel.lvl;
   pendingLevel.lvl = null;
-  if (lvl && (lvl.levels.length || lvl.stars) && !app.root.querySelector('.sheet-wrap')) {
-    app.root.insertAdjacentHTML('beforeend', levelUpSheet({ levelUp: lvl } as never, app.data.xp));
-  }
+  dismissSheet(app.root.querySelector('[data-sheet="rk-claim"]'), () => {
+    if (lvl && (lvl.levels.length || lvl.stars) && !app.root.querySelector('.sheet-wrap:not(.closing)')) showLevel(app, lvl);
+  });
 });
 registerAction('rk-tier', (app, [n]) => {
   const v = seasonView(app.data);
@@ -420,6 +444,37 @@ export function rollSeason(app: PluginHost): boolean {
 }
 export { claimableCount, SEASON_MAX, POOLS };
 
+// ---------------------------------------------------------------- V26: the ladder lives in a sheet
+/** the Rank Ladder behind the hero's "View ladder" chip: your tier open, each step's rewards as a chip row */
+export function ladderSheet(s: SaveData, hide: boolean, extra = ''): string {
+  return `<div class="sheet-wrap" data-sheet="rk-ladder"><div class="card sheet rk26-lsheet" role="dialog" aria-modal="true" aria-label="Rank ladder">
+    <div class="rk-ts-head"><span class="kicker">Ranked</span><h2>Rank ladder</h2></div>
+    <div class="rk26-lbody">${ladderV12(s, hide)}${extra}</div>
+    <div class="rk26-lfoot"><button class="btn btn-secondary" data-act="rk-track-from-ladder">${icon('star')}Every reward</button><button class="btn btn-primary" data-act="rk-ladder-close">Close</button></div>
+  </div></div>`;
+}
+const ladderHooks: { extra?: (s: SaveData) => string } = {};
+/** ranked.ts adds the Milestones track to the ladder sheet */
+export function setLadderExtra(fn: (s: SaveData) => string): void {
+  ladderHooks.extra = fn;
+}
+registerAction('rk-ladder', (app) => {
+  if (app.root.querySelector('.sheet-wrap:not(.closing)')) return;
+  app.root.insertAdjacentHTML('beforeend', ladderSheet(app.data, ranksHidden(app.data), ladderHooks.extra?.(app.data) ?? ''));
+  paintRankBalls(app.root);
+  const sh = app.root.querySelector<HTMLElement>('[data-sheet="rk-ladder"]');
+  sh?.querySelector<HTMLElement>('.rk-rung.cur, .rk-rung details[open]')?.scrollIntoView({ block: 'center' });
+  sh?.querySelector<HTMLElement>('[data-act="rk-ladder-close"]')?.focus({ preventScroll: true });
+});
+registerAction('rk-ladder-close', (app) => dismissSheet(app.root.querySelector('[data-sheet="rk-ladder"]')));
+registerAction('rk-track-from-ladder', (app) => {
+  const old = app.root.querySelector('[data-sheet="rk-ladder"]');
+  if (!old) return;
+  const w = swapSheet(old, trackSheet(app.data, ranksHidden(app.data)));
+  paintRankBalls(app.root);
+  w?.querySelector<HTMLElement>('.rk-tk.next')?.scrollIntoView({ block: 'center' });
+});
+
 // ---------------------------------------------------------------- V20 actions: rewards track, Season Cache
 registerAction('rk-track', (app) => {
   if (app.root.querySelector('.sheet-wrap')) return;
@@ -429,7 +484,7 @@ registerAction('rk-track', (app) => {
   sh?.querySelector<HTMLElement>('.rk-tk.next')?.scrollIntoView({ block: 'center' });
   sh?.querySelector<HTMLElement>('.btn-primary')?.focus({ preventScroll: true });
 });
-registerAction('rk-track-close', (app) => app.root.querySelector('[data-sheet="rk-track"]')?.remove());
+registerAction('rk-track-close', (app) => dismissSheet(app.root.querySelector('[data-sheet="rk-track"]')));
 registerAction('rk-cache', (app, [id]) => {
   if (app.root.querySelector('.sheet-wrap')) return;
   const c = cachesDue(app.data).find((x) => x.id === id);
@@ -440,7 +495,7 @@ registerAction('rk-cache', (app, [id]) => {
 registerAction('rk-cache-noop', () => undefined);
 registerAction('rk-cache-claim', (app, [id]) => {
   const rw = claimCache(app.data, id);
-  if (!rw.cache) return void app.root.querySelector('[data-sheet="rk-cache"]')?.remove();
+  if (!rw.cache) return void dismissSheet(app.root.querySelector('[data-sheet="rk-cache"]'));
   app.persist();
   pendingLevel.lvl = rw.levelUp ?? null;
   const old = app.root.querySelector('[data-sheet="rk-cache"]');
@@ -450,6 +505,9 @@ registerAction('rk-cache-claim', (app, [id]) => {
     if (!old?.isConnected) return;
     old.outerHTML = cacheSheet(app.data, rw.cache!, true, still);
     paintRankBalls(app.root);
+    // V26 (META-02): the lid blasts open with its sound and a reveal haptic; coins tick as they count
+    sfx(() => audio.chestOpen());
+    haptic(HAPTIC.reveal);
     const sh = app.root.querySelector<HTMLElement>('[data-sheet="rk-cache"] .rk-cache');
     sh?.querySelector<HTMLElement>('.rk-rv-go')?.focus({ preventScroll: true });
     if (!sh || still) return;
@@ -462,13 +520,29 @@ registerAction('rk-cache-claim', (app, [id]) => {
   };
   if (still || !old) return swap();
   old.querySelector('.rk-cache')?.classList.add('opening');
+  // three rising ticks while the box shakes
+  [0, 300, 600].forEach((t, i) => window.setTimeout(() => (sfx(() => audio.coin(i * 2)), haptic(HAPTIC.tick)), t));
   window.setTimeout(swap, 900);
 });
 registerAction('rk-cache-close', (app) => {
-  app.root.querySelector('[data-sheet="rk-cache"]')?.remove();
-  app.render();
   const lvl = pendingLevel.lvl;
   pendingLevel.lvl = null;
-  if (lvl && (lvl.levels.length || lvl.stars) && !app.root.querySelector('.sheet-wrap')) app.root.insertAdjacentHTML('beforeend', levelUpSheet({ levelUp: lvl } as never, app.data.xp));
+  dismissSheet(app.root.querySelector('[data-sheet="rk-cache"]'), () => {
+    app.render();
+    if (lvl && (lvl.levels.length || lvl.stars) && !app.root.querySelector('.sheet-wrap:not(.closing)')) showLevel(app, lvl);
+  });
 });
+/** V26: the level-up sheet after a claim, with its sound and haptic */
+function showLevel(app: PluginHost, lvl: NonNullable<V12Claim['levelUp']>): void {
+  app.root.insertAdjacentHTML('beforeend', levelUpSheet({ levelUp: lvl } as never, app.data.xp));
+  sfx(() => audio.levelUp());
+  haptic(HAPTIC.levelUp);
+}
+const sfx = (fn: () => void): void => {
+  try {
+    fn();
+  } catch {
+    /* no audio here */
+  }
+};
 export { cacheFor };

@@ -29,6 +29,8 @@ const E = ENCOUNTERS.map((e) => e.id);
 const fresh = (): SaveData => {
   const s = newSave(1);
   s.onboarding.tutorial = 'done';
+  // V26: level baseline already marked, so these totals measure After Hours pay only (level pay: v26-progress)
+  s.ext['v26lv'] = 17;
   return s;
 };
 const wallet = (s: SaveData) => [s.coins, s.xp];

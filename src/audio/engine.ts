@@ -12,7 +12,8 @@
  * Nothing here feeds back into the simulation or rules: audio only listens to events.
  */
 import MANIFEST from '../assets/audio/manifest.json';
-import { playStinger, STINGER_SECONDS } from './venue-stinger';
+import { playStinger, STINGER_SECONDS, noiseBuffer, type Voice } from './venue-stinger';
+import { CUES, CUE_GAIN, Varier, prng, clamp01, clampPan, pocketGain, pocketCutoff, gullyDelay, rollGain, rollCentre, roomImpulse, ROLL_ON } from './synth';
 
 const URLS = import.meta.glob('../assets/audio/**/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 function urlOf(file: string): string | null {
@@ -91,6 +92,9 @@ export class AudioEngine {
   private limiter: DynamicsCompressorNode | null = null;
   private mixTap: MediaStreamAudioDestinationNode | null = null;
   private musicBus: GainNode | null = null;
+  /** V26 music tone (AUD-6): a lowpass and a small trim between the music bus and the duck */
+  private musicLp: BiquadFilterNode | null = null;
+  private toneBus: GainNode | null = null;
   private duckBus: GainNode | null = null;
   private fxBus: GainNode | null = null;
   private ambBus: GainNode | null = null;
@@ -193,7 +197,12 @@ export class AudioEngine {
       this.duckBus = c.createGain();
       this.fxBus = c.createGain();
       this.ambBus = c.createGain();
-      this.musicBus.connect(this.duckBus).connect(this.master);
+      this.musicLp = c.createBiquadFilter();
+      this.musicLp.type = 'lowpass';
+      this.musicLp.frequency.value = 20000;
+      this.musicLp.Q.value = 0.5;
+      this.toneBus = c.createGain();
+      this.musicBus.connect(this.musicLp).connect(this.toneBus).connect(this.duckBus).connect(this.master);
       this.fxBus.connect(this.master);
       this.ambBus.connect(this.master);
       this.applyLevels(true);
@@ -301,6 +310,7 @@ export class AudioEngine {
     this.hidden = hidden;
     if (!this.ctx) return;
     if (hidden) {
+      this.rollStop();
       void this.ctx.suspend();
       this.keepAlive?.pause();
     } else {
@@ -476,7 +486,7 @@ export class AudioEngine {
   }
 
   // ------------------------------------------------------------ effects
-  private play(id: string, gain = 1, rate = 1, cap = 8): void {
+  private play(id: string, gain = 1, rate = 1, cap = 8, o: PlayOpts = {}): void {
     const c = this.ctx;
     if (!c || c.state !== 'running' || this.levels.muted || this.levels.sfx <= 0) return;
     const b = this.buffers.get(id);
@@ -491,27 +501,49 @@ export class AudioEngine {
     src.playbackRate.value = rate;
     const g = c.createGain();
     g.gain.value = gain * ((M.sfx.find((s) => s.id === id)?.gain ?? 1) as number);
-    src.connect(g).connect(this.fxBus!);
-    src.start();
+    let node: AudioNode = src;
+    if (o.lp && o.lp < 16000) {
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = o.lp;
+      f.Q.value = 0.5;
+      src.connect(f);
+      node = f;
+    }
+    node.connect(g);
+    this.toFx(c, g, o.pan);
+    if (o.send) g.connect(o.send);
+    src.start(now + Math.max(0, o.jitter ?? 0));
     this.voices.push({ t: now + Math.min(0.25, b.duration / rate), k: fam });
+    this.lastPlay = { id, rate };
   }
-  // variation from a counter, never from gameplay randomness
-  private vi = 0;
-  /** small, controlled pitch variation: five steps across +-2.4% */
+  /** connect a voice to the effects bus, through a stereo panner when it sits off centre */
+  private toFx(c: AudioContext, g: AudioNode, pan?: number): void {
+    const p = clampPan(pan);
+    if (p !== 0 && typeof c.createStereoPanner === 'function') {
+      const sp = c.createStereoPanner();
+      sp.pan.value = p;
+      g.connect(sp).connect(this.fxBus!);
+    } else g.connect(this.fxBus!);
+  }
+  /** the last sample voice started (tests read it to check variation) */
+  lastPlay: { id: string; rate: number } | null = null;
+  /** V26 (AUD-3): variation from a private PRNG, never from gameplay randomness */
+  private rnd = prng();
+  private varier = new Varier(this.rnd);
   private vary(): number {
-    this.vi = (this.vi + 1) % 5;
-    return 1 + (this.vi - 2) * 0.012;
+    return this.varier.rate();
   }
   /** recent ball-contact start times, so a break thins out instead of piling up */
   private ballTimes: number[] = [];
 
   strike(power: number): void {
     const id = power < 0.3 ? 'cue-soft' : power < 0.68 ? 'cue-medium' : 'cue-firm';
-    // soft strokes stay soft; firm strokes play a touch lower for weight
-    this.play(id, 0.62 + power * 0.38, this.vary() * (power > 0.85 ? 0.985 : 1), 2);
+    // soft strokes stay soft (and a little duller); firm strokes play a touch lower for weight
+    this.play(id, (0.62 + power * 0.38) * this.varier.gain(), this.vary() * (power > 0.85 ? 0.985 : 1), 2, { lp: power < 0.3 ? 5200 : undefined });
   }
   /** ball contact: impact speed in table units/s */
-  ball(speed: number): void {
+  ball(speed: number, pan?: number): void {
     const v = Math.min(1, speed / 1800);
     if (v < 0.025) return;
     const c = this.ctx;
@@ -521,24 +553,42 @@ export class AudioEngine {
     this.ballTimes = this.ballTimes.filter((t) => now - t < 0.04);
     const crowd = 1 / (1 + 0.3 * this.ballTimes.length);
     this.ballTimes.push(now);
-    const id = v < 0.16 ? 'ball-soft' : v < 0.52 ? (this.vi % 2 ? 'ball-medium-a' : 'ball-medium-b') : this.vi % 2 ? 'ball-hard-a' : 'ball-hard-b';
-    this.play(id, Math.min(1, 0.38 + 0.8 * Math.pow(v, 0.8)) * crowd, this.vary(), 4);
+    const id = v < 0.16 ? 'ball-soft' : this.varier.pick('ball', v < 0.52 ? BALL_MED : BALL_HARD);
+    // soft touches lose their top end, so a crawl never clicks like a slam
+    this.play(id, Math.min(1, 0.38 + 0.8 * Math.pow(v, 0.8)) * crowd * this.varier.gain(), this.vary(), 4, {
+      pan,
+      jitter: this.varier.jitter(),
+      lp: v < 0.16 ? 2600 + v * 18000 : undefined,
+    });
   }
-  cushion(speed: number, jaw = false): void {
+  cushion(speed: number, jaw = false, pan?: number): void {
     const v = Math.min(1, speed / 1600);
     if (v < 0.03) return;
-    if (jaw) return this.play('jaw', 0.35 + v * 0.45, this.vary(), 2);
-    this.play(v < 0.22 ? 'cushion-light' : this.vi % 2 ? 'cushion-a' : 'cushion-b', 0.3 + v * 0.6, this.vary(), 3);
+    if (jaw) return this.play('jaw', (0.35 + v * 0.45) * this.varier.gain(), this.vary(), 2, { pan });
+    const id = v < 0.22 ? 'cushion-light' : this.varier.pick('cushion', CUSHIONS);
+    this.play(id, (0.3 + v * 0.6) * this.varier.gain(), this.vary(), 3, { pan, jitter: this.varier.jitter(), lp: v < 0.22 ? 3000 + v * 12000 : undefined });
   }
   /** `step`: V23 combo pitch, the n-th pot of one stroke (plus the shooter's run) plays a little higher, capped */
-  pocket(n = 1, first = true, step = 0): void {
+  /**
+   * `step`: V23 combo pitch, the n-th pot of one stroke (plus the shooter's run) plays a little higher, capped.
+   * V26 (AUD-4): `speed` (entry speed, table units/s) sets weight and brightness, `side` pockets sit ~6% higher,
+   * the ball rumbles down the gully a moment later, and the 8 lands with a sub-boom in a short room reverb.
+   */
+  pocket(n = 1, first = true, step = 0, speed?: number, side?: boolean): void {
     const up = 1 + 0.045 * Math.min(6, Math.max(0, step));
-    if (n === 8) return this.play('pocket-eight', 1, 1, 2);
-    this.play(first ? 'pocket-drop' : 'pocket-short', first ? 0.9 : 0.6, this.vary() * up, 2);
+    const sp = speed === undefined || !Number.isFinite(speed) ? null : speed;
+    const weight = sp === null ? 1 : pocketGain(sp) / 0.9;
+    const lp = sp === null ? undefined : pocketCutoff(sp);
+    const hi = side ? 1.06 : 1;
+    if (n === 8) {
+      this.play('pocket-eight', Math.min(1, weight), hi, 2, { lp, send: this.reverbSend() });
+      this.synth('eightBoom', 0, Math.min(1, 0.7 + 0.3 * weight));
+    } else this.play(first ? 'pocket-drop' : 'pocket-short', (first ? 0.9 : 0.6) * weight, this.vary() * up * hi, 2, { lp });
+    if (first || n === 8) this.synth('gully', gullyDelay(sp ?? POT_MID), 0.8);
   }
-  /** V23: a rising chime for several balls in one stroke or a run (level 1..5) */
+  /** V23: a rising chime for several balls in one stroke or a run (level 1..5); V26 synthesizes it, so 'unlock' means a real unlock */
   combo(level: number): void {
-    this.play('unlock', 0.55 + 0.05 * Math.min(4, level), 1 + 0.07 * Math.min(5, Math.max(0, level)), 1);
+    if (this.gate('combo', 90)) this.synth('combo', level, 0.9 + 0.04 * Math.min(4, Math.max(0, level)));
   }
   tap(): void {
     this.ui('select');
@@ -651,6 +701,219 @@ export class AudioEngine {
     this.duckBus.gain.setTargetAtTime(base, t + b.duration * 0.85, 0.4);
   }
 
+  // ------------------------------------------------------------ V26 synthesized cues
+  private synthNoise: AudioBuffer | null = null;
+  private gates = new Map<string, number>();
+  /** true at most once per `ms` for a cue key (real time, so it works before the context runs) */
+  private gate(key: string, ms: number): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const last = this.gates.get(key) ?? -1e9;
+    if (now - last < ms) return false;
+    this.gates.set(key, now);
+    return true;
+  }
+  private fxOk(): AudioContext | null {
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || this.levels.muted || this.levels.sfx <= 0 || !this.fxBus) return null;
+    return c;
+  }
+  /** play one cue from the synth kit through the effects bus; false when sound is off */
+  private synth(id: string, arg = 0, gain = 1, pan?: number): boolean {
+    const c = this.fxOk();
+    const cue = CUES[id];
+    if (!c || !cue) return false;
+    try {
+      this.synthNoise ??= noiseBuffer(c);
+      const g = c.createGain();
+      g.gain.value = gain * (CUE_GAIN[id] ?? 1);
+      this.toFx(c, g, pan);
+      const v: Voice = { c, out: g, t0: c.currentTime + 0.005, noise: this.synthNoise };
+      cue.play(v, arg, this.rnd);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  private reverb: { in: GainNode } | null = null;
+  /** a short generated-impulse room for the 8-ball (built once, on first use) */
+  private reverbSend(): AudioNode | null {
+    const c = this.fxOk();
+    if (!c || typeof c.createConvolver !== 'function') return null;
+    if (this.reverb) return this.reverb.in;
+    try {
+      const inp = c.createGain();
+      inp.gain.value = 0.32;
+      const cv = c.createConvolver();
+      cv.buffer = roomImpulse(c);
+      inp.connect(cv).connect(this.fxBus!);
+      this.reverb = { in: inp };
+      return inp;
+    } catch {
+      return null;
+    }
+  }
+
+  // roll (AUD-2): one looping noise voice through a bandpass; it only exists while balls roll
+  private rollV: { src: AudioBufferSourceNode; bp: BiquadFilterNode; g: GainNode } | null = null;
+  private rollOff = 0;
+  private rollDog = 0;
+  /** total rolling level 0..1 from the match loop; 0 (or 2 s with no report) fades it and frees the nodes within 250 ms */
+  roll(level: number): void {
+    const l = clamp01(level);
+    const c = this.fxOk();
+    if (!c) return this.rollStop();
+    const t = c.currentTime;
+    if (l < ROLL_ON) {
+      if (!this.rollV) return;
+      this.rollV.g.gain.setTargetAtTime(0, t, 0.06);
+      if (!this.rollOff) this.rollOff = setTimeout(() => this.rollStop(), 250) as unknown as number;
+      return;
+    }
+    if (this.rollOff) {
+      clearTimeout(this.rollOff);
+      this.rollOff = 0;
+    }
+    // a watchdog: if the caller stops reporting (it only reports changes), the voice still goes away
+    clearTimeout(this.rollDog);
+    this.rollDog = setTimeout(() => this.roll(0), 2000) as unknown as number;
+    if (!this.rollV) {
+      try {
+        this.synthNoise ??= noiseBuffer(c);
+        const src = c.createBufferSource();
+        src.buffer = this.synthNoise;
+        src.loop = true;
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 0.7;
+        bp.frequency.value = rollCentre(l);
+        const g = c.createGain();
+        g.gain.value = 0;
+        src.connect(bp).connect(g).connect(this.fxBus!);
+        src.start(t);
+        this.rollV = { src, bp, g };
+      } catch {
+        return;
+      }
+    }
+    this.rollV.g.gain.setTargetAtTime(rollGain(l), t, 0.06);
+    this.rollV.bp.frequency.setTargetAtTime(rollCentre(l), t, 0.06);
+  }
+  private rollStop(): void {
+    clearTimeout(this.rollOff);
+    clearTimeout(this.rollDog);
+    this.rollOff = 0;
+    this.rollDog = 0;
+    const r = this.rollV;
+    if (!r) return;
+    this.rollV = null;
+    try {
+      r.src.stop();
+    } catch {
+      /* not started */
+    }
+    for (const n of [r.src, r.bp, r.g]) {
+      try {
+        n.disconnect();
+      } catch {
+        /* already gone */
+      }
+    }
+  }
+  /** true while the roll voice holds nodes (tests) */
+  get rolling(): boolean {
+    return !!this.rollV;
+  }
+
+  /** the power pull (AUD-8): one tick per 10% (step 1..10), rising, brighter at full power, at most every 40 ms */
+  ratchet(step: number): void {
+    if (this.gate('ratchet', 40)) this.synth('ratchet', step, 1);
+  }
+  /** fine-aim wheel or arrow: a 2 ms woody click */
+  detent(): void {
+    if (this.gate('detent', 28)) this.synth('detent', 0, 1);
+  }
+  /** a tap snapped the aim onto a ball */
+  aimLock(): void {
+    if (this.gate('aimLock', 80)) this.synth('aimLock', 0, 1);
+  }
+  /** the break (AUD-4): a 70 Hz thump, a broadband crack and a scatter of micro-clicks, scaled by power 0..1 */
+  breakHit(power: number): void {
+    if (this.gate('breakHit', 200)) this.synth('breakHit', clamp01(power), 1);
+  }
+  /** the turn passes to the player */
+  turn(): void {
+    if (this.gate('turn', 250)) this.synth('turn', 0, 1);
+  }
+  /** shot praise: 1 nice, 2 great, 3 superb, 4 a run-out */
+  praise(tier: 1 | 2 | 3 | 4): void {
+    if (this.gate('praise', 150)) this.synth('praise', tier, 1);
+  }
+  /** the i-th coin of a flight lands (pitch rises, capped at 8) */
+  coin(i: number): void {
+    if (this.gate('coin', 30)) this.synth('coin', i, 1);
+  }
+  /** call on every count-up step; ticks are spaced about 60 ms apart however often it is called */
+  tally(): void {
+    if (this.gate('tally', 60)) this.synth('tally', 0, 1);
+  }
+  /** an XP bar fill of `ms` milliseconds */
+  xpFill(ms: number): void {
+    if (this.gate('xpFill', 200)) this.synth('xpFill', ms, 1);
+  }
+  levelUp(): void {
+    if (this.gate('levelUp', 600)) this.synth('levelUp', 0, 1);
+  }
+  /** a new tier (major) or a division step inside one */
+  rankUp(major: boolean): void {
+    if (this.gate('rankUp', 600)) this.synth('rankUp', major ? 1 : 0, major ? 1 : 0.8);
+  }
+  placement(): void {
+    if (this.gate('placement', 1000)) this.synth('placement', 0, 1);
+  }
+  chestOpen(): void {
+    if (this.gate('chestOpen', 600)) this.synth('chestOpen', 0, 1);
+  }
+  equip(): void {
+    if (this.gate('equip', 200)) this.synth('equip', 0, 1);
+  }
+  purchase(): void {
+    if (this.gate('purchase', 400)) this.synth('purchase', 0, 1);
+  }
+  /** a sheet opens or closes */
+  sheet(open: boolean): void {
+    if (this.gate('sheet', 80)) this.synth('sheet', open ? 1 : 0, 1);
+  }
+  /**
+   * The music's tone (AUD-6): 'pause' muffles it (~900 Hz), 'tense' closes it a little (~2.5 kHz) and dips it,
+   * 'open' swells back to the full mix.
+   */
+  musicTone(mode: 'open' | 'pause' | 'tense'): void {
+    const c = this.ctx;
+    if (!c || !this.musicLp || !this.toneBus) return;
+    const t = c.currentTime;
+    const f = mode === 'pause' ? 900 : mode === 'tense' ? 2500 : 20000;
+    const g = mode === 'tense' ? 0.82 : mode === 'pause' ? 0.9 : 1;
+    this.musicMode = mode;
+    this.musicLp.frequency.cancelScheduledValues(t);
+    this.musicLp.frequency.setTargetAtTime(f, t, mode === 'open' ? 0.35 : 0.12);
+    this.toneBus.gain.cancelScheduledValues(t);
+    this.toneBus.gain.setTargetAtTime(g, t, mode === 'open' ? 0.4 : 0.15);
+  }
+  /** the current music tone (tests and the Now Playing sheet) */
+  musicMode: 'open' | 'pause' | 'tense' = 'open';
+  /** the music bus gain right now: 0 while the game's own music is off (shared audio or muted) */
+  get musicGain(): number {
+    return this.ctx && this.musicBus ? this.musicBus.gain.value * (this.levels.muted ? 0 : 1) : 0;
+  }
+  /** the music context the engine is routing (Playwright checks) */
+  get musicContext(): MusicContext {
+    return this.context;
+  }
+  /** whether the game's own music is paused for other apps */
+  get mixing(): boolean {
+    return this.mix;
+  }
+
   // ------------------------------------------------------------ coach voice
   private voiceSrc: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   private voiceOn = true;
@@ -658,13 +921,16 @@ export class AudioEngine {
     this.voiceOn = on;
     if (!on) this.stopVoice();
   }
-  /** play one coach line; a new line replaces the current one and music dips underneath */
-  voice(id: string): void {
+  /**
+   * Play one coach line; a new line replaces the current one and music dips underneath.
+   * V26: `onEnd` runs when the line finishes (or at once when nothing plays), so the coach can wait for it.
+   */
+  voice(id: string, onEnd?: () => void): void {
     const c = this.ctx;
-    if (!c || !this.voiceOn || this.levels.muted) return;
+    if (!c || !this.voiceOn || this.levels.muted) return void onEnd?.();
     const file = `vo/vo-${id}.mp3`;
     void this.fetchBuf(file).then((b) => {
-      if (!b || !this.ctx || !this.voiceOn || this.levels.muted) return;
+      if (!b || !this.ctx || !this.voiceOn || this.levels.muted) return void onEnd?.();
       this.stopVoice();
       const src = c.createBufferSource();
       src.buffer = b;
@@ -681,6 +947,7 @@ export class AudioEngine {
       this.duckBus?.gain.setTargetAtTime(base, t + b.duration, 0.5);
       src.onended = () => {
         if (this.voiceSrc?.src === src) this.voiceSrc = null;
+        onEnd?.();
       };
     });
   }
@@ -738,6 +1005,22 @@ export class AudioEngine {
     ).then(() => n);
   }
 }
+
+interface PlayOpts {
+  /** lowpass cutoff in Hz (soft hits, slow pots) */
+  lp?: number;
+  /** stereo position, -1..1 (clamped to ±0.5) */
+  pan?: number;
+  /** start delay in seconds (0–3 ms of human jitter) */
+  jitter?: number;
+  /** an extra send (the 8-ball's room) */
+  send?: AudioNode | null;
+}
+const BALL_MED = ['ball-medium-a', 'ball-medium-b'] as const;
+const BALL_HARD = ['ball-hard-a', 'ball-hard-b'] as const;
+const CUSHIONS = ['cushion-a', 'cushion-b'] as const;
+/** a typical pot speed, used when a caller passes none */
+const POT_MID = 600;
 
 export const audio = new AudioEngine();
 /** backwards-compatible name used by the match controller */

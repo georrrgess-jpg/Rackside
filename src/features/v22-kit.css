@@ -283,3 +283,17 @@
   .lh-acts .btn-primary { font-size: 19px; padding-left: 12px; padding-right: 12px; }
   .lh-body { padding-left: 12px; padding-right: 12px; }
 }
+
+/* V26 (M9): a returning player's Career keeps only the (i), tucked at the right of the Venues heading */
+.rx-career.rx-min { position: relative; height: 0; z-index: 3; }
+.rx-career.rx-min .rx-rules { position: absolute; right: 0; top: 0; width: 44px; background: none; border: 0; }
+.rx-career.rx-min .rx-rules > summary { grid-template-columns: 44px; padding: 0; min-height: 44px; }
+.rx-career.rx-min .rx-chips { display: none; }
+.rx-career.rx-min:has(.rx-rules[open]) { height: auto; }
+.rx-career.rx-min .rx-rules[open] { position: relative; width: auto; background: rgba(11, 19, 18, 0.32); border: 1px solid rgba(211, 206, 196, 0.16); }
+.rx-career.rx-min .rx-rules[open] > summary { justify-content: end; grid-template-columns: 44px; display: grid; justify-items: end; }
+/* Career's three chips sit on one line at 390 */
+.rx-career .rx-rules > summary { padding: 4px 0 4px 6px; }
+.rx-career .rx-chips { gap: 4px; }
+.rx-career .rx-chip { font-size: 12.5px; padding: 3px 8px 3px 6px; gap: 4px; min-height: 28px; }
+.rx-career .rx-chip svg { width: 13px; height: 13px; }

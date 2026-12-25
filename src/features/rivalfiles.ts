@@ -18,6 +18,8 @@ import type { SaveData } from '../game/save';
 import { rival, venue, item, LESSONS, VENUES, RIVALS, type Rival, type Lesson, type LessonGoal } from '../game/data';
 import { isVenueOpen } from '../game/economy';
 import { art } from '../art';
+import { lockPill } from './v22-kit';
+import { dismissSheet } from '../ui/fx';
 import { icon } from '../ui/icons';
 import { esc } from '../ui/screens';
 import './rivalfiles.css';
@@ -378,7 +380,7 @@ export function rivalFileSheet(s: SaveData, id: string): string {
   const drillHtml = drill
     ? drill.open
       ? `<button class="btn btn-secondary btn-sm" data-act="lesson:${drill.lesson.id}">${icon('cap')}Drill: ${esc(drill.lesson.name)}</button>`
-      : `<p class="muted small">${icon('lock')} Drill: ${esc(drill.lesson.name)} opens with ${esc(venue(drill.lesson.venue).name)}.</p>`
+      : `<p class="rf-drill">${lockPill(`Drill: <b>${esc(drill.lesson.name)}</b> opens with ${esc(venue(drill.lesson.venue).name)}`)}</p>`
     : '';
   const reward = rw
     ? `<section class="rf-sec rf-reward" aria-label="Signature reward"><h3 class="kicker">Signature reward</h3><p><b>${esc(rw.name)}</b> ${owned ? `<span class="chip open sm">${icon('check')}Owned</span>` : `<span class="chip gold sm">Not yet earned</span>`}</p><p class="small">${esc(rw.earn?.text ?? `Win your first eligible rack against ${r.name}`)}.</p></section>`
@@ -392,7 +394,7 @@ export function rivalFileSheet(s: SaveData, id: string): string {
     <section class="rf-sec" aria-label="Counter"><h3 class="kicker">How to beat ${esc(r.name)}</h3><p>${esc(RIVAL_TAGS[primary].counter)}</p>${drillHtml}</section>
     ${reward}
     <section class="rf-sec" aria-label="Records"><h3 class="kicker">Records</h3>
-      <dl class="rf-rec"><div><dt>First eligible win</dt><dd>${esc(rv.firstWin)}</dd></div><div><dt>Recorded ${esc(rv.recorded.toLowerCase())}</dt><dd class="rf-wl"><b>${rv.w}</b><i>W</i><span aria-hidden="true">·</span><b>${rv.l}</b><i>L</i></dd></div></dl>
+      <dl class="rf-rec"><div><dt>First eligible win</dt><dd>${esc(rv.firstWin)}</dd></div><div><dt>Recorded ${esc(rv.recorded.replace(/^Since/, 'since'))}</dt><dd class="rf-wl"><b>${rv.w}</b><i>W</i><span aria-hidden="true">·</span><b>${rv.l}</b><i>L</i></dd></div></dl>
       ${recentStrip(rv.recent)}
       ${rv.note ? `<p class="muted small rf-note">${esc(rv.note)}</p>` : ''}
     </section>
@@ -429,7 +431,7 @@ registerAction('rf-play', (app: PluginHost, args: string[]) => {
   const id = args[0];
   const r = rival(id);
   if (r.id !== id || !isVenueOpen(app.data, r.venue)) return;
-  app.root.querySelector('[data-sheet="rival-file"]')?.remove();
+  dismissSheet(app.root.querySelector('[data-sheet="rival-file"]'));
   const s = app.data;
   if (s.live && s.live.mode === 'career' && s.live.rivalId === id) {
     app.startMatch({ mode: 'career', live: s.live });

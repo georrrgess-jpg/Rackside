@@ -46,18 +46,47 @@ export function qIcon(kind: string, cls = 'qi-svg'): string {
 export const QCOLOR: Record<string, string> = { pots: '#49e4d2', wins: '#ffc45f', racks: '#a98cff', drills: '#49e4d2', banks: '#a98cff', stars: '#ffc45f', run: '#ff8a5c', combos: '#ff6b8a', eight: '#9d8cc4', days: '#ffc45f', chests: '#ffc45f' };
 
 /** the chest, front on; `open` lifts the lid and shows the glow inside (the lid is its own group so CSS can move it) */
-export function chestSvg(cls = '', open = false): string {
-  return `<svg class="${cls} qs-chest-svg${open ? ' open' : ''}" viewBox="0 0 120 104" aria-hidden="true" focusable="false">
-<ellipse cx="60" cy="97" rx="46" ry="6" fill="#0d0718" opacity=".55"/>
-<g class="cs-glow"><ellipse cx="60" cy="52" rx="38" ry="14" fill="#fff0b8"/></g>
-<rect x="14" y="48" width="92" height="46" rx="8" fill="url(#qg-wood)"/>
-<path d="M14 62h92M14 78h92" stroke="#4a2410" stroke-width="1.6" opacity=".45"/>
-<rect x="14" y="48" width="92" height="5" rx="2.5" fill="#fff" opacity=".18"/>
-<rect x="26" y="48" width="9" height="46" fill="url(#qg-gold)"/><rect x="85" y="48" width="9" height="46" fill="url(#qg-gold)"/>
-<rect x="14" y="48" width="92" height="46" rx="8" fill="none" stroke="#3a1c0c" stroke-width="2"/>
-<g class="cs-lid"><path d="M14 52V42a28 28 0 0 1 28-28h36a28 28 0 0 1 28 28v10z" fill="url(#qg-wood)" stroke="#3a1c0c" stroke-width="2"/><path d="M24 36a20 20 0 0 1 20-17h18" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".28"/><rect x="26" y="16" width="9" height="36" fill="url(#qg-gold)"/><rect x="85" y="16" width="9" height="36" fill="url(#qg-gold)"/><rect x="14" y="46" width="92" height="7" rx="2" fill="url(#qg-gold)"/></g>
-<g class="cs-lock"><rect x="50" y="44" width="20" height="22" rx="5" fill="url(#qg-gold)" stroke="#8a4f0f" stroke-width="1.6"/><circle cx="60" cy="53" r="3.2" fill="#3a1c0c"/><path d="M60 55v6" stroke="#3a1c0c" stroke-width="2.6" stroke-linecap="round"/></g>
+/**
+ * V26 (META-08): one richer, shaded chest shared by the daily chest (quests) and the Season Cache (ranked-v12 chestArt).
+ * Self-contained gradients (unique ids per instance), plank grooves, gold bands with rivets, side shading, a rim-lit lid
+ * (`.cs-lid`, also `.rk-chest-lid` for the cache), a lock and an inner glow (`.cs-glow`). `tint` washes the wood in
+ * currentColor (the season colour).
+ */
+let czN = 0;
+export function chestArtSvg(o: { cls?: string; open?: boolean; size?: number; tint?: boolean } = {}): string {
+  czN = (czN + 1) % 1e6;
+  const id = `cz${czN}`;
+  const size = o.size ? ` width="${o.size}" height="${Math.round(o.size * 0.87)}"` : '';
+  const body = 'M14 50h92v38a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8Z';
+  const lid = 'M12 52V38c0-14 12-25 27-25h42c15 0 27 11 27 25v14Z';
+  const tint = (d: string) => (o.tint ? `<path d="${d}" fill="currentColor" opacity=".34"/>` : '');
+  const rivets = [31.5, 88.5].map((x) => [58, 74, 90].map((y) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#6a3a0c"/>`).join('')).join('');
+  return `<svg class="${o.cls ?? ''} qs-chest-svg cz${o.open ? ' open' : ''}" viewBox="0 0 120 104"${size} aria-hidden="true" focusable="false"><defs>
+<linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d0924e"/><stop offset=".45" stop-color="#94522a"/><stop offset="1" stop-color="#4a2410"/></linearGradient>
+<linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#ffcf6a"/><stop offset=".72" stop-color="#d98a1f"/><stop offset="1" stop-color="#8a4f0f"/></linearGradient>
+<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".38"/><stop offset=".22" stop-color="#000" stop-opacity="0"/><stop offset=".78" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></linearGradient>
+<radialGradient id="${id}l" cx=".5" cy=".9" r=".75"><stop offset="0" stop-color="#fff8dc"/><stop offset=".45" stop-color="#ffd36b" stop-opacity=".75"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="60" cy="97" rx="46" ry="6" fill="#05030a" opacity=".5"/>
+<g class="cs-glow"><ellipse cx="60" cy="44" rx="48" ry="30" fill="url(#${id}l)"/></g>
+<path d="${body}" fill="url(#${id}w)"/>${tint(body)}
+<path d="M14 64h92M14 80h92" stroke="#2a1206" stroke-width="1.4" opacity=".6"/><path d="M14 65.6h92M14 81.6h92" stroke="#f0bf88" stroke-width=".8" opacity=".28"/>
+<path d="${body}" fill="url(#${id}s)"/>
+<rect x="27" y="50" width="9" height="46" fill="url(#${id}g)"/><rect x="84" y="50" width="9" height="46" fill="url(#${id}g)"/>
+<path d="M28.6 52v42M85.6 52v42" stroke="#fff" stroke-opacity=".5" stroke-width="1.1"/>${rivets}
+<path d="${body}" fill="none" stroke="#22100a" stroke-width="2"/>
+<g class="cs-lid rk-chest-lid"><path d="${lid}" fill="url(#${id}w)"/>${tint(lid)}<path d="${lid}" fill="url(#${id}s)"/>
+<path d="M22 31q38-18 76 0" stroke="#fff" stroke-opacity=".3" stroke-width="3" fill="none" stroke-linecap="round"/>
+<rect x="27" y="14" width="9" height="38" fill="url(#${id}g)"/><rect x="84" y="14" width="9" height="38" fill="url(#${id}g)"/>
+<path d="M28.6 16v34M85.6 16v34" stroke="#fff" stroke-opacity=".5" stroke-width="1.1"/>
+<rect x="10" y="45" width="100" height="8" rx="3" fill="url(#${id}g)" stroke="#6a3a0c" stroke-width="1.2"/><path d="M13 46.6h94" stroke="#fff" stroke-opacity=".55" stroke-width="1"/>
+<path d="${lid}" fill="none" stroke="#22100a" stroke-width="2"/></g>
+<g class="cs-lock"><path d="M50 46h20v18a4 4 0 0 1-4 4H54a4 4 0 0 1-4-4Z" fill="url(#${id}g)" stroke="#6a3a0c" stroke-width="1.6"/><circle cx="60" cy="54" r="3.2" fill="#2a1206"/><path d="M60 56v6" stroke="#2a1206" stroke-width="2.6" stroke-linecap="round"/><path d="M52.6 48.2h14.8" stroke="#fff" stroke-opacity=".6" stroke-width="1.2"/></g>
 </svg>`;
+}
+/** the daily chest (the shared art; the lid lifts with `.open`) */
+export function chestSvg(cls = '', open = false): string {
+  return chestArtSvg({ cls, open });
 }
 
 /** a small stack of coins, for rewards */

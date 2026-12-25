@@ -6,6 +6,7 @@ import { registerHook, registerAction, registerSlot, type PluginHost } from '../
 import type { TurnShot, SandboxResult } from '../game/controller';
 import type { ResultSummary, LiveMatch } from '../game/save';
 import { openReview } from '../ui/review';
+import { dismissSheet, swapSheet } from '../ui/fx';
 import { tableLook } from '../render/look';
 import { cloneBalls, type Ball, type Strike } from '../core/physics';
 import { candidateFrom, keepBest, pick, nextRun, readStored, recordRetry, momentLesson, momentBalls, classify, compare, kindLabel, type Moment } from './turning/core';
@@ -103,8 +104,9 @@ registerAction('tp-go', (app) => {
   const m = current(app);
   if (!m) return app.toast('That moment is no longer available.');
   resultsScroll = (app.root.querySelector('.screen:not(.leaving)') as HTMLElement | null)?.scrollTop ?? 0;
-  app.root.querySelector('[data-sheet="tp-brief"]')?.remove();
-  app.root.insertAdjacentHTML('beforeend', briefSheet(m));
+  const open = app.root.querySelector(':scope > .sheet-wrap:not(.closing)');
+  if (open) swapSheet(open, briefSheet(m));
+  else app.root.insertAdjacentHTML('beforeend', briefSheet(m));
   (app.root.querySelector('[data-sheet="tp-brief"] .btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
 });
 
@@ -130,8 +132,9 @@ registerAction('tp-start', (app) => {
       lastRetry = { pre: cloneBalls(r.pre), strike: { ...r.strike } };
       const cmp = compare(m, retry, r.strike);
       if (!ctl) return;
-      ctl.root.querySelector('[data-sheet="tp-compare"]')?.remove();
-      ctl.root.insertAdjacentHTML('beforeend', compareSheet(m, retry, cmp, st?.retries ?? 1));
+      const open = ctl.root.querySelector('[data-sheet="tp-compare"]:not(.closing)');
+      if (open) swapSheet(open, compareSheet(m, retry, cmp, st?.retries ?? 1));
+      else ctl.root.insertAdjacentHTML('beforeend', compareSheet(m, retry, cmp, st?.retries ?? 1));
       (ctl.root.querySelector('[data-sheet="tp-compare"] .btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
     },
     onExit() {
@@ -153,7 +156,7 @@ registerAction('tp-start', (app) => {
 registerAction('tp-retry', (app) => {
   const ctl = app.ctl as Ctl;
   if (!ctl || ctl.mode !== 'sandbox') return;
-  ctl.root.querySelector('[data-sheet="tp-compare"]')?.remove();
+  dismissSheet(ctl.root.querySelector('[data-sheet="tp-compare"]:not(.closing)'));
   ctl.resetLesson();
 });
 

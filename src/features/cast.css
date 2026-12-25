@@ -194,3 +194,56 @@
   .cast-intro.out,
   .cast-intro.out .ci-card { animation: none; }
 }
+
+/* ---------------------------------------------------------------- V26: reactions live on the HUD, never the felt
+ * The rival's line is a speech bubble out of their nameplate: it covers the plate (and the middle of the top bar when
+ * the line needs the room), its portrait sits where the avatar was, and it drops back after about two seconds.
+ * cast.ts sets left/top/width/height from the plate. Transform and opacity only; .still shows it without motion.
+ */
+.cast-react.v26 {
+  top: 0;
+  left: 0;
+  transform: none;
+  max-width: none;
+  box-sizing: border-box;
+  z-index: 42;
+  gap: 7px;
+  justify-content: flex-end;
+  padding: 3px 3px 3px 12px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--rc) 55%, rgba(217, 178, 106, 0.5));
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, rgba(40, 58, 58, 0.98), rgba(18, 30, 30, 0.98));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transform-origin: calc(100% - 22px) 50%;
+  animation: v26-cr-in 0.34s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.cast-react.v26.good { border-color: color-mix(in srgb, var(--rc) 70%, rgba(255, 196, 95, 0.6)); }
+.cast-react.v26.out { opacity: 0; transform: scale(0.9); }
+.cast-react.v26 .cr-pic {
+  width: auto;
+  height: 100%;
+  aspect-ratio: 1;
+  max-height: 40px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rc) 70%, transparent), 0 0 10px color-mix(in srgb, var(--rc) 45%, transparent);
+}
+.cast-react.v26 .cr-line {
+  min-width: 0;
+  flex: 1 1 auto;
+  font: 600 12px/1.18 var(--ui);
+  color: #e9e2f2;
+  text-align: right;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cast-react.v26 .cr-line b { color: var(--cream); margin-right: 0; font-weight: 800; }
+@keyframes v26-cr-in {
+  from { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; }
+}
+.cast-react.v26.still { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .cast-react.v26 { animation: none; transition: none; } }

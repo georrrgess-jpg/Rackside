@@ -103,3 +103,80 @@ export function traySlots(group: 'solid' | 'stripe' | null, onTable: (n: number)
     return { n, color: BALL_COLORS[n], striped: n > 8, filled, fresh: filled && !!prev && !prev.has(n) };
   });
 }
+
+/** V26 (PC-04): the finger travel for a full-power pull: the strip's visual length, clamped so every phone pulls 240-320 px */
+export const PULL_MIN = 240;
+export const PULL_MAX = 320;
+export function pullLen(visual: number): number {
+  const v = Number.isFinite(visual) ? visual : PULL_MIN;
+  return Math.max(PULL_MIN, Math.min(PULL_MAX, v));
+}
+
+/** power 0..1 for a pull of `dy` px when a full pull is `len` px */
+export function pullPowerOf(dy: number, len: number): number {
+  if (!(len > 0)) return 0;
+  return Math.max(0, Math.min(1, dy / len));
+}
+
+/** V26 (PC-07): ball in hand rides this far above a touching fingertip (screen px), eased in over BIH_LIFT_MS */
+export const BIH_LIFT_PX = 36;
+export const BIH_LIFT_MS = 120;
+/** the upward offset (px) `ms` after touch-down: an ease-out from 0 to BIH_LIFT_PX; mouse and pen never lift */
+export function bihLift(ms: number, pointer: string): number {
+  if (pointer !== 'touch') return 0;
+  const k = Math.max(0, Math.min(1, (Number.isFinite(ms) ? ms : 0) / BIH_LIFT_MS));
+  return BIH_LIFT_PX * (1 - (1 - k) * (1 - k) * (1 - k));
+}
+
+/**
+ * Screen point the held cue ball goes to: the finger plus the grab offset taken at touch-down (so the ball never
+ * jumps under the finger) plus the lift straight up the screen.
+ */
+export function bihPoint(finger: { x: number; y: number }, grab: { x: number; y: number }, lift: number): { x: number; y: number } {
+  return { x: finger.x + grab.x, y: finger.y + grab.y - lift };
+}
+
+/** V26 (PC-17): the rival's cue turns at most this fast (degrees per second) */
+export const AI_TURN_MAX = 300;
+/** smoothstep sweep length (s) that keeps a turn of `deg` degrees under AI_TURN_MAX at its peak (1.5x the mean) */
+export function sweepDur(deg: number, base: number): number {
+  return Math.max(base, (1.5 * Math.abs(deg)) / (AI_TURN_MAX * 0.94));
+}
+
+/** V26 (MV8): a strike power on the break as a speed in mph (full power on the break is about 30 mph) */
+export function breakMph(pow: number, breakv: number, maxv: number): number {
+  const v = Math.max(0, Math.min(1, pow)) * breakv * maxv;
+  // table units per second: 880 units = 9 ft of cloth; 1 unit/s = 9/880 ft/s = 0.00697 mph
+  return Math.round(v * (9 / 880) * (3600 / 5280));
+}
+
+/** V26 (AUD-3): roll loudness 0..1 from the summed ball speeds (table units/s) */
+export function rollLevel(sumSpeed: number): number {
+  if (!(sumSpeed > 1)) return 0;
+  return Math.min(1, sumSpeed / 2600);
+}
+
+/** V26 (AUD-8): stereo pan -0.5..0.5 for a screen x across a width */
+export function panOf(x: number, width: number): number {
+  if (!(width > 0)) return 0;
+  return Math.max(-0.5, Math.min(0.5, ((x / width) * 2 - 1) * 0.5));
+}
+
+/** V26 (PC-06): one-line foul status (≤ 40 chars) */
+export function foulLine(reason: string, shooterIsYou: boolean, rival: string, kitchen: boolean): string {
+  const short: Record<string, string> = { scratch: 'Scratch', 'no-contact': 'No contact', 'wrong-first': 'Wrong ball first', 'no-rail': 'No rail', clock: 'Shot clock', 'illegal-break': 'Illegal break' };
+  const why = short[reason] ?? 'Foul';
+  if (!shooterIsYou) return kitchen ? `${why} · your ball in hand` : `${why} · your ball in hand`;
+  const nm = rival.length > 12 ? rival.slice(0, 11) + '…' : rival;
+  for (const l of [`${why} · ${nm} has ball in hand`, `${why} · ${nm}'s ball in hand`]) if (l.length <= 40) return l;
+  return `${why} · their ball in hand`;
+}
+
+/** V26 (MV3): the praise word and tier (0 none) for a shot difficulty score; NICE only outside a run */
+export function praiseTier(score: number, run: number): { text: string; tier: 0 | 1 | 2 | 3 } {
+  if (score >= 3.3) return { text: 'INCREDIBLE!', tier: 3 };
+  if (score >= 2.4) return { text: 'SUPERB!', tier: 3 };
+  if (score >= 1.6) return { text: 'GREAT SHOT!', tier: 2 };
+  if (score >= 1.05 && run < 2) return { text: 'NICE!', tier: 1 };
+  return { text: '', tier: 0 };
+}

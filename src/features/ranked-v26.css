@@ -1,0 +1,146 @@
+/* V26 Ranked (M4/M5): one story above the fold.
+ * Compact hero (crest, rank, rating, division meter, View ladder), then the VS card and Play. In short landscape the
+ * hero sits on the left and the opponent plus Play on the right. The season is one card with one tier strip. */
+
+.rk26 .column { gap: 12px; }
+.rk26-top { display: grid; gap: 12px; min-width: 0; }
+.rk26-a, .rk26-b { display: grid; gap: 12px; min-width: 0; align-content: start; }
+
+/* ---------------- hero */
+.rk-rank.rk26-hero {
+  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-areas: 'emb id' 'prog prog' 'chips chips';
+  gap: 8px 12px;
+  padding: 12px 14px 12px;
+  border-color: color-mix(in srgb, var(--rc) 52%, var(--edge));
+  background:
+    radial-gradient(60% 90% at 14% 30%, color-mix(in srgb, var(--rc) 30%, transparent), transparent 72%),
+    linear-gradient(180deg, #120c22 0%, #1b1332 45%, rgba(38, 27, 64, 0.97) 100%);
+}
+.rk26-hero.hid { grid-template-areas: 'emb id' 'note note' 'cta cta' 'chips chips'; }
+.rk26-emb { grid-area: emb; position: relative; display: grid; place-items: center; width: 96px; height: 96px; }
+.rk26-emb .rk-hero-rays { inset: -24%; opacity: 0.5; animation: none; }
+.rk26-emb .rk-svg { position: relative; width: 84px; height: 84px; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 16px color-mix(in srgb, var(--rc) 45%, transparent)); }
+.rk26-id { grid-area: id; display: grid; gap: 3px; min-width: 0; align-content: center; }
+.rk26-id .kicker { color: color-mix(in srgb, var(--ra) 70%, var(--lav)); line-height: 1.25; }
+.rk26-hero .rk-rank-name {
+  font-size: clamp(28px, 9vw, 38px);
+  line-height: 0.95;
+  background: linear-gradient(180deg, #fff 0%, var(--ra) 38%, var(--rc) 70%, color-mix(in srgb, var(--rc) 70%, #000) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 0 rgba(8, 4, 16, 0.6));
+  white-space: nowrap;
+}
+.rk26-hero .rk-rank-name .rk-rn { color: transparent; }
+.rk26-hero.hid .rk-rank-name { background: none; color: var(--cream); filter: none; }
+.rk26-hero .rk-rating { display: block; font-size: 13px !important; line-height: 1.1; }
+.rk26-hero .rk-rating b { display: inline; font-size: 26px !important; }
+.rk26-prog { grid-area: prog; display: grid; gap: 6px; min-width: 0; }
+.rk26-hero .rk26-next { margin: 0; font-size: 14px; }
+.rk26-hero .rk-tonext b { font-size: 20px; }
+.rk26-note { grid-area: note; margin: 0; font-size: 13.5px; color: var(--lav); }
+.rk26-hero .rk-reveal-btn { grid-area: cta; }
+.rk26-hero .rk-dots { margin-top: 2px; }
+
+/* the division meter (the same three segments as V23, a little slimmer) */
+.rk26-hero .rk-meter { gap: 5px; padding: 5px 7px; border-radius: 13px; background: rgba(6, 3, 14, 0.45); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05); }
+.rk26-hero .rk-seg { height: 18px; border-radius: 9px; background: linear-gradient(180deg, #0c0818, #1c1430); border-color: rgba(255, 255, 255, 0.12); }
+.rk26-hero .rk-seg > i { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 55%), linear-gradient(90deg, color-mix(in srgb, var(--rc) 70%, #000), var(--rc) 60%, var(--ra)); animation: rk23-fill 0.9s var(--ease-out, ease-out) 0.2s both; }
+.rk26-hero .rk-seg.cur { box-shadow: 0 0 12px color-mix(in srgb, var(--rc) 50%, transparent); }
+.rk26-hero .rk-seg > b { line-height: 15px; }
+
+/* the chip row: View ladder, peak, shield, floor */
+.rk26-chips { grid-area: chips; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.rk26-lchip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px 0 9px;
+  border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ra) 45%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 26%, rgba(255, 255, 255, 0.06)), rgba(10, 6, 20, 0.4));
+  color: var(--cream); font: 700 13px/1 var(--ui); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.rk26-lchip svg { width: 16px; height: 16px; color: var(--ra); flex: none; }
+.rk26-lchip:active { transform: scale(0.96); }
+.rk26-peak { font-size: 12px; color: var(--lav); white-space: nowrap; }
+.rk26-chips .rk-floorline { margin: 0; font-size: 12px; }
+.rk26-chips .rk-shield { margin: 0; }
+
+/* ---------------- opponent and Play */
+.rk26 .rk-opp.rk-vc { gap: 8px; padding: 10px 12px 12px; }
+.rk26 .rk-vc-crest { width: 70px; height: 70px; }
+.rk26 .rk-vc-crest .rk-svg { width: 56px; height: 56px; }
+.rk26 .rk-opp.rk-vc .avatar.xl { width: 58px; height: 74px; }
+.rk26 .rk-vc .rk-opp-info > .muted { display: none; }
+.rk26 .rk-vc-n { font-size: 18px; }
+
+/* ---------------- one season card */
+.rk26-season { gap: 8px; padding: 12px 14px; border-color: color-mix(in srgb, var(--sc) 40%, var(--edge)); background: radial-gradient(80% 60% at 100% 0%, color-mix(in srgb, var(--sc) 22%, transparent), transparent 70%), linear-gradient(180deg, rgba(40, 28, 68, 0.95), rgba(24, 16, 42, 0.97)); }
+.rk26-sh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.rk26-sname { display: grid; gap: 2px; min-width: 0; }
+.rk26-sname b { font: 800 italic 22px/1 var(--display); color: var(--cream); text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk26-days { flex: none; display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px; font: 800 12px/1 var(--ui); color: #1a1206; background: linear-gradient(180deg, #ffe3a2, #e8b24a); box-shadow: 0 0 0 1px rgba(255, 227, 162, 0.35), 0 2px 8px rgba(0, 0, 0, 0.3); }
+.rk26-season.urgent .rk26-days { color: #fff; background: linear-gradient(180deg, #ff6a5a, #c8283a); }
+.rk26-sstats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rk26-sstats .rk26-claim { margin-left: auto; min-height: 34px; }
+.rk26-season .rk-rail { margin-top: 2px; }
+.rk26-season .rk-n.next .rk-n-btn { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--amber) 55%, transparent)); }
+.rk26-season .rk-n.next .rk-n-pv { transform: scale(1.08); }
+.rk26-snext { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin: 0; font-size: 13px; color: var(--lav); }
+.rk26-snext b { color: var(--cream); }
+.rk26-snext .rk26-sn-w { color: #ffe3a2; }
+.rk26-snext small { font-size: 12px; color: var(--lav-2, var(--lav)); }
+.rk26-snext.done { justify-content: start; align-items: center; gap: 6px; color: var(--turq); }
+.rk26-snext.done svg { width: 16px; height: 16px; }
+.rk26-season .rk-s-cache { margin: 0; }
+
+/* below the fold: skip layout and paint until it scrolls near (PERF-4) */
+.rk26 .column > .rk-hist { content-visibility: auto; contain-intrinsic-size: auto 520px; }
+
+/* ---------------- the ladder sheet */
+.rk26-lsheet { display: flex; flex-direction: column; gap: 10px; max-height: min(88vh, 760px); padding-bottom: 14px; }
+.rk26-lsheet > * { flex: none; }
+.rk26-lbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 12px; margin: 0 -4px; padding: 0 4px; }
+.rk26-lbody .rk-ladder { border: 0; padding: 0; background: none; box-shadow: none; }
+.rk26-lbody .rk-ladder > .rk-h { display: none; }
+.rk26-lbody .rk-st { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.rk26-lbody .rk-st-r { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 18px 2px 0; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+.rk26-lbody .rk-st-r::-webkit-scrollbar { display: none; }
+.rk26-lbody .rk-rw, .rk26-lbody .rk-money { flex: none; white-space: nowrap; }
+.rk26-lfoot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+
+/* ---------------- short landscape: hero left, opponent and Play right */
+@media (orientation: landscape) and (max-height: 500px) {
+  .rk26-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
+  .rk-rank.rk26-hero { grid-template-columns: 84px minmax(0, 1fr); padding: 10px 12px; }
+  .rk26-emb { width: 84px; height: 84px; }
+  .rk26-emb .rk-svg { width: 74px; height: 74px; }
+  .rk26 .rk-opp.rk-vc { grid-template-columns: minmax(0, 1fr); padding: 8px 12px 10px; gap: 6px; }
+  .rk26 .rk-vc-h { grid-column: 1; flex-wrap: wrap; row-gap: 2px; }
+  .rk26 .rk-vc-h .kicker { white-space: normal; overflow: visible; }
+  .rk26 .rk-vc-row { grid-column: 1; grid-row: auto; }
+  .rk26 .rk-vc .rk-opp-info { display: none; }
+  .rk26 .rk-opp.rk-vc .rk-facts { grid-column: 1; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  .rk26 .rk-opp.rk-vc .rk-facts > div:last-child { display: none; }
+  .rk26 .rk-vc-crest { width: 52px; height: 52px; }
+  .rk26 .rk-vc-crest .rk-svg { width: 44px; height: 44px; }
+  .rk26 .rk-opp.rk-vc .avatar.xl { width: 44px; height: 56px; }
+  .rk26 .rk-vc-x { font-size: 24px; }
+  .rk26 .rk-vc-n { font-size: 16px; }
+  .screen.ranked.rk26.has-cta { padding-bottom: calc(var(--sab) + var(--nav-h) + 18px); }
+  .screen.ranked.rk26.has-cta .rk26-b > .sticky-cta.rk-cta { position: relative; left: auto; right: auto; bottom: auto; transform: none; width: 100%; z-index: auto; margin: 0; padding: 0; }
+  .screen.ranked.rk26.has-cta .rk26-b > .sticky-cta.rk-cta::before { display: none; }
+  .rk26-lsheet { max-height: 92vh; }
+}
+
+@media (max-width: 340px) {
+  .rk-rank.rk26-hero { grid-template-columns: 76px minmax(0, 1fr); gap: 6px 10px; padding: 10px 12px; }
+  .rk26-emb { width: 76px; height: 76px; }
+  .rk26-emb .rk-svg { width: 68px; height: 68px; }
+  .rk26-hero .rk-rank-name { font-size: 27px; }
+  .rk26-lfoot { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) { .rk26-hero .rk-seg > i { animation: none !important; } }
+.reduced .rk26-hero .rk-seg > i { animation: none !important; }

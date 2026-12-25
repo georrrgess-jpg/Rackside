@@ -1,15 +1,17 @@
 import { frameTap } from './frame-tap';
+import { sfx } from '../audio/engine';
 import { PHY, POCKETS, HEAD_STRING } from '../core/table';
 import type { Ball } from '../core/physics';
-import type { GuideGeom } from '../core/geometry';
-import { View, RAIL, Rect } from './view';
+import { objLineLen, type GuideGeom } from '../core/geometry';
+import { View, RAIL, Rect, badgeSpot } from './view';
 import { BallPainter, BALL_COLORS } from './balls';
 import { bakeTable, TableLook } from './table';
 import { venueTheme } from './venue-theme';
 import { drawVenueHalo } from './venue-light';
 import { cueSvgString, cueTier, cueBuildOf, type CueTier, type CueBuild } from './cuemodel';
 import { ITEMS } from '../game/data';
-import { FxLayer, heatColor, C_GOLD, C_WARM, C_WHITE, C_EMBER, liftStep, drawLift, guideAlpha, GUIDE_IN_T } from './fx-v23';
+import { bakePraise, clampPraise, drawPraise, praiseAnchor, praiseLife, type Praise, type PRect } from './praise';
+import { FxLayer, heatColor, C_GOLD, C_WARM, C_WHITE, C_EMBER, C_RED, liftStep, drawLift, guideAlpha, GUIDE_IN_T } from './fx-v23';
 
 const { R, W, H } = PHY;
 /** V24 motion smear: alpha of each trailing copy, nearest first */
@@ -49,6 +51,15 @@ const easeBack = (t: number) => {
   const c = 1.9;
   return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
 };
+/** V26 rack-in: the drop stagger, one ball's drop, when the frame starts to lift, and the whole length (s) */
+const RACK_STEP = 0.03;
+const RACK_DROP = 0.2;
+const RACK_LIFT = 0.66;
+export const RACK_T = 0.9;
+/** V26 shot cam: how far the camera pushes in on the pocket (scale 1 + CAM_ZOOM) */
+export const CAM_ZOOM = 0.08;
+/** V26: the cue's idle breath ends this long (s) after the aim last changed */
+export const BREATH_END = 4;
 /** V10 cue strike FX timings (s) and pool sizes */
 const FLASH_T = 0.09;
 const CHALK_T = 0.5;
@@ -132,6 +143,10 @@ export interface DrawState {
   targetPocket: number;
   time: number;
   reducedMotion: boolean;
+  /** V26 shot cam: the pocket index the camera pushes in on (clutch slow-mo); -1 or undefined: rest */
+  cam?: number;
+  /** V26: lift the cue off the cloth (it is not drawn at the cue ball) */
+  liftCue?: boolean;
 }
 
 interface Ring {
@@ -170,6 +185,9 @@ interface Confetti {
   h: number;
   c: string;
   t: number;
+  /** V26: 0 paper, 1 brass coin, 2 ribbon */
+  kind?: number;
+  drag?: number;
 }
 const CONFETTI_COLORS = ['#ffc45f', '#49e4d2', '#ff6b9a', '#b68cff', '#fff2d8', '#7cff9a'];
 
@@ -190,6 +208,9 @@ export class Scene {
   private rings: Ring[] = [];
   drops: Drop[] = [];
   private floats: Float[] = [];
+  /** V26 praise popups (baked labels) and a pool of spent ones */
+  private praises: Praise[] = [];
+  private praisePool: Praise[] = [];
   private confetti: Confetti[] = [];
   private shake = 0;
   /** V23 effects layer: sparks, rings, dust, pocket pops and the win bloom (fixed pools, finite lives) */
@@ -403,6 +424,7 @@ export class Scene {
     if (portrait !== this.view.portrait) this.resetCue();
     this.view.fit(slot, portrait);
     this.painter.resize(2 * R * this.view.s * dpr);
+    this.sideRect = undefined;
     this.layerKey = '';
     this.lastSig = NaN;
   }
@@ -473,19 +495,17 @@ export class Scene {
     if (s > 420) {
       const kk = Math.min(1, (s - 420) / 1400);
       const fx = this.fx;
-      // one ring per ~60 ms at most, so a break reads as a few clean pulses rather than a cluster of bubbles
-      if (kk > 0.3 && this.ringCool <= 0) {
-        fx.ring(x, y, R * 0.6, R * (1.4 + 1.2 * kk), 0.16 + 0.08 * kk, kk > 0.7 ? C_WHITE : C_WARM, 1 + 1.2 * kk);
+      // V26: only hard contacts ring, and only for ~90 ms (a slow ring stayed on empty cloth after both balls left)
+      if (kk >= 0.7 && this.ringCool <= 0) {
+        fx.ring(x, y, R * 0.5, R * (1.3 + 0.9 * kk), 0.09, C_WHITE, 1.2 + 1.2 * kk);
         this.ringCool = 0.06;
       }
-      const n = Math.round(1 + 4 * kk);
+      // V26: a soft flash and two or three short white-hot streaks along the contact normal (they replace the stick sparks)
+      fx.glow(x, y, R * (2.2 + 2.2 * kk), 0.1 + 0.04 * kk);
+      const n = kk > 0.55 ? 3 : 2;
       const nl = Math.hypot(nx, ny);
-      if (nl > 0) {
-        const tx = -ny / nl;
-        const ty = nx / nl;
-        fx.sparks(x, y, tx, ty, n >> 1 || 1, 0.5, 240 + 460 * kk, kk > 0.6 ? C_GOLD : C_WARM, 0.1 + 0.08 * kk, 1.1 + 0.7 * kk);
-        fx.sparks(x, y, -tx, -ty, (n + 1) >> 1, 0.5, 240 + 460 * kk, kk > 0.6 ? C_GOLD : C_WARM, 0.1 + 0.08 * kk, 1.1 + 0.7 * kk);
-      } else fx.sparks(x, y, 1, 0, n, Math.PI, 240 + 460 * kk, C_WARM, 0.14, 1.3);
+      if (nl > 0) fx.sparks(x, y, nx / nl, ny / nl, n, 0.34, 520 + 520 * kk, C_WHITE, 0.07 + 0.03 * kk, 1.5 + 0.9 * kk);
+      else fx.sparks(x, y, 1, 0, n, Math.PI, 420 + 420 * kk, C_WHITE, 0.08, 1.5);
     }
     if (k < 0.4) return;
     const a = this.hits;
@@ -520,19 +540,23 @@ export class Scene {
     if (this.rm) return;
     if (this.lite) n = Math.min(n, 48);
     const o = this.view.outer();
+    // V26 (MV17): a curtain along the table's top edge over ~300 ms (not two clumps): paper, brass coins and ribbons,
+    // each with its own drag so they separate as they fall
     for (let i = 0; i < n; i++) {
-      const fromLeft = i % 2 === 0;
+      const kind = i % 7 === 0 ? 1 : i % 5 === 0 ? 2 : 0;
       this.confetti.push({
-        x: fromLeft ? o.x + o.w * 0.1 : o.x + o.w * 0.9,
-        y: o.y + o.h * 0.35,
-        vx: (fromLeft ? 1 : -1) * (60 + Math.random() * 260),
-        vy: -(260 + Math.random() * 420),
+        x: o.x + o.w * (0.04 + 0.92 * Math.random()),
+        y: o.y - 6 + Math.random() * 18,
+        vx: (Math.random() - 0.5) * 220,
+        vy: -(90 + Math.random() * 260),
         r: Math.random() * 6.28,
-        vr: (Math.random() - 0.5) * 14,
-        w: 5 + Math.random() * 5,
-        h: 8 + Math.random() * 8,
-        c: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-        t: 0,
+        vr: (Math.random() - 0.5) * (kind === 2 ? 8 : 14),
+        w: kind === 1 ? 7 + Math.random() * 3 : kind === 2 ? 3 : 5 + Math.random() * 5,
+        h: kind === 1 ? 7 : kind === 2 ? 14 + Math.random() * 8 : 8 + Math.random() * 8,
+        c: kind === 1 ? '#e8b74f' : CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        t: -Math.random() * 0.3,
+        kind,
+        drag: kind === 1 ? 0.5 : kind === 2 ? 2.4 : 0.9 + Math.random() * 1.2,
       });
     }
   }
@@ -562,10 +586,175 @@ export class Scene {
     this.floats.push({ text, x, y, t: 0, color, size, ox, oy });
   }
   /** V24: drop any praise or combo floats (the rack-end banner takes their place) */
-  clearFloats(): void {
-    if (!this.floats.length) return;
+  clearFloats(fadeMs?: number): void {
+    if (!this.floats.length && !this.praises.length) return;
     this.floats = [];
+    // V26: praise fades out over fadeMs instead of cutting (0 or none: gone at once)
+    if (fadeMs && fadeMs > 0 && !this.rm) {
+      for (const p of this.praises) {
+        if (p.fadeAt < 0) {
+          p.fadeAt = p.t;
+          p.fadeDur = fadeMs / 1000;
+        }
+      }
+    } else {
+      for (const p of this.praises) this.praisePool.push(p);
+      this.praises.length = 0;
+    }
     this.lastSig = NaN;
+  }
+  /**
+   * V26: a praise popup by the pocket at (x, y) (table units): a baked label (gradient, bevel, glow), a burst with rays
+   * on tiers 2-3, potted-ball icons for multi-pots, a rebound glyph for a bank. Kept inside the felt; one at a time.
+   */
+  addPraise(text: string, tier: 1 | 2 | 3, x: number, y: number, o?: { balls?: number[]; glyph?: 'bank' | 'combo' }): void {
+    const t = (Math.max(1, Math.min(3, tier | 0)) as 1 | 2 | 3);
+    for (const p of this.praises) this.praisePool.push(p);
+    this.praises.length = 0;
+    const sp = bakePraise(text, t, this.dpr, o ?? {}, (n) => this.painter.sprite(n));
+    const p = this.praisePool.pop() ?? ({} as Praise);
+    p.sp = sp;
+    p.tier = t;
+    p.ax = x;
+    p.ay = y;
+    p.t = 0;
+    p.life = praiseLife(t);
+    p.fadeAt = -1;
+    p.fadeDur = 0;
+    p.rot = Math.random() * Math.PI;
+    this.praises.push(p);
+    this.lastSig = NaN;
+  }
+  /** V26 rack-in: the thin wooden triangle round the rack, lifting away (scale up, shadow out, fade) before the break */
+  private drawRackFrame(ox: number, oy: number): void {
+    const r = this.rack!;
+    const ctx = this.ctx;
+    const v = this.view;
+    const dpr = this.dpr;
+    const u = Math.max(0, (r.t - RACK_LIFT) / (RACK_T - RACK_LIFT));
+    const a = Math.min(1, r.t / 0.12) * (1 - u * u);
+    if (a <= 0) return;
+    const lift = u * u * (3 - 2 * u);
+    const ax = W * 0.75 - R * 1.55;
+    const bx = W * 0.75 + 4 * Math.sqrt(3) * R + R * 1.45;
+    const hh = (bx - ax) / Math.sqrt(3);
+    const cx = (ax * 2 + bx) / 3;
+    const cy = H / 2;
+    const sc = 1 + 0.12 * lift;
+    const path = (dx: number, dy: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx + (ax - cx) * sc + dx, cy + dy);
+      ctx.lineTo(cx + (bx - cx) * sc + dx, cy - hh * sc + dy);
+      ctx.lineTo(cx + (bx - cx) * sc + dx, cy + hh * sc + dy);
+      ctx.closePath();
+    };
+    ctx.setTransform(v.a * dpr, v.b * dpr, v.c * dpr, v.d * dpr, (v.e + ox) * dpr, (v.f + oy) * dpr);
+    ctx.lineJoin = 'round';
+    // its shadow on the cloth drifts away and softens as it lifts
+    ctx.globalAlpha = a * 0.4 * (1 - 0.6 * lift);
+    ctx.strokeStyle = '#05030a';
+    ctx.lineWidth = 4.6 + 3 * lift;
+    path(3 + 10 * lift, 3 + 10 * lift);
+    ctx.stroke();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = '#4a2412';
+    ctx.lineWidth = 4.2;
+    path(0, 0);
+    ctx.stroke();
+    ctx.strokeStyle = '#b5713e';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,224,170,0.55)';
+    ctx.lineWidth = 0.7;
+    path(-0.6, -0.6);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /** V26: the felt's on-screen rectangle (CSS px) */
+  feltRect(): PRect {
+    const a = this.view.toScreen(0, 0);
+    const b = this.view.toScreen(W, H);
+    return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+  }
+  /** V26: where the live praise popup is drawn (CSS px centre, fit scale and size), or null */
+  praiseBox(): { x: number; y: number; k: number; w: number; h: number } | null {
+    const p = this.praises[0];
+    if (!p) return null;
+    const felt = this.feltRect();
+    const ps = this.view.toScreen(p.ax, p.ay);
+    const an = praiseAnchor(ps.x, ps.y, felt.x + felt.w / 2, felt.y + felt.h / 2, p.sp.h);
+    const c = clampPraise(an.x, an.y, p.sp.w, p.sp.h, felt, 8);
+    return { ...c, w: p.sp.w * c.k, h: p.sp.h * c.k };
+  }
+  /**
+   * V26: the break's first contact at (x, y) (table units) with power 0..1: a white additive flash and a shock ring at
+   * the apex, a chalk-dust puff kicked back toward the cue, and a shake scaled by power (much stronger above 0.8).
+   */
+  breakImpact(x: number, y: number, power: number): void {
+    if (this.rm) return;
+    const p = Math.max(0, Math.min(1, power));
+    const fx = this.fx;
+    fx.glow(x, y, R * (7 + 7 * p), 0.2 + 0.08 * p);
+    fx.glow(x, y, R * (3 + 2 * p), 0.1);
+    fx.ring(x, y, R * 0.8, R * (2.6 + 2.4 * p), 0.16 + 0.06 * p, C_WHITE, 1.6 + 2 * p);
+    fx.dust(x, y, -1, 0, 0.6 + 0.4 * p);
+    fx.dust(x, y, -0.35, 0.94, 0.45 + 0.3 * p);
+    fx.dust(x, y, -0.35, -0.94, 0.45 + 0.3 * p);
+    fx.sparks(x, y, -1, 0, 3, 1.3, 420 + 380 * p, C_WHITE, 0.09, 1.8);
+    this.addShake(p > 0.8 ? 0.75 + 2 * (p - 0.8) : 0.25 + 0.5 * p);
+    this.lastSig = NaN;
+  }
+  /** V26: a pocket flash: a red rim flash for a foul (~400 ms), a gold burst ring for the 8 (~500 ms). Pooled, additive */
+  pocketFlash(p: number, kind: 'foul' | 'eight'): void {
+    const P = POCKETS[p];
+    if (!P || this.rm) return;
+    const rad = P.corner ? 22 : 20;
+    const fx = this.fx;
+    if (kind === 'foul') {
+      fx.ring(P.x, P.y, rad + 0.5, rad + 5, 0.4, C_RED, 3.2);
+      fx.ring(P.x, P.y, rad * 0.9, rad * 2.1, 0.32, C_RED, 2);
+    } else {
+      fx.glow(P.x, P.y, rad * 6, 0.5);
+      fx.ring(P.x, P.y, rad * 0.8, rad * 3.4, 0.5, C_GOLD, 4);
+      fx.ring(P.x, P.y, rad * 0.6, rad * 2, 0.34, C_WHITE, 2);
+      fx.sparks(P.x, P.y, W / 2 - P.x, H / 2 - P.y, 10, 1, 480, C_GOLD, 0.36, 2);
+    }
+    this.lastSig = NaN;
+  }
+  /**
+   * V26: the rack-in: the 15 balls drop into the triangle in a staggered wave from the apex back (scale 1.25 -> 1 as
+   * their shadows tighten, a clack every few balls), then a thin wooden rack frame lifts away. Returns its length in ms
+   * (0 under reduced motion: the rack is simply there).
+   */
+  rackIn(reduced: boolean): number {
+    this.rack = null;
+    if (reduced || this.rm) return 0;
+    const st = this.drawSt;
+    // racking order: nearest the apex first
+    const order: number[] = [];
+    for (let n = 1; n < 16; n++) order.push(n);
+    if (st) order.sort((a, b) => st.px[a] - st.px[b] || st.py[a] - st.py[b]);
+    const delay = new Float32Array(16);
+    order.forEach((n, i) => (delay[n] = i * RACK_STEP));
+    this.rack = { t: 0, delay, clack: 0 };
+    this.lastSig = NaN;
+    return Math.round(RACK_T * 1000);
+  }
+  /** V26: jump the rack-in to its end state */
+  rackInSkip(): void {
+    if (!this.rack) return;
+    this.rack = null;
+    this.lastSig = NaN;
+  }
+  /** V26 rack-in state: elapsed (s), each ball's drop delay, and how many clacks have played */
+  private rack: { t: number; delay: Float32Array; clack: number } | null = null;
+  /** a ball's rack-in drop (0 not yet in, 1 landed); 1 when no rack-in runs */
+  private rackU(n: number): number {
+    const r = this.rack;
+    if (!r || n === 0) return 1;
+    return Math.max(0, Math.min(1, (r.t - r.delay[n]) / RACK_DROP));
   }
   addShake(k: number): void {
     this.shake = Math.max(this.shake, k);
@@ -576,6 +765,8 @@ export class Scene {
     this.rings = [];
     this.drops = [];
     this.floats = [];
+    for (const p of this.praises) this.praisePool.push(p);
+    this.praises.length = 0;
     this.fx.clear();
     this.shotPots = 0;
     this.pot8 = null;
@@ -699,11 +890,37 @@ export class Scene {
     for (const r of this.rings) r.t += dt;
     for (const d of this.drops) d.t += dt;
     for (const f of this.floats) f.t += dt;
+    if (this.rack) {
+      const r = this.rack;
+      r.t += dt;
+      // a soft clack as every third ball lands
+      const landed = Math.floor((r.t - RACK_DROP) / RACK_STEP) + 1;
+      while (r.clack < 5 && landed >= r.clack * 3 + 1) {
+        try {
+          sfx.ball(160 + 60 * r.clack, 0);
+        } catch {
+          /* audio is optional */
+        }
+        r.clack++;
+      }
+      if (r.t >= RACK_T) this.rack = null;
+    }
+    if (this.praises.length) {
+      const p = this.praises[0];
+      p.t += dt;
+      if (p.t >= p.life || (p.fadeAt >= 0 && p.t >= p.fadeAt + p.fadeDur)) {
+        this.praisePool.push(p);
+        this.praises.length = 0;
+      }
+    }
     if (this.confetti.length) {
       for (const c of this.confetti) {
         c.t += dt;
+        if (c.t < 0) continue;
+        const dg = c.drag ?? 1.2;
         c.vy += 900 * dt;
-        c.vx *= 1 - 1.2 * dt;
+        c.vy *= 1 - dg * 0.5 * dt;
+        c.vx *= 1 - dg * dt;
         c.x += c.vx * dt;
         c.y += c.vy * dt;
         c.r += c.vr * dt;
@@ -727,8 +944,9 @@ export class Scene {
    * idle frame is mostly the compositor uploading the full-screen canvas, not the drawing itself.
    */
   private frameSig(st: DrawState): number {
-    if (this.cueFxBusy() || this.fx.busy || this.feelBusy) return NaN;
-    if (this.hitLive || this.rings.length || this.drops.length || this.floats.length || this.confetti.length || this.follow || this.shake > 0 || this.cueAnim.easing) return NaN;
+    this.sigCore = NaN;
+    if (this.cueFxBusy() || this.fx.busy || this.feelBusy || this.camBusy || (st.cam !== undefined && st.cam >= 0 && !st.reducedMotion)) return NaN;
+    if (this.rack || this.hitLive || this.rings.length || this.drops.length || this.floats.length || this.praises.length || this.confetti.length || this.follow || this.shake > 0 || this.cueAnim.easing) return NaN;
     this.drawSt = st;
     if (this.painter.pending(this.onTable)) return NaN;
     const v = this.view;
@@ -785,8 +1003,9 @@ export class Scene {
     }
     mix(st.targetPocket + 7);
     mix(st.reducedMotion ? 1 : 0);
-    mix(Math.round(this.breath.v * 12));
     mix(this.clarity ? 1 : 0);
+    this.sigCore = h;
+    mix(Math.round(this.breath.v * 12));
     // the only idle animation left: a slow pulse on a called / target pocket, at 15 fps
     if (!st.reducedMotion && (st.targetPocket >= 0 || (st.callPocket >= 0 && st.callKind))) mix(Math.floor(st.time * 15));
     return h;
@@ -801,11 +1020,21 @@ export class Scene {
   get warm(): boolean {
     return this.stage >= 3;
   }
+  /** V26: the frame signature without the idle breath and pocket pulse (equal: the frame is only a breath) */
+  private sigCore = NaN;
+  private lastCore = NaN;
+  /** V26: how long the last painted frame took (ms), for the recorder's back-off */
+  drawMs = 0;
   draw(st: DrawState): void {
     const n = this.stats.drawn;
+    const t0 = frameTap.fn ? performance.now() : 0;
     this.paint(st);
     if (this.stats.drawn !== n && frameTap.fn) {
       try {
+        this.drawMs = performance.now() - t0;
+        frameTap.work = this.drawMs;
+        frameTap.minor = this.sigCore === this.lastCore && this.sigCore === this.sigCore;
+        this.lastCore = this.sigCore;
         frameTap.table = this.view.outer();
         frameTap.fn();
       } catch {
@@ -858,6 +1087,17 @@ export class Scene {
       ox += this.kick.dx * 2.4 * e;
       oy += this.kick.dy * 2.4 * e;
       ks = 0.008 * e;
+    }
+    // V26 shot cam: on clutch slow-mo the camera pushes in on the pocket (compositor transform only, never a re-bake)
+    const camK = this.stepCam(st);
+    if (camK > 0 && this.bg) {
+      const P = POCKETS[this.camP];
+      const ps = v.toScreen(P.x, P.y);
+      const s1 = 1 + CAM_ZOOM * camK;
+      // a scale about the pocket is a scale about the canvas centre plus a shift (the recorder reads this form)
+      ox += (ps.x - this.cssW / 2) * (1 - s1);
+      oy += (ps.y - this.cssH / 2) * (1 - s1);
+      ks = (1 + ks) * s1 - 1;
     }
     if (this.bg) {
       // the table is static: shake moves both canvases with a compositor transform
@@ -1089,19 +1329,74 @@ export class Scene {
       ctx.restore();
       ctx.globalAlpha = 1;
     }
+    if (camK > 0 && this.bg) {
+      // a slightly darker edge while the camera is in
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 0.5 * camK;
+      ctx.drawImage(this.camVig(), 0, 0, this.canvas.width, this.canvas.height);
+      ctx.globalAlpha = 1;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    if (this.praises.length) {
+      const b = this.praiseBox();
+      if (b) drawPraise(ctx, this.praises[0], b.x, b.y, b.k, dpr, st.reducedMotion);
+    }
     if (this.confetti.length && !st.reducedMotion) {
       for (const c of this.confetti) {
+        if (c.t < 0) continue;
         ctx.globalAlpha = c.t > 2 ? Math.max(0, (2.6 - c.t) / 0.6) : 1;
         ctx.save();
         ctx.translate(c.x, c.y);
         ctx.rotate(c.r);
         ctx.scale(1, Math.cos(c.r * 1.7));
         ctx.fillStyle = c.c;
-        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+        if (c.kind === 1) {
+          // a brass coin: a disc with a bright rim
+          ctx.beginPath();
+          ctx.arc(0, 0, c.w / 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff0b8';
+          ctx.fillRect(-c.w * 0.3, -c.w * 0.12, c.w * 0.6, c.w * 0.24);
+        } else ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
         ctx.restore();
       }
       ctx.globalAlpha = 1;
     }
+  }
+
+  /** V26 shot cam: 0 at rest, 1 fully pushed in on `camP`; eased in, punched back out */
+  private cam = { k: 0, t: -1 };
+  private camP = 0;
+  private get camBusy(): boolean {
+    return this.cam.k > 0;
+  }
+  private stepCam(st: DrawState): number {
+    const c = this.cam;
+    const dt = c.t < 0 ? 0 : Math.max(0, Math.min(0.1, st.time - c.t));
+    c.t = st.time;
+    const on = st.cam !== undefined && st.cam >= 0 && !st.reducedMotion && !!POCKETS[st.cam];
+    if (on) this.camP = st.cam!;
+    if (st.reducedMotion) return (c.k = 0);
+    const target = on ? 1 : 0;
+    // in over ~0.45 s (ease toward), out in a quick punch (~0.16 s)
+    const tau = on ? 0.16 : 0.055;
+    c.k += (target - c.k) * (dt > 0 ? 1 - Math.exp(-dt / tau) : 0);
+    if (Math.abs(target - c.k) < 0.004) c.k = target;
+    return c.k;
+  }
+  private camVigImg: HTMLCanvasElement | null = null;
+  private camVig(): HTMLCanvasElement {
+    if (this.camVigImg) return this.camVigImg;
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d')!;
+    const gr = g.createRadialGradient(64, 64, 30, 64, 64, 92);
+    gr.addColorStop(0, 'rgba(4,2,10,0)');
+    gr.addColorStop(0.6, 'rgba(4,2,10,0.35)');
+    gr.addColorStop(1, 'rgba(4,2,10,0.85)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 128, 128);
+    return (this.camVigImg = c);
   }
 
   /** follow-through: push (ease-out-back, 120-160 ms), settle 80 ms, fade 200 ms */
@@ -1201,6 +1496,19 @@ export class Scene {
       const reach = 1 / Math.max(1, Math.hypot(cX, cY) * 0.9);
       for (let n = 0; n < 16; n++) {
         if (!this.onTable(n)) continue;
+        if (this.rack) {
+          // V26 rack-in: the shadow starts wide and faint and tightens as the ball lands
+          const u = this.rackU(n);
+          if (u <= 0) continue;
+          if (u < 1) {
+            const e = 1 - (1 - u) * (1 - u);
+            const k = 1.5 - 0.5 * e;
+            ctx.globalAlpha = 0.35 + 0.65 * e;
+            ctx.drawImage(sh, bx[n] + pt.shadowOff.x * (1 + 2 * (1 - e)) - half * k, by[n] + pt.shadowOff.y * (1 + 2 * (1 - e)) - half * k, sh.width * k, sh.height * k);
+            ctx.globalAlpha = 1;
+            continue;
+          }
+        }
         const X = bx[n];
         const Y = by[n];
         const dx = X - cX;
@@ -1234,6 +1542,8 @@ export class Scene {
           const dy = st.py[i] - st.py[j];
           const d2 = dx * dx + dy * dy;
           if (d2 > lim * lim) continue;
+          // V26 rack-in: no contact shade until both balls have landed
+          if (this.rack && (this.rackU(i) < 1 || this.rackU(j) < 1)) continue;
           const d = Math.sqrt(d2);
           const a = Math.max(0, Math.min(1, 1 - (d - 2 * R) / (0.3 * R)));
           if (a <= 0.02) continue;
@@ -1264,25 +1574,40 @@ export class Scene {
         sv[n + 32] = svy;
         fast++;
       }
+      // V26 (MV17): one tapered capsule per fast ball (a baked gradient sprite, stretched along the velocity) instead of
+      // the stacked copies, which read as strobing; one drawImage per ball
       const A = smearAlphas(fast);
       for (let n = 0; fast && n < 16; n++) {
         const sp = sv[n];
         if (!sp) continue;
         const k = Math.min(1, (sp - thr) / (8 * dpr));
-        const len = Math.min(sp * 1.25, S * 1.3);
+        const len = Math.min(sp * 1.25, S * 1.3) + S * 0.35;
         const ux = sv[n + 16] / sp;
         const uy = sv[n + 32] / sp;
-        const spr = pt.sprite(n);
-        for (let j = A.length; j >= 1; j--) {
-          const f = (j / A.length) * len;
-          ctx.globalAlpha = A[j - 1] * k;
-          ctx.drawImage(spr, bx[n] - ux * f - half, by[n] - uy * f - half);
-        }
+        const tr = this.trailSprite(n, S);
+        const tail = tr.width - S / 2;
+        const fx = len / tail;
+        ctx.globalAlpha = Math.min(0.6, A[0] * 1.7) * k;
+        ctx.setTransform(ux * fx, uy * fx, -uy, ux, bx[n], by[n]);
+        ctx.drawImage(tr, -tail, -tr.height / 2);
       }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
     }
     for (let n = 0; n < 16; n++) {
       if (!this.onTable(n)) continue;
+      if (this.rack) {
+        const u = this.rackU(n);
+        if (u <= 0) continue;
+        if (u < 1) {
+          const e = 1 - (1 - u) * (1 - u);
+          const sz = S * (1.25 - 0.25 * e);
+          ctx.globalAlpha = Math.min(1, u * 3);
+          ctx.drawImage(pt.sprite(n), bx[n] - sz / 2, by[n] - sz / 2, sz, sz);
+          ctx.globalAlpha = 1;
+          continue;
+        }
+      }
       let X = bx[n] - half;
       let Y = by[n] - half;
       if (snap) {
@@ -1291,6 +1616,7 @@ export class Scene {
       }
       ctx.drawImage(pt.sprite(n), X, Y);
     }
+    if (this.rack) this.drawRackFrame(ox, oy);
     if (this.rings.length || this.drops.length) this.drawPots(st, ox, oy);
   }
 
@@ -1420,6 +1746,28 @@ export class Scene {
     ctx.globalCompositeOperation = 'source-over';
   }
 
+  /** V26: the side HUD column (the power strip) in canvas CSS px, read once per layout; null when there is none */
+  private sideRect: Rect | null | undefined;
+  private sideAt = 0;
+  private sideCol(): Rect | null {
+    // a column that was hidden when last looked for is looked for again, at most once a second
+    const now = performance.now();
+    if (this.sideRect !== undefined && (this.sideRect || now - this.sideAt < 1000)) return this.sideRect;
+    this.sideAt = now;
+    this.sideRect = null;
+    try {
+      const root = this.canvas.closest('.match') ?? this.canvas.parentElement;
+      const el = (root?.querySelector('.power') ?? root?.querySelector('.strip')) as HTMLElement | null;
+      if (el && el.offsetParent) {
+        const a = el.getBoundingClientRect();
+        const c = this.canvas.getBoundingClientRect();
+        if (a.width && a.height) this.sideRect = { x: a.left - c.left, y: a.top - c.top, w: a.width, h: a.height };
+      }
+    } catch {
+      this.sideRect = null;
+    }
+    return this.sideRect;
+  }
   private pocketRing(p: number, color: string, time: number, scale: number, label?: string): void {
     const ctx = this.ctx;
     const P = POCKETS[p];
@@ -1434,9 +1782,11 @@ export class Scene {
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
     if (label) {
-      // small upright badge just outside the rail
+      // small upright badge just outside the rail; V26: on the felt side when that spot is off the canvas or under the
+      // side HUD column (it was cut in half at the screen edge on the side pockets in portrait)
       const out = { x: P.x + Math.sign(P.x - W / 2) * 4, y: P.y + Math.sign(P.y - H / 2) * 30 };
-      const sp = this.view.toScreen(out.x, out.y);
+      const v = this.view;
+      const sp = badgeSpot(v.toScreen(P.x, P.y), v.toScreen(out.x, out.y), v.toScreen(W / 2, H / 2), this.cssW, this.cssH, this.sideCol(), 11, 26 + 27 * scale * v.s * 0.4);
       const m = ctx.getTransform();
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.fillStyle = color;
@@ -1450,6 +1800,80 @@ export class Scene {
       ctx.fillText(label, sp.x, sp.y + 0.5);
       ctx.setTransform(m);
     }
+  }
+
+  /** V26 motion trail sprites: a tapered capsule in the ball's colour, head at the right (baked per ball and size) */
+  private trails: (HTMLCanvasElement | null)[] = [];
+  private trailS = 0;
+  private trailSprite(n: number, S: number): HTMLCanvasElement {
+    if (this.trailS !== S) {
+      this.trails = [];
+      this.trailS = S;
+    }
+    const hit = this.trails[n];
+    if (hit) return hit;
+    const w = Math.max(4, Math.round(S * 2));
+    const h = Math.max(2, Math.round(S));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d')!;
+    const hex = BALL_COLORS[n] ?? '#ffffff';
+    const v = parseInt(hex.slice(1), 16);
+    const rgb = `${(v >> 16) & 255},${(v >> 8) & 255},${v & 255}`;
+    const hx = w - h / 2;
+    const gr = g.createLinearGradient(0, 0, hx, 0);
+    gr.addColorStop(0, `rgba(${rgb},0)`);
+    gr.addColorStop(0.55, `rgba(${rgb},0.45)`);
+    gr.addColorStop(1, `rgba(${rgb},0.95)`);
+    g.fillStyle = gr;
+    const r0 = h * 0.46;
+    const r1 = h * 0.06;
+    g.beginPath();
+    g.moveTo(0, h / 2 - r1);
+    g.lineTo(hx, h / 2 - r0);
+    g.arc(hx, h / 2, r0, -Math.PI / 2, Math.PI / 2);
+    g.lineTo(0, h / 2 + r1);
+    g.closePath();
+    g.fill();
+    return (this.trails[n] = c);
+  }
+
+  /** V26: the illegal-contact mark, a red ring with a cross (baked once per ball size) */
+  private crossImg: HTMLCanvasElement | null = null;
+  private crossSprite(): HTMLCanvasElement {
+    const px = Math.max(8, Math.round(R * 2.5 * this.view.s * this.dpr));
+    if (this.crossImg && this.crossImg.width === px) return this.crossImg;
+    const c = this.crossImg ?? document.createElement('canvas');
+    c.width = c.height = px;
+    const g = c.getContext('2d')!;
+    g.clearRect(0, 0, px, px);
+    const m = px / 2;
+    const r = px * 0.4;
+    const lw = Math.max(1.5, px * 0.075);
+    g.lineCap = 'round';
+    g.beginPath();
+    g.arc(m, m, r, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(120,10,16,0.28)';
+    g.fill();
+    const k = r * 0.46;
+    const path = () => {
+      g.beginPath();
+      g.arc(m, m, r, 0, Math.PI * 2);
+      g.moveTo(m - k, m - k);
+      g.lineTo(m + k, m + k);
+      g.moveTo(m + k, m - k);
+      g.lineTo(m - k, m + k);
+    };
+    path();
+    g.strokeStyle = 'rgba(10,4,8,0.7)';
+    g.lineWidth = lw * 2.1;
+    g.stroke();
+    path();
+    g.strokeStyle = '#ff5a5a';
+    g.lineWidth = lw;
+    g.stroke();
+    return (this.crossImg = c);
   }
 
   /** stroke a path twice: a dark halo, then the colour on top, so lines read on every felt */
@@ -1493,16 +1917,24 @@ export class Scene {
     const sy = c.y + ((end.y - c.y) / ad) * (R + 1);
     const ex = end.x - ((end.x - c.x) / ad) * (hit.kind === 'ball' ? R : 0);
     const ey = end.y - ((end.y - c.y) / ad) * (hit.kind === 'ball' ? R : 0);
-    ctx.setLineDash([9 * px, 6 * px]);
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(ex, ey);
-    this.haloStroke(legal ? 'rgba(255,250,238,0.97)' : 'rgba(255,250,238,0.45)', 2.5, 1.2, legal ? 0.55 : 0.3);
-    ctx.setLineDash([]);
+    // V26: Pro shows only the red cross for an illegal first contact (no faded line)
+    if (legal || mode !== 'pro' || hit.kind !== 'ball') {
+      ctx.setLineDash([9 * px, 6 * px]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      this.haloStroke(legal ? 'rgba(255,250,238,0.97)' : 'rgba(255,250,238,0.45)', 2.5, 1.2, legal ? 0.55 : 0.3);
+      ctx.setLineDash([]);
+    }
     if (hit.kind === 'ball') {
       const ob = st.balls[hit.ball];
-      // not your ball (groups are set, or a drill names another target): nothing is drawn on it
-      if (!legal) return;
+      // not your ball (groups are set, or a drill names another target): V26: a red cross ring where the ghost ball would sit
+      if (!legal) {
+        const xs = this.crossSprite();
+        const d = R * 2.5;
+        ctx.drawImage(xs, hit.x - d / 2, hit.y - d / 2, d, d);
+        return;
+      }
       // ghost ball: crisp ring with a soft fill (fainter in Pro, which stops here)
       ctx.fillStyle = `rgba(255,248,232,${mode === 'pro' ? 0.06 : 0.12 + 0.05 * pulse})`;
       ctx.beginPath();
@@ -1514,7 +1946,10 @@ export class Scene {
       if (mode === 'pro') return;
       // object ball heading: one steady line, bright for most of its length, easing out at the end.
       // Its length follows where the ball would really travel, kept long enough to read and never past the guide's reach.
-      const L = Math.max(R * 3.2, Math.min(objLen, g.oLen + R));
+      // V26 (PC-14): in the Full guide a straight pot runs the line all the way to the pocket mouth
+      const ol = objLineLen(mode, ob.x, ob.y, g.ox, g.oy, g.oLen, objLen);
+      const L = ol.len;
+      const toPocket = ol.pocket >= 0;
       const x0 = ob.x + g.ox * (R + 1);
       const y0 = ob.y + g.oy * (R + 1);
       const x1 = ob.x + g.ox * L;
@@ -1522,11 +1957,11 @@ export class Scene {
       const halo = ctx.createLinearGradient(x0, y0, x1, y1);
       halo.addColorStop(0, 'rgba(8,6,14,0.55)');
       halo.addColorStop(0.8, 'rgba(8,6,14,0.4)');
-      halo.addColorStop(1, 'rgba(8,6,14,0)');
+      halo.addColorStop(1, toPocket ? 'rgba(8,6,14,0.25)' : 'rgba(8,6,14,0)');
       const grad = ctx.createLinearGradient(x0, y0, x1, y1);
       grad.addColorStop(0, 'rgba(255,250,238,0.98)');
       grad.addColorStop(0.8, 'rgba(255,250,238,0.9)');
-      grad.addColorStop(1, 'rgba(255,250,238,0)');
+      grad.addColorStop(1, toPocket ? 'rgba(255,250,238,0.55)' : 'rgba(255,250,238,0)');
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.lineTo(x1, y1);
@@ -1536,6 +1971,15 @@ export class Scene {
       ctx.strokeStyle = grad;
       ctx.lineWidth = 2.6 * px;
       ctx.stroke();
+      if (toPocket) {
+        // a soft tick across the mouth where the ball drops
+        const tx = -g.oy * R * 1.1;
+        const ty = g.ox * R * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(x1 - tx, y1 - ty);
+        ctx.lineTo(x1 + tx, y1 + ty);
+        this.haloStroke('rgba(255,250,238,0.8)', 2.2, 1.1, 0.4);
+      }
       // cue ball after contact: only for a real cut (on a near-full hit the tangent line points at nothing),
       // and as long as the cut sends it (the tangent speed grows with the cut angle)
       const adx = (hit.x - c.x) / ad;
@@ -1858,8 +2302,9 @@ export class Scene {
       b.t0 = st.time;
     }
     const idle = st.time - b.t0;
-    if (idle < 0.7 || idle > 11) return (b.v = 0);
-    const env = Math.min(1, (idle - 0.7) / 0.9) * Math.min(1, (11 - idle) / 1.5);
+    // V26: a ~4 s window (it was 11 s), so the match loop can sleep soon after the aim settles
+    if (idle < 0.7 || idle > BREATH_END) return (b.v = 0);
+    const env = Math.min(1, (idle - 0.7) / 0.9) * Math.min(1, (BREATH_END - idle) / 1.1);
     // quantised so the frame signature only changes when the cue visibly moves
     return (b.v = Math.round(env * 2.2 * (0.5 - 0.5 * Math.cos((idle - 0.7) * 2.3)) * 12) / 12);
   }

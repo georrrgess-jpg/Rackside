@@ -19,7 +19,8 @@ import { tableLook } from '../render/look';
 import { Scene, type CueLook } from '../render/scene';
 import { drawBallPreview, warmBallPreview } from '../render/balls';
 import { cueInspectSvg, idleSlice } from '../ui/cue';
-import { deferPastSwap } from '../ui/fx';
+import { deferPastSwap, dismissSheet, swapSheet } from '../ui/fx';
+import { whenIdle } from '../ui/idle-gate';
 import { cueTier } from '../render/cuemodel';
 import { isCustomId, customLook, customId, storeOf, syncStudioItems } from '../game/cuestudio';
 import { rack } from '../core/physics';
@@ -573,7 +574,11 @@ async function prewarmStage(app: PluginHost): Promise<void> {
     stageWarming = false;
   }
 }
-registerHook('menu-idle', (p) => void prewarmStage((p as { app: PluginHost }).app));
+// V26 (PERF-2): only from the menus, and each step waits for the idle gate (idleSlice -> whenIdle)
+registerHook('menu-idle', (p) => {
+  if (typeof document !== 'undefined' && document.querySelector('.match')) return;
+  whenIdle(() => void prewarmStage((p as { app: PluginHost }).app), 4);
+});
 
 // ---------------------------------------------------------------- UI state (session only)
 interface Ui {
@@ -977,20 +982,19 @@ registerAction('st-buy', (app, [id]) => {
   const s = app.data;
   const it = item(id);
   if (!it || it.price <= 0 || s.owned.includes(id) || !isVenueOpen(s, it.venue) || s.coins < it.price) return;
-  app.root.querySelector('[data-sheet="st-buy"]')?.remove();
-  app.root.insertAdjacentHTML(
-    'beforeend',
-    `<div class="sheet-wrap" data-sheet="st-buy"><div class="card sheet st-confirm" role="dialog" aria-modal="true" aria-labelledby="st-buy-h">
+  const html = `<div class="sheet-wrap" data-sheet="st-buy"><div class="card sheet st-confirm" role="dialog" aria-modal="true" aria-labelledby="st-buy-h">
       <h2 id="st-buy-h">Buy ${esc(it.name)}?</h2>
       <p class="tnum">Price ${coin(it.price)}. You have ${coin(s.coins)}; ${coin(s.coins - it.price)} left after buying.</p>
       <button class="btn btn-primary" data-act="st-buy-yes:${id}">Buy &amp; equip · ${it.price.toLocaleString()}</button>
       <button class="btn btn-ghost" data-act="close-sheet">Cancel</button>
-    </div></div>`,
-  );
+    </div></div>`;
+  const open = app.root.querySelector(':scope > .sheet-wrap:not(.closing)');
+  if (open) swapSheet(open, html);
+  else app.root.insertAdjacentHTML('beforeend', html);
   (app.root.querySelector('[data-act^="st-buy-yes"]') as HTMLElement | null)?.focus({ preventScroll: true });
 });
 registerAction('st-buy-yes', (app, [id]) => {
-  app.root.querySelector('[data-sheet="st-buy"]')?.remove();
+  dismissSheet(app.root.querySelector('[data-sheet="st-buy"]:not(.closing)'));
   const r = buy(app.data, id);
   if (!r.ok) {
     app.toast(r.reason);

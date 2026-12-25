@@ -48,12 +48,53 @@ export function levelInfo(xp: number): LevelInfo {
 
 // ---------------------------------------------------------------- level rewards (V10)
 export const MAX_LEVEL = LEVELS.length;
-/** what reaching `level` gives (pure, for the UI): one-time coins from level 18 on, plus any level items */
+/**
+ * V26: levels 2-17 pay a little too (coins, and an existing chalk, emblem or frame every few levels).
+ * Paid only for levels first reached after V26: the level a save held at its first V26 settlement is
+ * recorded in s.ext[LOW_KEY] and nothing at or below it is ever paid (no retro pay).
+ */
+export const LOW_LEVEL_COINS: Record<number, number> = { 2: 50, 3: 60, 4: 70, 5: 75, 6: 80, 7: 90, 8: 100, 9: 100, 10: 110, 11: 110, 12: 120, 13: 125, 14: 130, 15: 140, 16: 150, 17: 150 };
+export const LOW_LEVEL_ITEMS: Record<number, string> = { 5: 'chalk-tour-green', 9: 'v17-emblem-rack', 13: 'chalk-graphite', 16: 'v17-frame-neonline' };
+const LOW_KEY = 'v26lv';
+/** what reaching `level` gives (pure, for the UI): V26 coins for 2-17, one-time coins from level 18 on, plus any level items */
 export function levelRewards(level: number): { coins: number; items: string[] } {
+  const low = LOW_LEVEL_ITEMS[level];
   return {
-    coins: level >= FIRST_PAID_LEVEL && level <= MAX_LEVEL ? LEVEL_COINS : 0,
-    items: ITEMS.filter((i) => i.earn?.kind === 'level' && Number(i.earn.id) === level).map((i) => i.id),
+    coins: level >= FIRST_PAID_LEVEL && level <= MAX_LEVEL ? LEVEL_COINS : LOW_LEVEL_COINS[level] ?? 0,
+    items: [...(low ? [low] : []), ...ITEMS.filter((i) => i.earn?.kind === 'level' && Number(i.earn.id) === level).map((i) => i.id)],
   };
+}
+/** V26 contract (D's Results bar, E's Home chip): the reward for reaching `level`, or null when it pays nothing */
+export function nextLevelReward(level: number): { coins: number; item?: string } | null {
+  if (!Number.isFinite(level) || level < 2 || level > MAX_LEVEL) return null;
+  const r = levelRewards(Math.floor(level));
+  if (!r.coins && !r.items.length) return null;
+  return r.items.length ? { coins: r.coins, item: r.items[0] } : { coins: r.coins };
+}
+/** record the level a save held when V26 first saw it (idempotent); levels 2-17 at or below it never pay */
+export function markV26Levels(s: SaveData, xpBefore = s.xp): void {
+  const v = s.ext[LOW_KEY];
+  if (typeof v !== 'number' || !Number.isFinite(v)) s.ext[LOW_KEY] = Math.min(FIRST_PAID_LEVEL - 1, levelOf(xpBefore));
+}
+function lowPaid(s: SaveData): number {
+  const v = s.ext[LOW_KEY];
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(1, Math.min(FIRST_PAID_LEVEL - 1, Math.floor(v))) : FIRST_PAID_LEVEL - 1;
+}
+/** grant the level items the saved XP has reached (the 'level' earn kind), as a claim settles; returns the new ids */
+export function grantLevelItems(s: SaveData): string[] {
+  const lv = levelOf(s.xp);
+  const out: string[] = [];
+  for (const it of ITEMS) if (it.earn?.kind === 'level' && Number(it.earn.id) <= lv && !s.owned.includes(it.id)) (s.owned.push(it.id), out.push(it.id));
+  return out;
+}
+/**
+ * V26 (META-03): XP from a quest, chest, weekly or streak claim settles levels at once, exactly as a rack
+ * does, so the next rack never carries deferred level coins. `xpBefore` is the XP before the claim.
+ */
+export function settleClaimLevels(s: SaveData, xpBefore: number): LevelUp | undefined {
+  markV26Levels(s, xpBefore);
+  grantLevelItems(s);
+  return settleLevels(s, xpBefore) ?? undefined;
 }
 /** levels newly reached by moving from xpBefore to xpAfter, in order */
 export function levelsReached(xpBefore: number, xpAfter: number): number[] {
@@ -96,10 +137,22 @@ export interface LevelUp {
  * owned before this runs when called after grantLedgers. A migrated save above level 17 is paid for
  * the levels it already holds on its first settlement.
  */
-export function settleLevels(s: SaveData): LevelUp | null {
+export function settleLevels(s: SaveData, xpBefore?: number): LevelUp | null {
   const lv = levelOf(s.xp);
   const paid = paidLevel(s);
   const levels: LevelUp['levels'] = [];
+  // V26: levels 2-17 reached since the save's V26 baseline (marked from the pre-gain XP when first seen)
+  markV26Levels(s, xpBefore ?? s.xp);
+  const low = lowPaid(s);
+  const lowTop = Math.min(lv, FIRST_PAID_LEVEL - 1);
+  for (let l = low + 1; l <= lowTop; l++) {
+    const coins = LOW_LEVEL_COINS[l] ?? 0;
+    const it = LOW_LEVEL_ITEMS[l];
+    const items: string[] = [];
+    if (it && item(it) && !s.owned.includes(it)) (s.owned.push(it), items.push(it));
+    levels.push({ level: l, coins, items });
+  }
+  if (lowTop > low) s.ext[LOW_KEY] = lowTop;
   for (let l = paid + 1; l <= lv; l++) {
     const r = levelRewards(l);
     levels.push({ level: l, coins: r.coins, items: r.items });
@@ -304,7 +357,7 @@ export function settleNight(s0: SaveData, nightId: string, stars: number[], atte
   s.coins += coins;
   s.xp += xp;
   const led = grantLedgers(s);
-  const lu = settleLevels(s);
+  const lu = settleLevels(s, xpBefore);
   const before = nextVenue(xpBefore);
   const records = total > bestBefore && paidBefore > 0 ? [`New best: ${total} star${total === 1 ? '' : 's'}`] : [];
   const summary: ResultSummary = {
@@ -821,7 +874,7 @@ export function settleRack(s0: SaveData, live: LiveMatch, now = Date.now()): { s
 
   const led = grantLedgers(s);
   earned.push(...led.earned);
-  const lu = settleLevels(s);
+  const lu = settleLevels(s, xpBefore);
 
   const before = nextVenue(xpBefore);
   const venueOpened = before && s.xp >= before.xp ? before.id : null;
@@ -918,7 +971,7 @@ export function settleLesson(s0: SaveData, lessonId: string, success: boolean, a
   s.xp += xp;
   const led = grantLedgers(s);
   earned.push(...led.earned);
-  const lu = settleLevels(s);
+  const lu = settleLevels(s, xpBefore);
   coins += lu?.coins ?? 0;
   const before = nextVenue(xpBefore);
   const summary: ResultSummary = {

@@ -1,4 +1,4 @@
-import { RIVALS, VENUES, LESSONS, GOALS, CUPS, TRACKS, DECOR_SETS, NIGHTS, NIGHT_TIERS, tour as getTour, night, rival, venue, item, goal, cup, ECONOMY, Item, Lesson, Night, lessonTarget } from '../game/data';
+import { VENUES, LESSONS, TRACKS, DECOR_SETS, NIGHTS, NIGHT_TIERS, tour as getTour, night, rival, venue, item, goal, cup, ECONOMY, Item, Lesson, Night, lessonTarget } from '../game/data';
 
 const lessonBall = (l: Lesson): number => (l.goal.kind === 'combo' ? l.goal.ball : lessonTarget(l));
 /** a small pool ball (solid or stripe) so a drill's target reads as a ball, not a step number */
@@ -10,7 +10,8 @@ function ballChip(n: number, done = false): string {
 }
 const TRACK_ICON: Record<string, string> = { banks: 'bank', 'clean-run': 'run', safety: 'shield', escape: 'escape', combo: 'combo', closeout: 'eight' };
 import { cardArt } from './cardart';
-import { goalView, isVenueOpen, nextVenue, currentTarget, suggestedGoal, levelInfo, venueLedger, trackValue, trackTier, TIER_NAMES, recommendation, openVenues, masteryInfo, masteryStars } from '../game/economy';
+import { goalsTab, trophiesTab, canVibrate, pinBtn } from './menus-v26';
+import { goalView, isVenueOpen, nextVenue, currentTarget, suggestedGoal, levelInfo, venueLedger, trackValue, trackTier, recommendation, openVenues, masteryInfo, masteryStars } from '../game/economy';
 import type { SaveData, ResultSummary } from '../game/save';
 import { art, bg, toBlobUrl } from '../art';
 import { icon, modeArt, heroArt } from './icons';
@@ -260,7 +261,7 @@ export function homeScreen(s: SaveData, storageOk: boolean): string {
         if (live) {
           pic = face(art(rival(live.rivalId).portrait));
           const liveTour = live.mode === 'tour' && live.tour ? getTour(live.tour.tourId) : undefined;
-          detail = `${live.mode === 'cup' ? cup(live.cupId ?? '')?.name ?? 'Cup' : liveTour ? `${liveTour.name} · stop ${live.tour!.stop + 1}` : venue(live.venueId).name} · saved where you left it`;
+          detail = `${live.mode === 'cup' ? cup(live.cupId ?? '')?.name ?? 'Cup' : liveTour ? `${liveTour.name} · stop ${live.tour!.stop + 1}` : venue(live.venueId).name} · ${storageOk ? 'saved where you left it' : 'kept for this session'}`;
         }
         break;
       }
@@ -941,40 +942,8 @@ export function clubScreen(s: SaveData, ui: ClubUi): string {
   const tabBar = `<div class="tabs" role="tablist" aria-label="Club sections">${tabs.map(([t, n]) => `<button class="tab${tab === t ? ' on' : ''}" role="tab" aria-selected="${tab === t}" data-act="tab:${t}">${n}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'locker') body = locker(s, ui);
-  else if (tab === 'goals') {
-    body =
-      GOALS.map((g) => {
-        const v = goalView(s, g.id)!;
-        if (!v.available && g.kind === 'ledger') return '';
-        const pinned = s.pin === g.id;
-        const rw = item(g.reward);
-        const owned = !!rw && s.owned.includes(rw.id);
-        const equipped = !!rw && s.equipped[rw.slot] === rw.id;
-        let act: string;
-        if (g.kind === 'coins' && rw && !owned && v.available && s.coins >= rw.price && rw.price > 0) act = `<button class="btn btn-primary btn-sm" data-act="buy-equip:${rw.id}">Buy · ${rw.price}</button>`;
-        else if (rw && owned && !equipped && rw.slot === 'sign') act = `<button class="btn btn-secondary btn-sm" data-act="apply-sign">Hang it</button>`;
-        else if (rw && owned && !equipped && (g.kind === 'coins' || g.kind === 'racks' || g.kind === 'track')) act = `<button class="btn btn-secondary btn-sm" data-act="equip:${rw.id}">${rw.slot === 'cue' ? 'Equip' : rw.slot === 'shelf' ? 'Place' : 'Use'}</button>`;
-        else if (v.done) act = `<span class="chip open sm">${icon('check')}Done</span>`;
-        else if (!v.available) act = `<span class="chip locked sm">${icon('lock')}${esc(venue(g.venue).name)}</span>`;
-        else act = pinned ? `<button class="btn btn-ghost btn-sm" data-act="pin:none" aria-pressed="true">${icon('target')}Pinned</button>` : `<button class="btn btn-secondary btn-sm" data-act="pin:${g.id}">Pin</button>`;
-        const ready = g.kind === 'coins' && !owned && v.value >= v.need;
-        return `<div class="card goal-row${pinned ? ' hl' : ''}${v.done ? ' done' : ''}${ready ? ' ready' : ''}">${goalArt(s, g.id)}<span class="g-body"><b>${esc(g.name)}</b><small class="tnum">${ready ? 'Ready to buy' : esc(v.label)}</small>${bar(v.value, v.need)}<small>${esc(g.desc)}</small></span>${act}</div>`;
-      }).join('') + `<p class="muted small center">Pin one goal at a time. Progress is kept when you switch.</p>`;
-  } else {
-    const cupsHtml = CUPS.map((c) => {
-      const won = s.trophies.includes(c.trophy);
-      return `<div class="card trophy-row"><i class="trophy${won ? '' : ' dim'}"></i><span><b>${esc(c.trophyName)}</b><small>${esc(c.name)} · ${esc(venue(c.venue).name)}${won ? ' · won' : ''}</small></span>${won ? `<span class="chip open sm">${icon('check')}</span>` : ''}</div>`;
-    }).join('');
-    const tracks = TRACKS.map((t) => {
-      const v = trackValue(s, t);
-      const tier = trackTier(t, v);
-      const need = tier >= 3 ? t.tiers[2] : t.tiers[tier];
-      return `<div class="card track-row"><span class="medal-ico tier${tier}" role="img" aria-label="${tier ? TIER_NAMES[tier] : 'No'} medal">${icon(TRACK_ICON[t.id] ?? 'star')}</span><span class="g-body"><b>${esc(t.name)}</b><small class="tnum">${tier ? TIER_NAMES[tier] : 'Not started'} · ${v}${tier < 3 ? ` / ${need} for ${TIER_NAMES[tier + 1]}` : ''}</small>${bar(Math.min(v, need), need)}<small>${esc(t.desc)} Gold: ${esc(item(t.cue)!.name)} cue.</small></span></div>`;
-    }).join('');
-    const beaten = Object.keys(s.rivalWins).filter((k) => s.rivalWins[k] > 0).length;
-    body = `<h2 class="section-h">Technique tracks</h2>${tracks}<h2 class="section-h">Cup trophies</h2>${cupsHtml}
-      <h2 class="section-h">Records</h2><div class="card records tnum"><span><b>${s.records.bestRun}</b><small>Best run</small></span><span><b>${s.records.fastestWin || '–'}</b><small>Fastest win (shots)</small></span><span><b>${beaten}/${RIVALS.length}</b><small>Rivals beaten</small></span><span><b>${s.stats.wins}–${s.stats.losses}</b><small>Racks won–lost</small></span></div>`;
-  }
+  else if (tab === 'goals') body = goalsTab(s, ui.filter);
+  else body = trophiesTab(s);
   return `<div class="screen has-nav club${tab === 'locker' ? ' lk-on' : ''}"><div class="column">
     ${screenHeader({ title: 'My Club', right: 'wallet', coins: s.coins })}
     ${tabBar}
@@ -1003,8 +972,8 @@ function progressNote(local: boolean, cloud?: string): string {
   if (cloud === 'synced') return 'Saved to your game: it follows you to any device';
   if (cloud === 'saving') return 'Saving to your game…';
   if (cloud === 'connecting') return local ? 'Saved on this device · connecting…' : 'Connecting…';
-  if (cloud === 'error') return local ? 'Saved on this device · will retry the online save' : 'Online save will retry · progress lasts this session for now';
-  return local ? 'Saved on this device' : 'Storage blocked here: progress lasts this session';
+  if (cloud === 'error') return local ? 'Saved on this device · will retry the online save' : "Online save will retry · can't save progress on this device right now";
+  return local ? 'Saved on this device' : "Can't save progress on this device right now. Racks still play this session.";
 }
 
 /** V23: a Settings group header: an icon chip, the name and a one-line summary */
@@ -1023,7 +992,7 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: 
       <div class="set-row"><label>Controls side</label>${seg('hand', st.hand, [['left', 'Left'], ['right', 'Right']])}</div>
       <div class="set-row"><label>Aim guide</label>${seg('guide', st.guide, [['full', 'Full'], ['short', 'Short'], ['pro', 'Pro']])}</div>
       <div class="set-row"><label>Rival pace</label>${seg('rivalPace', st.rivalPace, [['quick', 'Quick'], ['normal', 'Normal']])}</div>
-      ${toggle('haptics', 'Haptics', !!st.haptics)}
+      ${canVibrate() ? toggle('haptics', 'Haptics', !!st.haptics) : `<div class="set-row set-na"><label>Haptics</label><span class="muted small">Not supported on this device</span></div>`}
     </div>
     ${setH('eye', 'Display', 'Motion, quality and clarity')}
     <div class="card set-card">
@@ -1039,7 +1008,7 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: 
       ${toggle('muted', 'Sound', !st.muted, true)}
       ${toggle('mixAudio', 'Keep my music playing', !!st.mixAudio)}
       <p class="muted small preview">${st.mixAudio ? 'Apple Music, podcasts and other apps keep playing. The game\'s own music pauses; effects and ambience play over yours. Your silent switch mutes the game.' : 'The game plays its own music and takes over your phone\'s audio, even with the silent switch on.'}</p>
-      ${slider('music', 'Music', st.music)}
+      <div class="set-music${st.mixAudio ? ' is-mixed' : ''}">${slider('music', 'Music', st.music)}${st.mixAudio ? `<button class="set-inline" data-act="play-music">${icon('note')}<span>Your music is playing. <b>Play game music</b></span></button>` : ''}</div>
       ${slider('sfx', 'Effects', st.sfx)}
       ${slider('ambience', 'Ambience', st.ambience)}
       <p class="muted small preview audio-state">${info.audio}</p>
@@ -1048,7 +1017,7 @@ export function settingsScreen(s: SaveData, info: { storageOk: boolean; cloud?: 
     </div>
     ${setH('shield', 'Save', 'Where your progress lives')}
     <div class="card set-card">
-      <div class="set-row"><label>Progress</label><span class="muted small">${progressNote(info.storageOk, info.cloud)}</span></div>
+      <div class="set-row"><label>Progress</label><span class="muted small${info.storageOk || info.cloud === 'synced' ? '' : ' warn'}">${progressNote(info.storageOk, info.cloud)}</span></div>
       <div class="set-row set-btns"><button class="btn btn-secondary btn-sm" data-act="export">Export save</button><button class="btn btn-secondary btn-sm" data-act="import">Import save</button></div>
       ${info.exportText !== null ? `<textarea id="savebox" aria-label="Save code">${esc(info.exportText)}</textarea><p class="muted small">Copy this code to move progress between the hosted game and the mobile file, or paste a code and press Import.</p>` : ''}
       ${info.msg ? `<p class="muted small warn">${esc(info.msg)}</p>` : ''}
@@ -1219,6 +1188,7 @@ export function ledgerSheet(s: SaveData, venueId: string): string {
     ${bar(L.done, L.total)}
     <ul class="ledger">${L.items.map((i) => `<li class="${i.done ? 'done' : ''}"><span>${i.done ? icon('check') : '<i class="dot off"></i>'}</span><span>${esc(i.label)}</span>${i.done ? '' : `<button class="btn btn-ghost sm" data-act="${i.act.startsWith('rival:') ? 'career-rival:' + i.act.slice(6) : i.act}">Go</button>`}</li>`).join('')}</ul>
     <p class="muted small center">Completion never blocks your career. It is there when you want a reason to revisit a room.</p>
+    ${pinBtn(s, `ledger-${venueId}`)}
     <button class="btn btn-ghost" data-act="close-sheet">Close</button>
   </div></div>`;
 }

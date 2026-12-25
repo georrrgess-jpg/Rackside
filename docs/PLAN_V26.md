@@ -328,4 +328,5 @@ If this session stops part-way through, start here:
 - **Shipped and live:** artifact Version 51 (V25 icons). `release/rackside-mobile.html` stays V25 until a verified V26 build replaces it.
 - **Phase log:**
   - 08:40 UTC: audit and plan done (120 findings, 8 workstreams). The build wave starts next.
+  - 09:27 UTC: all 8 build agents finished. Verifiers and fixes are running. WIP checkpoint committed: the source is mid-wave, and release/ is still V25.
 - **Rule:** never publish a build that hasn't passed tsc, vitest, the size check and the smoke tests. If a workstream ends broken, revert its owned files before shipping.

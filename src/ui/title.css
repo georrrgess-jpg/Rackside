@@ -557,6 +557,22 @@
 .title-screen.out {
   opacity: 0;
   pointer-events: none;
+  /* V26 (MOT-07): a quick directional exit: gone in 280 ms, the menu deals in under it from ~40% */
+  transition: opacity 0.28s cubic-bezier(0.4, 0, 1, 1);
+}
+.title-screen.out .ts-brand {
+  transform: scale(1.06);
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.title-screen.out .ts-shot,
+.title-screen.out .ts-film {
+  transform: scale(0.95);
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.title-screen.out .ts-cta {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+  transition: opacity 0.14s ease-in, transform 0.2s ease-in;
 }
 .title-screen.static.out {
   transition: none;

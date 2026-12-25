@@ -13,6 +13,8 @@
  * Cost: one getBoundingClientRect per press on a .btn; no per-frame work.
  */
 import { registerHook } from './plugins';
+import { haptic as vibrate, HAPTIC } from './haptics';
+import { noteInput } from './idle-gate';
 // V24: the felt-and-brass menu layer loads here, after every other menu stylesheet (main.ts imports this module last)
 import './menu-v24.css';
 // V25: epic icons (coin, XP gem, Home mode medals), loaded after everything else
@@ -27,7 +29,6 @@ interface Host {
   root: HTMLElement;
   data: { settings: { haptics?: boolean } };
 }
-let host: Host | null = null;
 let pressed: HTMLElement | null = null;
 let lastScreen = '';
 let inTimer = 0;
@@ -42,13 +43,9 @@ export function rippleGeom(w: number, h: number, x: number, y: number): { d: num
   return { d, left: Math.round(x - d / 2), top: Math.round(y - d / 2) };
 }
 
+/** V26 (HAP-1): the press tick goes through the one haptics module (it reads Settings > Haptics itself) */
 function haptic(): void {
-  if (!host?.data?.settings?.haptics || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
-  try {
-    navigator.vibrate(8);
-  } catch {
-    /* no vibration here */
-  }
+  vibrate(HAPTIC.tick);
 }
 
 function ripple(btn: HTMLElement, e: PointerEvent): void {
@@ -85,6 +82,7 @@ function release(e?: Event): void {
 }
 
 function onDown(e: PointerEvent): void {
+  noteInput();
   if (e.button > 0) return;
   const t = e.target as Element | null;
   const el = t?.closest?.(PRESS) as HTMLElement | null;
@@ -123,11 +121,9 @@ if (typeof document !== 'undefined') {
   for (const ev of ['pointerup', 'pointercancel', 'dragstart'] as const) document.addEventListener(ev, release, { capture: true, passive: true });
   window.addEventListener('blur', () => release());
   registerHook('screen-render', (p: { screen: string; app: Host }) => {
-    if (p?.app) host = p.app;
     if (p?.app?.root) entered(p.app.root, p.screen);
   });
-  registerHook('match-start', (p: { app?: Host }) => {
-    if (p?.app) host = p.app;
+  registerHook('match-start', () => {
     lastScreen = 'match';
   });
 }

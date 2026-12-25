@@ -1184,3 +1184,36 @@ canvas.lk-st-balls.lk-drop {
 .reduced canvas.lk-st-balls.lk-drop {
   animation: none;
 }
+
+/* ================================================================ V26 (M6): small phones
+ * Under 700px tall the setup stage is a 96px strip (cue and balls inline, Studio as an icon) and the Club tabs are
+ * 40px. Under 620px the pane mode is dropped: the stage scrolls away and the picker gets the whole screen.
+ * The picker's bottom edge fades into the felt through a static pseudo-element (no mask on a scroller). */
+.lk { position: relative; }
+.screen.club.lk-on .lk::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: 0;
+  height: 26px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(14, 27, 26, 0), rgba(14, 27, 26, 0.92));
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .lk { --lk-stage-h: 96px; gap: 8px; }
+  .lk-stage { --rail: 8px; }
+  .lk-stage-k { display: none; }
+  .lk-studio { width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; border-radius: 50%; }
+  .lk-studio > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .lk-studio svg { width: 18px; height: 18px; margin: 0; }
+  .screen.club .tabs button { min-height: 40px; }
+  .lk-slot { min-height: 48px; gap: 3px; }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .screen.club.lk-on { overflow-y: auto; overflow-x: hidden; }
+  .screen.club.lk-on > .column { flex: 0 0 auto; min-height: auto; }
+  .screen.club.lk-on .lk { flex: 0 0 auto; min-height: auto; }
+  .screen.club.lk-on .lk-scroll { flex: 0 0 auto; min-height: auto; overflow: visible; overscroll-behavior: auto; }
+  .screen.club.lk-on .lk::after { display: none; }
+}

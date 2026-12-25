@@ -3420,10 +3420,8 @@ body {
 .sheet-wrap .sheet h2 {
   letter-spacing: 0.6px;
 }
-.sheet-wrap {
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-}
+/* V26 (MOT-05): no backdrop blur: it re-rendered the whole screen under the sheet on every frame of the open
+ * and close; the backdrop is a deeper vignette instead (celebrate.css / sheet-x.css) */
 
 /* tappable cards lift on hover and press in */
 .screen button.card,
@@ -3702,15 +3700,16 @@ body {
   animation: none;
 }
 /* a gentle cascade down a drilled-in screen (the column itself slides as one layer) */
-.screen.enter-fwd > .column > :nth-child(-n + 6):not(.sticky-cta),
-.screen.enter-fade > .column > :nth-child(-n + 6):not(.sticky-cta) {
+.screen.enter-fwd:not(.results) > .column > :nth-child(-n + 6):not(.sticky-cta),
+.screen.enter-fade:not(.results) > .column > :nth-child(-n + 6):not(.sticky-cta) {
   animation: scr-cascade 0.24s var(--ease-spring-soft) both;
 }
-.screen.enter > .column > :nth-child(2) { animation-delay: 0.02s; }
-.screen.enter > .column > :nth-child(3) { animation-delay: 0.04s; }
-.screen.enter > .column > :nth-child(4) { animation-delay: 0.06s; }
-.screen.enter > .column > :nth-child(5) { animation-delay: 0.08s; }
-.screen.enter > .column > :nth-child(6) { animation-delay: 0.1s; }
+/* V26 (MOT-01): Results stages its own reveal: none of the list cascade delays reach it */
+.screen.enter:not(.results) > .column > :nth-child(2) { animation-delay: 0.02s; }
+.screen.enter:not(.results) > .column > :nth-child(3) { animation-delay: 0.04s; }
+.screen.enter:not(.results) > .column > :nth-child(4) { animation-delay: 0.06s; }
+.screen.enter:not(.results) > .column > :nth-child(5) { animation-delay: 0.08s; }
+.screen.enter:not(.results) > .column > :nth-child(6) { animation-delay: 0.1s; }
 @keyframes scr-fade {
   0% { opacity: 0; transform: translateY(8px); }
   100% { opacity: 1; transform: none; }
@@ -3729,9 +3728,11 @@ body {
 .screen.leaving *,
 .screen.leaving *::before,
 .screen.leaving *::after,
-#app:has(> .sheet-wrap) > .screen *,
-#app:has(> .sheet-wrap) > .screen *::before,
-#app:has(> .sheet-wrap) > .screen *::after,
+/* V26 (MOT-05): under an open sheet only the screen's looping elements are held (.anim-hold, set by
+ * sheet-x.ts via anim-pause holdLoops), not every element of the screen */
+.anim-hold,
+.anim-hold::before,
+.anim-hold::after,
 .anim-off,
 .anim-off::before,
 .anim-off::after {

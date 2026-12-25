@@ -458,7 +458,7 @@ function tx(s: SaveData, now: number, fn: (c: SaveData, v: V12State, rw: V12Clai
     c.coins += rw.coins;
     c.xp += rw.xp;
     grantEarned(c);
-    rw.levelUp = settleLevels(c);
+    rw.levelUp = settleLevels(c, xb);
     rw.venues = venuesOpenedBetween(xb, c.xp);
   }
   v12Hooks.mid?.();
