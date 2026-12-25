@@ -151,3 +151,27 @@ Four timeboxed agents, on the same disjoint file groups, then an integrator. The
 - Cue Studio panel collapse at 320x568.
 - One Club to Shop render task of about 100 ms at 4x.
 - Ball highlight offset toward the nearest lamp.
+
+## V28 mini round
+Two agents with a 25-minute timebox; the lead verified.
+
+- **Shop "bought" in place.**
+  - A purchase flips the open product sheet to Owned or Equipped in place: a stamp, a coin burst, and a shine sweep for cues.
+  - The cards behind it update without a full re-render flash, and the scroll position is kept.
+- **Product sheet.** It opens on the first frame with a static skeleton, then the art fades in about 16–50 ms later. The spring is faster.
+- **Cue Studio at 320x568.** The preview collapses to a cue strip, so the editor panel grows from 203 to 301 px and Forge stays visible.
+- **Tour route strip on Results.**
+  - A 3-stop route with venue thumbnails, this rack's pips, the current stop lit, and the next stop named.
+  - An animated Tour total bar.
+  - Scoring rules tucked into a collapsible section.
+- **Locked Tours.** The wall of locked cards becomes one featured "closest to opening" card with XP progress bars, plus a compact "N more Tours" row. With nothing open, the page shrinks from about 2,476 px to 740 px.
+- **Versus face-off plates.** Two facing player plates with a brass VS stamp, and the shared table cue shown underneath.
+
+**Verification:**
+- tsc clean; vitest 1248/1248 in 81 files.
+- Release 15,553,066 bytes.
+- Deep smoke at 3 sizes with 0 console errors.
+
+**Known follow-ups:**
+- After a purchase, the Shop category tiles' "N to buy now" counts refresh on the next Shop render, not instantly.
+- The Club Nights locked wall is unchanged (it lives in `screens.ts`, outside this round's files).
