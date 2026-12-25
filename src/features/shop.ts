@@ -890,7 +890,7 @@ function commitBuy(app: PluginHost, id: string): boolean {
 }
 /** the bought moment for a committed purchase: chime, wallet ticks down, the sheet comes back stamped Owned */
 function showBought(app: PluginHost, id: string, before: number): void {
-  sfx.chime();
+  sfx.purchase();
   // the card behind the sheet flips to Equipped now, and lights up when the sheet closes
   ui.flash = id;
   rerender(app);

@@ -10,6 +10,7 @@ import type { SaveData, ResultSummary } from '../game/save';
 import { RANKS, rankInfo, rankOrder, rankById, cushionOf, type Rank } from '../game/rating';
 import { RANK_SETS } from '../game/chapters-v20-ranked';
 import { burst, countUp, flyIn, fillPips } from './ranked-fx';
+import { sfx } from '../audio/engine';
 import { item } from '../game/data';
 import { stepsDue, collectSteps, type V12Claim } from '../game/v12';
 import { esc } from '../ui/screens';
@@ -103,6 +104,7 @@ export function showReveal(app: PluginHost, force = false): boolean {
   if (!force && app.screen === 'results' && revealSettlesIn(s.lastResult?.id ?? '') > 0) return false;
   app.root.insertAdjacentHTML('beforeend', revealSheet(s, app.reducedMotion()));
   paintRankBalls(app.root);
+  sfx.placement();
   if (!app.reducedMotion()) animateSheet(app.root.querySelector('[data-sheet="rk-reveal"]'), null);
   (app.root.querySelector('[data-sheet="rk-reveal"] .rk-rv-go') as HTMLElement | null)?.focus({ preventScroll: true });
   return true;
@@ -256,6 +258,7 @@ export function showPromo(app: PluginHost): boolean {
   const still = app.reducedMotion();
   app.root.insertAdjacentHTML('beforeend', m === 'up' ? promoSheet(r, still, s.owned) : demoteSheet(s, r, still));
   paintRankBalls(app.root);
+  if (m === 'up') sfx.rankUp(rankInfo(k.after).index > rankInfo(k.before).index);
   const sheet = app.root.querySelector(m === 'up' ? '[data-sheet="rk-promo"]' : '[data-sheet="rk-demote"]');
   (sheet?.querySelector('.rk-rv-go') as HTMLElement | null)?.focus({ preventScroll: true });
   if (m === 'up' && !still) animateSheet(sheet, k.before);
