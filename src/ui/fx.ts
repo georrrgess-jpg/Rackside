@@ -2,6 +2,7 @@
  * Menu micro-animations: screen entrance and the Results count-up.
  * Menu-only (never runs during a rack) and fully skipped under reduced motion.
  */
+import { dressSheet } from './sheet-x';
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
@@ -71,9 +72,9 @@ export function screenMotion(dir: Dir): ScreenMotion {
     // V26 (MOT-03): tabs hand over in sequence: the old tab is gone in 120 ms, the new one starts at 80 ms and
     // glides 40 px over 280 ms; the two are never both above 0.4 opacity (see tabExposure)
     case 'left':
-      return { ...base, x: 40, enterMs: 280, fadeDelayMs: 80, fadeMs: 280, leaveMs: 120 };
+      return { ...base, x: 40, enterMs: 280, fadeDelayMs: TAB_IN_AT, fadeMs: 280, leaveMs: 120 };
     case 'right':
-      return { ...base, x: -40, enterMs: 280, fadeDelayMs: 80, fadeMs: 280, leaveMs: 120 };
+      return { ...base, x: -40, enterMs: 280, fadeDelayMs: TAB_IN_AT, fadeMs: 280, leaveMs: 120 };
     case 'fwd':
       return { ...base, x: 56, enterMs: 300, fadeDelayMs: 40, fadeMs: 170, leaveMs: 170, cascade: true };
     case 'back':
@@ -90,6 +91,9 @@ const EASE_SLIDE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const EASE_TAB = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 const EASE_TAB_OUT = 'cubic-bezier(0.4, 0, 1, 1)';
 const isTab = (d: Dir): boolean => d === 'left' || d === 'right';
+/** the new tab starts this soon (ms): early enough that no frame shows neither screen, late enough that the two
+ *  are never both above 0.4 opacity (tabExposure, worst ~0.36) */
+const TAB_IN_AT = 66;
 /** the sticky CTA waits for the content it belongs to (V26: ~200 ms) */
 const CTA_HOLD_MS = 200;
 
@@ -121,9 +125,14 @@ export function tabExposure(t: number, dir: Dir = 'left'): { out: number; in: nu
   return { out: 1 - outE(t / m.leaveMs), in: inE((t - m.fadeDelayMs) / m.fadeMs) };
 }
 
-/** a top bar inside a column stays put on a tab switch (the wallet does not slide): it only crossfades */
-function movers(part: HTMLElement, dir: Dir): { move: HTMLElement[]; still: HTMLElement[] } {
-  if (isTab(dir) && part.classList.contains('column') && part.querySelector(':scope > .top-bar')) {
+/**
+ * A top bar inside a column stays put on a tab switch (the wallet does not slide): it only crossfades. On the way
+ * out (`leaving`) it stays put for every direction, matching the press pose (pressOut never moves the header).
+ */
+function movers(part: HTMLElement, dir: Dir, leaving = false): { move: HTMLElement[]; still: HTMLElement[] } {
+  // a top bar handed over as a part of its own (its column holds the floating CTA)
+  if ((leaving || isTab(dir)) && part.classList.contains('top-bar')) return { move: [], still: [part] };
+  if ((leaving || isTab(dir)) && part.classList.contains('column') && part.querySelector(':scope > .top-bar')) {
     const move: HTMLElement[] = [];
     const still: HTMLElement[] = [];
     for (const k of [...part.children] as HTMLElement[]) (k.classList.contains('top-bar') ? still : move).push(k);
@@ -147,7 +156,9 @@ export function pressOut(root: HTMLElement): void {
   const sc = root.querySelector('.screen:not(.leaving)') as HTMLElement | null;
   if (!sc || typeof sc.animate !== 'function' || pressedOut.has(sc)) return;
   const anims: Animation[] = [];
-  for (const el of slidingParts(sc).parts) anims.push(el.animate({ transform: ['none', PRESS_POSE], opacity: [1, PRESS_DIM] }, { duration: 110, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' }));
+  // the header (title, wallet) holds still: only the content under it sinks
+  for (const part of slidingParts(sc).parts)
+    for (const el of movers(part, 'left', true).move) anims.push(el.animate({ transform: ['none', PRESS_POSE], opacity: [1, PRESS_DIM] }, { duration: 110, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' }));
   pressedOut.set(sc, anims);
 }
 
@@ -278,10 +289,32 @@ function animateIn(sc: HTMLElement, dir: Dir, elapsed: number, stagger = false):
   let dealt = 0;
   const deal = `translate3d(${m.x}px, ${m.y + 16}px, 0) scale(${Math.min(m.s, 0.985)})`;
   const tab = isTab(dir);
+  // V26 (MOT-03): between two screens that both carry the header wallet, the wallet does not blink: the old one
+  // hides at once and the new one shows at full strength from the first frame (gliding the few px it moved)
+  const oldWallet = tab ? (sc.parentElement?.querySelector(':scope > .screen.leaving .top-bar > .hd-wallet') as HTMLElement | null) : null;
+  const headerIn = (bar: HTMLElement): void => {
+    const w = oldWallet ? (bar.querySelector(':scope > .hd-wallet') as HTMLElement | null) : null;
+    const fade = { duration: Math.round(m.fadeMs * 0.7), delay: m.fadeDelayMs, easing: 'ease-out', fill: 'backwards' as FillMode };
+    if (!w || !oldWallet) {
+      anims.push(bar.animate({ opacity: [0, 1] }, fade));
+      return;
+    }
+    for (const c of [...bar.children] as HTMLElement[]) if (c !== w) anims.push(c.animate({ opacity: [0, 1] }, fade));
+    const a = oldWallet.getBoundingClientRect();
+    const b = w.getBoundingClientRect();
+    oldWallet.style.visibility = 'hidden';
+    const dx = a.right - b.right;
+    const dy = a.top - b.top;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) anims.push(w.animate({ transform: [`translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`, 'none'] }, { duration: m.enterMs, easing: EASE_TAB }));
+  };
   for (const el of parts) {
     const kids = !stagger ? null : el.classList.contains('column') ? ([...el.children] as HTMLElement[]) : el.parentElement !== sc ? [el] : null;
     if (kids?.length) {
       for (const k of kids) {
+        if (oldWallet && k.classList.contains('top-bar')) {
+          headerIn(k);
+          continue;
+        }
         const d = staggerDelay(dealt++);
         anims.push(k.animate({ transform: [deal, 'none'] }, { duration: m.enterMs + 160, delay: d, easing: EASE_DEAL, fill: 'backwards' }));
         anims.push(k.animate({ opacity: [0, 1] }, { duration: m.fadeMs + 60, delay: m.fadeDelayMs + d, easing: 'ease-out', fill: 'backwards' }));
@@ -294,7 +327,7 @@ function animateIn(sc: HTMLElement, dir: Dir, elapsed: number, stagger = false):
       anims.push(k.animate({ transform: [from, 'none'] }, tab ? { duration: m.enterMs, delay: m.fadeDelayMs, easing: EASE_TAB, fill: 'backwards' } : { duration: m.enterMs, easing: EASE_SLIDE }));
       anims.push(k.animate({ opacity: [0, 1] }, { duration: m.fadeMs, delay: m.fadeDelayMs, easing: tab ? EASE_TAB : 'ease-out', fill: 'backwards' }));
     }
-    for (const k of still) anims.push(k.animate({ opacity: [0, 1] }, { duration: Math.round(m.fadeMs * 0.7), delay: m.fadeDelayMs, easing: 'ease-out', fill: 'backwards' }));
+    for (const k of still) headerIn(k);
   }
   const ctaHold = dir === 'rise' ? 0 : CTA_HOLD_MS;
   for (const el of fixed) anims.push(el.animate({ opacity: [0, 1], transform: ['translate3d(0, 10px, 0)', 'none'] }, { duration: m.fadeMs + 40, delay: m.fadeDelayMs + ctaHold, easing: EASE_TAB, fill: 'backwards' }));
@@ -344,8 +377,8 @@ export function leaveScreen(old: HTMLElement, dir: Dir): void {
   if (typeof old.animate !== 'function' || from <= 0.02) return done();
   const pressed = pressedOut.get(old);
   pressedOut.delete(old);
-  // a pressed-down screen is already dimmed (pressOut): the layer fade takes that dim over, so nothing brightens
-  if (pressed) from *= PRESS_DIM;
+  // a pressed-down screen's content is already dimmed (pressOut, the header is not): each content part keeps
+  // that dim (below) while the layer fades from where it is, so nothing brightens
   const ms = Math.max(60, Math.round(m.leaveMs * from));
   // opacity only, one layer: the incoming screen carries the direction; no transform on a layer that still
   // holds fixed bars (they would ride along)
@@ -358,10 +391,13 @@ export function leaveScreen(old: HTMLElement, dir: Dir): void {
   const start = pressed ? PRESS_POSE : 'none';
   if (drift || pressed) {
     for (const part of slidingParts(old).parts) {
-      const { move } = movers(part, dir);
+      const { move } = movers(part, dir, true);
       for (const el of move) {
-        const pose = pressed && move.length > 1 ? 'none' : start;
-        el.animate({ transform: [pose, `${drift ?? ''}${pressed ? ` ${PRESS_POSE}` : ''}`.trim() || 'none'] }, { duration: ms, easing: dir === 'back' ? 'cubic-bezier(0.4, 0, 0.9, 0.6)' : isTab(dir) ? EASE_TAB_OUT : 'cubic-bezier(0.3, 0, 0.8, 0.5)', fill: 'forwards' });
+        const pose = start;
+        el.animate(
+          { transform: [pose, `${drift ?? ''}${pressed ? ` ${PRESS_POSE}` : ''}`.trim() || 'none'], ...(pressed ? { opacity: [PRESS_DIM, PRESS_DIM] } : {}) },
+          { duration: ms, easing: dir === 'back' ? 'cubic-bezier(0.4, 0, 0.9, 0.6)' : isTab(dir) ? EASE_TAB_OUT : 'cubic-bezier(0.3, 0, 0.8, 0.5)', fill: 'forwards' },
+        );
       }
     }
   }
@@ -537,6 +573,57 @@ export function tabFade(root: HTMLElement, reduced: boolean): void {
   }
   sc.classList.add('tabfade');
   window.setTimeout(() => sc.classList.remove('tabfade'), 260);
+}
+
+/**
+ * V26 (MOT-10): in-screen tabs and segmented controls glide their selection instead of jumping. Before the tap's
+ * action re-renders the screen, captureSel notes where the lit jewel sat in its row; glideSel then lays one
+ * transient pill under the new row's selected button and slides it (translateX + scaleX, a 260 ms spring) from
+ * the old place to the new. The pill is removed when it lands; the button's own jewel shows again.
+ */
+export interface SelCap {
+  cls: 'tabs' | 'seg';
+  label: string;
+  x: number;
+  w: number;
+}
+const SEL_ON = ':scope > .on, :scope > [aria-checked="true"]';
+export function captureSel(t: HTMLElement): SelCap | null {
+  if (isReduced()) return null;
+  const g = t.closest('.tabs, .seg') as HTMLElement | null;
+  if (!g || !g.closest('.screen') || t.parentElement !== g) return null;
+  const on = g.querySelector(SEL_ON) as HTMLElement | null;
+  if (!on || on === t) return null;
+  const gr = g.getBoundingClientRect();
+  const r = on.getBoundingClientRect();
+  return { cls: g.classList.contains('tabs') ? 'tabs' : 'seg', label: g.getAttribute('aria-label') ?? '', x: r.left - gr.left, w: r.width };
+}
+export function glideSel(root: HTMLElement, cap: SelCap | null): void {
+  if (!cap || isReduced()) return;
+  const sc = root.querySelector('.screen:not(.leaving)');
+  const g = sc ? ([...sc.querySelectorAll(`.${cap.cls}`)] as HTMLElement[]).find((e) => (e.getAttribute('aria-label') ?? '') === cap.label) : undefined;
+  const on = g?.querySelector(SEL_ON) as HTMLElement | null | undefined;
+  if (!g || !on || typeof on.animate !== 'function') return;
+  const gr = g.getBoundingClientRect();
+  const r = on.getBoundingClientRect();
+  if (r.width < 1 || cap.w < 1) return;
+  const x = r.left - gr.left;
+  if (Math.abs(x - cap.x) < 1) return;
+  const pill = document.createElement('i');
+  pill.className = 'sel-glide';
+  pill.setAttribute('aria-hidden', 'true');
+  pill.style.cssText = `left:${(x - g.clientLeft).toFixed(1)}px;top:${(r.top - gr.top - g.clientTop).toFixed(1)}px;width:${r.width.toFixed(1)}px;height:${r.height.toFixed(1)}px`;
+  g.classList.add('sel-gliding');
+  g.prepend(pill);
+  const a = pill.animate({ transform: [`translate3d(${(cap.x - x).toFixed(1)}px, 0, 0) scaleX(${(cap.w / r.width).toFixed(3)})`, 'none'] }, { duration: 260, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)' });
+  // the label lights as the jewel arrives (it reads dark-on-dark while the jewel is still on its way)
+  on.animate({ opacity: [0.55, 1] }, { duration: 200, delay: 40, easing: 'ease-out', fill: 'backwards' });
+  const end = (): void => {
+    pill.remove();
+    g.classList.remove('sel-gliding');
+  };
+  a.finished.then(end, end);
+  window.setTimeout(end, 900);
 }
 
 /**

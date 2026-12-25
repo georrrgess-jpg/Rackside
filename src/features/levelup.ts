@@ -42,18 +42,23 @@ export function levelUpSheet(r: ResultSummary, xp: number, s?: SaveData): string
   const num = roll.length > 1 ? `<span class="lvl-roll" style="--n:${roll.length - 1}"><span class="lvl-strip">${roll.map((n) => `<span>${n}</span>`).join('')}</span></span>` : `<span class="lvl-one">${top ?? '★'}</span>`;
   const badge = `<div class="lvl-stage" aria-hidden="true"><span class="lvl-big">${burstHtml}<span class="lvl-big-n tnum">${num}</span></span></div>`;
   const coins = lu.coins > 0 ? `<p class="lvl-pay tnum"><i class="coin" aria-hidden="true"></i><b data-lvl-coins="${lu.coins}">+${lu.coins.toLocaleString()}</b> coins</p>` : '';
-  const wallet = s && lu.coins > 0 && r.id ? walletChipHtml(s.coins) : '';
+  // the chip starts at the total before this level's coins: they fly in and it counts up to the wallet (never down)
+  const wallet = s && lu.coins > 0 && r.id ? walletChipHtml(Math.max(0, s.coins - lu.coins)) : '';
   const label = top !== null ? `Level up: level ${top}` : 'Club Mastery star earned';
-  return `<div class="sheet-wrap lvl-wrap" data-sheet="levelup" data-act="lvl-tap"><div class="card sheet lvl-sheet lvl26" role="dialog" aria-modal="true" aria-label="${label}">
+  // .lvl-l (the badge side) and .lvl-rt (the copy and CTA) are display: contents in portrait and two columns in landscape
+  return `<div class="sheet-wrap lvl-wrap" data-sheet="levelup" data-act="lvl-tap"><div class="card sheet lvl-sheet lvl26${ids.length ? '' : ' no-cards'}" role="dialog" aria-modal="true" aria-label="${label}">
+    <div class="lvl-l">
     ${wallet}
     <span class="kicker">${top !== null ? (lu.levels.length > 1 ? `${lu.levels.length} levels reached` : 'Level up') : `Past level ${MAX_LEVEL}`}</span>
     ${badge}
+    </div><div class="lvl-rt">
     <h2 class="lvl-title tnum">${title}</h2>
     ${coins}
     ${cards}
     ${stars}${next}
     <p class="muted small lvl-note">${ids.length ? 'Added to your Club.' : 'Paid into your wallet.'}</p>
     <button class="btn btn-primary" data-act="lvl-close">Continue</button>
+    </div>
   </div></div>`;
 }
 

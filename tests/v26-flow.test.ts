@@ -319,6 +319,18 @@ describe('V26 HUD math', () => {
     expect(foulLine('scratch', false, 'Mia', false)).toBe('Scratch · your ball in hand');
   });
 
+  it('fits a narrow status chip with a tighter foul line', () => {
+    expect(foulLine('scratch', true, 'Mia', false, 22)).toBe('Scratch · Mia in hand');
+    expect(foulLine('scratch', false, 'Mia', false, 22)).toBe('Scratch · ball in hand');
+    for (const r of ['scratch', 'wrong-first', 'no-rail', 'no-contact', 'illegal-break', 'clock']) {
+      for (const you of [true, false]) {
+        const l = foulLine(r, you, 'Mia', false, 24);
+        expect(l.length).toBeLessThanOrEqual(24);
+        expect(l).toContain('·');
+      }
+    }
+  });
+
   it('pans and rolls within range', () => {
     expect(panOf(0, 400)).toBe(-0.5);
     expect(panOf(400, 400)).toBe(0.5);

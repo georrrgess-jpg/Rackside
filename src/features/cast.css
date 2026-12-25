@@ -232,7 +232,8 @@
 .cast-react.v26 .cr-line {
   min-width: 0;
   flex: 1 1 auto;
-  font: 600 12px/1.18 var(--ui);
+  font: 600 12px/14.5px var(--ui);
+  padding-bottom: 1px;
   color: #e9e2f2;
   text-align: right;
   display: -webkit-box;
@@ -241,9 +242,65 @@
   overflow: hidden;
 }
 .cast-react.v26 .cr-line b { color: var(--cream); margin-right: 0; font-weight: 800; }
+.cast-react.v26.tight { padding-left: 9px; gap: 5px; }
+.cast-react.v26.tight .cr-pic { max-height: 30px; }
+.cast-react.v26.tight .cr-line { font-size: 11px; line-height: 12.5px; -webkit-line-clamp: 3; letter-spacing: -0.01em; }
 @keyframes v26-cr-in {
   from { opacity: 0; transform: scale(0.6); }
   60% { opacity: 1; }
 }
 .cast-react.v26.still { animation: none; transition: none; }
 @media (prefers-reduced-motion: reduce) { .cast-react.v26 { animation: none; transition: none; } }
+
+/* ---------------------------------------------------------------- V26 (PC-19): the rematch chip over the scoreboard */
+.ci-mini {
+  position: absolute;
+  z-index: 44;
+  top: calc(var(--sat, 0px) + 6px);
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px 0 4px;
+  border-radius: 999px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  pointer-events: none;
+  font: 800 13px/1 var(--ui);
+  color: #f3ead6;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, rgba(40, 58, 58, 0.98), rgba(16, 26, 26, 0.98));
+  border: 1.5px solid color-mix(in srgb, var(--rc, #c99a4a) 55%, rgba(217, 178, 106, 0.6));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 22px rgba(0, 0, 0, 0.5);
+  transform: translateX(-50%);
+  animation: ci-mini 0.76s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+.ci-mini .cm-pic {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: center 18% / cover no-repeat;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rc, #c99a4a) 75%, transparent);
+}
+.ci-mini b {
+  font: 900 italic 15px/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #ffd36a;
+}
+.ci-mini i {
+  font-style: normal;
+  color: rgba(243, 234, 214, 0.5);
+}
+@keyframes ci-mini {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(0.85); }
+  22% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.04); }
+  32% { transform: translateX(-50%) scale(1); }
+  78% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(0.96); }
+}
+.ci-mini.still,
+.reduced .ci-mini { animation: v24-fade-out 0.9s linear both; }
+@media (prefers-reduced-motion: reduce) { .ci-mini { animation: v24-fade-out 0.9s linear both; } }

@@ -480,7 +480,7 @@ export function careerScreen(s: SaveData, ui: CareerUi): string {
     ${cupCard}
     ${slot('career-venue', s)}
     <div class="spacer"></div>
-    <div class="sticky-cta"><button class="btn btn-primary" data-act="career-play">Play ${esc(rv.name)} ${icon('play')}</button></div>
+    <div class="sticky-cta cta-career"><div class="cta-rv" aria-hidden="true"><span class="avatar" style="background-image:url('${art(rv.portrait)}')"></span><span class="cta-rv-t"><small class="kicker">Up next</small><b>${esc(rv.name)}</b><small class="cta-rv-s">${esc(rv.tag)} · ${esc(rv.style)}</small></span></div><button class="btn btn-primary" data-act="career-play">Play ${esc(rv.name)} ${icon('play')}</button></div>
   </div>${bottomNav('career')}</div>`;
 }
 

@@ -4,7 +4,7 @@ import { rival, venue, VENUES, CUPS, LESSONS, ITEMS, item, cup as getCup, cupRiv
 import { MatchController, Host, StartOpts } from './game/controller';
 import { homeScreen, careerScreen, academyScreen, clubScreen, settingsScreen, rulesSheet, cupSheet, confirmSheet, ledgerSheet, defaultVenue, nowPlayingSheet, chestSheet, nightsScreen, nightSheet, encounterSheet, dailySheet, CareerUi, ClubUi, prewarmTrimArt, prewarmWeaves } from './ui/screens';
 import { openReview, ReviewShot } from './ui/review';
-import { enterScreen, leaveScreen, carryEnter, animateResults, screenDir, closeSheetAnimated, tabFade, softFocus, watchKeyboardFocus, revealSelectedChip, navOnPress, navPressSwallows, dismissSheet, swapSheet, pressOut, pressBack, replayEntrance } from './ui/fx';
+import { enterScreen, leaveScreen, carryEnter, animateResults, screenDir, closeSheetAnimated, tabFade, softFocus, watchKeyboardFocus, revealSelectedChip, navOnPress, navPressSwallows, dismissSheet, swapSheet, pressOut, pressBack, replayEntrance, captureSel, glideSel } from './ui/fx';
 import { whenIdle, idleOk, holdIdle } from './ui/idle-gate';
 import { setHapticsSource } from './ui/haptics';
 import { resultsScreenV26 } from './features/results-v26';
@@ -1282,7 +1282,10 @@ export class App implements Host {
       audio.ui(/^(close-sheet|now-playing-close|night-leave)/.test(act) || t.getAttribute('aria-label') === 'Back' ? 'back' : act.startsWith('set:') ? 'toggle' : t.classList.contains('btn-primary') ? 'confirm' : 'select');
       // V26 (MOT-02): a Back or a nav link answers on this frame (the screen sinks), the new one is built next frame
       if (this.screen !== 'match' && (act === 'back' || act.startsWith('nav:')) && !t.closest('.sheet-wrap')) return this.navigateSoon(act, t);
+      // V26 (MOT-10): a tab row or segmented control glides its selection across the re-render
+      const sel = this.screen !== 'match' && (t.parentElement?.classList.contains('tabs') || t.parentElement?.classList.contains('seg')) ? captureSel(t) : null;
       this.action(act, t);
+      if (sel) glideSel(this.root, sel);
     });
     this.root.addEventListener('keydown', (e) => {
       const t = e.target as HTMLElement;

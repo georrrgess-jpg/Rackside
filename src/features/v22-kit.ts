@@ -10,7 +10,7 @@
  */
 import { icon } from '../ui/icons';
 import { esc } from '../ui/screens';
-import { registerSlot } from '../ui/plugins';
+import { registerSlot, registerAction } from '../ui/plugins';
 import './v22-kit.css';
 import './v22-art.css';
 
@@ -84,18 +84,35 @@ export function lockPill(text: string): string {
 // ---------------------------------------------------------------- Career: the intro line as chips
 // Registered here (this module loads with Ranked, ahead of the venue picker) so the chips sit at the top of Career;
 // v22-kit.css hides the old hint paragraph on that screen. The full text stays one tap away.
+const CAREER_RULES = '<p>Beat rivals for coins and XP. XP opens new venues; each cup is the final test.</p><p>Each venue has its own rivals and a cup. First wins against a rival can pay a cue.</p>';
+
+/** a returning player's Career (3+ racks): no chip strip; the (i) sits in the Venues heading (venues.ts) */
+export const careerChipsHidden = (s: { stats?: { racks?: number } } | undefined): boolean => (s?.stats?.racks ?? 0) >= 3;
+
 registerSlot('career-picker', (s) => {
-  // V26 (M9): short chips that wrap; a returning player (3+ racks) keeps only the (i)
-  const min = (s?.stats?.racks ?? 0) >= 3;
-  return `<div class="rx-career${min ? ' rx-min' : ''}">${ruleChips(
-    min
-      ? []
-      : [
-          { ic: 'target', t: 'Beat rivals' },
-          { ic: 'lock', t: 'XP unlocks' },
-          { ic: 'trophy', t: 'Win the cup' },
-        ],
-    '<p>Beat rivals for coins and XP. XP opens new venues; each cup is the final test.</p><p>Each venue has its own rivals and a cup. First wins against a rival can pay a cue.</p>',
+  // V26 (M9): short chips that wrap; a returning player keeps only the (i), which venues.ts puts in the heading row
+  // (an empty marker stays so v22-kit.css still hides the old hint paragraph)
+  if (careerChipsHidden(s)) return '<div class="rx-career rx-min" hidden></div>';
+  return `<div class="rx-career">${ruleChips(
+    [
+      { ic: 'target', t: 'Beat rivals' },
+      { ic: 'lock', t: 'XP unlocks' },
+      { ic: 'trophy', t: 'Win the cup' },
+    ],
+    CAREER_RULES,
     'How Career works',
   )}</div>`;
+});
+
+/** the heading (i) for a returning player: a small round button that opens the rules as a sheet */
+export function careerInfoBtn(): string {
+  return `<button type="button" class="rx-hi" data-act="career-rules" aria-label="How Career works">${icon('info')}</button>`;
+}
+registerAction('career-rules', (app) => {
+  app.root.querySelector('[data-sheet="career-rules"]')?.remove();
+  app.root.insertAdjacentHTML(
+    'beforeend',
+    `<div class="sheet-wrap" data-sheet="career-rules"><div class="card sheet rx-sheet" role="dialog" aria-modal="true" aria-labelledby="rx-sheet-t"><span class="kicker">Career</span><h2 id="rx-sheet-t">How Career works</h2><div class="rx-full">${CAREER_RULES}</div><button class="btn btn-secondary" data-act="close-sheet">Got it</button></div></div>`,
+  );
+  (app.root.querySelector('[data-sheet="career-rules"] .btn') as HTMLElement | null)?.focus({ preventScroll: true });
 });

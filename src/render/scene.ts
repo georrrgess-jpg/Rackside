@@ -623,6 +623,7 @@ export class Scene {
     p.fadeDur = 0;
     p.rot = Math.random() * Math.PI;
     this.praises.push(p);
+    this.fxFresh = true;
     this.lastSig = NaN;
   }
   /** V26 rack-in: the thin wooden triangle round the rack, lifting away (scale up, shadow out, fade) before the break */
@@ -704,6 +705,7 @@ export class Scene {
     fx.dust(x, y, -0.35, -0.94, 0.45 + 0.3 * p);
     fx.sparks(x, y, -1, 0, 3, 1.3, 420 + 380 * p, C_WHITE, 0.09, 1.8);
     this.addShake(p > 0.8 ? 0.75 + 2 * (p - 0.8) : 0.25 + 0.5 * p);
+    this.fxFresh = true;
     this.lastSig = NaN;
   }
   /** V26: a pocket flash: a red rim flash for a foul (~400 ms), a gold burst ring for the 8 (~500 ms). Pooled, additive */
@@ -716,11 +718,15 @@ export class Scene {
       fx.ring(P.x, P.y, rad + 0.5, rad + 5, 0.4, C_RED, 3.2);
       fx.ring(P.x, P.y, rad * 0.9, rad * 2.1, 0.32, C_RED, 2);
     } else {
+      // V26 fix: a fuller burst: a hot gold bloom over the mouth, a thick fast ring then the wide one, white core, sparks
+      fx.glow(P.x, P.y, rad * 2.6, 0.16);
       fx.glow(P.x, P.y, rad * 6, 0.5);
-      fx.ring(P.x, P.y, rad * 0.8, rad * 3.4, 0.5, C_GOLD, 4);
-      fx.ring(P.x, P.y, rad * 0.6, rad * 2, 0.34, C_WHITE, 2);
-      fx.sparks(P.x, P.y, W / 2 - P.x, H / 2 - P.y, 10, 1, 480, C_GOLD, 0.36, 2);
+      fx.ring(P.x, P.y, rad * 0.9, rad * 2.2, 0.22, C_GOLD, 7);
+      fx.ring(P.x, P.y, rad * 0.8, rad * 3.6, 0.5, C_GOLD, 4);
+      fx.ring(P.x, P.y, rad * 0.6, rad * 2, 0.34, C_WHITE, 2.4);
+      fx.sparks(P.x, P.y, W / 2 - P.x, H / 2 - P.y, 14, 1, 520, C_GOLD, 0.4, 2.2);
     }
+    this.fxFresh = true;
     this.lastSig = NaN;
   }
   /**
@@ -738,7 +744,8 @@ export class Scene {
     if (st) order.sort((a, b) => st.px[a] - st.px[b] || st.py[a] - st.py[b]);
     const delay = new Float32Array(16);
     order.forEach((n, i) => (delay[n] = i * RACK_STEP));
-    this.rack = { t: 0, delay, clack: 0 };
+    this.rack = { t: 0, t0: performance.now(), delay, clack: 0 };
+    this.fxFresh = true;
     this.lastSig = NaN;
     return Math.round(RACK_T * 1000);
   }
@@ -749,7 +756,9 @@ export class Scene {
     this.lastSig = NaN;
   }
   /** V26 rack-in state: elapsed (s), each ball's drop delay, and how many clacks have played */
-  private rack: { t: number; delay: Float32Array; clack: number } | null = null;
+  private rack: { t: number; t0: number; delay: Float32Array; clack: number } | null = null;
+  /** V26: an effect was added since the last update (its first step is clamped) */
+  private fxFresh = false;
   /** a ball's rack-in drop (0 not yet in, 1 landed); 1 when no rack-in runs */
   private rackU(n: number): number {
     const r = this.rack;
@@ -879,6 +888,10 @@ export class Scene {
   }
 
   update(dt: number): void {
+    // V26: the first step after an effect is added is short: the frame's dt also covers time before the add (a sleeping
+    // loop's heartbeat), which would otherwise eat into a short flash or a popup unseen
+    const fdt = this.fxFresh ? Math.min(dt, 1 / 30) : dt;
+    this.fxFresh = false;
     if (this.hitLive) {
       let live = false;
       for (let i = 0; i < HIT_N; i++) {
@@ -892,22 +905,25 @@ export class Scene {
     for (const f of this.floats) f.t += dt;
     if (this.rack) {
       const r = this.rack;
-      r.t += dt;
-      // a soft clack as every third ball lands
+      // V26: on wall-clock time (never behind it), so a slow device drops frames and still ends inside the lead-in
+      r.t = Math.max(r.t + fdt, (performance.now() - r.t0) / 1000);
+      // a soft clack as every third ball lands (one per frame when catching up)
       const landed = Math.floor((r.t - RACK_DROP) / RACK_STEP) + 1;
-      while (r.clack < 5 && landed >= r.clack * 3 + 1) {
+      const due = Math.min(5, Math.max(0, Math.floor((landed - 1) / 3) + 1));
+      if (due > r.clack) {
         try {
           sfx.ball(160 + 60 * r.clack, 0);
         } catch {
           /* audio is optional */
         }
-        r.clack++;
+        r.clack = due;
       }
       if (r.t >= RACK_T) this.rack = null;
     }
     if (this.praises.length) {
       const p = this.praises[0];
-      p.t += dt;
+      // V26: a popup is read, not timed: at most 50 ms a step, so a slow or sleeping frame never skips most of it
+      p.t += Math.min(fdt, 0.05);
       if (p.t >= p.life || (p.fadeAt >= 0 && p.t >= p.fadeAt + p.fadeDur)) {
         this.praisePool.push(p);
         this.praises.length = 0;
@@ -928,7 +944,7 @@ export class Scene {
       this.confetti = this.confetti.filter((c) => c.t < 2.6 && c.y < this.cssH + 40);
     }
     if (this.follow) this.follow.t += dt;
-    this.fx.update(dt);
+    this.fx.update(fdt);
     if (this.ringCool > 0) this.ringCool -= dt;
     this.updateCueFx(dt);
     if (this.follow && this.follow.t > Scene.followDur(this.follow.pow)) this.follow = null;
@@ -1746,27 +1762,33 @@ export class Scene {
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  /** V26: the side HUD column (the power strip) in canvas CSS px, read once per layout; null when there is none */
-  private sideRect: Rect | null | undefined;
+  /**
+   * V26: the HUD pieces over the table (power strip, spin pad, scoreboard, top buttons, control row) in canvas CSS px,
+   * read once per layout; looked for again at most once a second while none is found
+   */
+  private sideRect: Rect[] | undefined;
   private sideAt = 0;
-  private sideCol(): Rect | null {
-    // a column that was hidden when last looked for is looked for again, at most once a second
+  private sideCol(): Rect[] {
     const now = performance.now();
-    if (this.sideRect !== undefined && (this.sideRect || now - this.sideAt < 1000)) return this.sideRect;
+    if (this.sideRect !== undefined && (this.sideRect.length || now - this.sideAt < 1000)) return this.sideRect;
     this.sideAt = now;
-    this.sideRect = null;
+    const out: Rect[] = [];
+    this.sideRect = out;
     try {
       const root = this.canvas.closest('.match') ?? this.canvas.parentElement;
-      const el = (root?.querySelector('.power') ?? root?.querySelector('.strip')) as HTMLElement | null;
-      if (el && el.offsetParent) {
+      if (!root) return out;
+      const c = this.canvas.getBoundingClientRect();
+      const els = root.querySelectorAll('.side > *, .mt-top > *, .ctrl > *');
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i] as HTMLElement;
+        if (!el.offsetParent) continue;
         const a = el.getBoundingClientRect();
-        const c = this.canvas.getBoundingClientRect();
-        if (a.width && a.height) this.sideRect = { x: a.left - c.left, y: a.top - c.top, w: a.width, h: a.height };
+        if (a.width && a.height) out.push({ x: a.left - c.left, y: a.top - c.top, w: a.width, h: a.height });
       }
     } catch {
-      this.sideRect = null;
+      /* no HUD: canvas-only clamping */
     }
-    return this.sideRect;
+    return out;
   }
   private pocketRing(p: number, color: string, time: number, scale: number, label?: string): void {
     const ctx = this.ctx;

@@ -15,8 +15,8 @@ import { icon } from '../ui/icons';
 import { esc, screenHeader, swatch, bottomNav } from '../ui/screens';
 import { dismissSheet } from '../ui/fx';
 import { haptic, HAPTIC } from '../ui/haptics';
-import { coinFlight, countTo, bump, finishFlights } from './celebrate';
-import { levelUpSheet } from './levelup';
+import { coinFlight, bump, finishFlights } from './celebrate';
+import { levelUpSheet, playLevelUp } from './levelup';
 import type { LevelUp } from '../game/economy';
 import { item, type Item } from '../game/data';
 import { audio } from '../audio/engine';
@@ -336,6 +336,11 @@ export function questsScreen(app: PluginHost): string {
 
 // ---------------------------------------------------------------- chest reveal
 const fmt = (n: number) => n.toLocaleString();
+/**
+ * the reveal sheets carry their own corner X (the shared sheet-x look), wired to qs-close so every way out runs the same
+ * finish: the header wallet catches up and a level the claim crossed is shown
+ */
+const closeX = '<button type="button" class="sheet-x" data-act="qs-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>';
 /** the cosmetic card shown in a reveal: rarity ribbon, rays, real swatch, name and an Equip button */
 function findCard(it: Item, tier: Tier, equipped: boolean): string {
   return `<div class="qr-find" style="--tc:${TIER_COL[tier]}"><i class="qr-find-rays" aria-hidden="true"></i><span class="qr-find-sw" aria-hidden="true">${swatch(it)}</span>
@@ -354,10 +359,10 @@ export function chestReveal(coins: number, xp: number, streak: number, nextLine:
   const rc = tier ? TIER_COL[tier] : '#ffc45f';
   const rays = Array.from({ length: 9 }, (_, i) => `<i class="qr-coin" style="--x:${(i - 4) * 17}px;--h:${46 + ((i * 37) % 28)}px;--d:${(i * 0.05).toFixed(2)}s"></i>`).join('');
   const w = walletFrom ?? 0;
-  return `<div class="sheet-wrap qs-wrap" data-sheet="qs-chest"><div class="card sheet qs-reveal v26${it ? ' has-find' : ''} ${still ? 'open revealed' : 'closed'}" style="--rc:${rc}" role="dialog" aria-modal="true" aria-label="Daily chest">
+  return `<div class="sheet-wrap qs-wrap" data-sheet="qs-chest"><div class="card sheet qs-reveal v26 has-x${it ? ' has-find' : ''} ${still ? 'open revealed' : 'closed'}" style="--rc:${rc}" role="dialog" aria-modal="true" aria-label="Daily chest">
+    ${closeX}
     <span class="qr-wallet tnum" aria-hidden="true"><i class="coin"></i><b data-qrw>${(still ? w + coins : w).toLocaleString()}</b></span>
-    <div class="qr-stage"><i class="qr-glow" aria-hidden="true"></i><i class="qr-rays" aria-hidden="true"></i><i class="qr-rays r2" aria-hidden="true"></i><button class="qr-chest-btn" data-act="qs-chest-open" aria-label="Open the chest">${chestSvg('qr-chest', false)}</button>${rays}<i class="qr-spark a"></i><i class="qr-spark b"></i><i class="qr-spark c"></i></div>
-    <p class="qr-hint" aria-hidden="true">${tier ? `<b style="color:${rc}">${TIER_NAME[tier]}</b> find inside · ` : ''}Tap to open</p>
+    <div class="qr-stage"><i class="qr-glow" aria-hidden="true"></i><i class="qr-rays" aria-hidden="true"></i><i class="qr-rays r2" aria-hidden="true"></i><button class="qr-chest-btn" data-act="qs-chest-open" aria-label="Open the chest">${chestSvg('qr-chest', false)}</button>${rays}<i class="qr-spark a"></i><i class="qr-spark b"></i><i class="qr-spark c"></i><p class="qr-hint" aria-hidden="true">${tier ? `<b style="color:${rc}">${TIER_NAME[tier]}</b> find inside · ` : ''}Tap to open</p></div>
     <h2 class="qr-title">${it && tier ? `A ${TIER_NAME[tier].toLowerCase()} find!` : 'Chest opened!'}</h2>
     <div class="qr-prizes">
       <div class="qr-prize p1">${coinStack('qr-pi')}<b class="tnum" data-count="${coins}">+${fmt(coins)}</b><span>Coins</span></div>
@@ -371,7 +376,8 @@ export function chestReveal(coins: number, xp: number, streak: number, nextLine:
 }
 /** a smaller reveal for a streak cosmetic (7, 14 and 30 days) */
 function rewardSheet(it: Item, tier: Tier, headline: string, coins: number, xp: number, equipped = false): string {
-  return `<div class="sheet-wrap qs-wrap" data-sheet="qs-reward"><div class="card sheet qs-reveal has-find rung" style="--rc:${TIER_COL[tier]}" role="dialog" aria-modal="true" aria-label="${esc(headline)}">
+  return `<div class="sheet-wrap qs-wrap" data-sheet="qs-reward"><div class="card sheet qs-reveal has-find rung has-x" style="--rc:${TIER_COL[tier]}" role="dialog" aria-modal="true" aria-label="${esc(headline)}">
+    ${closeX}
     <div class="qr-stage short" aria-hidden="true"><i class="qr-rays"></i><i class="qr-rays r2"></i><span class="qr-big-sw">${swatch(it)}</span><i class="qr-spark a"></i><i class="qr-spark b"></i><i class="qr-spark c"></i></div>
     <h2 class="qr-title">${esc(headline)}</h2>
     ${coins || xp ? `<div class="qr-prizes">${coins ? `<div class="qr-prize p1">${coinStack('qr-pi')}<b class="tnum">+${fmt(coins)}</b><span>Coins</span></div>` : ''}${xp ? `<div class="qr-prize p2">${xpBadge('qr-pi')}<b class="tnum">+${xp}</b><span>XP</span></div>` : ''}</div>` : ''}
@@ -380,11 +386,52 @@ function rewardSheet(it: Item, tier: Tier, headline: string, coins: number, xp: 
   </div></div>`;
 }
 
+/** roll a number from `from` to `to` (ease-out); k is clamped, so the first frame never shows less than `from` */
+function rollTo(el: Element | null, from: number, to: number, ms = 520, prefix = ''): void {
+  if (!el) return;
+  const put = (n: number) => (el.textContent = `${prefix}${Math.round(n).toLocaleString()}`);
+  if (from === to || ms <= 0 || document.documentElement.classList.contains('reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    put(to);
+    return;
+  }
+  put(from);
+  let t0 = 0;
+  const step = (t: number): void => {
+    if (!el.isConnected) return;
+    if (!t0) t0 = t;
+    const k = Math.max(0, Math.min(1, (t - t0) / ms));
+    put(from + (to - from) * (1 - (1 - k) ** 3));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+/** the header wallet: roll it to `to` (from what it shows now), with a bump */
+function headerTo(app: PluginHost, to: number, ms = 480): void {
+  const w = app.root.querySelector<HTMLElement>('.qs-wallet');
+  const num = w?.querySelector<HTMLElement>('[data-qw]');
+  if (!w || !num) return;
+  const from = Number((num.textContent ?? '').replace(/[^0-9]/g, '')) || 0;
+  if (from === to) return;
+  rollTo(num, from, to, ms);
+  if (!app.reducedMotion()) bump(w);
+}
+/** run `fn` once `wrap` has left the DOM, however it went (Collect, the corner X, Escape, a re-render) */
+function onGone(wrap: Element | null, fn: () => void): void {
+  const host = wrap?.parentNode;
+  if (!wrap || !host) return;
+  const mo = new MutationObserver(() => {
+    if (wrap.isConnected) return;
+    mo.disconnect();
+    fn();
+  });
+  mo.observe(host, { childList: true });
+}
+
 /** count the coin prize up as the prizes land (text only; skipped under reduced motion) */
 function countUp(app: PluginHost): void {
   const el = app.root.querySelector<HTMLElement>('.qs-reveal [data-count]');
   if (!el || app.reducedMotion()) return;
-  countTo(el, 0, Number(el.dataset.count), 650, '+');
+  rollTo(el, 0, Number(el.dataset.count), 650, '+');
 }
 
 // ---------------------------------------------------------------- actions
@@ -407,7 +454,10 @@ function showSheet(app: PluginHost, html: string): void {
   app.root.querySelector('.sheet-wrap:not(.closing)')?.remove();
   app.root.insertAdjacentHTML('beforeend', html);
   sfx(() => audio.sheet(true));
-  (app.root.querySelector('.qs-reveal .btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
+  const wrap = app.root.querySelector('.qs-wrap:not(.closing)');
+  // the chest takes focus while it is closed (Enter opens it); Collect only once the prizes are in
+  ((wrap?.querySelector('.qs-reveal.closed .qr-chest-btn') ?? wrap?.querySelector('.qs-reveal .btn-primary')) as HTMLElement | null)?.focus({ preventScroll: true });
+  onGone(wrap, () => afterReveal(app));
   try {
     paintBallSwatches(app.root);
   } catch {
@@ -419,12 +469,37 @@ function showLevel(app: PluginHost): void {
   const lu = ui.lvl;
   ui.lvl = null;
   if (!lu || (!lu.levels.length && !lu.stars) || app.screen !== 'quests' || app.root.querySelector('.sheet-wrap:not(.closing)')) return;
-  const html = levelUpSheet({ levelUp: lu } as never, app.data.xp);
-  if (!html) return;
+  const html = levelUpSheet({ levelUp: lu, id: 'qs-claim' } as never, app.data.xp, app.data);
+  if (!html) {
+    headerTo(app, app.data.coins);
+    return;
+  }
+  finishFlights(app.root);
   app.root.insertAdjacentHTML('beforeend', html);
-  sfx(() => audio.levelUp());
-  haptic(HAPTIC.levelUp);
-  (app.root.querySelector('[data-sheet="levelup"] .btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
+  const w = app.root.querySelector<HTMLElement>('[data-sheet="levelup"]:not(.closing)');
+  if (!w) return;
+  w.dataset.at = String(performance.now());
+  // the level's coins count in the sheet's chip (from what the header shows), then the header catches up when it closes
+  const chip = w.querySelector('.rs-wallet-n');
+  if (chip) chip.textContent = Math.max(0, app.data.coins - lu.coins).toLocaleString();
+  sfx(() => playLevelUp(app, w, lu.coins));
+  (w.querySelector('.btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
+  onGone(w, () => app.screen === 'quests' && headerTo(app, app.data.coins));
+}
+/** what the header owes once a reveal sheet goes: the chest's coins (the header kept the pre-claim count under it) */
+let owed: number | null = null;
+/** a reveal sheet left (Collect, the corner X, Escape): the header wallet catches up, then a crossed level shows */
+function afterReveal(app: PluginHost): void {
+  chestStop();
+  if (app.screen !== 'quests') {
+    owed = null;
+    return;
+  }
+  const lvCoins = ui.lvl?.coins ?? 0;
+  if (owed !== null) headerTo(app, app.data.coins - lvCoins);
+  const wait = owed !== null && !app.reducedMotion() ? 420 : 180;
+  owed = null;
+  window.setTimeout(() => showLevel(app), wait);
 }
 const later = (app: PluginHost, ms: number, fn: () => void): void => {
   window.setTimeout(() => {
@@ -451,23 +526,29 @@ function paid(app: PluginHost, key: string, r: { coins: number; levelUp?: LevelU
   setTimeout(() => {
     if (ui.just === key) ui.just = '';
   }, 1200);
-  const src = app.root.querySelector(`.just .qs-chips, .just .qs-sw-frame, .qs-card.just, .qs-wbonus.just, .qs-rung.just`);
-  const to = app.root.querySelector<HTMLElement>('.qs-wallet');
-  const num = to?.querySelector<HTMLElement>('[data-qw]') ?? null;
-  const flew = coinFlight(app.root, src, to, 7, (i, n) => {
-    sfx(() => audio.coin(i));
-    if (i % 2 === 0) haptic(HAPTIC.coin);
-    if (i === 0) countTo(num, from, total, 520);
-    if (i === n - 1) bump(to);
-  });
+  const lvCoins = ui.lvl && (ui.lvl.levels.length || ui.lvl.stars) ? ui.lvl.coins : 0;
   const done = () => (next ? next() : showLevel(app));
-  if (!flew) {
-    if (num) num.textContent = total.toLocaleString();
-    app.toast(msg);
-    done();
-    return;
-  }
-  later(app, 1050, done);
+  // the flight starts after the render's frame has painted (the render and the first coin frames do not share a frame)
+  const go = () => {
+    const src = app.root.querySelector(`.just .qs-chips, .just .qs-sw-frame, .qs-card.just, .qs-wbonus.just, .qs-rung.just`);
+    const to = app.root.querySelector<HTMLElement>('.qs-wallet');
+    const num = to?.querySelector<HTMLElement>('[data-qw]') ?? null;
+    const flew = coinFlight(app.root, src, to, 7, (i, n) => {
+      sfx(() => audio.coin(i));
+      if (i % 2 === 0) haptic(HAPTIC.coin);
+      if (i === 0) rollTo(num, from, total - lvCoins, 520);
+      if (i === n - 1) bump(to);
+    });
+    if (!flew) {
+      if (num) num.textContent = total.toLocaleString();
+      app.toast(msg);
+      done();
+      return;
+    }
+    later(app, 1050, done);
+  };
+  if (app.reducedMotion()) go();
+  else requestAnimationFrame(() => window.setTimeout(() => (app.screen === 'quests' ? go() : undefined), 0));
 }
 
 registerScreen('quests', { render: questsScreen, tab: 'play' });
@@ -503,14 +584,32 @@ registerAction('qs-equip', (app, [id]) => {
 });
 
 /** the chest's open beat: three rising shakes, the lid, the coin fountain into the sheet wallet, then the prizes */
-const chestRun: { t0: number; started: boolean; coins: number; from: number } = { t0: 0, started: false, coins: 0, from: 0 };
+const chestRun: { t0: number; started: boolean; coins: number; from: number; timers: number[] } = { t0: 0, started: false, coins: 0, from: 0, timers: [] };
+/** stop the open beat (a Collect that jumped to the end state, or the sheet went): no late coins or counts */
+function chestStop(): void {
+  chestRun.timers.forEach((t) => window.clearTimeout(t));
+  chestRun.timers = [];
+  chestRun.started = true;
+}
+/** the closed chest drops to the middle of the sheet (and rises to its slot as it opens): transform only, measured once */
+function centreChest(wrap: Element | null): void {
+  const sh = wrap?.querySelector<HTMLElement>('.qs-reveal.v26.closed');
+  const stage = sh?.querySelector<HTMLElement>('.qr-stage');
+  if (!sh || !stage) return;
+  const a = sh.getBoundingClientRect();
+  const b = stage.getBoundingClientRect();
+  const drop = Math.max(0, Math.round(a.top + a.height / 2 - (b.top + b.height / 2) - 18));
+  sh.style.setProperty('--qr-drop', `${Math.min(drop, 220)}px`);
+  // in landscape the stage is the left column: the closed chest also moves to the middle across
+  sh.style.setProperty('--qr-dx', `${Math.round(a.left + a.width / 2 - (b.left + b.width / 2))}px`);
+}
 function openBeat(app: PluginHost): void {
   const sh = app.root.querySelector<HTMLElement>('[data-sheet="qs-chest"]:not(.closing) .qs-reveal.closed');
   if (!sh || chestRun.started) return;
   chestRun.started = true;
   // the closed chest is always on screen for at least 700 ms, then 600 ms of shaking
   const wait = Math.max(0, chestRun.t0 + 700 - performance.now());
-  const at = (ms: number, fn: () => void) => window.setTimeout(() => sh.isConnected && fn(), wait + ms);
+  const at = (ms: number, fn: () => void) => chestRun.timers.push(window.setTimeout(() => sh.isConnected && fn(), wait + ms));
   at(0, () => sh.classList.add('shaking'));
   [0, 200, 400].forEach((t, i) => at(t, () => (sfx(() => audio.coin(i * 3)), haptic(HAPTIC.tick))));
   at(600, () => {
@@ -525,7 +624,7 @@ function openBeat(app: PluginHost): void {
     const flew = coinFlight(app.root, sh.querySelector('.qr-chest'), to, 8, (i, n) => {
       sfx(() => audio.coin(i));
       if (i % 2 === 0) haptic(HAPTIC.coin);
-      if (i === 0) countTo(num, chestRun.from, chestRun.from + chestRun.coins, 560);
+      if (i === 0) rollTo(num, chestRun.from, chestRun.from + chestRun.coins, 560);
       if (i === n - 1) bump(to);
     }, 20);
     if (!flew && num) num.textContent = (chestRun.from + chestRun.coins).toLocaleString();
@@ -535,6 +634,8 @@ function openBeat(app: PluginHost): void {
     sh.classList.add('revealed');
     countUp(app);
     (sh.querySelector('[data-act="qs-collect"]') as HTMLElement | null)?.focus({ preventScroll: true });
+    // the layers the beat promoted are let go once it is still
+    at(900, () => sh.classList.add('settled'));
   });
 }
 registerAction('qs-chest', (app) => {
@@ -548,11 +649,17 @@ registerAction('qs-chest', (app) => {
   const w = weeklyView(s, Date.now());
   const next = nextRungLine(s, s.daily.streak, w.st);
   const still = app.reducedMotion();
+  // the header keeps the pre-claim count under the sheet (the chest's coins count in the sheet's own chip, a level's
+  // in its sheet); it catches up when the sheet goes
+  ui.wallet = before;
   app.render();
-  // the chest's own coins count in the sheet's wallet chip; a level's coins are shown by its own sheet
-  Object.assign(chestRun, { t0: performance.now(), started: false, coins: r.coins, from: before });
+  ui.wallet = null;
+  owed = r.coins;
+  chestStop();
+  Object.assign(chestRun, { t0: performance.now(), started: false, coins: r.coins, from: before, timers: [] });
   showSheet(app, chestReveal(r.coins, r.xp, s.daily.streak, next, r.item, false, before, still));
   if (!still) {
+    centreChest(app.root.querySelector('[data-sheet="qs-chest"]:not(.closing)'));
     haptic(HAPTIC.tick);
     later(app, 700, () => openBeat(app));
   }
@@ -565,16 +672,27 @@ registerAction('qs-chest-open', (app) => openBeat(app));
 registerAction('qs-collect', (app) => {
   finishFlights(app.root);
   const w = app.root.querySelector('[data-sheet="qs-chest"]:not(.closing), [data-sheet="qs-reward"]:not(.closing)');
-  const pending = !!w?.querySelector('.qs-reveal.closed, .qs-reveal.shaking');
-  if (pending) {
-    // a Collect before the lid opened: show the end state at once
-    w!.querySelector('.qs-reveal')!.className = w!.querySelector('.qs-reveal')!.className.replace(/\b(closed|shaking)\b/g, '') + ' open revealed';
-    const num = w!.querySelector<HTMLElement>('[data-qrw]');
+  const sh = w?.querySelector<HTMLElement>('.qs-reveal.v26');
+  if (sh && !sh.classList.contains('revealed')) {
+    // a Collect before the prizes landed: stop the beat and show the end state at once
+    chestStop();
+    sh.classList.remove('closed', 'shaking');
+    sh.classList.add('open', 'revealed', 'settled');
+    const num = sh.querySelector<HTMLElement>('[data-qrw]');
     if (num) num.textContent = (chestRun.from + chestRun.coins).toLocaleString();
-    chestRun.started = true;
+    const c = sh.querySelector<HTMLElement>('[data-count]');
+    if (c) c.textContent = `+${Number(c.dataset.count).toLocaleString()}`;
+    (sh.querySelector('[data-act="qs-collect"]') as HTMLElement | null)?.focus({ preventScroll: true });
     return;
   }
-  dismissSheet(w, () => window.setTimeout(() => showLevel(app), 240));
+  // the header and a crossed level follow once the sheet has gone (onGone in showSheet)
+  dismissSheet(w);
+});
+/** the reveal's corner X: close it whatever step it is on; the claim is already paid, the finish runs as for Collect */
+registerAction('qs-close', (app) => {
+  finishFlights(app.root);
+  chestStop();
+  dismissSheet(app.root.querySelector('[data-sheet="qs-chest"]:not(.closing), [data-sheet="qs-reward"]:not(.closing)'));
 });
 // V12: the Today strip and its old sheet now lead here
 registerAction('daily-sheet', (app) => {

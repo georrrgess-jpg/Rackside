@@ -23,10 +23,19 @@ const FILTER_LABEL: Record<GoalBucket, string> = { active: 'Active', ready: 'Rea
 /** a per-item shop goal ("Gym Maple"): these collapse into one collection row per venue */
 export const isItemGoal = (g: Goal): boolean => g.id.startsWith('item-');
 
+/** while goalsTab builds its markup, each goal's view is computed once (it was 3-4 times per goal per render) */
+let viewMemo: Map<string, GoalView | null> | null = null;
+function gview(s: SaveData, id: string): GoalView | null {
+  if (!viewMemo) return goalView(s, id);
+  let v = viewMemo.get(id);
+  if (v === undefined) viewMemo.set(id, (v = goalView(s, id)));
+  return v;
+}
+
 /** exactly one bucket per goal: done, then locked, then ready (affordable now), else active */
 export function goalBucket(s: SaveData, id: string): GoalBucket | null {
   const g = goal(id);
-  const v = g ? goalView(s, id) : null;
+  const v = g ? gview(s, id) : null;
   if (!g || !v) return null;
   if (v.done) return 'done';
   if (!v.available) return 'locked';
@@ -78,7 +87,18 @@ function bakeThumb(name: string): void {
   const src = art(name);
   if (!src) return;
   THUMB_Q.add(name);
-  whenIdle(() => {
+  THUMB_LINE.push(name);
+  if (THUMB_LINE.length === 1) whenIdle(() => thumbStep(src, name), 4);
+}
+/** thumbs bake one at a time: decode off the main thread, then draw and encode in an idle slice */
+const THUMB_LINE: string[] = [];
+function thumbNext(): void {
+  THUMB_LINE.shift();
+  const n = THUMB_LINE[0];
+  if (n) whenIdle(() => thumbStep(art(n), n), 4);
+}
+function thumbStep(src: string, name: string): void {
+  {
     const img = new Image();
     img.decoding = 'async';
     img.src = src;
@@ -92,17 +112,25 @@ function bakeThumb(name: string): void {
         const k = Math.min(w, h);
         g?.drawImage(img, (w - k) / 2, (h - k) / 2, k, k, 0, 0, THUMB_PX, THUMB_PX);
         c.toBlob((b) => {
-          if (!b) return;
-          THUMB.set(name, URL.createObjectURL(b));
-          // patch the thumbs on screen in place (no re-render)
-          document.querySelectorAll<HTMLElement>(`[data-vt="${CSS.escape(name)}"]`).forEach((el) => (el.style.background = thumbBg(name)));
+          if (b) {
+            THUMB.set(name, URL.createObjectURL(b));
+            // patch the thumbs on screen in place (no re-render)
+            document.querySelectorAll<HTMLElement>(`[data-vt="${CSS.escape(name)}"]`).forEach((el) => (el.style.background = thumbBg(name)));
+          }
+          thumbNext();
         }, 'image/webp', 0.85);
       } catch {
-        /* keep the placeholder */
+        thumbNext();
       }
     };
-    img.decode().then(done, () => THUMB_Q.delete(name));
-  }, 6);
+    img.decode().then(
+      () => whenIdle(done, 6),
+      () => {
+        THUMB_Q.delete(name);
+        thumbNext();
+      },
+    );
+  }
 }
 /** a thumb span's attributes: the baked art (queued on first use) */
 function vt(name: string): string {
@@ -132,7 +160,7 @@ function goalAct(s: SaveData, g: Goal, v: GoalView): string {
 
 function goalRow(s: SaveData, id: string, bucket: GoalBucket): string {
   const g = goal(id)!;
-  const v = goalView(s, id)!;
+  const v = gview(s, id)!;
   const label = bucket === 'ready' ? 'Ready to buy' : v.label;
   return `<div class="card goal-row gl-row${bucket === 'ready' ? ' ready' : ''}${bucket === 'done' ? ' done' : ''}" data-gid="${esc(id)}">${goalArt(s, id)}<button type="button" class="g-body gl-x" data-act="goal-x:${esc(id)}" aria-expanded="false"><b>${esc(g.name)}</b><small class="tnum">${esc(label)}</small>${bucket === 'done' ? '' : meter(v.value, v.need)}<small class="gl-desc">${esc(v.desc)}</small></button>${goalAct(s, g, v)}</div>`;
 }
@@ -163,7 +191,7 @@ function lockedRows(s: SaveData, ids: string[]): string {
     .map(([vid, list]) => {
       const v = venue(vid);
       if (isVenueOpen(s, vid)) {
-        return list.map((id) => `<div class="card gl-lock"><span class="gl-li" aria-hidden="true">${icon('lock')}</span><span class="gl-lt"><b>${esc(goal(id)!.name)}</b><small>${esc(goalView(s, id)!.label)}</small></span><span class="chip locked sm">${icon('lock')}Soon</span></div>`).join('');
+        return list.map((id) => `<div class="card gl-lock"><span class="gl-li" aria-hidden="true">${icon('lock')}</span><span class="gl-lt"><b>${esc(goal(id)!.name)}</b><small>${esc(gview(s, id)!.label)}</small></span><span class="chip locked sm">${icon('lock')}Soon</span></div>`).join('');
       }
       const items = list.filter((id) => isItemGoal(goal(id)!)).length;
       const other = list.length - items;
@@ -211,7 +239,7 @@ function groupedRows(s: SaveData, ids: string[], bucket: GoalBucket): string {
 function pinnedHero(s: SaveData): string {
   const id = s.pin;
   const g = id ? goal(id) : undefined;
-  const v = g ? goalView(s, g.id) : null;
+  const v = g ? gview(s, g.id) : null;
   if (!g || !v || v.done) return `<p class="gl-invite">${icon('target')}<span>Pin a goal and Home tracks it for you.</span></p>`;
   const rw = item(g.reward);
   const buy = g.kind === 'coins' && rw && !s.owned.includes(rw.id) && s.coins >= rw.price && rw.price > 0 ? `<button class="btn btn-primary btn-sm" data-act="buy-equip:${rw.id}">Buy · ${rw.price.toLocaleString()}</button>` : '';
@@ -219,6 +247,14 @@ function pinnedHero(s: SaveData): string {
 }
 
 export function goalsTab(s: SaveData, rawFilter: string): string {
+  viewMemo = new Map();
+  try {
+    return goalsMarkup(s, rawFilter);
+  } finally {
+    viewMemo = null;
+  }
+}
+function goalsMarkup(s: SaveData, rawFilter: string): string {
   const B = goalBuckets(s);
   const f = goalFilter(rawFilter, B);
   const pinId = s.pin && goalBucket(s, s.pin) !== 'done' ? s.pin : null;

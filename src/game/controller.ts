@@ -351,6 +351,11 @@ export class MatchController {
   /** the 8 dropped this stroke: the rest of the roll hurries to the result */
   private eightDown = false;
   private rush = false;
+  /** what the 8 decided at the drop ('EARLY 8', '8 ON A FOUL', 'WRONG POCKET') and by whom: the rack banner keeps it */
+  private eightOut = '';
+  private eightBy = 0;
+  /** a stamp waiting for the next frame (its DOM insert is kept off the impact frame) */
+  private stampRaf = 0;
   /** shot cam pocket (clutch slow-mo on the 8), -1 at rest */
   cam = -1;
   /** break: the first cue-to-rack contact was seen; the speed chip waits for the spread */
@@ -620,6 +625,12 @@ export class MatchController {
     this.root.classList.toggle('landscape', !portrait);
     this.root.classList.toggle('left', hand === 'left');
     this.root.classList.add('v5', 'hp');
+    const narrow = r.width > 0 && r.width < 360;
+    if (narrow !== this.narrowHud) {
+      this.narrowHud = narrow;
+      this.ffShown = '';
+      this.syncFf();
+    }
     // the status line lives under the scoreboard in portrait and in the controls column in landscape
     const st = this.root.querySelector('.mt-status') as HTMLElement | null;
     const ctrlEl = this.root.querySelector('.ctrl') as HTMLElement | null;
@@ -1166,7 +1177,21 @@ export class MatchController {
       else if (win && c.stats.fouls === 0) chips.push('No fouls');
     }
     const rv = this.live && !this.local ? rival(this.live.rivalId) : null;
-    rackBanner(this.root, this.slotBox(), { win, title, sub: sub || undefined, chips, portrait: rv ? art(rv.portrait) : undefined, still: this.host.reducedMotion() });
+    const still = this.host.reducedMotion();
+    // the banner owns the centre: an outcome stamp still up (or still waiting for its frame) steps aside, and the
+    // reason it gave ("Early 8") goes into the banner, so it is never lost and never stacked on the plate
+    this.dropStamp();
+    this.root.querySelectorAll<HTMLElement>('.v24-stamp').forEach((el) => {
+      if (still || typeof el.animate !== 'function') {
+        el.remove();
+        return;
+      }
+      el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 120, easing: 'ease-out', fill: 'forwards' });
+      window.setTimeout(() => el.remove(), 130);
+    });
+    const why = this.eightSub();
+    const line = why && sub ? `${why} \u00b7 ${sub}` : why || sub;
+    rackBanner(this.root, this.slotBox(), { win, title, sub: line || undefined, chips, portrait: rv ? art(rv.portrait) : undefined, still });
   }
 
   /** V26 (PC-06): a foul is said where it happened: a stamp over the table, the buzz, and who has ball in hand */
@@ -1179,10 +1204,15 @@ export class MatchController {
     sfx.foul();
     this.haptic(HAPTIC.foul);
     if (!this.domOk()) return;
-    foulStamp(this.root, this.slotBox(), title, why[r] ?? 'Foul', still);
+    this.stampNext(() => foulStamp(this.root, this.slotBox(), title, why[r] ?? 'Foul', still));
     if (c.rules.bih !== 'none' && !c.result) {
       bihChip(this.root, c.rules.turn as 0 | 1);
       this.bihShown = true;
+      // the rival's quip (features/cast) speaks over their nameplate: it waits until the chip there has been read
+      if (c.rules.turn === 1 && !still) {
+        const q = this.root.querySelector<HTMLElement>('.cast-react.v26:not(.out)');
+        if (q) q.style.animationDelay = '0.9s';
+      }
     }
     void shooter;
   }
@@ -1214,7 +1244,7 @@ export class MatchController {
       if (j.foul && j.foulReason) {
         const bih = c.rules.bih === 'kitchen' ? 'ball in hand behind the line' : 'ball in hand';
         const full = `${this.nameOf(shooter)} fouled: ${FOUL_TEXT[j.foulReason]}. ${this.nameOf(nx)} has ${bih}.`;
-        this.announce(foulLine(j.foulReason, true, this.nameOf(nx), c.rules.bih === 'kitchen'), 'foul', full);
+        this.announce(foulLine(j.foulReason, true, this.nameOf(nx), c.rules.bih === 'kitchen', this.statusChars()), 'foul', full);
         if (!silent && !c.result) this.foulMoment(j, shooter);
         else if (!silent) sfx.foul();
       } else if (j.assigned) {
@@ -1233,7 +1263,7 @@ export class MatchController {
       const msg = shooter === 0 ? `Foul: ${t}. ${other} ${other === 'You' ? 'have' : 'has'} ${bih}.` : `${who} fouled: ${t}. You have ${bih}.`;
       // V26: one short line in the status chip; the full sentence goes to screen readers
       // a rack the foul ended is said by the stamp and the banner (the status line has stepped aside)
-      if (!c.result) this.announce(foulLine(j.foulReason, shooter === 0, this.rivalName, c.rules.bih === 'kitchen'), 'foul', msg);
+      if (!c.result) this.announce(foulLine(j.foulReason, shooter === 0, this.rivalName, c.rules.bih === 'kitchen', this.statusChars()), 'foul', msg);
       if (!silent && !c.result) this.foulMoment(j, shooter);
       else if (!silent) sfx.foul();
     } else if (j.assigned) {
@@ -1372,7 +1402,8 @@ export class MatchController {
           pace = this.hitSlow;
         } else if (this.rush) pace = Math.max(pace, 7);
         this.acc += dt * pace;
-        const maxSteps = this.rush ? 130 : this.ff ? 60 : 28;
+        // the rush is capped like fast-forward: a slow frame never turns into a long catch-up burst (the banner still lands < 0.5 s)
+        const maxSteps = this.rush || this.ff ? 60 : 28;
         let n = 0;
         while (this.acc >= PHY.DT && n < maxSteps) {
           for (const b of this.balls) {
@@ -1473,8 +1504,15 @@ export class MatchController {
         this.scene.addPocket(e.a, this.prevX[e.a], this.prevY[e.a], e.p);
         this.flyToTray(e.a, e.p);
         // V26: the drop is answered where it happens: a red rim for a scratch, the 8's beat, praise at the pot
-        if (e.a === 0) this.scene.pocketFlash(e.p, 'foul');
-        else if (e.a === 8) this.eightBeat(e.p);
+        if (e.a === 0) {
+          this.scene.pocketFlash(e.p, 'foul');
+          // a scratch in the same stroke withdraws the praise at once (the foul stamp follows at roll end)
+          if (this.potPraise) {
+            this.scene.clearFloats(150);
+            this.potPraise = 0;
+            this.praiseGlyph = false;
+          }
+        } else if (e.a === 8) this.eightBeat(e.p);
         else this.potPraiseAt(e.a, e.p);
       }
     }
@@ -1497,6 +1535,29 @@ export class MatchController {
       sfx.roll(0);
     }
   }
+
+  /**
+   * V26: how many characters fit on one line of the status chip (40 on a portrait phone; about 22 in the narrow
+   * landscape control column), from the chip's container width and font size. Read once per foul, never per frame.
+   */
+  private statusChars(): number {
+    const st = this.els.status;
+    const box = st?.parentElement;
+    if (!st || !box || typeof getComputedStyle === 'undefined') return 40;
+    // the row the chip may grow to (its container's content box; the chip itself is shrink-wrapped to its text)
+    const bs = getComputedStyle(box);
+    const w = box.clientWidth - (parseFloat(bs.paddingLeft) || 0) - (parseFloat(bs.paddingRight) || 0);
+    if (!(w > 0)) return 40;
+    const cs = getComputedStyle(st);
+    const fs = parseFloat(cs.fontSize) || 13;
+    // the chip's own padding and its leading dot (::before) take some of the row
+    const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) + fs * 1.45;
+    const perLine = Math.floor((w - pad) / (fs * 0.56));
+    // a portrait row holds the whole line; the landscape column (about 13 characters a line) gets the short form,
+    // which breaks into two even lines instead of a name and a long tail
+    return perLine >= 30 ? Math.min(40, perLine) : 22;
+  }
+
 
   /** a mounted HUD in a real document (unit tests drive the controller without one) */
   private domOk(): boolean {
@@ -1575,7 +1636,9 @@ export class MatchController {
     if (!this.host.reducedMotion()) this.startHitStop(0.08, 0.15);
     this.rush = true;
     const out = this.eightVerdict(p);
-    if (out && this.domOk()) outcomeStamp(this.root, this.slotBox(), out, this.host.reducedMotion());
+    this.eightOut = out ? out.split(' \u00b7 ')[0] : '';
+    this.eightBy = this.core.pending?.side ?? 0;
+    if (out && this.domOk()) this.stampNext(() => outcomeStamp(this.root, this.slotBox(), out, this.host.reducedMotion()));
     const st = this.els.status;
     if (st && !this.announcing) st.textContent = '8 down\u2026';
     // the status line steps aside until the banner: nothing there can read "your shot" now
@@ -1588,11 +1651,41 @@ export class MatchController {
   private eightReset(): void {
     this.eightDown = false;
     this.rush = false;
+    this.eightOut = '';
+    this.dropStamp();
     const ms = this.domOk() ? (this.root.querySelector('.mt-status') as HTMLElement | null) : null;
     if (ms && ms.style.opacity === '0') {
       ms.style.opacity = '';
       ms.style.transition = '';
     }
+  }
+
+  /** V26 (PERF): a stamp's DOM insert waits for the next frame, so the impact frame only steps and draws */
+  private stampNext(fn: () => void): void {
+    if (typeof requestAnimationFrame === 'undefined') {
+      fn();
+      return;
+    }
+    this.dropStamp();
+    this.stampRaf = requestAnimationFrame(() => {
+      this.stampRaf = 0;
+      if (this.owned() && this.domOk()) fn();
+    });
+  }
+  private dropStamp(): void {
+    if (this.stampRaf && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(this.stampRaf);
+    this.stampRaf = 0;
+  }
+
+  /** the 8's verdict in the banner's own words: the player's own mistake plainly, anyone else's with their name */
+  private eightSub(): string {
+    const w = this.eightOut;
+    if (!w) return '';
+    const plain = w === 'EARLY 8' ? 'Early 8' : w === '8 ON A FOUL' ? '8 on a foul' : w === 'WRONG POCKET' ? '8 in the wrong pocket' : '';
+    if (!plain) return '';
+    const by = this.eightBy;
+    if (!this.versus && by === 0) return plain;
+    return `${esc(this.versus ? this.nameOf(by) : this.rivalName)} \u00b7 ${plain.charAt(0).toLowerCase()}${plain.slice(1)}`;
   }
 
   /** V26 (MV3): score the shot the moment the player's own ball drops (pre-shot table, first contact, pocket) */
@@ -2334,15 +2427,15 @@ export class MatchController {
     const isRack = !!this.core;
     const wrap = document.createElement('div');
     wrap.className = 'sheet-wrap hud';
-    wrap.innerHTML = `<div class="card sheet" role="dialog" aria-modal="true" aria-label="Paused">
+    wrap.innerHTML = `<div class="card sheet ps-sheet" role="dialog" aria-modal="true" aria-label="Paused">
       <h2>Paused</h2>
       ${this.pauseHead()}
       ${this.pauseQuick()}
       <button class="btn btn-primary" data-act="resume">Resume</button>
       <button class="btn btn-secondary" data-act="pause-rules">Rules</button>
       <div class="set-row"><label>Controls</label><div class="seg"><button class="${s.input === 'pull' ? 'on' : ''}" data-act="set-input-pull">Pull strip</button><button class="${s.input === 'shoot' ? 'on' : ''}" data-act="set-input-shoot">Power + Shoot</button></div></div>
-      <div class="set-row"><label>Controls side</label><div class="seg"><button class="${s.hand === 'left' ? 'on' : ''}" data-act="${s.hand === 'left' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'left'}">Left</button><button class="${s.hand === 'right' ? 'on' : ''}" data-act="${s.hand === 'right' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'right'}">Right</button></div></div>
-      ${this.local ? `<button class="btn btn-ghost" data-act="leave">${esc(this.local.leaveLabel ?? 'Leave')}</button>${this.versus && this.core && !this.core.result ? `<button class="btn btn-ghost btn-concede ps-danger" data-act="concede-ask">${esc(this.nameOf(this.core.rules.turn))} concedes the rack</button>` : ''}` : isRack && this.mode === 'ranked' ? `<button class="btn btn-ghost" data-act="leave">${this.core && this.core.shotNo === 0 ? 'Leave · no loss, pairing kept' : 'Leave · rack stays saved'}</button><button class="btn btn-ghost btn-concede ps-danger" data-act="concede-ask">Concede · counts as a rated loss</button>` : isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost btn-concede ps-danger" data-act="concede-ask">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : this.sandbox?.leaveLabel ?? 'Leave practice'}</button>`}
+      <div class="set-row ps-hand"><label>Controls side</label><div class="seg"><button class="${s.hand === 'left' ? 'on' : ''}" data-act="${s.hand === 'left' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'left'}">Left</button><button class="${s.hand === 'right' ? 'on' : ''}" data-act="${s.hand === 'right' ? 'noop' : 'set-hand'}" aria-pressed="${s.hand === 'right'}">Right</button></div></div>
+      ${this.local ? `<button class="btn btn-ghost" data-act="leave">${esc(this.local.leaveLabel ?? 'Leave')}</button>${this.versus && this.core && !this.core.result ? `<button class="btn btn-ghost btn-concede danger ps-danger" data-act="concede-ask">${esc(this.nameOf(this.core.rules.turn))} concedes the rack</button>` : ''}` : isRack && this.mode === 'ranked' ? `<button class="btn btn-ghost" data-act="leave">${this.core && this.core.shotNo === 0 ? 'Leave · no loss, pairing kept' : 'Leave · rack stays saved'}</button><button class="btn btn-ghost btn-concede danger ps-danger" data-act="concede-ask">Concede · counts as a rated loss</button>` : isRack ? `<button class="btn btn-ghost" data-act="leave">Leave · rack stays saved</button><button class="btn btn-ghost btn-concede danger ps-danger" data-act="concede-ask">Concede rack · no award</button>` : `<button class="btn btn-ghost" data-act="leave">${this.mode === 'academy' ? 'Back to Academy' : this.mode === 'night' ? 'Leave · this Night resumes later' : this.sandbox?.leaveLabel ?? 'Leave practice'}</button>`}
     </div>`;
     wrap.addEventListener('click', (e) => {
       if (e.target === wrap) this.closeSheet();
@@ -3256,11 +3349,15 @@ export class MatchController {
   private ffHeld = false;
   /** speed-up effect: the table gets speed lines and the button lights up while fast-forward is held */
   private ffShown = '';
+  /** the HUD is under 360 px wide (set in layout) */
+  private narrowHud = false;
   private syncFf(): void {
     const on = this.ff;
     const r = this.root;
     // V26 (PC-13): a tapped speed-up says how to stop it
-    const label = this.ffTap ? '3\u00d7 \u00b7 tap to stop' : on ? 'Fast forward' : 'Hold to speed up';
+    // a narrow phone (320 px) takes the short labels, so the pill stays one line
+    const n = this.narrowHud;
+    const label = this.ffTap ? (n ? '3\u00d7 \u00b7 tap stop' : '3\u00d7 \u00b7 tap to stop') : on ? (n ? 'Speeding up' : 'Fast forward') : n ? 'Hold for 3\u00d7' : 'Hold to speed up';
     if (r.classList.contains('ff-on') === on && this.ffShown === label) return;
     r.classList.toggle('ff-on', on);
     this.ffShown = label;
@@ -3445,6 +3542,10 @@ function psFallback(): void {
   if (psStyled || typeof document === 'undefined') return;
   psStyled = true;
   const st = document.createElement('style');
-  st.textContent = ':where(.ps-head){display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px}:where(.ps-side){display:grid;grid-template-columns:30px minmax(0,auto);column-gap:7px;align-items:center;min-width:0;text-align:left}:where(.ps-side.them){grid-template-columns:minmax(0,auto) 30px;text-align:right}:where(.ps-side.them .ps-av){grid-column:2}:where(.ps-side.them .ps-nm,.ps-side.them .ps-g){grid-column:1;grid-row:auto}:where(.ps-av){grid-row:1/span 2;width:30px;height:30px;border-radius:50%;background:#1d2b2b center 15%/cover;display:grid;place-items:center;font-style:normal;font-size:11px;box-shadow:0 0 0 1.5px rgba(232,193,112,.55)}:where(.ps-side.turn .ps-av){box-shadow:0 0 0 2px #49e4d2}:where(.ps-nm){font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}:where(.ps-g){font-size:11px;line-height:1.2;opacity:.75;white-space:nowrap}:where(.ps-vs){font-size:10px;letter-spacing:.08em;opacity:.55;text-transform:uppercase}:where(.ps-quick){display:flex;gap:8px;justify-content:center;margin:0 0 10px}:where(.ps-tg){display:flex;flex-direction:column;align-items:center;gap:3px;min-width:66px;padding:7px 8px 6px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:inherit;font:inherit;font-size:11px;line-height:1.1;opacity:.7}:where(.ps-tg) svg{width:20px;height:20px}:where(.ps-tg.on){opacity:1;border-color:rgba(73,228,210,.55);background:rgba(73,228,210,.1)}';
+  st.id = 'ps-landscape';
+  // the Pause sheet is styled in features/hud-v26.css; this adds its landscape layout: on a landscape phone the
+  // buttons go two by two (Resume | Rules, Leave | Concede) so the whole sheet shows without scrolling
+  st.textContent =
+    '@media (orientation:landscape) and (max-height:460px){.sheet.ps-sheet{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;width:min(100%,600px);align-content:start}.sheet.ps-sheet>*{grid-column:1/-1}.sheet.ps-sheet>.btn{grid-column:auto;min-width:0}.sheet.ps-sheet:not(:has(.ps-danger))>.btn[data-act="leave"]{grid-column:1/-1}.ps-sheet .set-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.ps-sheet .set-row>label{margin:0}}';
   document.head.appendChild(st);
 }

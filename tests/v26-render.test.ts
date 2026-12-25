@@ -86,6 +86,35 @@ describe('V26 called-pocket badge', () => {
       }
     });
   }
+  // the verifier's two misses: the spin pad under the bottom-right pocket's outer spot (portrait), and the scoreboard
+  // bar over the top side pocket (landscape); every HUD piece is an obstacle, not just the power strip
+  for (const [w, h, p, kind] of [
+    [390, 844, 3, 'spin'],
+    [390, 844, 5, 'spin'],
+    [844, 390, 1, 'bar'],
+    [844, 390, 0, 'bar'],
+    [320, 568, 3, 'spin'],
+  ] as const) {
+    it(`avoids the ${kind === 'spin' ? 'spin pad' : 'scoreboard bar'} for pocket ${p} at ${w}x${h}`, () => {
+      const { v, side } = viewFor(w, h);
+      const r = 11;
+      const P = POCKETS[p];
+      const out = { x: P.x + Math.sign(P.x - W / 2) * 4, y: P.y + Math.sign(P.y - H / 2) * 30 };
+      const o = v.toScreen(out.x, out.y);
+      const hud: Rect[] = [side];
+      // a 50 px pad centred on the outer spot, or a full-width bar down to 16 px below it
+      hud.push(kind === 'spin' ? { x: o.x - 25, y: o.y - 25, w: 50, h: 50 } : { x: 0, y: 0, w, h: Math.max(0, o.y) + 16 });
+      const s = badgeSpot(v.toScreen(P.x, P.y), o, v.toScreen(W / 2, H / 2), w, h, hud, r, 26);
+      const box = { x: s.x - r, y: s.y - r, w: 2 * r, h: 2 * r };
+      expect(inside(box, { x: 0, y: 0, w, h })).toBe(true);
+      for (const q of hud) expect(overlaps(box, q)).toBe(false);
+    });
+  }
+  it('pushes the badge sideways out of a block that covers every inward spot', () => {
+    const block = { x: 60, y: 0, w: 120, h: 400 };
+    const s = badgeSpot({ x: 120, y: 100 }, { x: 120, y: 70 }, { x: 120, y: 300 }, 400, 800, [block]);
+    expect(overlaps({ x: s.x - 11, y: s.y - 11, w: 22, h: 22 }, block)).toBe(false);
+  });
   it('keeps the spot outside the rail when it fits', () => {
     const s = badgeSpot({ x: 100, y: 100 }, { x: 100, y: 70 }, { x: 200, y: 300 }, 400, 800, null);
     expect(s).toEqual({ x: 100, y: 70 });

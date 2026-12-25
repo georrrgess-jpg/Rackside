@@ -1,13 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('../src/audio/engine', () => ({ audio: { setMix: vi.fn() }, sfx: {}, TRACKS: [], AUDIO_CREDITS: {} }));
+vi.mock('../src/audio/engine', () => ({ audio: { setMix: vi.fn() }, sfx: { chime: vi.fn() }, TRACKS: [], AUDIO_CREDITS: {} }));
 
 import { audio } from '../src/audio/engine';
 import { newSave } from '../src/game/save';
-import { GOALS, CUPS, VENUES } from '../src/game/data';
+import { GOALS, CUPS, VENUES, item } from '../src/game/data';
 import { goalBuckets, goalBucket, goalFilter, goalsTab, trophiesTab, collectionSheet, medalSheet, playGameMusic, freshTrophies, SHINE_KEY, GOAL_FILTERS } from '../src/ui/menus-v26';
 import { clubScreen, settingsScreen } from '../src/ui/screens';
-import type { PluginHost } from '../src/ui/plugins';
+import { ACTIONS, type PluginHost } from '../src/ui/plugins';
+import { pickerHtml } from '../src/features/venues';
+import { slot } from '../src/ui/plugins';
 
 const mid = () => {
   const s = newSave();
@@ -128,5 +130,56 @@ describe('V26 Settings truth (AUD-1, BUG-3, HAP-1)', () => {
     // the test runner has no navigator.vibrate
     expect(html).toContain('Not supported on this device');
     expect(html).not.toContain('data-act="set:haptics');
+  });
+});
+
+describe('V26 fixes: collection Buy in place, cabinet seen, Career (i)', () => {
+  it('the collection sheet buys through coll-buy, never the screen-wide buy-equip', () => {
+    const s = mid();
+    const html = collectionSheet(s, 'maple-rec');
+    expect(html).toContain('data-act="coll-buy:maple-rec:');
+    expect(html).not.toContain('data-act="buy-equip:');
+    // a just-bought item is stamped in place and the sheet can come back without its entrance
+    const it = GOALS.find((g) => g.id.startsWith('item-') && g.venue === 'maple-rec')!.reward;
+    s.owned.push(it);
+    const again = collectionSheet(s, 'maple-rec', it, true);
+    expect(again).toContain('gl-still');
+    expect(again).toContain('gl-stamp');
+  });
+
+  it('coll-buy buys, equips, persists and keeps the sheet open', () => {
+    const s = mid();
+    const gid = GOALS.find((g) => g.id.startsWith('item-') && g.venue === 'maple-rec')!;
+    // no DOM here: a stub root that records the sheet being put back
+    const inserted: string[] = [];
+    const root = { querySelector: () => null, insertAdjacentHTML: (_w: string, h: string) => inserted.push(h) };
+    const host = { data: s, root, persist: vi.fn(), render: vi.fn(), toast: vi.fn() } as unknown as PluginHost;
+    ACTIONS['coll-buy'](host, ['maple-rec', gid.reward]);
+    expect(host.render).toHaveBeenCalled();
+    expect(inserted.length).toBe(1);
+    expect(inserted[0]).toContain('data-sheet="collection"');
+    expect(inserted[0]).toContain('gl-still');
+    expect(host.data.equipped[item(gid.reward)!.slot]).toBe(gid.reward);
+    expect(host.data.owned).toContain(gid.reward);
+    expect(host.persist).toHaveBeenCalled();
+  });
+
+  it('trophiesTab does not write to the save while rendering', () => {
+    const s = mid();
+    s.trophies.push(CUPS[0].trophy);
+    const before = JSON.stringify(s.ext);
+    trophiesTab(s);
+    expect(JSON.stringify(s.ext)).toBe(before);
+  });
+
+  it('a returning player gets the (i) in the Venues heading, not a floating strip', () => {
+    const s = mid();
+    s.stats.racks = 4;
+    const head = pickerHtml(s, 'neighborhood');
+    expect(head).toMatch(/<h2 class="section-h vp-h">Venues <small[^>]*>[^<]*<\/small><button[^>]*data-act="career-rules"/);
+    expect(slot('career-picker', s)).not.toContain('rx-chip');
+    s.stats.racks = 0;
+    expect(pickerHtml(s, 'neighborhood')).not.toContain('career-rules');
+    expect(slot('career-picker', s)).toContain('rx-chip');
   });
 });

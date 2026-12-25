@@ -94,14 +94,56 @@ function open(app: PluginHost, k: QueueKey, s: SaveData, r: ResultSummary): bool
 }
 
 /** the pager on a queued sheet: dots, "2 of 3" and Skip all (only when more than one sheet is owed) */
-function pager(n: number, total: number): string {
+export function pager(n: number, total: number, cls = 'rq-pager'): string {
   const dots = Array.from({ length: total }, (_, i) => `<i class="${i < n ? 'on' : ''}${i === n - 1 ? ' now' : ''}"></i>`).join('');
-  return `<div class="rq-pager" role="group" aria-label="Reward ${n} of ${total}"><span class="rq-dots" aria-hidden="true">${dots}</span><span class="rq-n tnum">${n} of ${total}</span>${n < total ? '<button class="rq-skip" data-act="rq-skip-all">Skip all</button>' : ''}</div>`;
+  return `<div class="${cls}" role="group" aria-label="Reward ${n} of ${total}"><span class="rq-dots" aria-hidden="true">${dots}</span><span class="rq-n tnum">${n} of ${total}</span>${n < total ? SKIP : ''}</div>`;
+}
+const SKIP = '<button type="button" class="rq-skip" data-act="rq-skip-all">Skip all</button>';
+
+/**
+ * put the pager on an opened sheet. A panel sheet gets it as a footer row under its own buttons, in flow, so it
+ * never covers the corner X, the wallet chip or a CTA. The venue arrival is a full-bleed stage: a multi-venue
+ * arrival keeps its own venue pager (one counter, not two) and only gains Skip all; a single venue gets the
+ * reward counter where the venue pager would sit.
+ */
+export function attachPager(w: HTMLElement, n: number, total: number): void {
+  if (w.querySelector('.rq-pager, .rq-vu, .vu-pager .rq-skip')) return;
+  const where = pagerPlace(w.classList.contains('vu-wrap'), !!w.querySelector('.vu-pager'), n, total);
+  if (where === 'vu-skip') w.querySelector('.vu-pager')?.insertAdjacentHTML('beforeend', SKIP);
+  else if (where === 'vu-counter') w.querySelector('.vu')?.insertAdjacentHTML('beforeend', pager(n, total, 'vu-pager rq-vu'));
+  else if (where === 'panel') {
+    const panel = w.querySelector<HTMLElement>(':scope > .sheet') ?? (w.firstElementChild as HTMLElement | null);
+    panel?.insertAdjacentHTML('beforeend', pager(n, total));
+  }
+}
+
+/** pure: where the pager goes on sheet n of total (a venue arrival with its own pager never gets a second counter) */
+export function pagerPlace(arrival: boolean, ownPager: boolean, n: number, total: number): 'none' | 'panel' | 'vu-skip' | 'vu-counter' {
+  if (total < 2) return 'none';
+  if (!arrival) return 'panel';
+  if (ownPager) return n < total ? 'vu-skip' : 'none';
+  return 'vu-counter';
+}
+
+/** the next sheet starts as soon as the one in front begins its exit (it fades out under the new one) */
+function onExit(app: PluginHost, w: HTMLElement): void {
+  const mo = new MutationObserver(() => {
+    if (w.isConnected && !w.classList.contains('closing')) return;
+    mo.disconnect();
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => drain(app), 150);
+  });
+  mo.observe(w, { attributes: true, attributeFilter: ['class'] });
 }
 
 function drain(app: PluginHost): void {
   window.clearTimeout(timer);
-  if (app.screen !== 'results' || openSheet(app.root) || document.querySelector('.st-scene')) return;
+  if (app.screen !== 'results' || openSheet(app.root)) return;
+  // a story scene over Results holds the queue; it is a body overlay the root observer cannot see leave, so look again
+  if (document.querySelector('.st-scene')) {
+    timer = window.setTimeout(() => drain(app), 400);
+    return;
+  }
   const s = app.data;
   const r = s.lastResult;
   if (!r || s.onboarding.tutorial === 'pending') return;
@@ -121,7 +163,9 @@ function drain(app: PluginHost): void {
     if (!open(app, k, s, r)) continue;
     run.n++;
     const w = openSheet(app.root);
-    if (w && run.total > 1) w.insertAdjacentHTML('beforeend', pager(run.n, run.total));
+    if (!w) return;
+    attachPager(w, run.n, run.total);
+    onExit(app, w);
     return;
   }
 }

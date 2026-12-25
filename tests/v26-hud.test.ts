@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { spinDrag, clampUnit, snapCentre, pickerPlace, pickerSize, SPIN_PER_PX, SNAP, SPIN_CHIPS } from '../src/features/spin-picker';
+import { spinDrag, clampUnit, snapCentre, pickerPlace, pickerSize, segInRect, SPIN_PER_PX, SNAP, SPIN_CHIPS } from '../src/features/spin-picker';
 import { tableRect, feltRect, bannerWidth, streakTier, centreBusy } from '../src/features/hud-polish';
 import { reactBox } from '../src/features/cast';
 
@@ -111,5 +111,53 @@ describe('V26 rival reaction placement', () => {
     expect(b.width).toBeGreaterThan(plate.width);
     expect(b.width).toBeLessThanOrEqual(320 * 0.66 + 1);
     expect(b.left).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('V26 spin picker keeps off the aim line', () => {
+  it('measures how much of a segment a rect hides', () => {
+    expect(segInRect(0, 50, 100, 50, 20, 0, 60, 100)).toBeCloseTo(40);
+    expect(segInRect(0, 0, 10, 0, 20, 20, 30, 30)).toBe(0);
+    expect(segInRect(25, 25, 25, 26, 20, 20, 30, 30)).toBeCloseTo(1);
+  });
+  it('picks a spot that clears the cue ball and the line to the target', () => {
+    // landscape: the cue on the left, the line running right through the default spot (beside the controls)
+    const root = { w: 844, h: 390 };
+    const slot = { left: 6, top: 56, width: 626, height: 330 };
+    const size = { w: 196, h: 300 };
+    const free = pickerPlace(root, slot, size, 'right', null);
+    expect(free.clear).toBe(true);
+    const cue = { x: 120, y: 220 };
+    const aim = { x: 560, y: 220 };
+    const p = pickerPlace(root, slot, size, 'right', cue, aim);
+    const hit = segInRect(cue.x, cue.y, aim.x, aim.y, p.left, p.top, p.left + size.w, p.top + size.h);
+    // nowhere clears a line across most of the table: the least-hiding spot, flagged so the card ghosts on drag
+    expect(p.clear).toBe(false);
+    expect(hit).toBeLessThan(segInRect(cue.x, cue.y, aim.x, aim.y, free.left, free.top, free.left + size.w, free.top + size.h) + 1);
+    // a short line on the left half: the default spot on the right clears it
+    const q = pickerPlace(root, slot, size, 'right', { x: 80, y: 120 }, { x: 260, y: 300 });
+    expect(q.clear).toBe(true);
+    expect(q.left).toBe(free.left);
+  });
+  it('portrait: a guide up the middle sends the card to the side that hides least, never onto the cue ball', () => {
+    const root = { w: 390, h: 844 };
+    const slot = { left: 10, top: 96, width: 330, height: 613 };
+    const size = { w: 150, h: 230 };
+    const cue = { x: 290, y: 600 };
+    const aim = { x: 290, y: 200 };
+    const p = pickerPlace(root, slot, size, 'right', cue, aim);
+    expect(p.clear).toBe(true);
+    expect(p.left + size.w).toBeLessThan(cue.x - 12);
+  });
+});
+
+describe('V26 rival reaction keeps the player name readable', () => {
+  it('never reaches past minLeft', () => {
+    const plate = { left: 179, top: 2, width: 88, height: 44 };
+    const b = reactBox({ w: 320 }, plate, 200, 142);
+    expect(b.left).toBeGreaterThanOrEqual(142);
+    expect(b.left + b.width).toBe(267);
+    // the plate itself is the floor
+    expect(reactBox({ w: 320 }, plate, 200, 250).width).toBe(88);
   });
 });

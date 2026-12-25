@@ -164,7 +164,7 @@ function heroCard(s: SaveData): string {
   const fl = rankFloor(rk.tiers);
   const floorOn = fl > 0 && rankInfo(fl).index === i.index;
   const prog = top
-    ? `<p class="rk-note tnum rk26-next">Top rank. ${esc(i.rank.tag)}.</p>`
+    ? `<p class="rk-note tnum rk26-next">Top rank · <b>+${Math.max(0, rk.rating - i.rank.min)}</b> over the ${esc(i.rank.name)} line. Hold it.</p>`
     : `${meter(i, floorOn)}<p class="rk-note rk-tonext rk26-next tnum"><b>${i.toNext}</b> to ${esc(i.next!.label)}${i.next!.isRank ? ' <em class="rk-up-tag">Rank up</em>' : ''}</p>`;
   return `<section class="card rk-rank rk26-hero" style="${rc(i.rank)}" aria-label="Your rank: ${esc(i.label)}, rating ${rk.rating}">
     <span class="rk26-emb"><span class="rk-hero-rays" aria-hidden="true"></span>${rankEmblem(i.rank.id, 84, { shine: true, pips: top ? undefined : 4 - i.div })}</span>

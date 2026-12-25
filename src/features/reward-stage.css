@@ -104,6 +104,48 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+/* narrow phones: the swatch shrinks and the kind drops under the name, so no line wraps beside Equip */
+@media (max-width: 360px) {
+  .rs-card {
+    gap: 10px;
+    padding: 8px 10px 8px 8px;
+  }
+  .rs-sw {
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
+  }
+  .rs-txt {
+    display: grid;
+    grid-template-areas: 'tier' 'name' 'kind';
+  }
+  .rs-tier {
+    display: contents;
+    font-size: 10px;
+  }
+  .rs-tier::before {
+    content: none;
+  }
+  .rs-txt b {
+    grid-area: name;
+    font-size: 15px;
+  }
+  .rs-kind {
+    grid-area: kind;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: var(--lav-2);
+  }
+  .rs-dot {
+    display: none;
+  }
+  .rs-eq {
+    min-width: 0;
+    padding: 0 12px;
+  }
+}
 .rs-eq {
   min-height: 40px;
   min-width: 74px;
@@ -157,22 +199,31 @@
   opacity: 1;
 }
 
-/* ---------------------------------------------------------------- the Results queue pager ("2 of 3", Skip all) */
+/* ---------------------------------------------------------------- the Results queue pager ("2 of 3", Skip all)
+ * A footer row in the sheet's own flow (under its buttons), so it never sits on the corner X, a wallet chip or a CTA.
+ * The venue arrival (a full-bleed stage) shows it where its own venue pager sits. */
 .rq-pager {
-  position: absolute;
-  z-index: 60;
-  left: 50%;
-  top: calc(var(--sat) + 10px);
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
-  padding: 5px 6px 5px 12px;
+  width: max-content;
+  max-width: 100%;
+  min-height: 30px;
+  margin: 10px auto -4px;
+  padding: 0 2px 0 12px;
   border-radius: 999px;
-  background: rgba(8, 14, 12, 0.78);
-  box-shadow: inset 0 0 0 1px rgba(255, 196, 95, 0.35), 0 6px 16px rgba(0, 0, 0, 0.4);
+  background: rgba(8, 14, 12, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(255, 196, 95, 0.22);
   white-space: nowrap;
-  animation: rv-fade 0.3s ease-out 0.25s both;
+  animation: rq-in 0.3s ease-out 0.3s both;
+}
+.rq-pager:not(:has(.rq-skip)) {
+  padding-right: 12px;
+}
+@keyframes rq-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: none; }
 }
 .rq-dots {
   display: flex;
@@ -196,24 +247,57 @@
   font-weight: 700;
   color: var(--cream);
 }
+/* a 40 px hit area that only takes 30 px of the row */
 .rq-skip {
-  min-height: 32px;
+  min-height: 40px;
+  margin: -5px 0;
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--cream);
+  background: none;
+  color: var(--amber);
   font: inherit;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.rq-pager:not(:has(.rq-skip)) {
-  padding-right: 12px;
+.rq-skip::before {
+  content: '';
+  display: inline-block;
+  width: 1px;
+  height: 14px;
+  margin-right: 12px;
+  vertical-align: -2px;
+  background: rgba(255, 255, 255, 0.18);
 }
-.vu-wrap .rq-pager {
-  top: auto;
-  bottom: calc(var(--sab) + 6px);
+.rq-skip:active {
+  transform: scale(0.94);
+}
+.rq-skip:focus-visible {
+  outline: 2px solid var(--turq);
+  outline-offset: -4px;
+}
+/* on the venue arrival: the reward counter or Skip all rides in the venue pager row at the top */
+.vu-pager .rq-n {
+  font-size: 13px;
+  color: var(--room-ink, #fff);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+.vu-pager .rq-skip {
+  min-height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  background: rgba(8, 6, 14, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  color: var(--room-ink, #fff);
+}
+.vu-pager .rq-skip::before {
+  display: none;
+}
+.reduced .rq-pager {
+  animation: none;
 }
 
 /* ---------------------------------------------------------------- the V26 level-up and Champion sheets on the kit */
@@ -231,7 +315,19 @@
   animation: none;
   opacity: 0;
 }
-.lvl26 > .rs-wallet {
+/* the badge side and the copy side: one column in portrait, two in landscape (see the media query below) */
+.lvl26 > :is(.lvl-l, .lvl-rt) {
+  display: contents;
+}
+.lvl26 .lvl-l > .kicker {
+  position: relative;
+  color: var(--amber);
+  letter-spacing: 0.12em;
+}
+.lvl26 .lvl-rt > * {
+  position: relative;
+}
+.lvl26 .lvl-l > .rs-wallet {
   position: relative;
   display: flex;
   width: max-content;
@@ -386,23 +482,133 @@
   100% { opacity: 1; transform: none; }
 }
 
-@media (orientation: landscape) and (max-height: 500px) {
-  .lvl26 .lvl-stage,
+/* short portrait phones (320x568): a tighter stage so the sheet, its cards, Continue and the pager fit unscrolled */
+@media (max-height: 680px) and (orientation: portrait) {
+  .sheet.lvl-sheet.lvl26 {
+    gap: 8px;
+    padding: 14px 14px 12px;
+  }
+  .lvl26 .lvl-stage {
+    height: 104px;
+    margin: 0;
+  }
   .ch-stage {
-    height: 88px;
+    height: 118px;
   }
   .lvl-big {
-    width: 72px;
-    height: 72px;
+    width: 86px;
+    height: 86px;
   }
   .lvl-big-n {
-    font-size: 36px;
+    font-size: 44px;
   }
   .ch-lift .rv-trophy {
-    width: 76px;
-    height: 76px;
+    width: 92px;
+    height: 92px;
   }
   .lvl26 .lvl-title {
-    font-size: 28px;
+    margin: 2px 0 0;
+    font-size: 30px;
+  }
+  .ch-title {
+    font-size: 40px;
+  }
+  .lvl-pay {
+    margin: 0 auto 4px;
+  }
+  .lvl-pay b {
+    font-size: 22px;
+  }
+  .lvl-cards {
+    margin: 0 0 4px;
+  }
+  .lvl26 .lvl-note {
+    margin: 0 0 4px;
+  }
+  .lvl26 .lvl-l > .rs-wallet {
+    margin-bottom: 2px;
+  }
+}
+
+/* landscape phones (844x390): two columns, the badge on the left and the copy, cards and Continue on the right,
+ * so Continue sits inside the viewport without scrolling */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sheet.lvl-sheet.lvl26 {
+    width: min(100%, 660px);
+    display: grid;
+    grid-template-columns: minmax(170px, 0.8fr) minmax(0, 1.2fr);
+    grid-template-rows: 1fr auto;
+    column-gap: 18px;
+    row-gap: 0;
+    align-items: center;
+    padding: 12px 18px 12px 12px;
+  }
+  .lvl26 > :is(.lvl-l, .lvl-rt) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    min-width: 0;
+  }
+  .lvl26 > .lvl-l {
+    grid-row: 1 / span 2;
+    align-self: stretch;
+    justify-content: center;
+    align-items: center;
+  }
+  .lvl26 > .lvl-rt {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .lvl26 > .rq-pager {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 6px auto 0;
+  }
+  .lvl26 .lvl-stage,
+  .ch-stage {
+    height: 140px;
+    width: 100%;
+  }
+  .lvl-big {
+    width: 96px;
+    height: 96px;
+  }
+  .lvl-big-n {
+    font-size: 48px;
+  }
+  .ch-lift .rv-trophy {
+    width: 104px;
+    height: 104px;
+  }
+  .lvl26 .lvl-title {
+    margin: 0;
+    font-size: 30px;
+  }
+  .ch-title {
+    font-size: 40px;
+  }
+  .lvl-pay {
+    margin: 0 auto 2px;
+  }
+  .lvl-pay b {
+    font-size: 22px;
+  }
+  .lvl-cards {
+    margin: 0;
+    gap: 6px;
+  }
+  .lvl26 .rs-sw {
+    width: 56px;
+    height: 56px;
+  }
+  .lvl26 .rs-card {
+    padding: 6px 10px 6px 6px;
+  }
+  .lvl26 .lvl-note {
+    margin: 0 0 2px;
+  }
+  .lvl26 .lvl-rt > .btn-primary {
+    min-height: 48px;
   }
 }

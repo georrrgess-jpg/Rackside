@@ -370,8 +370,10 @@ v-rip {
   background-clip: text;
   filter: drop-shadow(0 2px 0 rgba(10, 18, 17, 0.75));
 }
+/* V26 (MOT-15): the sheen waits until the screen has landed (~400 ms after its entrance), so its per-frame paint
+   never competes with the slide */
 .screen.v23-in .screen-title {
-  animation: v23-title 1.25s cubic-bezier(0.35, 0.1, 0.2, 1) 0.18s 1 both;
+  animation: v23-title 1.25s cubic-bezier(0.35, 0.1, 0.2, 1) 0.72s 1 both;
 }
 .screen.v23-in .top-bar:has(> .screen-title)::after {
   animation: v23-flourish 0.6s var(--ease-out) 0.1s 1 both;

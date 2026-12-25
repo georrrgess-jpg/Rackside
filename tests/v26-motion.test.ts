@@ -179,3 +179,46 @@ describe('V26 HAP-1 / BUG-3: saves', () => {
     expect(src('src/app.ts')).toMatch(/BUG-6[\s\S]{0,160}data-sheet="confirm"\]:not\(\.closing\)'\)\) return;/);
   });
 });
+
+describe('V26 G fixes: swapped sheets, toasts, calm, header and selection glide', () => {
+  it('a sheet swapped in place is re-dressed with its corner X (both branches of swapSheet)', () => {
+    const fx = src('src/ui/fx.ts');
+    const body = fx.slice(fx.indexOf('export function swapSheet'), fx.indexOf('export function closeSheetAnimated'));
+    expect(body.match(/dressSheet\(w, panel\)/g)?.length).toBe(2);
+    const sx = src('src/ui/sheet-x.ts');
+    expect(sx).toMatch(/export function dressSheet\(wrap: HTMLElement, panel\?: HTMLElement\)/);
+    // an X added by the watcher is not kept as an explicit opt-out when the panel changes
+    expect(sx).toMatch(/noxAuto/);
+  });
+  it('a long toast wraps (up to three lines) instead of cutting its key words', () => {
+    const css = src('src/ui/toast.css');
+    const base = css.slice(0, css.indexOf('}'));
+    expect(base).not.toMatch(/white-space:\s*nowrap/);
+    expect(base).toMatch(/-webkit-line-clamp:\s*3/);
+    expect(base).toMatch(/z-index:\s*70/);
+  });
+  it('calm mode holds the room drift and every layer over the screen', () => {
+    expect(src('src/ui/ui-v23.css')).toMatch(/#app\.calm::before\s*\{\s*animation-play-state:\s*paused/);
+    expect(src('src/ui/anim-pause.ts')).toMatch(/for \(const c of root\.children\)/);
+  });
+  it('the header holds still through the press and the exit, and the wallet is carried across tabs', () => {
+    const fx = src('src/ui/fx.ts');
+    expect(fx).toMatch(/movers\(part, 'left', true\)\.move/);
+    expect(fx).toMatch(/movers\(part, dir, true\)/);
+    expect(fx).toMatch(/oldWallet\.style\.visibility = 'hidden'/);
+    // the new tab starts early enough that no frame shows neither screen
+    expect(screenMotion('left').fadeDelayMs).toBeLessThanOrEqual(70);
+    let worst = 0;
+    for (let t = 0; t <= 400; t += 2) {
+      const e = tabExposure(t, 'left');
+      worst = Math.max(worst, Math.min(e.out, e.in));
+    }
+    expect(worst).toBeLessThan(0.4);
+  });
+  it('tab rows and segmented controls glide their selection (MOT-10)', () => {
+    const app = src('src/app.ts');
+    expect(app).toMatch(/captureSel\(t\)/);
+    expect(app).toMatch(/glideSel\(this\.root, sel\)/);
+    expect(src('src/styles.css')).toMatch(/\.sel-glide \{/);
+  });
+});

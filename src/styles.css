@@ -4786,3 +4786,36 @@ body {
     color: var(--lav-2);
   }
 }
+
+/* V26 (MOT-10): the selection jewel glides between tabs / segments (fx.ts glideSel); the selected button's own
+   jewel steps aside while the travelling one is under it */
+.tabs.sel-gliding,
+.seg.sel-gliding {
+  position: relative;
+}
+.sel-gliding > :not(.sel-glide) {
+  position: relative;
+  z-index: 1;
+}
+.tabs.sel-gliding > .on,
+.seg.sel-gliding > .on,
+.seg.sel-gliding > [aria-checked='true'] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.sel-glide {
+  position: absolute;
+  z-index: 0;
+  border-radius: var(--r-pill, 999px);
+  pointer-events: none;
+  transform-origin: 0 50%;
+  will-change: transform;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.06) 48%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(180deg, #8af5e8 0%, var(--sel) 50%, #26b8a7 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -2px 4px rgba(10, 90, 80, 0.35),
+    0 2px 0 rgba(8, 60, 54, 0.6),
+    0 0 16px -2px rgba(73, 228, 210, 0.55);
+}

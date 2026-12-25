@@ -30,14 +30,17 @@ export function championSheet(s: SaveData, r: ResultSummary, still: boolean): st
   const cards = [...cues, ...others].map((id) => rewardCardHtml(s, id)).join('');
   const bonus = r.cupBonus > 0 ? `<p class="lvl-pay ch-pay tnum"><i class="coin" aria-hidden="true"></i><b>+${r.cupBonus.toLocaleString()}</b> first-title coins</p>` : `<p class="muted small ch-again">Title won again. Racks keep paying as usual.</p>`;
   return `<div class="sheet-wrap ch-wrap" data-sheet="champion" data-act="ch-tap"><div class="card sheet lvl-sheet lvl26 ch-sheet${still ? ' still' : ''}" role="dialog" aria-modal="true" aria-label="Champion: ${esc(c.trophyName)}">
+    <div class="lvl-l">
     ${r.cupBonus > 0 ? walletChipHtml(Math.max(0, s.coins - r.cupBonus)) : ''}
     <span class="kicker">${esc(c.name)} · Champion</span>
     <div class="ch-stage" aria-hidden="true"><i class="ch-spot"></i><span class="ch-lift">${TROPHY_SVG}</span>${still ? '' : confetti(26)}</div>
+    </div><div class="lvl-rt">
     <h2 class="ch-title">Champion</h2>
     <p class="ch-cup"><b>${esc(c.trophyName)}</b></p>
     ${bonus}
     ${cards ? `<div class="lvl-cards">${cards}</div>` : ''}
     <button class="btn btn-primary" data-act="ch-close">Continue</button>
+    </div>
   </div></div>`;
 }
 

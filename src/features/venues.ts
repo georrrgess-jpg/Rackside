@@ -14,6 +14,7 @@ import { icon } from '../ui/icons';
 import { esc, careerVenueId, careerAllOpen } from '../ui/screens';
 import { roomStyle, shelf, swatch } from './arrival';
 import { crest, isNewVenue, venueKey, FLAVOR } from './venue-art';
+import { careerChipsHidden, careerInfoBtn } from './v22-kit';
 import './venues.css';
 
 export type CupState = 'none' | 'open' | 'run' | 'won';
@@ -169,7 +170,7 @@ export function pickerHtml(s: SaveData, selected: string): string {
   const m = pickerModel(s, selected);
   const tail = m.more ? `<li class="vp-item vp-tail"><span class="vp-more tnum"><b>+${m.more}</b><small>more venue${m.more === 1 ? '' : 's'} open as you level up</small></span></li>` : '';
   return `<section class="vp" aria-label="Venues">
-    <h2 class="section-h">Venues <small class="tnum">${m.openCount} of ${m.total} open</small></h2>
+    <h2 class="section-h vp-h">Venues <small class="tnum">${m.openCount} of ${m.total} open</small>${careerChipsHidden(s) ? careerInfoBtn() : ''}</h2>
     <ul class="vp-track" role="list">${m.cards.map(openCard).join('')}${m.next ? nextCard(m.next) : ''}${tail}</ul>
   </section>`;
 }
@@ -185,7 +186,7 @@ export function detailHtml(s: SaveData, id: string): string {
   const led = venueLedger(s, id);
   const fresh = led.done === 0;
   // the card already carries the flavor line, so the kicker is the gate
-  const kick = v.xp === 0 ? (s.xp === 0 ? 'First venue · play to earn XP' : 'First venue') : `Level gate · ${v.xp.toLocaleString()} XP`;
+  const kick = v.xp === 0 ? (s.xp === 0 ? 'Start here · earn XP' : 'First venue') : `Level gate · ${v.xp.toLocaleString()} XP`;
   return `<div class="vp-cap" style="${roomStyle(id)}" aria-label="${esc(v.name)}" role="group"><span class="vc-l1"><small class="vb-kick">${esc(kick)}</small><button class="ledger-pill vc-led${led.complete ? ' complete' : ''}" data-act="ledger:${id}" aria-label="${esc(v.name)} completion ${led.done} of ${led.total}">${led.complete ? icon('check') : ''}<span class="tnum">${fresh ? `${led.total} goals` : `${led.done} of ${led.total}`}</span>${icon('right')}</button></span><p class="vp-blurb">${esc(v.blurb)}</p></div>`;
 }
 

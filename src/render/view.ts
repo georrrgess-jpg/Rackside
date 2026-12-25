@@ -84,8 +84,10 @@ export class View {
 
 /**
  * V26: where the called-pocket badge (radius r, CSS px) goes. `out` is the spot just outside the rail; when that circle
- * leaves the canvas (less `m`) or touches the side HUD column, the badge moves to the felt side of the pocket (`inward`
- * px from the pocket, toward the felt centre). The result is then clamped into the canvas and pushed out of the column.
+ * leaves the canvas (less `m`) or touches a HUD obstacle (the power strip, the spin pad, the scoreboard, the control
+ * row: `side` is one rect or a list), the badge moves to the felt side of the pocket (`inward` px from the pocket,
+ * toward the felt centre), further in if it still touches one. The result is clamped into the canvas; when every
+ * spot is covered it is pushed sideways out of the obstacle it touches.
  */
 export function badgeSpot(
   pocket: { x: number; y: number },
@@ -93,28 +95,43 @@ export function badgeSpot(
   centre: { x: number; y: number },
   cw: number,
   ch: number,
-  side: Rect | null,
+  side: Rect | readonly Rect[] | null,
   r = 11,
   inward = 26,
   m = 8,
 ): { x: number; y: number } {
-  const hits = (x: number, y: number) => !!side && x + r > side.x && x - r < side.x + side.w && y + r > side.y && y - r < side.y + side.h;
+  const obs: readonly Rect[] = !side ? [] : Array.isArray(side) ? side : [side as Rect];
+  const hitAt = (x: number, y: number): Rect | null => {
+    for (const o of obs) if (x + r > o.x && x - r < o.x + o.w && y + r > o.y && y - r < o.y + o.h) return o;
+    return null;
+  };
   const off = (x: number, y: number) => x - r < m || y - r < m || x + r > cw - m || y + r > ch - m;
-  let { x, y } = out;
-  if (off(x, y) || hits(x, y)) {
-    const dx = centre.x - pocket.x;
-    const dy = centre.y - pocket.y;
-    const d = Math.hypot(dx, dy) || 1;
-    x = pocket.x + (dx / d) * inward;
-    y = pocket.y + (dy / d) * inward;
+  const clampX = (x: number) => Math.max(m + r, Math.min(cw - m - r, x));
+  const clampY = (y: number) => Math.max(m + r, Math.min(ch - m - r, y));
+  if (!off(out.x, out.y) && !hitAt(out.x, out.y)) return { x: out.x, y: out.y };
+  const dx = centre.x - pocket.x;
+  const dy = centre.y - pocket.y;
+  const d = Math.hypot(dx, dy) || 1;
+  let first: { x: number; y: number } | null = null;
+  for (const k of [1, 1.6, 2.3, 3.1]) {
+    const x = clampX(pocket.x + (dx / d) * inward * k);
+    const y = clampY(pocket.y + (dy / d) * inward * k);
+    if (!first) first = { x, y };
+    if (!hitAt(x, y)) return { x, y };
   }
-  x = Math.max(m + r, Math.min(cw - m - r, x));
-  y = Math.max(m + r, Math.min(ch - m - r, y));
-  if (side && hits(x, y)) {
-    // out of the column on whichever side has room (the felt side first)
-    const left = side.x - r - 1;
-    const right = side.x + side.w + r + 1;
-    x = left >= m + r && (centre.x < side.x || right > cw - m - r) ? left : right;
+  let { x, y } = first!;
+  const o = hitAt(x, y);
+  if (o) {
+    // out of the obstacle on whichever side has room (the felt side first)
+    const left = o.x - r - 1;
+    const right = o.x + o.w + r + 1;
+    const nx = left >= m + r && (centre.x < o.x || right > cw - m - r) ? left : right;
+    if (!hitAt(nx, y) && nx >= m + r && nx <= cw - m - r) x = nx;
+    else {
+      const up = o.y - r - 1;
+      const down = o.y + o.h + r + 1;
+      y = clampY(centre.y < o.y && up >= m + r ? up : down);
+    }
   }
   return { x, y };
 }

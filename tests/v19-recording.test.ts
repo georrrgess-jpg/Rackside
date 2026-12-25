@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   pickMime, extFor, capReached, REC_CAP_MS, MIME_ORDER, REC_MODES, recFilename, fmtDuration, fmtMB, recSize, parseCamera, cropRect,
   saveRecording, releaseRecording, recordingSupported, type Recording,
-  recGap, recWants, recPlayMs, recCardShown, REC_SLOW_FPS, REC_MAX_FPS, REC_FAST_AFTER, REC_SLOW_AFTER,
+  recGap, recWants, recPlayMs, recCardShown, REC_STARVE_MS, recDue, REC_SLOW_FPS, REC_MAX_FPS, REC_FAST_AFTER, REC_SLOW_AFTER,
 } from '../src/features/recording';
 import { ACTIONS, slot } from '../src/ui/plugins';
 import { newSave } from '../src/game/save';
@@ -66,6 +66,39 @@ describe('V19 recording: formats and limits', () => {
     expect(recWants(2, true)).toBe(false);
     expect(recWants(9, false)).toBe(false);
     expect(recWants(8, false)).toBe(true);
+    // a heavy frame is still taken once the clip has gone REC_STARVE_MS without a picture (the break stays watchable)
+    expect(recWants(12, false, REC_STARVE_MS - 1)).toBe(false);
+    expect(recWants(12, false, REC_STARVE_MS)).toBe(true);
+    expect(recWants(12, true, 500)).toBe(false);
+  });
+  it('paces captures on a due time so 40 ms frames still record at ~15 fps', () => {
+    const gap = 1000 / REC_SLOW_FPS - 2;
+    let due = 0;
+    let n = 0;
+    for (let t = 0; t < 4000; t += 40) {
+      const d = recDue(t, due, gap);
+      due = d.due;
+      if (d.take) n++;
+    }
+    // 100 frames over 4 s: about 60 captures (15 fps), never every frame
+    expect(n).toBeGreaterThanOrEqual(55);
+    expect(n).toBeLessThan(75);
+    // 16.7 ms frames at the 30 fps gap: about every other frame (the average is 1000 / gap, ~32 fps)
+    const g30 = 1000 / REC_MAX_FPS - 2;
+    due = 0;
+    n = 0;
+    for (let i = 0; i < 120; i++) {
+      const d = recDue(i * (1000 / 60), due, g30);
+      due = d.due;
+      if (d.take) n++;
+    }
+    expect(n).toBeGreaterThanOrEqual(58);
+    expect(n).toBeLessThanOrEqual(Math.ceil(2000 / g30) + 1);
+    // far behind (back from the background): the schedule restarts from now, no burst
+    const late = recDue(10_000, 100, gap);
+    expect(late.take).toBe(true);
+    expect(late.due).toBeCloseTo(10_000 + gap, 5);
+    expect(recDue(10_000 + 10, late.due, gap).take).toBe(false);
   });
   it('V26: no recording card on the first Results', () => {
     expect(recCardShown(1)).toBe(false);

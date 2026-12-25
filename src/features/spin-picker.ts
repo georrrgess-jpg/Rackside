@@ -16,6 +16,11 @@ export interface SpinPickerOpts {
   still(): boolean;
   /** optional: the cue ball in root coordinates, so the picker never covers the aim's origin */
   cue?(): { x: number; y: number } | null;
+  /**
+   * optional: the far end of the aim guide (the ghost ball, or where the line ends) in root coordinates. With it the
+   * picker picks a spot that clears the whole cue-to-target line, so the live guide stays in view while spin changes.
+   */
+  aim?(): { x: number; y: number } | null;
 }
 
 // ---------------------------------------------------------------- pure helpers
@@ -67,32 +72,65 @@ interface R {
   height: number;
 }
 
+/** how much of the segment (x0,y0)-(x1,y1) lies inside a rect (Liang-Barsky clip); 0 when it misses */
+export function segInRect(x0: number, y0: number, x1: number, y1: number, l: number, t: number, r: number, b: number): number {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  let u0 = 0;
+  let u1 = 1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [x0 - l, r - x0, y0 - t, b - y0];
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) {
+      if (q[i] < 0) return 0;
+      continue;
+    }
+    const u = q[i] / p[i];
+    if (p[i] < 0) u0 = Math.max(u0, u);
+    else u1 = Math.min(u1, u);
+    if (u0 > u1) return 0;
+  }
+  return (u1 - u0) * Math.hypot(dx, dy);
+}
+
 /**
  * Where the picker goes: over the lower table above the controls in portrait (beside the spin column), over the table
- * next to the control column in landscape. If that would cover the cue ball (with a margin), it moves to the other half.
+ * next to the control column in landscape. It never covers the cue ball (with a margin). Given the aim guide's far end
+ * it also keeps off the cue-to-target line and the ghost ball: the first candidate spot that clears both wins, else the
+ * one that hides the least of the line, and `clear` is false (the card then ghosts while dragging, so the line shows).
  */
-export function pickerPlace(root: { w: number; h: number }, slot: R, size: { w: number; h: number }, side: 'right' | 'left', cue: { x: number; y: number } | null): { left: number; top: number } {
+export function pickerPlace(root: { w: number; h: number }, slot: R, size: { w: number; h: number }, side: 'right' | 'left', cue: { x: number; y: number } | null, aim: { x: number; y: number } | null = null): { left: number; top: number; clear: boolean } {
   const portrait = root.h >= root.w;
   const pad = 8;
-  let left: number;
-  let top: number;
-  if (portrait) {
-    left = side === 'right' ? slot.left + slot.width - size.w - pad : slot.left + pad;
-    top = slot.top + slot.height - size.h - pad;
-  } else {
-    left = side === 'right' ? slot.left + slot.width - size.w - pad : slot.left + pad;
-    top = slot.top + (slot.height - size.h) / 2;
+  const near = side === 'right' ? slot.left + slot.width - size.w - pad : slot.left + pad;
+  const far = side === 'right' ? slot.left + pad : slot.left + slot.width - size.w - pad;
+  const low = slot.top + slot.height - size.h - pad;
+  const high = slot.top + pad;
+  const mid = slot.top + (slot.height - size.h) / 2;
+  const spots: Array<[number, number]> = portrait
+    ? [[near, low], [far, low], [near, high], [far, high], [near, mid], [far, mid]]
+    : [[near, mid], [far, mid], [near, high], [near, low], [far, high], [far, low]];
+  const fit = ([l, t]: [number, number]): [number, number] => [Math.max(4, Math.min(root.w - size.w - 4, l)), Math.max(4, Math.min(root.h - size.h - 4, t))];
+  const onCue = (l: number, t: number): boolean => !!cue && cue.x > l - 26 && cue.x < l + size.w + 26 && cue.y > t - 26 && cue.y < t + size.h + 26;
+  // the line from the cue ball to the target, plus the ghost ball at its end (a 16 px margin round the card)
+  const hides = (l: number, t: number): number => {
+    if (!cue || !aim) return 0;
+    const m = 16;
+    const ghost = aim.x > l - m - 12 && aim.x < l + size.w + m + 12 && aim.y > t - m - 12 && aim.y < t + size.h + m + 12 ? 40 : 0;
+    return segInRect(cue.x, cue.y, aim.x, aim.y, l - m, t - m, l + size.w + m, t + size.h + m) + ghost;
+  };
+  let best: { l: number; t: number; cost: number } | null = null;
+  for (const s of spots) {
+    const [l, t] = fit(s);
+    if (onCue(l, t)) continue;
+    const cost = hides(l, t);
+    if (cost === 0) return { left: Math.round(l), top: Math.round(t), clear: true };
+    if (!best || cost < best.cost) best = { l, t, cost };
   }
-  const hit = (l: number, t: number): boolean => !!cue && cue.x > l - 26 && cue.x < l + size.w + 26 && cue.y > t - 26 && cue.y < t + size.h + 26;
-  if (hit(left, top)) {
-    if (portrait) top = slot.top + pad;
-    else left = side === 'right' ? slot.left + pad : slot.left + slot.width - size.w - pad;
-    // still on it (a small table): the other side of the same half
-    if (hit(left, top)) left = side === 'right' ? slot.left + pad : slot.left + slot.width - size.w - pad;
-  }
-  left = Math.max(4, Math.min(root.w - size.w - 4, left));
-  top = Math.max(4, Math.min(root.h - size.h - 4, top));
-  return { left: Math.round(left), top: Math.round(top) };
+  if (best) return { left: Math.round(best.l), top: Math.round(best.t), clear: false };
+  // a tiny table: every spot touches the cue ball; the default spot, ghosted
+  const [l, t] = fit(spots[0]);
+  return { left: Math.round(l), top: Math.round(t), clear: false };
 }
 
 // ---------------------------------------------------------------- DOM
@@ -109,7 +147,7 @@ export function attachSpinPicker(root: HTMLElement, o: SpinPickerOpts): () => vo
   let tip: HTMLElement | null = null;
   let read: HTMLElement | null = null;
   let rad = 100;
-  let drag: { id: number; x0: number; y0: number; start: [number, number]; moved: boolean; fromSmall: boolean } | null = null;
+  let drag: { id: number; x0: number; y0: number; start: [number, number]; moved: boolean; fromSmall: boolean; wasOpen: boolean } | null = null;
   let lastTap = 0;
   let closeTimer = 0;
 
@@ -155,7 +193,9 @@ export function attachSpinPicker(root: HTMLElement, o: SpinPickerOpts): () => vo
     root.appendChild(el);
     // placed once it has its real size (one layout read, at tap time)
     const size = { w: el.offsetWidth, h: el.offsetHeight };
-    const at = pickerPlace({ w: rr.width, h: rr.height }, slot, size, side, o.cue?.() ?? null);
+    const at = pickerPlace({ w: rr.width, h: rr.height }, slot, size, side, o.cue?.() ?? null, o.aim?.() ?? null);
+    // the guide could not be cleared (or is unknown): the card ghosts while the finger drags, so the line shows through
+    el.classList.toggle('ghost', !at.clear || !o.aim);
     el.style.left = `${at.left}px`;
     el.style.top = `${at.top}px`;
     if (small) {
@@ -192,13 +232,10 @@ export function attachSpinPicker(root: HTMLElement, o: SpinPickerOpts): () => vo
     e.stopPropagation();
     e.preventDefault();
     if (inPicker && t?.closest?.('.sp-chip')) {
-      const [x, y] = (t.closest('.sp-chip') as HTMLElement).dataset.sp!.split(',').map(Number);
-      apply(x, y);
-      el?.querySelectorAll('.sp-chip').forEach((c) => c.classList.toggle('on', c === t.closest('.sp-chip')));
-      window.clearTimeout(closeTimer);
-      closeTimer = window.setTimeout(close, o.still() ? 0 : 220);
+      chip(t.closest('.sp-chip') as HTMLElement);
       return;
     }
+    const wasOpen = !!el;
     if (onSmall) {
       const now = performance.now();
       if (now - lastTap < 300) {
@@ -220,7 +257,7 @@ export function attachSpinPicker(root: HTMLElement, o: SpinPickerOpts): () => vo
     } catch {
       /* capture is best effort */
     }
-    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, start: o.get(), moved: false, fromSmall: onSmall };
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, start: o.get(), moved: false, fromSmall: onSmall, wasOpen };
     el.classList.add('drag');
   };
 
@@ -238,11 +275,30 @@ export function attachSpinPicker(root: HTMLElement, o: SpinPickerOpts): () => vo
 
   const onUp = (e: PointerEvent): void => {
     if (!drag || drag.id !== e.pointerId) return;
-    const moved = drag.moved;
+    const { moved, fromSmall, wasOpen } = drag;
     drag = null;
     el?.classList.remove('drag');
-    // a tap on the small ball leaves the picker open; a drag (from either ball) ends with the release
+    // the first tap on the small ball opens the picker and leaves it open; a second tap there closes it (a toggle);
+    // a drag (from either ball) ends with the release
     if (moved) closeTimer = window.setTimeout(close, o.still() ? 0 : 120);
+    else if (fromSmall && wasOpen) close();
+  };
+
+  /** a quick chip: set it, light it, close (pointer and keyboard alike) */
+  const chip = (c: HTMLElement): void => {
+    if (!el || !o.enabled()) return;
+    const [x, y] = c.dataset.sp!.split(',').map(Number);
+    apply(x, y);
+    el.querySelectorAll('.sp-chip').forEach((b) => b.classList.toggle('on', b === c));
+    window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(close, o.still() ? 0 : 220);
+  };
+  // keyboard: Enter or Space on a chip arrives as a click with no pointer (detail 0); pointer taps are handled on down
+  const onClick = (e: MouseEvent): void => {
+    const c = (e.target as Element | null)?.closest?.('.sp-chip') as HTMLElement | null;
+    if (!c || !el?.contains(c) || e.detail !== 0) return;
+    e.stopPropagation();
+    chip(c);
   };
 
   const onKey = (e: KeyboardEvent): void => {
@@ -256,6 +312,7 @@ export function attachSpinPicker(root: HTMLElement, o: SpinPickerOpts): () => vo
   root.addEventListener('pointermove', onMove, true);
   root.addEventListener('pointerup', onUp, true);
   root.addEventListener('pointercancel', onUp, true);
+  root.addEventListener('click', onClick, true);
   window.addEventListener('keydown', onKey, true);
   return () => {
     close();
@@ -263,6 +320,7 @@ export function attachSpinPicker(root: HTMLElement, o: SpinPickerOpts): () => vo
     root.removeEventListener('pointermove', onMove, true);
     root.removeEventListener('pointerup', onUp, true);
     root.removeEventListener('pointercancel', onUp, true);
+    root.removeEventListener('click', onClick, true);
     window.removeEventListener('keydown', onKey, true);
   };
 }

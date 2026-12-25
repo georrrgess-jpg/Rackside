@@ -17,6 +17,29 @@
   overflow-wrap: anywhere;
   line-height: 1.2;
 }
+/* a first-rack coach tip (H, coach-v26.css) rides in the band too, but never resizes it: the band keeps its track
+   height (--v26-band, set per screen class below) and the tip overflows under the chip, over the top rail. The table
+   slot never refits or re-bakes when the tip comes or goes. */
+.match.v5.portrait {
+  --v26-band: 38px;
+}
+.match.v5.portrait > .mt-status:has(> .coach-tip) {
+  height: var(--v26-band);
+  min-height: var(--v26-band);
+  justify-content: flex-start;
+  overflow: visible;
+}
+.match.v5.portrait > .mt-status:has(> .coach-tip) > * {
+  flex: 0 0 auto;
+}
+/* it stays over the table, clear of the side column (the power strip's handle stays free to grab) */
+.match.v5.portrait > .mt-status > .coach-bubble.coach-tip {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin: 0 auto 2px 0;
+  width: min(calc(100% - 50px - var(--sar, 0px)), 460px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 196, 95, 0.55);
+}
 
 /* ---------- compact HUD: short portrait screens (under 700 px tall, or less than 1.9 tall to 1 wide) */
 @media (max-height: 699px), (min-aspect-ratio: 10/19) {
@@ -36,6 +59,9 @@
   .match.v5.portrait .sb-side .avatar {
     width: 30px;
     height: 30px;
+  }
+  .match.v5.portrait {
+    --v26-band: 26px;
   }
   .match.v5.portrait > .mt-status {
     height: 26px;
@@ -101,6 +127,9 @@
 }
 /* very short portrait (320x568 class): the status chip hangs over the top rail instead of taking a band */
 @media (max-height: 620px) and (max-aspect-ratio: 1/1) {
+  .match.v5.portrait {
+    --v26-band: 0px;
+  }
   .match.v5.portrait > .mt-status {
     height: 0;
     min-height: 0;
@@ -239,6 +268,10 @@
 
 /* ---------- power strip in the thumb zone: capped and seated low in the side column on tall phones */
 @media (min-height: 700px) and (max-aspect-ratio: 10/19) {
+  /* the column's capsule hugs what it holds (label, strip, spin) at the foot of the row: no empty glass above */
+  .match.v5.portrait .side {
+    align-self: end;
+  }
   .match.v5.portrait .side .power {
     justify-content: flex-end;
   }
@@ -270,6 +303,12 @@
 }
 
 /* ---------- the speed-up pill sits in the resting control row while it shows (a big thumb target, off the rail) */
+.match.v5 .ff.show {
+  white-space: nowrap;
+  width: max-content;
+  justify-content: center;
+  box-sizing: border-box;
+}
 .match.v5.portrait .ff.show {
   bottom: calc(var(--sab) + 8px);
   min-height: 44px;
@@ -279,11 +318,45 @@
 @media (max-height: 699px), (min-aspect-ratio: 10/19) {
   .match.v5.portrait .ff.show {
     bottom: calc(var(--sab) + 4px);
+    min-height: 40px;
+    padding: 6px 16px;
+  }
+}
+@media (max-height: 620px) and (max-aspect-ratio: 1/1) {
+  .match.v5.portrait .ff.show {
+    bottom: calc(var(--sab) + 3px);
+    min-height: 38px;
+    padding: 5px 14px;
+    font-size: 12.5px;
   }
 }
 .match.v5.portrait:has(.ff.show) .ctrl-row,
-.match.v5.portrait:has(.ff.show) .toggles {
+.match.v5.portrait:has(.ff.show) .toggles,
+.match.v5.landscape:has(.ff.show) .ctrl > :not(.mt-status) {
   opacity: 0.2;
+}
+/* landscape: the pill takes the foot of the control column (over the dimmed toggles), never the felt */
+.match.v5.landscape .ff.show {
+  left: auto;
+  right: calc(var(--sar) + 8px);
+  bottom: calc(var(--sab) + 10px);
+  transform: none;
+  width: 142px;
+  min-height: 48px;
+  padding: 6px 8px;
+  gap: 5px;
+  font-size: 12px;
+  z-index: 8;
+}
+.match.v5.landscape.left .ff.show {
+  left: calc(var(--sal) + 8px);
+  right: auto;
+}
+.match.v5.landscape.landscape .ff.show em {
+  display: none;
+}
+.match.v5.landscape.ff-on .ff.show {
+  transform: scale(1.05);
 }
 
 /* ---------- nameplate chips: streak, ball in hand, the group call */
@@ -699,7 +772,7 @@
   color: #e9e2f2;
   min-width: 0;
 }
-.v26-banner .rb-react .cr-line b { color: var(--cream); font-weight: 800; }
+.v26-banner .rb-react .cr-line b { color: var(--cream); font-weight: 800; margin-right: 0; }
 .v26-banner .rb-emblem {
   position: absolute;
   top: -78px;
@@ -775,8 +848,19 @@
 .reduced .v26-banner .rb-chip,
 .reduced .v26-banner .rb-react.on,
 .reduced .v26-banner .rb-emblem { animation: none; }
-.reduced .match.v5.rack-exit::after { transition: none; }
+.reduced .match.v5.rack-exit::after,
+.reduced .match.v5.rack-exit .table-canvas,
+.reduced .match.v5.rack-exit .match-canvas,
+.reduced .match.v5.rack-exit .hud,
+.reduced .match.v5.rack-exit .win-banner span,
+.reduced .match.v5.rack-exit .v26-banner .rb-plate { transition: none; }
 @media (prefers-reduced-motion: reduce) {
+  .match.v5.rack-exit::after,
+  .match.v5.rack-exit .table-canvas,
+  .match.v5.rack-exit .match-canvas,
+  .match.v5.rack-exit .hud,
+  .match.v5.rack-exit .win-banner span,
+  .match.v5.rack-exit .v26-banner .rb-plate { transition: none; }
   .v26-streak,
   .v26-streak svg,
   .v26-bih,
@@ -787,4 +871,224 @@
   .v26-banner .rb-chip,
   .v26-banner .rb-react.on,
   .v26-banner .rb-emblem { animation: none; }
+}
+
+/* ---------------------------------------------------------------- V26 (M12): the Pause sheet
+ * The rack at a glance (both portraits in brass rings, the group pill, balls left), three one-tap tiles (Sound, Music,
+ * Guide) and a danger-tinted ghost for Concede. Selectors out-rank A's inline fallback (controller psFallback) and the
+ * global button roles. Short screens (320x568) drop Controls side (it stays in Settings) so nothing scrolls.
+ */
+.sheet-wrap .sheet.ps-sheet .ps-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 2px;
+  padding: 8px 10px;
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(73, 228, 210, 0.1), transparent 65%),
+    linear-gradient(180deg, #1c4a44, #12302c);
+  box-shadow: inset 0 0 0 1px rgba(217, 178, 106, 0.28), inset 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.sheet-wrap .sheet.ps-sheet .ps-side {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 3px;
+  align-items: center;
+  min-width: 0;
+  text-align: left;
+}
+.sheet-wrap .sheet.ps-sheet .ps-side.them {
+  grid-template-columns: minmax(0, 1fr) 40px;
+  text-align: right;
+}
+.sheet-wrap .sheet.ps-sheet .ps-side.them .ps-av { grid-column: 2; grid-row: 1 / span 2; }
+.sheet-wrap .sheet.ps-sheet .ps-side.them .ps-nm,
+.sheet-wrap .sheet.ps-sheet .ps-side.them .ps-g { grid-column: 1; justify-self: end; }
+.sheet-wrap .sheet.ps-sheet .ps-av {
+  grid-row: 1 / span 2;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 800 12px/1 var(--ui);
+  font-style: normal;
+  color: #f3ead6;
+  background: #1d2b2b center 15% / cover no-repeat;
+  box-shadow: 0 0 0 2px #c99a4a, 0 0 0 3.5px rgba(40, 24, 8, 0.8), 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+.sheet-wrap .sheet.ps-sheet .ps-side.turn .ps-av {
+  box-shadow: 0 0 0 2px #49e4d2, 0 0 0 3.5px rgba(8, 40, 36, 0.8), 0 0 14px rgba(73, 228, 210, 0.45);
+}
+.sheet-wrap .sheet.ps-sheet .ps-nm {
+  min-width: 0;
+  max-width: 100%;
+  font: 800 14.5px/1.1 var(--ui);
+  color: #f3ead6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-wrap .sheet.ps-sheet .ps-g {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font: 700 10.5px/1.2 var(--ui);
+  letter-spacing: 0.02em;
+  color: #ffe7a8;
+  background: rgba(0, 0, 0, 0.32);
+  box-shadow: inset 0 0 0 1px rgba(217, 178, 106, 0.35);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+  opacity: 1;
+}
+.sheet-wrap .sheet.ps-sheet .ps-vs {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font: 900 italic 11px/1 var(--display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #2a1a05;
+  background: radial-gradient(circle at 38% 30%, #fff1c8, #e8b850 55%, #a8721e);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(80, 48, 10, 0.5);
+  opacity: 1;
+}
+/* the three quick tiles */
+.sheet-wrap .sheet.ps-sheet .ps-quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 2px;
+}
+.sheet-wrap .sheet.ps-sheet .ps-quick .ps-tg {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 4px 7px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(217, 178, 106, 0.22);
+  background: linear-gradient(180deg, #2a3f3d 0%, #1d2f2d 55%, #172625 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 3px 0 #0c1716, 0 6px 12px rgba(0, 0, 0, 0.3);
+  color: rgba(243, 234, 214, 0.62);
+  font: 700 12px/1.1 var(--ui);
+  white-space: nowrap;
+  opacity: 1;
+  transition: transform 0.08s ease, opacity 0.15s ease;
+}
+.sheet-wrap .sheet.ps-sheet .ps-quick .ps-tg span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-wrap .sheet.ps-sheet .ps-quick .ps-tg svg {
+  width: 22px;
+  height: 22px;
+  color: rgba(243, 234, 214, 0.5);
+}
+/* the lamp: lit when on */
+.sheet-wrap .sheet.ps-sheet .ps-quick .ps-tg::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #33403f;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+.sheet-wrap .sheet.ps-sheet .ps-quick .ps-tg.on {
+  color: #f3ead6;
+  border-color: rgba(73, 228, 210, 0.6);
+  background:
+    radial-gradient(90% 70% at 50% 0%, rgba(73, 228, 210, 0.2), transparent 70%),
+    linear-gradient(180deg, #24504b 0%, #1a3b37 55%, #142e2b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 0 #0a1d1b, 0 0 16px rgba(73, 228, 210, 0.18);
+}
+.sheet-wrap .sheet.ps-sheet .ps-quick .ps-tg.on svg { color: #49e4d2; }
+.sheet-wrap .sheet.ps-sheet .ps-quick .ps-tg.on::after {
+  background: #7ff5e6;
+  box-shadow: 0 0 6px #49e4d2, 0 0 2px #fff;
+}
+.sheet-wrap .sheet.ps-sheet .ps-quick .ps-tg:active { transform: translateY(2px) scale(0.97); }
+/* Concede: a danger-tinted ghost with a red-brass flag */
+.sheet-wrap .sheet.ps-sheet .btn.btn-concede.ps-danger:not(.on):not(.confirming) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #ffb39c;
+  border: 1.5px solid rgba(214, 96, 70, 0.42);
+  background: linear-gradient(180deg, rgba(120, 36, 24, 0.22), rgba(70, 18, 12, 0.22));
+  box-shadow: inset 0 1px 0 rgba(255, 190, 160, 0.08);
+}
+.sheet-wrap .sheet.ps-sheet .btn.btn-concede.ps-danger::before {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: linear-gradient(180deg, #ffb27a, #d0532f);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 1.5h1.6v13H3zM5.4 2.2h7.8l-2 3.3 2 3.3H5.4z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 1.5h1.6v13H3zM5.4 2.2h7.8l-2 3.3 2 3.3H5.4z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.sheet-wrap .sheet.ps-sheet .btn.btn-concede.ps-danger:not(.on):not(.confirming):active {
+  background: rgba(150, 40, 26, 0.32);
+}
+@media (max-height: 640px) {
+  .sheet-wrap .sheet.ps-sheet {
+    gap: 7px;
+    padding: 12px 14px;
+  }
+  .sheet-wrap .sheet.ps-sheet h2 {
+    font-size: 24px;
+    margin: 0;
+  }
+  .sheet-wrap .sheet.ps-sheet .ps-hand { display: none; }
+  .sheet-wrap .sheet.ps-sheet .ps-head { padding: 6px 8px; }
+  .sheet-wrap .sheet.ps-sheet .ps-side { grid-template-columns: 34px minmax(0, 1fr); column-gap: 6px; }
+  .sheet-wrap .sheet.ps-sheet .ps-side.them { grid-template-columns: minmax(0, 1fr) 34px; }
+  .sheet-wrap .sheet.ps-sheet .ps-av { width: 34px; height: 34px; }
+  .sheet-wrap .sheet.ps-sheet .ps-quick .ps-tg {
+    min-height: 50px;
+    padding: 5px 4px;
+    gap: 3px;
+    font-size: 11px;
+  }
+  .sheet-wrap .sheet.ps-sheet .ps-quick .ps-tg svg { width: 18px; height: 18px; }
+  .sheet-wrap .sheet.ps-sheet > .btn {
+    min-height: 44px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .sheet-wrap .sheet.ps-sheet .set-row {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+}
+@media (max-width: 340px) {
+  .sheet-wrap .sheet.ps-sheet .ps-nm { font-size: 13px; }
+  .sheet-wrap .sheet.ps-sheet .ps-g { font-size: 10px; padding: 2px 5px; }
+  .sheet-wrap .sheet.ps-sheet .ps-head { gap: 5px; }
+  .sheet-wrap .sheet.ps-sheet .ps-vs { width: 24px; height: 24px; font-size: 10px; }
+}
+.reduced .sheet-wrap .sheet.ps-sheet .ps-quick .ps-tg { transition: none; }
+.match.v5.portrait.left > .mt-status > .coach-bubble.coach-tip {
+  align-self: flex-end;
+  margin: 0 0 2px auto;
+  width: min(calc(100% - 50px - var(--sal, 0px)), 460px);
 }

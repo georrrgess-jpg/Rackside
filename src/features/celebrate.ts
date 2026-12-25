@@ -47,7 +47,8 @@ export function countTo(el: Element | null, from: number, to: number, ms = 700, 
   const t0 = performance.now();
   const step = (t: number): void => {
     if (!el.isConnected) return;
-    const k = Math.min(1, (t - t0) / ms);
+    // a rAF timestamp can predate t0 (it is the frame's start): clamp, or the count dips below `from` first
+    const k = Math.max(0, Math.min(1, (t - t0) / ms));
     el.textContent = fmt(from + (to - from) * (1 - (1 - k) ** 3));
     if (k < 1) requestAnimationFrame(step);
   };

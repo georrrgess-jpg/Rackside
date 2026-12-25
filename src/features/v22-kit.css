@@ -284,16 +284,23 @@
   .lh-body { padding-left: 12px; padding-right: 12px; }
 }
 
-/* V26 (M9): a returning player's Career keeps only the (i), tucked at the right of the Venues heading */
-.rx-career.rx-min { position: relative; height: 0; z-index: 3; }
-.rx-career.rx-min .rx-rules { position: absolute; right: 0; top: 0; width: 44px; background: none; border: 0; }
-.rx-career.rx-min .rx-rules > summary { grid-template-columns: 44px; padding: 0; min-height: 44px; }
-.rx-career.rx-min .rx-chips { display: none; }
-.rx-career.rx-min:has(.rx-rules[open]) { height: auto; }
-.rx-career.rx-min .rx-rules[open] { position: relative; width: auto; background: rgba(11, 19, 18, 0.32); border: 1px solid rgba(211, 206, 196, 0.16); }
-.rx-career.rx-min .rx-rules[open] > summary { justify-content: end; grid-template-columns: 44px; display: grid; justify-items: end; }
-/* Career's three chips sit on one line at 390 */
-.rx-career .rx-rules > summary { padding: 4px 0 4px 6px; }
+/* V26 (M9): a returning player's Career keeps only the (i): a round button in the Venues heading row, after the count */
+.screen .section-h > .rx-hi {
+  order: 3; position: relative; flex: none; align-self: center;
+  width: 32px; height: 32px; margin: -6px -2px -6px 0; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(211, 206, 196, 0.3); color: var(--lav);
+  font: inherit; letter-spacing: 0; text-shadow: none;
+  transition: transform 0.12s ease;
+}
+.section-h > .rx-hi::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
+.section-h > .rx-hi svg { width: 17px; height: 17px; }
+.section-h > .rx-hi:active { transform: scale(0.92); }
+.section-h > .rx-hi:focus-visible { outline: 2px solid var(--turq); outline-offset: 2px; }
+.rx-sheet .rx-full { border-top: 0; margin: 0; padding: 0; }
+.rx-sheet .kicker { text-align: center; }
+/* Career's three chips sit on one line with the (i) from 360 up; at 320 they may wrap to a second line */
+.rx-career .rx-rules > summary { padding: 4px 0 4px 6px; grid-template-columns: minmax(0, 1fr) 40px; gap: 2px; }
 .rx-career .rx-chips { gap: 4px; }
-.rx-career .rx-chip { font-size: 12.5px; padding: 3px 8px 3px 6px; gap: 4px; min-height: 28px; }
-.rx-career .rx-chip svg { width: 13px; height: 13px; }
+.rx-career .rx-chip { font-size: 12px; padding: 3px 7px 3px 5px; gap: 3px; min-height: 28px; white-space: nowrap; }
+.rx-career .rx-chip svg { width: 12px; height: 12px; }
+.rx-career .rx-i { width: 32px; height: 32px; }

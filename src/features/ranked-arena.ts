@@ -75,6 +75,8 @@ function decorate(app: PluginHost, live: LiveMatch): void {
   (app.ctl as { scene?: { setVenue?(id: string): void } } | null)?.scene?.setVenue?.(`arena-${key}`);
 
   const sd = sides(s, live);
+  // the rack banner reads this for its Ranked variant (hud-polish rackBanner: the player's crest on the plate)
+  match.dataset.rk = sd.me.id;
   const me = match.querySelector('.sb-side.me .avatar');
   const them = match.querySelector('.sb-side.them .avatar');
   me?.insertAdjacentHTML('beforeend', `<span class="rk-clk-ring" aria-hidden="true"><svg viewBox="0 0 40 40"><circle class="t" cx="20" cy="20" r="18.5" pathLength="100"/><circle class="f" cx="20" cy="20" r="18.5" pathLength="100"/></svg></span><span class="rk-hud-badge" title="${esc(sd.me.label)}">${rankEmblem(sd.me.id, 22, { label: sd.me.label })}</span>`);

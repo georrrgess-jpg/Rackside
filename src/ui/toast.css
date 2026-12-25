@@ -7,7 +7,8 @@
   min-height: 44px;
   padding: 7px 16px 7px 7px;
   gap: 10px;
-  border-radius: 999px;
+  /* a full pill at one line (44 px tall), a soft capsule at two */
+  border-radius: 22px;
   border: 1.5px solid rgba(217, 178, 106, 0.62);
   background:
     linear-gradient(180deg, rgba(255, 236, 200, 0.1), rgba(255, 236, 200, 0) 48%),
@@ -20,12 +21,19 @@
   font-size: 14px;
   font-weight: 650;
   line-height: 1.25;
-  white-space: nowrap;
+  /* a long message (storage full, a locked venue) takes a second (or third) line instead of losing its key words */
+  white-space: normal;
   overflow: hidden;
   text-overflow: ellipsis;
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  text-wrap: balance;
   padding-left: 46px;
   position: absolute;
+  /* above the header ornament (the brass diamond under a screen title) */
+  z-index: 70;
 }
 #app > .toast.app-toast.app-toast::before {
   position: absolute;

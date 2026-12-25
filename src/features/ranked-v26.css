@@ -108,11 +108,15 @@
 .rk26-lbody .rk-st-r { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 18px 2px 0; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
 .rk26-lbody .rk-st-r::-webkit-scrollbar { display: none; }
 .rk26-lbody .rk-rw, .rk26-lbody .rk-money { flex: none; white-space: nowrap; }
+.rk26-lbody details[open] .rk-rung-set { display: none; }
 .rk26-lfoot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 
 /* ---------------- short landscape: hero left, opponent and Play right */
 @media (orientation: landscape) and (max-height: 500px) {
-  .rk26-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
+  /* Play sits in the column now: no right gutter kept for a floating CTA */
+  .screen.ranked.rk26.has-cta > .column, .screen.ranked.rk26.has-cta.has-nav > .column { margin-right: calc(var(--sar) + 16px); max-width: 860px; }
+  .rk26-top { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .rk26-hero .rk-rank-name { font-size: clamp(24px, 3.6vw, 34px); }
   .rk-rank.rk26-hero { grid-template-columns: 84px minmax(0, 1fr); padding: 10px 12px; }
   .rk26-emb { width: 84px; height: 84px; }
   .rk26-emb .rk-svg { width: 74px; height: 74px; }
@@ -133,6 +137,13 @@
   .screen.ranked.rk26.has-cta .rk26-b > .sticky-cta.rk-cta::before { display: none; }
   .rk26-lsheet { max-height: 92vh; }
 }
+/* two columns only where each gets about 280 px (the column is the viewport less the side dock) */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 700px) {
+  .rk26-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+}
+/* a long rank and division ("Hustler III") wraps after the name instead of running out of the card */
+.rk26-hero .rk-rank-name { white-space: normal; overflow-wrap: normal; min-width: 0; }
+.rk26-hero .rk-rank-name .rk-rn { white-space: nowrap; }
 
 @media (max-width: 340px) {
   .rk-rank.rk26-hero { grid-template-columns: 76px minmax(0, 1fr); gap: 6px 10px; padding: 10px 12px; }

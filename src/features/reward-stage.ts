@@ -46,7 +46,7 @@ export function rewardCardHtml(s: SaveData, itemId: string, o: { equip?: boolean
       : on
         ? `<span class="rs-eq on">${icon('check')}Equipped</span>`
         : `<button class="btn btn-secondary btn-sm rs-eq" data-act="rs-equip:${it.id}" aria-label="${verb} ${esc(it.name)}">${verb}</button>`;
-  return `<div class="rs-card t-${tier} s-${it.slot}" data-item="${it.id}"><span class="rs-sw">${swatch(it)}</span><span class="rs-txt"><span class="rs-tier">${TIER_LABEL[tier]} · ${esc(kindWord(it.slot))}</span><b>${esc(it.name)}</b></span>${btn}</div>`;
+  return `<div class="rs-card t-${tier} s-${it.slot}" data-item="${it.id}"><span class="rs-sw">${swatch(it)}</span><span class="rs-txt"><span class="rs-tier">${TIER_LABEL[tier]}<span class="rs-kind"><span class="rs-dot"> · </span>${esc(kindWord(it.slot))}</span></span><b>${esc(it.name)}</b></span>${btn}</div>`;
 }
 
 /** rays and a spark burst centred on `at` (inside `root`); `still` leaves the rays in place without motion */

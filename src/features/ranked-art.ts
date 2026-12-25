@@ -93,23 +93,46 @@ const SHOW = [
   { n: 1, x: 0.72, y: 0.62, rot: { x: 0.6, z: -0.3 } },
 ];
 const done = new WeakMap<HTMLCanvasElement, string>();
-let queue: { cv: HTMLCanvasElement; k: number }[] = [];
+let queue: { cv: HTMLCanvasElement; k: number; off?: HTMLCanvasElement }[] = [];
 let raf = 0;
-function step(job: { cv: HTMLCanvasElement; k: number }): boolean {
-  const { cv } = job;
-  const size = (cv.dataset.sz as PvSize) in BOX ? (cv.dataset.sz as PvSize) : 'rail';
-  const [w, h] = BOX[size];
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
+/**
+ * V26 (PERF-4): each (set, size, dpr) is painted once into an offscreen canvas and then copied with one drawImage, so a
+ * second visit to Ranked (or the same set twice on one screen) costs no ball paints at all
+ */
+const baked = new Map<string, HTMLCanvasElement>();
+const sizeOf = (cv: HTMLCanvasElement): PvSize => ((cv.dataset.sz as PvSize) in BOX ? (cv.dataset.sz as PvSize) : 'rail');
+const dprNow = (): number => Math.min(3, window.devicePixelRatio || 1);
+const keyOf = (cv: HTMLCanvasElement): string => `${cv.dataset.set ?? ''}|${sizeOf(cv)}|${dprNow()}`;
+function blit(cv: HTMLCanvasElement, src: HTMLCanvasElement): void {
   const g = cv.getContext('2d');
-  if (!g) return true;
-  if (job.k === 0) {
-    if (cv.width !== Math.round(w * dpr)) {
-      cv.width = Math.round(w * dpr);
-      cv.height = Math.round(h * dpr);
-    }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
+  if (!g) return;
+  if (cv.width !== src.width || cv.height !== src.height) {
+    cv.width = src.width;
+    cv.height = src.height;
   }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.drawImage(src, 0, 0);
+  done.set(cv, cv.dataset.set ?? '');
+}
+function step(job: { cv: HTMLCanvasElement; k: number; off?: HTMLCanvasElement }): boolean {
+  const { cv } = job;
+  const key = keyOf(cv);
+  const hit = baked.get(key);
+  if (hit) {
+    blit(cv, hit);
+    return true;
+  }
+  const size = sizeOf(cv);
+  const [w, h] = BOX[size];
+  const dpr = dprNow();
+  if (!job.off) {
+    job.off = document.createElement('canvas');
+    job.off.width = Math.round(w * dpr);
+    job.off.height = Math.round(h * dpr);
+  }
+  const g = job.off.getContext('2d');
+  if (!g) return true;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const r = h * (size === 'mini' ? 0.29 : size === 'hero' ? 0.26 : 0.27);
   const order = [0, 2, 1]; // back ball last so it overlaps the two in front
@@ -117,7 +140,8 @@ function step(job: { cv: HTMLCanvasElement; k: number }): boolean {
   drawBallPreview(g, item(cv.dataset.set ?? '') ?? null, b.n, w * b.x, h * b.y, r, b.rot, { shadow: true });
   job.k++;
   if (job.k < SHOW.length) return false;
-  done.set(cv, cv.dataset.set ?? '');
+  baked.set(key, job.off);
+  blit(cv, job.off);
   return true;
 }
 function pump(): void {
@@ -125,6 +149,13 @@ function pump(): void {
   while (queue.length) {
     const job = queue[0];
     if (!job.cv.isConnected || done.get(job.cv) === (job.cv.dataset.set ?? '')) {
+      queue.shift();
+      continue;
+    }
+    // a set another canvas just finished is copied at once; only a new set spends this frame's paint
+    const hit = baked.get(keyOf(job.cv));
+    if (hit) {
+      blit(job.cv, hit);
       queue.shift();
       continue;
     }
@@ -138,7 +169,9 @@ export function paintRankBalls(root: ParentNode): void {
   const cvs = root.querySelectorAll<HTMLCanvasElement>('canvas.rk-bcv[data-set]');
   for (const cv of cvs) {
     if (done.get(cv) === cv.dataset.set || queue.some((j) => j.cv === cv)) continue;
-    queue.push({ cv, k: 0 });
+    const hit = baked.get(keyOf(cv));
+    if (hit) blit(cv, hit);
+    else queue.push({ cv, k: 0 });
   }
   if (queue.length && !raf && typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(pump);
 }

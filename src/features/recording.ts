@@ -44,13 +44,32 @@ export function recGap(clean: number, slow: number): number {
   if (slow >= REC_SLOW_AFTER) return SLOW_GAP_MS;
   return clean >= REC_FAST_AFTER ? MIN_GAP_MS : SLOW_GAP_MS;
 }
-/** V26: whether a painted frame is captured: never while the game is busy, never when only the cue breathes */
-export function recWants(work: number, minor: boolean): boolean {
-  return !minor && !(work > REC_WORK_SKIP_MS);
+/**
+ * V26 fix: a heavy frame is still captured once the clip has gone this long without a picture, so the busiest moments
+ * (the break) keep at least ~10 fps instead of stuttering down to a few
+ */
+export const REC_STARVE_MS = 100;
+/**
+ * V26: whether a painted frame is captured: never when only the cue breathes; not while the game is busy (its own
+ * draw took more than 8 ms) unless the last capture was REC_STARVE_MS or more ago
+ */
+export function recWants(work: number, minor: boolean, sinceLast = 0): boolean {
+  return !minor && (!(work > REC_WORK_SKIP_MS) || sinceLast >= REC_STARVE_MS);
 }
 /** V26 (ONB-7): the recording card shows from the second finished rack on (the first Results stays simple) */
 export function recCardShown(racks: number): boolean {
   return racks >= 2;
+}
+/**
+ * V26 fix: capture pacing on a due time, not on the gap since the last capture. Frames land on a vsync grid, so
+ * "gap >= 1/15 s" alone takes only every third 40 ms frame (~8 fps); a due time that advances by one gap per capture
+ * (with a little slack) keeps the average at the target rate. Pure (unit tested): whether to take this frame, and
+ * the next due time. A clip more than one gap behind restarts its schedule from now (no burst to catch up).
+ */
+export const REC_SLACK_MS = 8;
+export function recDue(now: number, due: number, gap: number): { take: boolean; due: number } {
+  if (now + REC_SLACK_MS < due) return { take: false, due };
+  return { take: true, due: (now - due > gap ? now : due) + gap };
 }
 /** V26: the clip's real length, without the time the app spent in the background */
 export function recPlayMs(now: number, t0: number, hiddenMs: number, hiddenAt: number): number {
@@ -225,6 +244,8 @@ interface Session {
   chunks: Blob[];
   t0: number;
   last: number;
+  /** V26: when the next capture is due (performance.now ms) */
+  due: number;
   trail: number;
   capTimer: number;
   capped: boolean;
@@ -331,7 +352,7 @@ function begin(app: PluginHost, label: string): void {
   const opts: MediaRecorderOptions = { mimeType: mime, videoBitsPerSecond: REC_BITRATE };
   if (hasAudio) opts.audioBitsPerSecond = REC_AUDIO_BITRATE;
   const mr = new MediaRecorder(stream, opts);
-  const s: Session = { mr, stream, track, cv, cx, mime, chunks: [], t0: performance.now(), last: 0, trail: 0, capTimer: 0, capped: false, stopped: false, settled: false, dead: false, audio: hasAudio, root, table, live, label, resultId: '', ms: 0, errs: 0, gap: SLOW_GAP_MS, slow: 0, paintAt: 0, bgUrl: '', bgImg: null, base: null, baseKey: '', clean: 0, capMs: 0, hiddenAt: 0, hiddenMs: 0, capLeft: REC_CAP_MS, capT1: 0 };
+  const s: Session = { mr, stream, track, cv, cx, mime, chunks: [], t0: performance.now(), last: 0, due: 0, trail: 0, capTimer: 0, capped: false, stopped: false, settled: false, dead: false, audio: hasAudio, root, table, live, label, resultId: '', ms: 0, errs: 0, gap: SLOW_GAP_MS, slow: 0, paintAt: 0, bgUrl: '', bgImg: null, base: null, baseKey: '', clean: 0, capMs: 0, hiddenAt: 0, hiddenMs: 0, capLeft: REC_CAP_MS, capT1: 0 };
   mr.ondataavailable = (e) => {
     if (e.data && e.data.size > 0 && !s.dead) s.chunks.push(e.data);
   };
@@ -501,9 +522,10 @@ function onFrame(): void {
     else if (work >= 4 || s.capMs >= 3) s.clean = 0;
     s.paintAt = now;
     s.gap = recGap(s.clean, s.slow);
-    if (!recWants(work, frameTap.minor)) return;
-    const gap = now - s.last;
-    if (gap >= s.gap) {
+    if (!recWants(work, frameTap.minor, now - s.last)) return;
+    const d = recDue(now, s.due, s.gap);
+    if (d.take) {
+      s.due = d.due;
       window.clearTimeout(s.trail);
       s.last = now;
       // V26: the copy runs just after the frame (its own task), so the game's frame is presented without waiting for it
@@ -518,16 +540,19 @@ function onFrame(): void {
         }
       }, 0);
     } else if (!s.trail) {
+      // the trailing capture keeps the settled picture; it takes the due slot, so the next frame does not repeat it
       s.trail = window.setTimeout(() => {
         s.trail = 0;
         if (!s.stopped && !s.dead && !s.hiddenAt) {
           try {
-            capture(s, performance.now());
+            const t = performance.now();
+            s.due = recDue(t, s.due, s.gap).due;
+            capture(s, t);
           } catch {
             if (++s.errs > 8) discardSession();
           }
         }
-      }, s.gap - gap + 1);
+      }, Math.max(1, s.due - now + 1));
     }
   } catch {
     if (++s.errs > 8) discardSession();
@@ -588,7 +613,7 @@ const DOWN = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
 function cardHtml(r: ResultSummary): string {
   if (rec && rec.resultId === r.id) {
     const capNote = rec.capped ? `<p class="rec-note">Recording saved the first 8 minutes.</p>` : '';
-    return `<section class="card rec-card" aria-label="Match recording" data-rec="${esc(r.id)}"><div class="rec-top"><span class="rec-ico">${FILM}</span><div class="rec-meta"><span class="kicker">Match recording</span><b class="tnum">${fmtDuration(rec.ms)} · ${fmtMB(rec.blob.size)}</b></div><button class="btn btn-secondary btn-sm rec-save" data-act="rec-save">${DOWN}Save video</button></div>${capNote}<p class="rec-note rec-msg" role="status" aria-live="polite">${esc(note)}</p></section>`;
+    return `<section class="card rec-card" aria-label="Match recording" data-rec="${esc(r.id)}"><div class="rec-top"><span class="rec-ico">${FILM}</span><div class="rec-meta"><span class="kicker">Match recording</span><b class="tnum">${fmtDuration(rec.ms)} · ${fmtMB(rec.blob.size)}</b></div><div class="rec-acts"><button class="btn btn-secondary btn-sm rec-save" data-act="rec-save">${DOWN}Save video</button></div></div>${capNote}<p class="rec-note rec-msg" role="status" aria-live="polite">${esc(note)}</p></section>`;
   }
   if (sess && sess.settled && sess.resultId === r.id) {
     return `<section class="card rec-card busy" aria-label="Match recording" data-rec="${esc(r.id)}"><div class="rec-top"><span class="rec-ico">${FILM}</span><div class="rec-meta"><span class="kicker">Match recording</span><b>Finishing your video…</b></div></div></section>`;

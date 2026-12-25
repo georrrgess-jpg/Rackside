@@ -414,6 +414,10 @@ export function rackBanner(root: HTMLElement, box: Box, o: { win: boolean; title
   root.querySelector('.v26-banner')?.remove();
   const t = tableRect(box);
   const w = bannerWidth(box);
+  // a Ranked rack: the caller's rankId, else the crest ranked-arena put on the match (data-rk)
+  const m = root.classList?.contains('match') ? root : root.querySelector<HTMLElement>('.match');
+  const rankId = o.rankId ?? (m?.classList.contains('rk-match') ? m.dataset.rk : undefined);
+  o = { ...o, rankId: rankId || undefined };
   const el = document.createElement('div');
   el.className = `v26-banner ${o.win ? 'win' : 'lose'}${o.rankId ? ' ranked' : ''}${o.still ? ' still' : ''}`;
   el.setAttribute('role', 'status');

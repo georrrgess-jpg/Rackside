@@ -70,6 +70,22 @@
 }
 @keyframes qr26-pop { 0% { transform: scale(1.06); } 45% { transform: scale(0.94, 1.08) translateY(-6px); } 100% { transform: scale(1); } }
 
+/* the corner X waits for the lid: the reveal is not skipped while the chest is still closed */
+.qs-reveal > .sheet-x { transition: opacity 0.2s ease-out; }
+.qs-reveal.v26.closed > .sheet-x, .qs-reveal.v26.shaking > .sheet-x { opacity: 0; pointer-events: none; }
+
+/* closed: the chest sits bigger in the middle of the sheet (the prize space below is kept, so nothing jumps), then
+ * rises to its slot as the lid opens. --qr-drop is measured once when the sheet opens. */
+.qs-reveal.v26 .qr-stage { transition: transform 0.5s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+.qs-reveal.v26.closed .qr-stage, .qs-reveal.v26.shaking .qr-stage { transform: translate3d(var(--qr-dx, 0px), var(--qr-drop, 0px), 0) scale(1.3); }
+/* the hint rides under the chest inside the stage */
+.qs-reveal.v26 .qr-hint { position: absolute; left: -40px; right: -40px; top: 100%; margin: 4px 0 0; font-size: 12px; }
+.qs-reveal.v26.closed .qr-glow { width: 230px; margin-left: -115px; }
+
+/* while the beat runs, the moving pieces are their own layers (the gradient chest is not re-rastered each frame) */
+.qs-reveal.v26:not(.settled) .qr-stage, .qs-reveal.v26:not(.settled) .qr-chest, .qs-reveal.v26:not(.settled) .qr-glow, .qs-reveal.v26:not(.settled) .qr-rays { will-change: transform; }
+.qs-reveal.v26 .qr-stage { contain: layout style; }
+
 /* the 7-day streak sheet: an Equip moment */
 .qs-equipped { animation: qr-in 0.3s var(--ease-spring) both; }
 
@@ -84,3 +100,16 @@
   .qs-reveal.v26.has-find .qr-stage { height: 118px; }
   .qs-reveal.v26 .qr-chest { width: 120px; height: 105px; }
 }
+
+/* short landscape: a smaller chest that clears the wallet chip, so the open lid stays inside the panel */
+@media (min-width: 640px) and (max-height: 520px) {
+  .qs-reveal.v26 > .qr-stage, .qs-reveal.v26.has-find > .qr-stage { height: 124px; margin-top: 28px; }
+  .qs-reveal.v26 .qr-chest { width: 104px; height: 91px; }
+  /* the right column's first row clears the corner X */
+  .qs-reveal.has-x > .qr-prizes { margin-right: 44px; }
+}
+
+/* the chest is a button: a soft rounded ring on keyboard focus, not a square box around the art */
+.qr-chest-btn { border-radius: 28px; }
+.qr-chest-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--rc) 70%, transparent); outline-offset: 4px; }
+.qs-reveal.v26 .qr-hint { color: var(--cream, #f4ead2); }

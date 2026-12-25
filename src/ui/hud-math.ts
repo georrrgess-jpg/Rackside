@@ -163,13 +163,18 @@ export function panOf(x: number, width: number): number {
 }
 
 /** V26 (PC-06): one-line foul status (≤ 40 chars) */
-export function foulLine(reason: string, shooterIsYou: boolean, rival: string, kitchen: boolean): string {
+export function foulLine(reason: string, shooterIsYou: boolean, rival: string, kitchen: boolean, max = 40): string {
+  void kitchen;
   const short: Record<string, string> = { scratch: 'Scratch', 'no-contact': 'No contact', 'wrong-first': 'Wrong ball first', 'no-rail': 'No rail', clock: 'Shot clock', 'illegal-break': 'Illegal break' };
   const why = short[reason] ?? 'Foul';
-  if (!shooterIsYou) return kitchen ? `${why} · your ball in hand` : `${why} · your ball in hand`;
+  // a narrow chip (landscape, small phones) takes the tighter forms, so the line never wraps
+  const tight = reason === 'wrong-first' ? 'Wrong ball' : reason === 'illegal-break' ? 'Break foul' : why;
   const nm = rival.length > 12 ? rival.slice(0, 11) + '…' : rival;
-  for (const l of [`${why} · ${nm} has ball in hand`, `${why} · ${nm}'s ball in hand`]) if (l.length <= 40) return l;
-  return `${why} · their ball in hand`;
+  const lines = shooterIsYou
+    ? [`${why} · ${nm} has ball in hand`, `${why} · ${nm}'s ball in hand`, `${why} · ${nm} in hand`, `${tight} · ${nm} in hand`, `${tight} · their ball`]
+    : [`${why} · your ball in hand`, `${tight} · your ball in hand`, `${why} · ball in hand`, `${tight} · ball in hand`, `${tight} · your ball`];
+  for (const l of lines) if (l.length <= max) return l;
+  return shooterIsYou ? `${tight} · their ball` : `${tight} · your ball`;
 }
 
 /** V26 (MV3): the praise word and tier (0 none) for a shot difficulty score; NICE only outside a run */

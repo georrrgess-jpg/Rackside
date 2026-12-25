@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { payoutLedger, compact, ledgerTimes, levelPlan, rackFacts } from '../src/features/results-v26';
-import { ORDER, owedList, skipAllMarks, pickNext } from '../src/features/sheet-queue';
+import { ORDER, owedList, skipAllMarks, pickNext, pager, pagerPlace } from '../src/features/sheet-queue';
 import { rewardCardHtml } from '../src/features/reward-stage';
 import { markSettle, revealSettlesIn } from '../src/features/celebrate';
 import { ITEMS } from '../src/game/data';
@@ -107,5 +107,37 @@ describe('sheets leave through dismissSheet', () => {
       expect(src, f).not.toMatch(/\[data-sheet="[a-z-]+"\]'\)\?\.remove\(\)/);
       expect(src, f).not.toMatch(/wrap\.remove\(\)/);
     }
+  });
+});
+
+describe('queue pager (fix pass)', () => {
+  it('one counter on a multi-venue arrival, a footer row on panel sheets, nothing for a lone sheet', () => {
+    expect(pagerPlace(false, false, 1, 1)).toBe('none');
+    expect(pagerPlace(false, false, 1, 2)).toBe('panel');
+    // the arrival keeps its own "1 of 2" venue pager: only Skip all joins it, and only when more sheets follow
+    expect(pagerPlace(true, true, 1, 2)).toBe('vu-skip');
+    expect(pagerPlace(true, true, 2, 2)).toBe('none');
+    expect(pagerPlace(true, false, 2, 3)).toBe('vu-counter');
+  });
+  it('Skip all shows only while sheets remain after the one in front', () => {
+    expect(pager(1, 3)).toContain('data-act="rq-skip-all"');
+    expect(pager(3, 3)).not.toContain('rq-skip-all');
+    expect(pager(2, 3)).toContain('2 of 3');
+  });
+  it('the pager is an in-flow footer: no absolute centring transform that its entrance keyframes could cancel', () => {
+    const css = readFileSync('src/features/reward-stage.css', 'utf8');
+    const rule = css.slice(css.indexOf('.rq-pager {'), css.indexOf('}', css.indexOf('.rq-pager {')));
+    expect(rule).not.toMatch(/position:\s*absolute/);
+    expect(rule).not.toMatch(/translateX\(-50%\)/);
+  });
+  it('the director re-checks while a story scene covers Results instead of stopping for good', () => {
+    const src = readFileSync('src/features/sheet-queue.ts', 'utf8');
+    const i = src.indexOf("document.querySelector('.st-scene')");
+    expect(i).toBeGreaterThan(0);
+    expect(src.slice(i, i + 160)).toMatch(/setTimeout\(\(\) => drain\(app\)/);
+  });
+  it('the level-up wallet chip starts before the level coins, so it only counts up', () => {
+    const src = readFileSync('src/features/levelup.ts', 'utf8');
+    expect(src).toMatch(/walletChipHtml\(Math\.max\(0, s\.coins - lu\.coins\)\)/);
   });
 });

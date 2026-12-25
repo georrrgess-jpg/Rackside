@@ -11,13 +11,22 @@
   gap: 8px;
   padding: 10px 10px 10px;
   border-radius: 22px;
+  touch-action: none;
+  animation: v26-sp-in 0.24s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+/* the glass card and the ball's face are their own layers, so a drag can ghost them (opacity) and the guide shows */
+.v26-spin::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
   background:
     radial-gradient(90% 60% at 50% 0%, rgba(255, 220, 150, 0.12), transparent 70%),
     linear-gradient(180deg, rgba(30, 46, 46, 0.97), rgba(12, 20, 20, 0.97));
   border: 1.5px solid rgba(217, 178, 106, 0.55);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.4);
-  touch-action: none;
-  animation: v26-sp-in 0.24s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  transition: opacity 0.14s ease-out;
 }
 .v26-spin.out {
   pointer-events: none;
@@ -34,12 +43,34 @@
   width: var(--d, 200px);
   height: var(--d, 200px);
   border-radius: 50%;
+  cursor: grab;
+}
+.v26-spin .sp-ball::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
   background:
     radial-gradient(circle at 34% 28%, #ffffff 0 12%, rgba(255, 255, 255, 0) 40%),
     radial-gradient(circle at 50% 50%, #fbf8f1 0 46%, #e6dfd0 66%, #b8ae9b 86%, #8a8170 100%);
   box-shadow: inset -10px -14px 26px rgba(60, 50, 30, 0.35), 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(217, 178, 106, 0.35);
-  cursor: grab;
+  transition: opacity 0.14s ease-out;
 }
+/* ghost drag: the picker could not keep off the aim line, so while the finger moves the card and the ball's face fade
+   and the crosshair and tip stay; the live guide reads through */
+.v26-spin.ghost.drag::before { opacity: 0.12; }
+.v26-spin.ghost.drag .sp-ball::before { opacity: 0.34; }
+.v26-spin .sp-read,
+.v26-spin .sp-chips { transition: opacity 0.14s ease-out; }
+.v26-spin.ghost.drag .sp-read,
+.v26-spin.ghost.drag .sp-chips { opacity: 0.12; }
+.v26-spin.ghost.drag .sp-grid {
+  box-shadow: 0 0 0 1.5px rgba(255, 246, 230, 0.7), 0 0 0 3px rgba(0, 0, 0, 0.3);
+}
+.reduced .v26-spin::before,
+.reduced .v26-spin .sp-ball::before,
+.reduced .v26-spin .sp-read,
+.reduced .v26-spin .sp-chips { transition: none; }
 .v26-spin.drag .sp-ball { cursor: grabbing; }
 /* crosshair and the light / full rings (the readout's strength bands) */
 .v26-spin .sp-grid {
